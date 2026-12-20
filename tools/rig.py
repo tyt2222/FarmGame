@@ -1,0 +1,580 @@
+"""Base compartilhada: perfis do corpo, loft low-poly, esqueleto, pesos e exportacao."""
+import math
+import bpy, bmesh
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+
+V = Vector
+TILE = 0.22  # metros por repeticao de textura
+
+# ---------------------------------------------------------------- perfis
+# z: (rx, ry, cy)
+TORSO = [(.46, .128, .098, .010), (.50, .138, .104, .011), (.56, .142, .106, .009), (.64, .138, .102, .004), (.72, .134, .098, .000),
+         (.82, .134, .102, -.002), (.92, .138, .104, -.002), (.975, .131, .090, .004), (1.01, .106, .074, .007),
+         (1.035, .056, .058, .007), (1.10, .052, .054, .004)]
+# queixo estreito e projetado, bochecha larga, testa reta
+HEAD = [(1.046, .030, .034, -.078), (1.068, .086, .084, -.056), (1.105, .150, .140, -.028), (1.16, .177, .166, -.009),
+        (1.25, .184, .180, 0), (1.33, .181, .180, .002), (1.40, .158, .160, .004), (1.45, .108, .112, .004), (1.478, .050, .052, .004)]
+LEG = [(.56, .076, .084, .006), (.43, .071, .077, .004), (.34, .066, .070, .001), (.28, .062, .066, .001), (.20, .058, .062, .005),
+       (.12, .052, .056, .006), (.07, .050, .055, .006)]  # raio x, raio y, centro y (panturrilha para tras)
+ARM = [(-.04, .046), (.02, .050), (.09, .051), (.17, .052), (.215, .056), (.27, .054), (.32, .048), (.345, .046)]
+LEG_X = .083
+HEAD_SX, HEAD_SY, HEAD_SZ, HEAD_Z0 = .71, .75, .87, 1.05
+HEAD_DROP = -.010  # pescoco curto
+ZMAP = [(0, 0), (.09, .09), (.30, .335), (.462, .560), (.70, .708), (.865, .865), (9, 9)]
+SHOULDER = V((.122, .004, .953))
+ARM_DIR = V((math.cos(math.radians(56)), 0, -math.sin(math.radians(56))))
+HOLE = (.865, .925, .985)  # alturas do tronco que formam a abertura do braco
+CROTCH_Z, SPLIT_Z, ARM_T0 = .462, .50, .085
+ARM_CUT = .216  # quanto o braco encurta
+ELBOW_T, WRIST_T, KNEE_Z, ANKLE_Z = .18, .34, .30, .09
+
+
+def lerp_profile(prof, z):
+    if z <= prof[0][0]: return prof[0][1:]
+    if z >= prof[-1][0]: return prof[-1][1:]
+    for a, b in zip(prof, prof[1:]):
+        if a[0] <= z <= b[0]:
+            t = (z - a[0]) / (b[0] - a[0])
+            return tuple(x + (y - x) * t for x, y in zip(a[1:], b[1:]))
+
+
+def warp(p, tag):
+    """Proporcao final. As pecas sao modeladas em um espaco base e todas passam por aqui:
+    cabeca mais estreita, pernas mais longas, pes maiores."""
+    base = tag.split(".")[0]
+    if base in ("head", "orelha", "hair", "tail"): return V((p.x * HEAD_SX, p.y * HEAD_SY, (p.z if p.z < HEAD_Z0 else HEAD_Z0 + (p.z - HEAD_Z0) * HEAD_SZ) - HEAD_DROP))
+    if base in ("arm", "ombro", "hand", "upperarm", "forearm"):  # braco mais curto; a mao so acompanha o pulso
+        t = (V((abs(p.x), p.y, p.z)) - SHOULDER).dot(ARM_DIR)
+        cut = (WRIST_T if base == "hand" else max(t, ARM_T0)) - ARM_T0
+        return V(p) - V((math.copysign(ARM_DIR.x, p.x), 0, ARM_DIR.z)) * cut * ARM_CUT
+    q = V((p.x, p.y, p.z))
+    if base in ("leg", "foot", "shin"):
+        k = 1 - smooth(.07, .15, p.z)
+        c = math.copysign(LEG_X, p.x)
+        q.x, q.y = c + (p.x - c) * (1 + .28 * k), p.y * (1 + .28 * k)
+    for (a, b), (c, d) in zip(ZMAP, ZMAP[1:]):
+        if a <= p.z <= c: q.z = b + (d - b) * (p.z - a) / (c - a)
+    return q
+
+
+def smooth(a, b, x):
+    t = min(1, max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def sup(a, n):
+    s, c = math.sin(a), math.cos(a)
+    return math.copysign(abs(s) ** (2 / n), s), math.copysign(abs(c) ** (2 / n), c)
+
+
+def torso_pt(th, z, off=0):
+    """theta 0 = frente (-Y), positivo = +X."""
+    rx, ry, cy = lerp_profile(TORSO, z)
+    s, c = sup(th, 2.3)
+    return V(((rx + off) * s, cy - (ry + off) * c, z))
+
+
+def head_pt(th, z, off=0):
+    rx, ry, cy = lerp_profile(HEAD, z)
+    s, c = sup(th, 2.5)
+    return V(((rx + off) * s, cy - (ry + off) * c, z))
+
+
+def leg_pt(side):
+    def f(th, z, off=0):
+        rx, ry, cy = lerp_profile(sorted(LEG), z)
+        s, c = sup(th, 2.2)
+        x = max(.002, LEG_X + side * (rx + off) * s)  # nunca cruza para a outra perna
+        return V((side * x, cy - (ry + off) * c, z))
+    return f
+
+
+def arm_pt(side):
+    ax = V((side * ARM_DIR.x, 0, ARM_DIR.z))
+    up = V((-ax.z * side, 0, ARM_DIR.x))
+    def f(th, t, off=0):
+        r = lerp_profile(ARM, t)[0] + off
+        o = V((side * SHOULDER.x, SHOULDER.y, SHOULDER.z)) + ax * t
+        return o + V((0, -1, 0)) * r * math.cos(th) + up * r * math.sin(th)
+    return f
+
+
+# ---------------------------------------------------------------- geometria
+class Geo:
+    """Acumula solidos fechados. Cada solido leva material e uma regra de pesos (tag)."""
+    def __init__(self):
+        self.solids = []
+
+    def add(self, verts, faces, uvs, mat, tag, group=None, flat=False):
+        """tag: uma regra para o solido inteiro ou uma lista com a regra de cada vertice."""
+        tags = tag if isinstance(tag, list) else [tag] * len(verts)
+        self.solids.append(dict(v=verts, f=faces, uv=uvs, mat=mat, tags=tags, group=group, flat=flat))
+
+    def rings(self, rings, mat, tag, group=None, cap=(0, 0), flat=False, tile=TILE):
+        """Costura aneis (listas de pontos de mesmo tamanho). cap = quanto a tampa entra no solido."""
+        n, m = len(rings[0]), len(rings)
+        verts = [p for r in rings for p in r]
+        circ = max(sum((r[i] - r[(i + 1) % n]).length for i in range(n)) for r in rings)
+        reps = max(1, round(circ / tile))
+        cen = [sum(r, V()) / n for r in rings]
+        vlen = [0]
+        for i in range(1, m):
+            vlen.append(vlen[-1] + sum((rings[i][k] - rings[i - 1][k]).length for k in range(n)) / n / tile)
+        faces, uvs = [], []
+        for j in range(m - 1):
+            for i in range(n):
+                k = (i + 1) % n
+                faces.append((j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i))
+                u0, u1 = reps * i / n, reps * (i + 1) / n
+                uvs.append(((u0, vlen[j]), (u1, vlen[j]), (u1, vlen[j + 1]), (u0, vlen[j + 1])))
+        for e, j, o in ((0, 0, 1), (1, m - 1, m - 2)):
+            d = cen[o] - cen[j]
+            c = cen[j] + (d.normalized() * cap[e] if d.length > 1e-6 else V())
+            verts.append(c)
+            ci = len(verts) - 1
+            for i in range(n):
+                k = (i + 1) % n
+                faces.append((j * n + i, j * n + k, ci))
+                uvs.append(tuple(((p - c).x / tile, (p - c).y / tile) for p in (verts[j * n + i], verts[j * n + k], c)))
+        self.add(verts, faces, uvs, mat, tag, group, flat)
+
+    def surf(self, fn, levels, mat, tag, n=12, phase=0, **kw):
+        """levels: (altura, offset) sobre uma superficie do corpo."""
+        self.rings([[fn(2 * math.pi * (i + phase) / n - math.pi, z, o) for i in range(n)] for z, o in levels], mat, tag, **kw)
+
+    def trunk(self, levels, mat, sleeve=None, legs=None, hand=None, group=None, cap=.02, tile=TILE):
+        """Tronco continuo: bracos e pernas saem da propria malha, sem juncao sobreposta.
+
+        levels: (z, offset) de baixo para cima. Com mangas, precisa conter as alturas HOLE.
+        sleeve: (t, offset) ao longo do braco, a partir de ARM_T0. legs: (z, offset) de cima para baixo.
+        hand: funcao lado -> aneis extras (8 pontos) emendados no punho.
+        """
+        N, verts, tags, faces, uvs = 12, [], [], [], []
+        paint = ".p_" in mat  # roupa pintada: UV em pixels de uma tela 128x96 (ver Paint)
+        px = lambda x, y: (x / 128, 1 - y / 96)
+        uv_torso = lambda i, z: px(6 * i, (1.10 - z) * 80) if paint else (max(1, round(.80 / tile)) * i / N, z / tile)
+        uv_arm = lambda k, v: px(80 + 4 * k, min(40, v * 80)) if paint else (k / 4, v / tile)
+        uv_leg = lambda k, z: px(5 * k, 48 + (.50 - z) * 96) if paint else (k / 4, -z / tile)
+        def vert(p, t):
+            verts.append(p)
+            tags.append(t)
+            return len(verts) - 1
+        def face(f, uv):
+            faces.append(f)
+            uvs.append(uv)
+        def fan(ring, depth, toward, t):
+            c = sum((verts[i] for i in ring), V()) / len(ring)
+            ci = vert(c + (toward - c).normalized() * depth, t)
+            for k, i in enumerate(ring):
+                f = (i, ring[(k + 1) % len(ring)], ci)
+                face(f, tuple((verts[q].x / tile, verts[q].y / tile) for q in f))
+        def bridge(a, b, v0, v1, uv, turn=0):
+            for k in range(8):
+                m, q = (k + 1) % 8, (k + turn) % 8
+                face((a[k], a[m], b[m], b[k]), (uv(q, v0), uv(q + 1, v0), uv(q + 1, v1), uv(q, v1)))
+        mean = lambda ring: sum((verts[i] for i in ring), V()) / len(ring)
+        grid = [[vert(torso_pt(2 * math.pi * i / N, z, o), "torso") for i in range(N)] for z, o in levels]
+        zs = [z for z, _ in levels]
+        h0 = zs.index(HOLE[0]) if sleeve else -9
+        for j in range(len(levels) - 1):
+            for i in range(N):
+                if j in (h0, h0 + 1) and i in (2, 3, 8, 9): continue  # abertura do braco
+                k = (i + 1) % N
+                q = (i + 6) % N  # frente no meio da tela
+                face((grid[j][i], grid[j][k], grid[j + 1][k], grid[j + 1][i]),
+                     (uv_torso(q, zs[j]), uv_torso(q + 1, zs[j]), uv_torso(q + 1, zs[j + 1]), uv_torso(q, zs[j + 1])))
+        fan(grid[-1], 0, mean(grid[-1]) + V((0, 0, 1)), "torso")
+        if sleeve:
+            a, b, c = grid[h0:h0 + 3]
+            for s, (f, m, r) in ((1, (2, 3, 4)), (-1, (10, 9, 8))):
+                # ordem: angulo crescente a partir da frente, passando por cima
+                hole = [b[f], c[f], c[m], c[r], b[r], a[r], a[m], a[f]]
+                ang = [2 * math.pi * k / 8 for k in range(8)]
+                fn, first = arm_pt(s), sleeve[0]
+                ring0 = [fn(x, *first) for x in ang]
+                axis = sum(ring0, V()) / 8
+                mid = []
+                for k in range(8):  # anel do deltoide, levemente arredondado
+                    bulge = .002 if math.sin(ang[k]) > .5 else .003 if math.sin(ang[k]) > -.5 else 0
+                    mid.append(vert(verts[hole[k]].lerp(ring0[k], .52) + (ring0[k] - axis).normalized() * bulge, "ombro"))
+                bridge(hole, mid, 0, .04, uv_arm, 4)
+                prev, v = mid, .04
+                rs = [ring0] + [[fn(x, t, o) for x in ang] for t, o in sleeve[1:]] + (hand(s) if hand else [])
+                for q in rs:
+                    cur = [vert(p, "arm") for p in q]
+                    v1 = v + (mean(cur) - mean(prev)).length
+                    bridge(prev, cur, v, v1, uv_arm, 4)
+                    back, prev, v = prev, cur, v1
+                fan(prev, cap, mean(back), "arm")
+        if legs:
+            z, o = levels[0]
+            crotch = vert(V((0, .005, CROTCH_Z - o)), "torso")
+            for s in (1, -1):
+                prev = [grid[0][(s * i) % N] for i in range(7)] + [crotch]
+                ang = [math.radians(x) for x in (-45, 0, 45, 90, 135, 180, 225, 270)]
+                v = z
+                for lz, lo in legs:
+                    cur = []
+                    for x in ang:
+                        p = leg_pt(s)(s * x, lz, lo)
+                        p.x = s * max(.003, s * p.x)  # nao cruza para a outra perna
+                        cur.append(vert(p, "leg"))
+                    bridge(prev, cur, v, lz, uv_leg)
+                    back, prev, v = prev, cur, lz
+                fan(prev, cap, mean(back), "leg")
+        else:
+            fan(grid[0], cap, mean(grid[1]), "torso")
+        self.add(verts, faces, uvs, mat, tags, group)
+
+    def tube(self, pts, radii, mat, tag, n=6, up=V((0, 0, 1)), **kw):
+        """pts: polilinha; radii: r ou (largura, espessura)."""
+        pts = [V(p) for p in pts]
+        rs = []
+        for i, p in enumerate(pts):
+            t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            u = up if isinstance(up, Vector) else V(up[i])
+            x = t.cross(u)
+            x = x.normalized() if x.length > 1e-4 else t.orthogonal().normalized()
+            y = x.cross(t).normalized()
+            r = radii[i] if isinstance(radii, (list, tuple)) and isinstance(radii[0], (list, tuple)) or (
+                isinstance(radii, list)) else radii
+            a, b = r if isinstance(r, (list, tuple)) else (r, r)
+            rs.append([p + x * a * math.cos(2 * math.pi * (k + .5) / n) + y * b * math.sin(2 * math.pi * (k + .5) / n) for k in range(n)])
+        self.rings(rs, mat, tag, **kw)
+
+    def patch(self, fn, u0, u1, v0, v1, off, mat, tag, nu=2, nv=2, thick=.012, taper=0, **kw):
+        """Placa que acompanha uma superficie (bolso, avental, peitilho)."""
+        def grid(o):
+            g = []
+            for j in range(nv + 1):
+                v = v0 + (v1 - v0) * j / nv
+                k = 1 - taper * j / nv
+                g.append([fn((u0 + u1) / 2 + (u1 - u0) * k * (i / nu - .5), v, o) for i in range(nu + 1)])
+            return g
+        a, b = grid(off), grid(off - thick)
+        idx = lambda s, j, i: s * (nu + 1) * (nv + 1) + j * (nu + 1) + i
+        verts = [p for g in (a, b) for r in g for p in r]
+        W, H = (a[0][0] - a[0][-1]).length / TILE, (a[0][0] - a[-1][0]).length / TILE
+        uvp = [(W * i / nu, H * j / nv) for _ in range(2) for j in range(nv + 1) for i in range(nu + 1)]
+        faces = []
+        for s in (0, 1):
+            for j in range(nv):
+                for i in range(nu):
+                    faces.append((idx(s, j, i), idx(s, j, i + 1), idx(s, j + 1, i + 1), idx(s, j + 1, i)))
+        for i in range(nu):
+            for j in (0, nv):
+                faces.append((idx(0, j, i), idx(0, j, i + 1), idx(1, j, i + 1), idx(1, j, i)))
+        for j in range(nv):
+            for i in (0, nu):
+                faces.append((idx(0, j, i), idx(0, j + 1, i), idx(1, j + 1, i), idx(1, j, i)))
+        self.add(verts, faces, [tuple(uvp[q] for q in f) for f in faces], mat, tag, flat=True, **kw)
+
+    def ball(self, c, r, mat, tag, n=8, m=5, squash=(1, 1, 1), **kw):
+        c = V(c)
+        rs = []
+        for j in range(m):
+            a = math.pi * (j + .6) / (m + .2)
+            rs.append([c + V((math.cos(2 * math.pi * i / n) * math.sin(a) * squash[0], math.sin(2 * math.pi * i / n) * math.sin(a) * squash[1],
+                              -math.cos(a) * squash[2])) * r for i in range(n)])
+        self.rings(rs, mat, tag, cap=(-r * .05, -r * .05), **kw)
+
+
+# ---------------------------------------------------------------- pesos
+def w_torso(p):
+    z = p.z
+    a, b, c, d = smooth(.60, .72, z), smooth(.74, .86, z), smooth(1.0, 1.05, z), smooth(1.06, 1.10, z)
+    w = {"pelvis": 1 - a, "spine": a * (1 - b), "chest": b * (1 - c), "neck": c * (1 - d), "head": d}
+    # ombro e quadril ja acompanham um pouco o membro, para a dobra se espalhar
+    s, x = ("L" if p.x > 0 else "R"), abs(p.x)
+    arm = .30 * smooth(.080, .125, x) * smooth(.80, .90, z) * (1 - smooth(1.0, 1.04, z))
+    leg = .50 * smooth(.0, .10, x) * (1 - smooth(.48, .60, z))
+    w = {k: v * (1 - arm - leg) for k, v in w.items()}
+    w["upperarm." + s], w["thigh." + s] = arm, leg
+    return w
+
+
+def w_shoulder(p):
+    s = "L" if p.x > 0 else "R"
+    return {"chest": .36, "upperarm." + s: .64}
+
+
+def w_arm(p):
+    s = "L" if p.x > 0 else "R"
+    q = V((abs(p.x), p.y, p.z)) - SHOULDER
+    t = q.dot(ARM_DIR)
+    a, b, c = smooth(-.06, .07, t), smooth(ELBOW_T - .035, ELBOW_T + .035, t), smooth(WRIST_T - .015, WRIST_T + .02, t)
+    return {"chest": 1 - a, "upperarm." + s: a * (1 - b), "forearm." + s: b * (1 - c), "hand." + s: c}
+
+
+def w_leg(p):
+    s = "L" if p.x > 0 else "R"
+    a, b, c = 1 - smooth(.37, .56, p.z), 1 - smooth(KNEE_Z - .04, KNEE_Z + .04, p.z), 1 - smooth(ANKLE_Z - .015, ANKLE_Z + .03, p.z)
+    return {"pelvis": 1 - a, "thigh." + s: a * (1 - b), "shin." + s: b * (1 - c), "foot." + s: c}
+
+
+def w_skirt(p):
+    a = .92 * (1 - smooth(.34, .60, p.z))
+    l = smooth(-.10, .10, p.x)
+    w = w_torso(V((0, p.y, p.z)))
+    w = {k: v * (1 - a) for k, v in w.items()}
+    w["thigh.L"], w["thigh.R"] = a * l, a * (1 - l)
+    return w
+
+
+def w_hair(p):
+    a = .6 * (1 - smooth(1.02, 1.24, p.z))
+    b = 1 - smooth(.92, 1.06, p.z)
+    return {"head": 1 - a, "hair1": a * (1 - b), "hair2": b}
+
+
+def w_tail(p):  # rabo de cavalo: segue a cabeca na raiz
+    a = smooth(.20, .27, p.y)
+    b = 1 - smooth(1.08, 1.24, p.z)
+    return {"head": 1 - a, "hair1": a * (1 - b), "hair2": a * b}
+
+
+def w_foot(p):
+    s = "L" if p.x > 0 else "R"
+    a = smooth(ANKLE_Z + .0, ANKLE_Z + .05, p.z)
+    return {"foot." + s: 1 - a, "shin." + s: a}
+
+
+RULES = dict(ombro=w_shoulder, orelha=lambda p: {"head": 1}, torso=w_torso, arm=w_arm, leg=w_leg, skirt=w_skirt, hair=w_hair, tail=w_tail, foot=w_foot)
+
+
+def weights(p, tag):
+    if tag in RULES:
+        w = RULES[tag](p)
+    elif tag.endswith(".*"):
+        w = {tag[:-1] + ("L" if p.x > 0 else "R"): 1}
+    else:
+        w = {tag: 1}
+    return {k: v for k, v in w.items() if v > .004}
+
+
+# ---------------------------------------------------------------- formas do corpo
+def shape_offset(p, w, kind):
+    """Mesma deformacao aplicada em corpo e roupas, por isso tudo continua encaixando."""
+    trunk = sum(w.get(b, 0) for b in ("pelvis", "spine", "chest"))
+    arm = sum(v for b, v in w.items() if b.split(".")[0] in ("upperarm", "forearm", "hand"))
+    thigh = w.get("thigh.L", 0) + w.get("thigh.R", 0)
+    d, z, sx = V(), p.z, (1 if p.x > 0 else -1)
+    if kind == "feminino":
+        waist = math.exp(-((z - .74) / .10) ** 2)
+        hip = (1 - smooth(.54, .68, z)) * smooth(.30, .46, z)
+        d.x += trunk * p.x * (-.17 * waist - .13 * smooth(.80, .92, z) + .07 * hip)
+        d.y += trunk * p.y * (-.12 * waist + (.12 if p.y > 0 else 0) * hip)
+        front = smooth(0, .07, -p.y) * math.exp(-((z - .868) / .055) ** 2) * math.exp(-((abs(p.x) - .050) / .050) ** 2)
+        d.y -= trunk * front * .046
+        shin, foot = w.get("shin.L", 0) + w.get("shin.R", 0), w.get("foot.L", 0) + w.get("foot.R", 0)
+        slim = .05 * thigh * (1 - hip) + .12 * shin + .14 * foot  # perna que afina e pe menor
+        d.x += (p.x - sx * LEG_X) * (.06 * thigh * hip - slim)
+        d.y -= p.y * slim
+        d.x -= arm * .013 * sx
+    elif kind == "robusto":
+        belly = math.exp(-((z - .68) / .15) ** 2)
+        d.x += trunk * p.x * (.26 * belly + .08)
+        d.y += trunk * (p.y * (.16 * belly + .06) - smooth(0, .08, -p.y) * belly * .050)
+        c = V((sx * LEG_X, 0, z))
+        d += thigh * V(((p.x - c.x) * (.16 if abs(p.x) > LEG_X else 0), p.y * .16, 0)) + V((thigh * .008 * sx, 0, 0))
+        d.x += arm * .014 * sx
+    return d
+
+
+SHAPES = ("feminino", "robusto")
+
+# ---------------------------------------------------------------- cena
+BONES = {  # nome: (cabeca, cauda, pai)
+    "root": ((0, 0, 0), (0, .12, 0), None),
+    "pelvis": ((0, 0, .56), (0, 0, .68), "root"),
+    "spine": ((0, 0, .68), (0, 0, .82), "pelvis"),
+    "chest": ((0, 0, .82), (0, 0, 1.02), "spine"),
+    "neck": ((0, .004, 1.02), (0, 0, 1.09), "chest"),
+    "head": ((0, 0, 1.09), (0, 0, 1.48), "neck"),
+    "hair1": ((0, .20, 1.26), (0, .20, 1.06), "head"),
+    "hair2": ((0, .20, 1.06), (0, .20, .86), "hair1"),
+}
+for _s, _n in ((1, "L"), (-1, "R")):
+    _m = lambda v: (v[0] * _s, v[1], v[2])
+    _a = lambda t: _m(SHOULDER + ARM_DIR * t)
+    BONES["upperarm." + _n] = (_a(0), _a(ELBOW_T), "chest")
+    BONES["forearm." + _n] = (_a(ELBOW_T), _a(WRIST_T), "upperarm." + _n)
+    BONES["hand." + _n] = (_a(WRIST_T), _a(WRIST_T + .13), "forearm." + _n)
+    BONES["thigh." + _n] = (_m((LEG_X, 0, .54)), _m((LEG_X, 0, KNEE_Z)), "pelvis")
+    BONES["shin." + _n] = (_m((LEG_X, 0, KNEE_Z)), _m((LEG_X, .01, ANKLE_Z)), "thigh." + _n)
+    BONES["foot." + _n] = (_m((LEG_X, .01, ANKLE_Z)), _m((LEG_X, -.12, .03)), "shin." + _n)
+
+for _b, (_h, _t, _p) in BONES.items():
+    _k = "hair" if _b.startswith("hair") else "head" if _b == "head" else _b if "." in _b else "torso"
+    BONES[_b] = (warp(V(_h), _k), warp(V(_t), _k), _p)
+
+
+def make_armature():
+    arm = bpy.data.armatures.new("Rig")
+    ob = bpy.data.objects.new("Rig", arm)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="EDIT")
+    for n, (h, t, par) in BONES.items():
+        b = arm.edit_bones.new(n)
+        b.head, b.tail = h, t
+        if par: b.parent = arm.edit_bones[par]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return ob
+
+
+_mats = {}
+
+
+def material(name):
+    if name not in _mats:
+        _mats[name] = bpy.data.materials.new(name)
+    return _mats[name]
+
+
+def _solid_object(s, tags, mats):
+    me = bpy.data.meshes.new("s")
+    me.from_pydata(s["v"], [], s["f"])
+    uv = me.uv_layers.new(name="UVMap")
+    li = 0
+    for f in s["uv"]:
+        for c in f:
+            uv.data[li].uv = c
+            li += 1
+    for m in mats: me.materials.append(material(m))
+    at = me.attributes.new("tag", "INT", "POINT")
+    for d, t in zip(at.data, s["tags"]): d.value = tags.index(t)
+    fl = me.attributes.new("flat", "INT", "FACE")
+    for d in fl.data: d.value = int(s["flat"])
+    for p in me.polygons: p.material_index = mats.index(s["mat"])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("s", me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def realize(geo, name, sharp=48):
+    """Une solidos do mesmo grupo com boolean (normais continuas nas juntas) e junta o resto."""
+    tags = sorted({t for s in geo.solids for t in s["tags"]})
+    mats = sorted({s["mat"] for s in geo.solids})
+    groups, loose, src = {}, [], {}
+    for s in geo.solids:
+        ob = _solid_object(s, tags, mats)
+        if s["group"]:
+            groups.setdefault(s["group"], []).append(ob)
+            src.setdefault(s["group"], []).extend((p, tags.index(t)) for p, t in zip(s["v"], s["tags"]))
+        else:
+            loose.append(ob)
+    done = list(loose)
+    for gname, obs in groups.items():
+        base = obs[0]
+        for o in obs[1:]:
+            m = base.modifiers.new("b", "BOOLEAN")
+            m.operation, m.solver, m.object = "UNION", "EXACT", o
+        dg = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(base.evaluated_get(dg))
+        for o in obs: bpy.data.objects.remove(o)
+        # o boolean embaralha atributos inteiros: recupera a tag pelo vertice original mais proximo
+        kd = KDTree(len(src[gname]))
+        for i, (p, _) in enumerate(src[gname]): kd.insert(p, i)
+        kd.balance()
+        if "tag" in me.attributes: me.attributes.remove(me.attributes["tag"])
+        at = me.attributes.new("tag", "INT", "POINT")
+        for v in me.vertices: at.data[v.index].value = src[gname][kd.find(v.co)[1]][1]
+        ob = bpy.data.objects.new("s", me)
+        bpy.context.scene.collection.objects.link(ob)
+        done.append(ob)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in done: o.select_set(True)
+    bpy.context.view_layer.objects.active = done[0]
+    if len(done) > 1: bpy.ops.object.join()
+    ob = done[0]
+    ob.name = ob.data.name = name
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    flat = bm.faces.layers.int.get("flat")
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.0008)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    for f in bm.faces: f.smooth = True
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            lim = 20 if flat and all(f[flat] for f in e.link_faces) else sharp  # solidos "flat" ficam facetados
+            e.smooth = e.calc_face_angle(0) < math.radians(lim) and mats[e.link_faces[0].material_index].split(".")[0] == mats[e.link_faces[1].material_index].split(".")[0]
+    bm.to_mesh(me)
+    bm.free()
+    return ob, tags
+
+
+_dirs = []
+for _i in range(40):  # hemisferio para o AO
+    _z = (_i + .5) / 40
+    _r, _ph = math.sqrt(1 - _z * _z), _i * 2.39996
+    _dirs.append(V((_r * math.cos(_ph), _r * math.sin(_ph), _z)))
+
+
+def bvh_of(ob):
+    return BVHTree.FromPolygons([v.co.copy() for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
+
+
+PRE = {}  # BVH de cada peca antes de warp(), para o AO das outras
+
+
+def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn=None, sharp=48, grad=None):
+    """Aplica pesos, AO em cor de vertice, regioes (UV2) e shape keys."""
+    ob, tags = realize(geo, name, sharp)
+    me = ob.data
+    tag = [tags[min(max(d.value, 0), len(tags) - 1)] for d in me.attributes["tag"].data]
+    W = [weights(v.co, tag[v.index]) for v in me.vertices]
+    for b in BONES: ob.vertex_groups.new(name=b)
+    for i, w in enumerate(W):
+        t = sum(w.values()) or 1
+        for b, x in w.items(): ob.vertex_groups[b].add([i], x / t, "REPLACE")
+    PRE[name] = bvh_of(ob)
+    trees = [PRE[name]] + ([extra_bvh] if extra_bvh else [])
+    ao = []
+    for v in me.vertices:
+        q = v.normal.to_track_quat("Z", "Y")
+        hit = 0
+        for d in _dirs:
+            for t in trees:
+                h = t.ray_cast(v.co + v.normal * .006, q @ d, .22)
+                if h[0] is not None:
+                    hit += 1 - h[3] / .30
+                    break
+        a = 1 - .75 * hit / len(_dirs)
+        a *= .90 + .10 * (v.normal.z * .5 + .5) * 1.0
+        if grad: a *= grad(v.co)
+        ao.append(min(1, max(.25, a)))
+    col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    reg = me.uv_layers.new(name="Region")
+    for p in me.polygons:
+        r = region_fn(p.center, "orelha" if any(tag[i] == "orelha" for i in p.vertices) else tag[p.vertices[0]]) if region_fn else 0
+        for l in p.loop_indices:
+            a = ao[me.loops[l].vertex_index]
+            col.data[l].color = (a, a, a, 1)
+            reg.data[l].uv = (r + .5, .5)
+    me.color_attributes.active_color = col
+    me.color_attributes.render_color_index = 0
+    for a in ("tag", "flat"):
+        if a in me.attributes: me.attributes.remove(me.attributes[a])
+    # tudo acima foi calculado no espaco base; daqui em diante vale a proporcao final
+    src = [v.co.copy() for v in me.vertices]
+    for i, v in enumerate(me.vertices): v.co = warp(src[i], tag[i])
+    if shapes or hat_fn:
+        ob.shape_key_add(name="Basis")
+        for k in shapes:
+            sk = ob.shape_key_add(name=k)
+            for i, v in enumerate(me.vertices): sk.data[i].co = warp(src[i] + shape_offset(src[i], W[i], k), tag[i])
+        if hat_fn:
+            sk = ob.shape_key_add(name="sob_chapeu")
+            for i, v in enumerate(me.vertices): sk.data[i].co = warp(hat_fn(src[i].copy()), tag[i])
+    ob.parent = rig
+    ob.modifiers.new("Armature", "ARMATURE").object = rig
+    return ob

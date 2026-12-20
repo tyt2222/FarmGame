@@ -1,0 +1,31 @@
+{
+ "eyes": [
+  "redondo",
+  "gentil",
+  "cilios",
+  "sonolento",
+  "bravo",
+  "pontinho"
+ ],
+ "brows": [
+  "normal",
+  "grossa",
+  "fina",
+  "brava",
+  "preocupada"
+ ],
+ "mouth": [
+  "sorriso",
+  "aberto",
+  "neutro",
+  "batom",
+  "ladino",
+  "surpreso"
+ ],
+ "marks": [
+  "nenhuma",
+  "corado",
+  "sardas",
+  "rugas"
+ ]
+}

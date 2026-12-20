@@ -1,0 +1,477 @@
+{
+ "regions": [
+  "nunca",
+  "quadril",
+  "tronco",
+  "braco_alto",
+  "braco_baixo",
+  "antebraco",
+  "mao",
+  "coxa",
+  "canela",
+  "pe",
+  "orelha",
+  "cano",
+  "barra"
+ ],
+ "items": [
+  {
+   "slot": "cabelo",
+   "id": "curto",
+   "label": "Curto penteado",
+   "colors": [],
+   "hide": 0,
+   "tris": 556
+  },
+  {
+   "slot": "cabelo",
+   "id": "rabo_de_cavalo",
+   "label": "Rabo de cavalo",
+   "colors": [
+    "#3f7fc4"
+   ],
+   "hide": 0,
+   "tris": 664
+  },
+  {
+   "slot": "cabelo",
+   "id": "longo",
+   "label": "Longo",
+   "colors": [],
+   "hide": 0,
+   "tris": 600
+  },
+  {
+   "slot": "cabelo",
+   "id": "rabo_baixo",
+   "label": "Rabo baixo",
+   "colors": [
+    "#2f8a68"
+   ],
+   "hide": 0,
+   "tris": 652
+  },
+  {
+   "slot": "cabelo",
+   "id": "chanel",
+   "label": "Chanel",
+   "colors": [],
+   "hide": 1024,
+   "tris": 440
+  },
+  {
+   "slot": "cabelo",
+   "id": "cachos",
+   "label": "Cachos presos",
+   "colors": [],
+   "hide": 0,
+   "tris": 1260
+  },
+  {
+   "slot": "cabelo",
+   "id": "calvo",
+   "label": "Calvo com laterais",
+   "colors": [],
+   "hide": 0,
+   "tris": 576
+  },
+  {
+   "slot": "cabelo",
+   "id": "trancas",
+   "label": "Tranças",
+   "colors": [
+    "#c8473f"
+   ],
+   "hide": 0,
+   "tris": 1024
+  },
+  {
+   "slot": "barba",
+   "id": "bigode",
+   "label": "Bigode",
+   "colors": [],
+   "hide": 0,
+   "tris": 96
+  },
+  {
+   "slot": "barba",
+   "id": "barba_curta",
+   "label": "Barba curta",
+   "colors": [],
+   "hide": 0,
+   "tris": 200
+  },
+  {
+   "slot": "barba",
+   "id": "barba_longa",
+   "label": "Barba longa",
+   "colors": [],
+   "hide": 0,
+   "tris": 304
+  },
+  {
+   "slot": "chapeu",
+   "id": "safari",
+   "label": "Capacete safari",
+   "colors": [
+    "#e6d3a3",
+    "#a9804f"
+   ],
+   "hide": 0,
+   "flattens_hair": true,
+   "tris": 400
+  },
+  {
+   "slot": "chapeu",
+   "id": "palha",
+   "label": "Chapéu de palha",
+   "colors": [
+    "#e0b872",
+    "#4f9fb5"
+   ],
+   "hide": 0,
+   "flattens_hair": true,
+   "tris": 504
+  },
+  {
+   "slot": "chapeu",
+   "id": "lenco",
+   "label": "Lenço",
+   "colors": [
+    "#e0647a"
+   ],
+   "hide": 0,
+   "flattens_hair": true,
+   "tris": 336
+  },
+  {
+   "slot": "chapeu",
+   "id": "bone",
+   "label": "Boné",
+   "colors": [
+    "#c94f43",
+    "#f0e6d2"
+   ],
+   "hide": 0,
+   "flattens_hair": true,
+   "tris": 316
+  },
+  {
+   "slot": "chapeu",
+   "id": "gorro",
+   "label": "Gorro de lã",
+   "colors": [
+    "#4d7f78",
+    "#f2e4c8"
+   ],
+   "hide": 0,
+   "flattens_hair": true,
+   "tris": 336
+  },
+  {
+   "slot": "chapeu",
+   "id": "laco",
+   "label": "Laço",
+   "colors": [
+    "#d8404f"
+   ],
+   "hide": 0,
+   "tris": 120
+  },
+  {
+   "slot": "cima",
+   "id": "camiseta",
+   "label": "Camiseta",
+   "colors": [
+    "#f4efe4",
+    "#e3dccb"
+   ],
+   "hide": 12,
+   "tris": 472
+  },
+  {
+   "slot": "cima",
+   "id": "explorador",
+   "label": "Camisa de explorador",
+   "colors": [
+    "#c98a4b",
+    "#f0e2c0",
+    "#6b4128"
+   ],
+   "hide": 12,
+   "tris": 772
+  },
+  {
+   "slot": "cima",
+   "id": "blusa",
+   "label": "Blusa bufante",
+   "colors": [
+    "#fbf6ec",
+    "#f6ead4"
+   ],
+   "hide": 12,
+   "tris": 712
+  },
+  {
+   "slot": "cima",
+   "id": "faixa",
+   "label": "Top faixa",
+   "colors": [
+    "#b9707c",
+    "#a35c6b"
+   ],
+   "hide": 0,
+   "tris": 448
+  },
+  {
+   "slot": "cima",
+   "id": "sueter",
+   "label": "Suéter",
+   "colors": [
+    "#4f8a8b",
+    "#f0dfbf"
+   ],
+   "hide": 62,
+   "tris": 776
+  },
+  {
+   "slot": "cima",
+   "id": "regata",
+   "label": "Regata",
+   "colors": [
+    "#f3e9d6"
+   ],
+   "hide": 4,
+   "tris": 360
+  },
+  {
+   "slot": "cima",
+   "id": "gola_botao",
+   "label": "Camisa com botões",
+   "colors": [
+    "#8d9c4c"
+   ],
+   "hide": 12,
+   "tris": 472
+  },
+  {
+   "slot": "cima",
+   "id": "regata_lisa",
+   "label": "Regata lisa",
+   "colors": [
+    "#efe6cf"
+   ],
+   "hide": 4,
+   "tris": 360
+  },
+  {
+   "slot": "baixo",
+   "id": "calca",
+   "label": "Calça",
+   "colors": [
+    "#8a5a3a"
+   ],
+   "hide": 2434,
+   "tris": 452
+  },
+  {
+   "slot": "baixo",
+   "id": "bermuda",
+   "label": "Bermuda",
+   "colors": [
+    "#a9804f",
+    "#8f6a3f"
+   ],
+   "hide": 2,
+   "tris": 420
+  },
+  {
+   "slot": "baixo",
+   "id": "jeans",
+   "label": "Jeans com barra",
+   "colors": [
+    "#4d4763",
+    "#d9d2d6"
+   ],
+   "hide": 2434,
+   "tris": 484
+  },
+  {
+   "slot": "baixo",
+   "id": "short",
+   "label": "Short",
+   "colors": [
+    "#a07c56"
+   ],
+   "hide": 2,
+   "tris": 420
+  },
+  {
+   "slot": "baixo",
+   "id": "macacao",
+   "label": "Macacão jeans",
+   "colors": [
+    "#5b8fcf",
+    "#7fb0e2",
+    "#e8c35a"
+   ],
+   "hide": 6530,
+   "tris": 984
+  },
+  {
+   "slot": "baixo",
+   "id": "saia_avental",
+   "label": "Saia com avental",
+   "colors": [
+    "#6b5a52",
+    "#8d7a6c",
+    "#b8423f"
+   ],
+   "hide": 4226,
+   "tris": 744
+  },
+  {
+   "slot": "baixo",
+   "id": "saia_floral",
+   "label": "Saia floral",
+   "colors": [
+    "#ffffff",
+    "#2f5a4a"
+   ],
+   "hide": 4098,
+   "tris": 256
+  },
+  {
+   "slot": "baixo",
+   "id": "saia_pregas",
+   "label": "Saia de pregas",
+   "colors": [
+    "#a8424a",
+    "#5a2730"
+   ],
+   "hide": 4098,
+   "tris": 336
+  },
+  {
+   "slot": "pes",
+   "id": "botas",
+   "label": "Botas",
+   "colors": [
+    "#6b4530",
+    "#4a2f22",
+    "#dfe6ea"
+   ],
+   "hide": 512,
+   "tris": 810
+  },
+  {
+   "slot": "pes",
+   "id": "tamancos",
+   "label": "Tamancos",
+   "colors": [
+    "#d9b24c",
+    "#8a6230"
+   ],
+   "hide": 0,
+   "tris": 292
+  },
+  {
+   "slot": "pes",
+   "id": "sandalias",
+   "label": "Sandálias",
+   "colors": [
+    "#4a3630",
+    "#5c443c"
+   ],
+   "hide": 0,
+   "tris": 400
+  },
+  {
+   "slot": "pes",
+   "id": "tenis",
+   "label": "Tênis",
+   "colors": [
+    "#c94f43",
+    "#f4efe4"
+   ],
+   "hide": 512,
+   "tris": 840
+  },
+  {
+   "slot": "pescoco",
+   "id": "bandana",
+   "label": "Lenço no pescoço",
+   "colors": [
+    "#4e8a52"
+   ],
+   "hide": 0,
+   "tris": 216
+  },
+  {
+   "slot": "pescoco",
+   "id": "laco",
+   "label": "Laço",
+   "colors": [
+    "#c8383f"
+   ],
+   "hide": 0,
+   "tris": 192
+  },
+  {
+   "slot": "pescoco",
+   "id": "cachecol",
+   "label": "Cachecol",
+   "colors": [
+    "#c8573f",
+    "#f0dfbf"
+   ],
+   "hide": 0,
+   "tris": 168
+  },
+  {
+   "slot": "cintura",
+   "id": "cinto",
+   "label": "Cinto",
+   "colors": [
+    "#5a3826",
+    "#e2b64c"
+   ],
+   "hide": 0,
+   "tris": 128
+  },
+  {
+   "slot": "cintura",
+   "id": "cinto_corda",
+   "label": "Cinto com corda",
+   "colors": [
+    "#5a3826",
+    "#e2b64c",
+    "#e0c48c"
+   ],
+   "hide": 0,
+   "tris": 510
+  },
+  {
+   "slot": "rosto",
+   "id": "oculos",
+   "label": "Óculos redondos",
+   "colors": [
+    "#5a3826"
+   ],
+   "hide": 0,
+   "tris": 310
+  },
+  {
+   "slot": "costas",
+   "id": "mochila",
+   "label": "Mochila",
+   "colors": [
+    "#7d8a4e",
+    "#8a5a3a",
+    "#c8573f"
+   ],
+   "hide": 0,
+   "tris": 336
+  }
+ ]
+}
