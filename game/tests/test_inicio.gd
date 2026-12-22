@@ -24,3 +24,8 @@ func run() -> void:
 	check(not world.backpack.open, "TAB fecha a mochila")
 	await key(KEY_3)
 	check(world.hotbar.picked == 2, "3 escolhe o terceiro espaco da barra")
+	check(world.hint.get_theme_font("font").get_font_name() == "Baloo 2", "a letra do jogo e a Baloo 2 (%s)" % world.hint.get_theme_font("font").get_font_name())
+	await photo("a_jogo")
+	Music.open_menu(true)
+	await photo("b_menu")
+	Music.open_menu(false)

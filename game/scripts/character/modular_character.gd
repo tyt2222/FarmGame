@@ -153,6 +153,12 @@ func set_face(slot: String, id: String) -> void:
 	_update_face()
 
 
+## Falando: abre a boca por um instante, sem mudar o rosto escolhido.
+func speak(open: bool) -> void:
+	var opts: Array = _faces.mouth
+	_face_mat.set_shader_parameter("mouth", Vector2(maxi(0, opts.find("aberto" if open else face.mouth)), opts.size()))
+
+
 ## key: feminino, robusto (0..1), altura, cabeca (multiplicador)
 func set_shape(key: String, value: float) -> void:
 	shape[key] = value

@@ -6,7 +6,7 @@ func _init() -> void:
 	step = "chegada"
 
 
-## historia/menu: jogo novo pelo menu principal; historia/manha: volta de um save parado nesse passo.
+## historia: o primeiro dia; historia/manha: volta de um save parado nesse passo e vai ate o fim; historia/menu: jogo novo pelo menu.
 func start() -> void:
 	skip_menu = not "menu" in args
 	if "manha" in args:
@@ -41,8 +41,9 @@ func run() -> void:
 	var st: Story = world.story
 	var free := func() -> bool: return not st.scene
 	if "manha" in args:
-		await talk(func() -> bool: return st._jake != null and free.call())
+		await talk(func() -> bool: return st._jake != null and free.call(), {2: "h_acorda"})
 		check(st._jake != null and st._jake.walking and world.houses.inside == "" and world.ship.model == "trawler", "a manha recomeca do save")
+		await _delivery(st, free)
 		return
 	if "menu" in args:
 		await press("ui_down")
@@ -53,6 +54,9 @@ func run() -> void:
 		return
 	await wait(1.0)
 	check(st.scene and world.ship.aboard(player.global_position), "comeca a bordo do barco do correio")
+	await until(func() -> bool: return st.speech.talking() and st.speech._bubble.shown > 22.0, 8.0)
+	check(st.speech._voice.stream != null and st.speech._bubble.shown < st.speech._bubble.text.length(), "a vozinha acompanha as letras")
+	await photo("a_letras")
 	await talk(func() -> bool: return world.ship.moored, {1: "a_mar"})
 	await photo("b_pier")
 	await talk(func() -> bool: return Story.step == "ben" and free.call(), {1: "c_prefeito", 3: "d_resposta"})
@@ -78,8 +82,12 @@ func run() -> void:
 	await world.houses._travel(st._room(Story.LOFT) * (Story.BEDS[0] + Vector3(0, 0.05, 0)), Vector3.LEFT, Story.LOFT)
 	check(await until(func() -> bool: return st.hint == "E  dormir", 2.0), "dica de dormir")
 	await press("acenar")
-	await talk(func() -> bool: return Story.step == "manha" and st._jake != null and free.call(), {2: "h_acorda"})
+	await talk(func() -> bool: return Story.step == "manha" and st._jake != null and free.call())
 	check(DayNight.day == 1 and absf(DayNight.hour - 7.0) < 0.2, "acordou no dia seguinte (%s)" % DayNight.clock())
+
+
+## Segunda metade: seguir o Jake e receber o barco.
+func _delivery(st: Story, free: Callable) -> void:
 	await wait(1.0)
 	await photo("i_jake")
 	# fica para tras: o Jake espera

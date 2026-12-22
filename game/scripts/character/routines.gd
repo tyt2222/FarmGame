@@ -39,7 +39,7 @@ const PLACES := {
 	"horta_da_cecily": {"pos": Vector2(11.6, 10.4), "look": Vector2(10.8, 9.0), "act": "rodo"},
 	"brincar": {"list": [Vector2(-1.4, 7.4), Vector2(3.6, 4.4), Vector2(-9.0, 26.5)], "look": Vector2(1.2, 0.0), "act": "parado"},
 	# mar
-	"pesca_no_pier": {"pier": Vector3(-2.1, 0, 10.15), "look": Vector3(-2.1, 0, 14.0), "act": "pescar"},
+	"pesca_no_pier": {"pier": Vector3(-2.7, 0, 9.9), "look": Vector3(-7.0, 0, 9.9), "act": "pescar"},
 	"pesca_no_pier_2": {"pier": Vector3(-2.7, 0, 8.7), "look": Vector3(-7.0, 0, 8.7), "act": "pescar"},
 	"ver_o_mar": {"pier": [Vector3(0.6, 0, 7.2), Vector3(0.6, 0, 9.2)], "look": Vector3(6.0, 0, 9.0), "act": "maos_na_cintura"},
 	"pesca_na_praia": {"pos": Vector2(-24.4, 30.4), "look": Vector2(-30.0, 39.0), "act": "pescar"},

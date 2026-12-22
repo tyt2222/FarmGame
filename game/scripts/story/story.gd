@@ -106,6 +106,10 @@ func _wish() -> void:
 	guide.target = _target
 	# quem a historia precisa encontrar fica no lugar, seja que hora for
 	world.villagers.plans = {"Ben Hale": "estaleiro", "Jo Marsh": "balcao_da_taverna"} if step in ["chegada", "ben", "taverna", "quarto"] else {}
+	if step in ["chegada", "manha"]:      # ninguem pescando no caminho do barco
+		world.villagers.plans["Grandpa Jonah"] = "casa"
+	if step == "manha":                    # nem consertando o pier na frente da camera
+		world.villagers.plans["Ross Barlow"] = "casa"
 
 
 func _target() -> Vector3:
@@ -170,7 +174,7 @@ func _yaw(from: Vector3, to: Vector3) -> float:
 
 
 func _say(who: Node3D, name: String, text: String) -> void:
-	await speech.say(func() -> Vector3: return _head(who), name, text, TINTS[name])
+	await speech.say(func() -> Vector3: return _head(who), name, text, TINTS[name], 0.0, who as ModularCharacter)
 
 
 func _me(text: String) -> void:
@@ -368,7 +372,7 @@ func _arrival() -> void:
 	abel.spot.stem = [abel.position]
 	await _wait(1.6)
 	p.face(p.global_position + Vector3(0.6, 0, -1.0))
-	await _say(_postman, "Carteiro", "Olha lá: Saltwick! Segura firme que eu já encosto no píer.")
+	await _say(_postman, "Carteiro", "Olha lá: *Saltwick*! Segura firme que eu já encosto no píer.")
 	var stand := _pier(0, 8.0)
 	_walk_to(abel, stand, 0.0)
 	await _until(func() -> bool: return s._glide.is_empty() or s._glide.t > 0.62)
@@ -390,15 +394,15 @@ func _arrival() -> void:
 	_send_off()
 	await _say(abel.look, "Prefeito Abel", "Ah, foi com você que eu conversei por cartas, não foi?")
 	await _me("Fui eu, sim! É muito bom conhecer o senhor.")
-	await _say(abel.look, "Prefeito Abel", "Abel Thorne, prefeito da ilha. Boas-vindas a Saltwick!")
+	await _say(abel.look, "Prefeito Abel", "Abel Thorne, prefeito da ilha. Boas-vindas a *Saltwick*!")
 	abel.spot.act = "maos_na_cintura"
 	await _say(abel.look, "Prefeito Abel", "Como prometi na última carta, já preparei um lugar para você morar. E ele flutua!")
 	await _me("É um barco?")
-	await _say(abel.look, "Prefeito Abel", "E dos bons! Só está precisando de uns reparos. Quem cuida disso é o Ben, o construtor de barcos.")
+	await _say(abel.look, "Prefeito Abel", "E dos bons! Só está precisando de uns reparos. Quem cuida disso é o *Ben*, o construtor de barcos.")
 	var left: bool = world.shipyard.at.origin.x < _pier(0, 0).x
-	await _say(abel.look, "Prefeito Abel", "Vá conversar com ele no estaleiro. É só sair do píer e seguir para a %s." % ("esquerda" if left else "direita"))
+	await _say(abel.look, "Prefeito Abel", "Vá conversar com ele no *estaleiro*. É só sair do píer e seguir para a %s." % ("esquerda" if left else "direita"))
 	abel.spot.act = "acenar"
-	await _say(abel.look, "Prefeito Abel", "Precisando de mim, estou na prefeitura, a casa da bandeira. Até logo!")
+	await _say(abel.look, "Prefeito Abel", "Precisando de mim, estou na *prefeitura*, a casa da bandeira. Até logo!")
 	_to("ben")
 	await _look_back()
 	_give()
@@ -426,11 +430,11 @@ func _ben() -> void:
 	_two(p.global_position, ben.global_position)
 	await _say(ben, "Ben", "Hum? Ah. Você deve ser a pessoa das cartas.")
 	await _me("Sou, sim. O prefeito disse que você está cuidando do meu barco.")
-	await _say(ben, "Ben", "É, o Abel conversou comigo. Estou reformando o barco do antigo pescador da ilha.")
+	await _say(ben, "Ben", "É, o Abel conversou comigo. Estou reformando o barco do *antigo pescador* da ilha.")
 	await _say(ben, "Ben", "Ficou parado muito tempo, coitado. Está lá dentro do galpão, todo aberto.")
 	await _me("E quando ele fica pronto?")
-	await _say(ben, "Ben", "Em alguns dias. Madeira não gosta de pressa.")
-	await _say(ben, "Ben", "Até lá, durma na taverna, na praça. Diga para a Jo que fui eu que mandei.")
+	await _say(ben, "Ben", "Em *alguns dias*. Madeira não gosta de pressa.")
+	await _say(ben, "Ben", "Até lá, durma na *taverna*, na praça. Diga para a *Jo* que fui eu que mandei.")
 	work.listen_to = null
 	_to("taverna")
 	await _look_back()
@@ -448,7 +452,7 @@ func _jo() -> void:
 	await _say(jo, "Jo", "Cara nova na ilha! Pode chegar, aqui ninguém fica com fome.")
 	await _me("Foi o Ben que me mandou. Preciso de um lugar para dormir.")
 	await _say(jo, "Jo", "Ah, você é a pessoa do barco velho! Então a cama é por conta da casa.")
-	await _say(jo, "Jo", "Suba a escada ali no fundo e escolha uma das duas camas da frente. Bom descanso!")
+	await _say(jo, "Jo", "Suba a *escada* ali no fundo e escolha uma das duas camas da frente. Bom descanso!")
 	_to("quarto")
 	world.camera.closeness = 0.7
 	_give()
@@ -491,7 +495,7 @@ func _morning() -> void:
 	await _say(_jake.look, "Jake", "Ei! Acorda! Acorda!")
 	await _dark(false, 0.9)
 	await _me("Hã? Quem é você?")
-	await _say(_jake.look, "Jake", "Jake! Eu ajudo o Ben no estaleiro. Ele virou a noite no seu barco. Já está lá no píer!")
+	await _say(_jake.look, "Jake", "Jake! Eu ajudo o Ben no estaleiro. Ele virou a noite no seu barco. Já está lá no *píer*!")
 	await _me("Mas ele não falou em alguns dias?")
 	await _say(_jake.look, "Jake", "Ele sempre fala isso. Vem, eu te levo até lá!")
 	var t: Transform3D = houses.at["jo"]
@@ -513,7 +517,7 @@ func _morning() -> void:
 	_jake.pace = 2.4
 	_jake.leash = 6.5
 	_walk_to(_jake, _pier(-0.85, 7.0), 0.0)
-	speech.say(func() -> Vector3: return _head(_jake.look), "Jake", "Por aqui!", TINTS.Jake, 2.5)
+	speech.say(func() -> Vector3: return _head(_jake.look), "Jake", "Por aqui!", TINTS.Jake, 2.5, _jake.look)
 
 
 ## A traineira consertada (o quanto deu) volta para a vaga.
@@ -537,7 +541,7 @@ func _follow(delta: float) -> void:
 	_called -= delta
 	if _jake.walking and away > _jake.leash and _called <= 0.0 and world.houses.inside == "":
 		_called = 7.0
-		speech.say(func() -> Vector3: return _head(_jake.look), "Jake", ["Vem! É por aqui!", "Estou te esperando!", "Anda, o Ben está lá!"].pick_random(), TINTS.Jake, 2.5)
+		speech.say(func() -> Vector3: return _head(_jake.look), "Jake", ["Vem! É por aqui!", "Estou te esperando!", "Anda, o Ben está lá!"].pick_random(), TINTS.Jake, 2.5, _jake.look)
 	elif not _jake.walking and away < 4.5 and world.houses.inside == "":
 		_delivery()
 
@@ -582,12 +586,12 @@ func _delivery() -> void:
 	jake.spot.yaw = _yaw(jake.position, stand)
 	await _say(ben.look, "Ben", "Bom dia. Eu estava lá embaixo dando os últimos retoques.")
 	await _me("Ficou pronto mesmo?")
-	await _say(ben.look, "Ben", "Mais ou menos. Tentei consertar tudo, mas estava quebrado demais.")
+	await _say(ben.look, "Ben", "Mais ou menos. Tentei consertar tudo, mas estava *quebrado demais*.")
 	await _say(ben.look, "Ben", "O motor pega e ele não afunda. Já a ferrugem e o quarto... vão ter que esperar.")
 	await _me("Para mim está ótimo. Já dá para morar!")
 	ben.spot.act = "maos_na_cintura"
-	await _say(ben.look, "Ben", "Tem uma cama lá embaixo. É só descer pelo alçapão da cabine.")
-	await _say(ben.look, "Ben", "E quando quiser arrumar mais o barco, ou reformar, me procure. Pode contar comigo sempre.")
+	await _say(ben.look, "Ben", "Tem uma cama lá embaixo. É só descer pelo *alçapão da cabine*.")
+	await _say(ben.look, "Ben", "E quando quiser arrumar mais o barco, ou reformar, me procure. Pode contar *comigo* sempre.")
 	await _say(jake.look, "Jake", "Agora ele é seu! Boa sorte no mar!")
 	_to(FREE)
 	_lock_ship(false)

@@ -28,6 +28,7 @@ var _fresh: Button
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS  # o menu pausa o jogo, a musica nao
+	ThemeDB.get_default_theme().default_font = load("res://assets/fonts/fonte.tres")     # a letra do jogo inteiro
 	var song: AudioStreamOggVorbis = load("res://assets/music.ogg")
 	song.loop = true
 	stream = song

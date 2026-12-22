@@ -15,3 +15,4 @@ fogo       - Fireplace Sound loop: opengameart.org/content/fireplace-sound-loop
 porta_abre, porta_fecha - 50 RPG sound effects (Kenney), filtrados
 caneca     - 100 CC0 SFX: opengameart.org/content/100-cc0-sfx
 vento, chaleira, murmurio - sintetizados em tools/make_ambience.py
+voz_*     - sintetizadas em tools/make_voices.py
