@@ -16,6 +16,9 @@ var rows: VBoxContainer
 var yaw := 0.35
 var zoom := 3.6
 var current_anim := "parado"
+var resident := -1            # morador mostrado, na ordem de Residents.ALL
+var resident_pick: OptionButton
+var resident_about: Label
 
 
 func _ready() -> void:
@@ -165,6 +168,7 @@ func _build_ui() -> void:
 	col.add_child(grid)
 	for p: String in CharacterPresets.ALL:
 		_button(p, func() -> void: _load_config(CharacterPresets.ALL[p]), grid)
+	_build_residents(col)
 	var bar := HBoxContainer.new()
 	col.add_child(bar)
 	_button("Aleatório", func() -> void: _load_config(CharacterPresets.random()), bar)
@@ -185,6 +189,35 @@ func _build_ui() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 5)
 	sc.add_child(rows)
+
+
+## Moradores da ilha: escolhe na lista ou passa um por um com as setas.
+func _build_residents(col: Control) -> void:
+	var h := HBoxContainer.new()
+	col.add_child(h)
+	_button("<", func() -> void: _show_resident(resident - 1 if resident >= 0 else -1), h).size_flags_horizontal = Control.SIZE_FILL
+	resident_pick = OptionButton.new()
+	resident_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for n: String in Residents.ALL:
+		resident_pick.add_item(n)
+	resident_pick.select(-1)
+	resident_pick.text = "Moradores"
+	resident_pick.item_selected.connect(_show_resident)
+	h.add_child(resident_pick)
+	_button(">", func() -> void: _show_resident(resident + 1), h).size_flags_horizontal = Control.SIZE_FILL
+	resident_about = Label.new()
+	resident_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	resident_about.hide()
+	col.add_child(resident_about)
+
+
+func _show_resident(i: int) -> void:
+	resident = posmod(i, Residents.ALL.size())
+	var who: Dictionary = Residents.ALL.values()[resident]
+	resident_pick.select(resident)
+	resident_about.text = who.quem + {"loja": " · vende", "casavel": " · casável"}.get(who.tipo, "")
+	resident_about.show()
+	_load_config(who)
 
 
 func _load_config(cfg: Dictionary) -> void:

@@ -12,6 +12,17 @@ func run() -> void:
 	for name: String in looks:
 		demo._load_config(looks[name])
 		await wait(0.05)
+	var missing := []
+	for i in Residents.ALL.size():
+		demo._show_resident(i)
+		await wait(0.05)
+		var who: Dictionary = Residents.ALL.values()[i]
+		if i in [3, 13]:
+			world = demo
+			await photo("tela_%02d" % i)
+		if demo.hero.parts.size() != who.parts.size():
+			missing.append(Residents.ALL.keys()[i])
+	check(Residents.ALL.size() == 20 and missing.is_empty(), "os 20 moradores aparecem com todas as pecas %s" % [missing])
 	var last: Dictionary = demo.hero.get_config()
 	demo._play()
 	check(await until(func() -> bool: return get_tree().current_scene and get_tree().current_scene.get_instance_id() != id and get_tree().current_scene.get("player") != null), "Jogar volta para a ilha")

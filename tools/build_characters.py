@@ -929,7 +929,7 @@ def build_shoes():
         g.rings(foot_rings(s, .0165, top=.044)[4:], "t1.plain", "foot")
         laces(g, s, "t1.plain", .009)
         g.surf(LEGS[s], [(.126, .008), (.130, .015), (.152, .0125), (.156, .019), (.174, .019), (.178, .004)], "t1.canelado", "leg", n=12)  # meia dobrada
-    sh("tenis", "Tênis", g, ["#c94f43", "#f4efe4"])
+    sh("tenis", "Tênis", g, ["#c94f43", "#f4efe4"], region_fn=lambda p, tag: 11 if tag == "leg" else 0)  # a meia some sob calca comprida
 
 
 # ================================================================ acessorios

@@ -3,13 +3,6 @@ extends Node3D
 ## A peixeira do mercado: raspa as escamas do peixe na tabua, corta a cabeca e empurra o peixe limpo para a bacia;
 ## depois descansa apoiada no balcao e recomeca. Tudo no espaco da banca (stall): balcao em -Z, freguesia em +Z.
 
-const LOOK := {
-	"parts": {"cabelo": {"id": "rabo_baixo"}, "chapeu": {"id": "lenco", "colors": ["#3f6f9f"]},
-		"cima": {"id": "camiseta", "colors": ["#e9e1cf", "#d8cfbb"]}, "baixo": {"id": "saia_avental", "colors": ["#38506a", "#4a6680", "#f0ebe0"]},
-		"pes": {"id": "botas", "colors": ["#3e5a46", "#2c3e32", "#c9d4cc"]}, "pescoco": {"id": "bandana", "colors": ["#d6a040"]}},
-	"colors": {"pele": "#e0a478", "cabelo": "#2e2430", "olhos": "#5a6f86"},
-	"face": {"eyes": "gentil", "brows": "normal", "mouth": "sorriso", "marks": "corado"},
-	"shape": {"feminino": 0.9, "robusto": 0.35}}
 const TOP := 0.72
 const STAND := Vector3(-0.12, 0, -0.78)    # de pe atras do balcao
 const BOARD := Vector3(-0.15, TOP + 0.037, -0.38)
@@ -43,7 +36,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	look = ModularCharacter.new()
 	add_child(look)
-	look.apply_config(LOOK)
+	look.apply_config(Residents.ALL["Lorraine Pike"])
 	look.play("parado")
 	look.transform = stall * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(LEAN)), STAND)
 	_knife.mesh = knife

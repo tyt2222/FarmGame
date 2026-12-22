@@ -9,7 +9,8 @@ const INSIDE := [["g_sala", Vector3(6.5, 7.5, -3.0), Vector3(0, 0.6, -3.0)], ["h
 
 
 func run() -> void:
-	var places := {"farol": world.lighthouse.at, "estaleiro": world.shipyard.at, "pier": world.shore._pier, "ponte": world.shore.bridge.at}
+	var places := {"farol": world.lighthouse.at, "estaleiro": world.shipyard.at, "pier": world.shore._pier, "ponte": world.shore.bridge.at,
+		"peixeira": world.market.fishmonger.stall, "carpinteiro": world.shipyard.carpenter.look.global_transform}
 	for id: String in world.mail.at:
 		places["correio/" + id] = world.mail.at[id]
 	var where := args[0]
@@ -78,11 +79,19 @@ func _hero() -> void:
 		looks["Mistura 2"] = _mix("Vovó", {"baixo": "macacao", "costas": "mochila", "pes": "sandalias"})
 		looks["Mistura 3"] = _mix("Estudante", {"baixo": "macacao", "pes": "botas"})
 		looks["Mistura 4"] = _mix("Mecânica", {"cima": "explorador", "costas": "mochila", "baixo": "bermuda", "pes": "sandalias"})
+	if args.has("moradores"):
+		looks = Residents.ALL
 	for name: String in looks:
 		look.apply_config(looks[name])
 		look.play(clips[i % clips.size()], 1.0, 0.0)
 		await wait(0.23)
 		look.anim.pause()
+		if args.has("moradores"):
+			look.play("parado", 1.0, 0.0)
+			await wait(0.1)
+			await photo("m%02d" % i, t * Vector3(0.9, 1.0, 3.6), t * Vector3(0, 0.80, 0), 28.0)
+			i += 1
+			continue
 		if args.has("roupas"):   # parado e de perto, para ver costuras e texturas
 			look.play("parado", 1.0, 0.0)
 			await wait(0.1)

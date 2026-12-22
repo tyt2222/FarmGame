@@ -3,14 +3,6 @@ extends Node3D
 ## O carpinteiro do estaleiro: martela as tabuas do barco grande na areia, uma vez num ponto, depois anda ate o
 ## proximo. O martelo e uma malha solta que acompanha a mao (RowGrip leva a mao ate o cabo).
 
-const LOOK := {
-	"parts": {"cabelo": {"id": "curto"}, "barba": {"id": "barba_curta"}, "chapeu": {"id": "gorro", "colors": ["#8a3b32", "#e8d8b8"]},
-		"cima": {"id": "regata", "colors": ["#ece2cc"]}, "baixo": {"id": "calca", "colors": ["#5c4a3a"]},
-		"cintura": {"id": "cinto_corda", "colors": ["#5a3826", "#c9a24a", "#d8bc84"]}, "pes": {"id": "botas", "colors": ["#6e4a30", "#3e2c22", "#d6d0c4"]},
-		"pescoco": {"id": "bandana", "colors": ["#3f6f8f"]}},
-	"colors": {"pele": "#c58454", "cabelo": "#4a3024", "olhos": "#6b4526"},
-	"face": {"eyes": "gentil", "brows": "grossa", "mouth": "neutro", "marks": "nenhuma"},
-	"shape": {"feminino": 0.0, "robusto": 0.6, "altura": 1.04}}
 ## Pontos de trabalho no barco (z do barco, lado): bate na borda de cima, de pe ao lado do casco
 const SPOTS := [[0.25, -1.0], [-1.75, -1.0], [2.0, -1.0], [-0.2, 1.0], [1.9, 1.0]]
 const BEAM := 0.95           # meia boca do barco (ver YARD_* em build_town.py)
@@ -47,7 +39,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	look = ModularCharacter.new()
 	add_child(look)
-	look.apply_config(LOOK)
+	look.apply_config(Residents.ALL["Ben Hale"])
 	look.play("parado")
 	var sk := look.skeleton
 	var up := sk.find_bone("upperarm.R")

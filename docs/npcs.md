@@ -25,6 +25,15 @@
 | 19 | **Mayor Abel Thorne** | Prefeito, preocupado com a festa e com o porto. | A maior casa da vila, com bandeira | Especial |
 | 20 | **Bea Salter** | Cuida das salinas e do sal para a salga. | Casinha baixa perto das salinas, montes de sal | Especial |
 
+## Vendas, casáveis e os outros
+
+- **Vendas e serviços:** Lorraine, Jo, Ben, Otto, Tess, Bea, Gaspard (só em dias certos).
+- **Casáveis** (todos adultos): Marina, Rook, Lia, Toby, Dra. Helen.
+- **Outros adultos:** Ross e Clara (casados), Mayor Abel, Father Ignatius, Grandpa Jonah, Granny Cecily.
+- **Menores, nunca casáveis:** Nina (criança), Jake (adolescente).
+
+O visual de cada um fica em `game/scripts/character/residents.gd` e aparece na tela de personagem (tecla C), em "Moradores".
+
 ## Como amarram o jogo
 
 - **Pesca:** Marina, Grandpa Jonah, Rook, Dr. Helen (rivalidade, dicas, pontos escondidos, coleção de peixes).
