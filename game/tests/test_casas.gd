@@ -30,9 +30,11 @@ func run() -> void:
 		await press("acenar")
 		await wait(0.12)
 		check(not shut.call(), name + ": a porta de dentro abre")
+		await photo(name + "_de_fora", room * Vector3(1.8, 3.2, 4.0), room * Vector3(0, 0.8, -0.6))
 		await photo(name + "_saindo", room * Vector3(1.5, 1.9, -3.6), room * Vector3(-0.1, 0.9, 0))
 		check(await until(func() -> bool: return h.inside == "" and not h._busy), name + ": saiu")
 		check(await until(func() -> bool: return (door[0].transform as Transform3D).is_equal_approx(door[1]), 2.0), name + ": a porta fecha")
+		await _mash(h, name)
 
 
 func _stairs(h, name: String) -> void:
@@ -58,3 +60,15 @@ func _stairs(h, name: String) -> void:
 	check(await until(func() -> bool: return h.inside == name and not h._busy), name + ": desceu a escada")
 	for p: Vector3 in [Vector3(foot + 0.45, 0, top.z), Vector3(foot + 0.45, 0, top.z + 0.9), Vector3(0.6, 0, -2.5)]:
 		await walk(room * p)
+
+
+## Apertar E sem parar, entrando e saindo: ninguem pode ficar preso.
+func _mash(h, name: String) -> void:
+	for i in 60:
+		await press("acenar")
+	check(await until(func() -> bool: return not h._busy and not player.rooted, 4.0), name + ": apertar E sem parar nao trava")
+	await wait(1.0)
+	if h.inside != "":
+		await press("acenar")
+		await until(func() -> bool: return h.inside == "" and not h._busy)
+		await wait(0.8)

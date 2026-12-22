@@ -113,10 +113,10 @@ def door_inside(cl, leaf):
     A folha so tem o lado da sala, para sumir junto com a parede quando a camera olha de fora."""
     for k in range(4):
         x = -.45 + .9 * (k + .5) / 4
-        inner_flat(leaf, P(x, 0, 0), X, Y, .9 / 8 - .003, .0, 1.94, .002 + .003 * (k % 2), PAINT)
+        inner_flat(leaf, P(x, 0, 0), X, Y, .9 / 8, .0, 1.94, .002 + .003 * (k % 2), PAINT)
     for z in (.3, 1.45):
         inner_flat(leaf, P(0, 0, 0), X, Y, .4, z, z + .11, .011, PAINT)
-    leaf.tube([P(.33, .01, .95), P(.33, .06, .95)], .022, 1, n=6)
+    inner_flat(leaf, P(.33, 0, 0), X, Y, .025, .93, .98, .03, 1)
     for s in (-1, 1):
         inner_flat(cl, P(s * .51, 0, 0), X, Y, .06, 0, 2.03, .016, 0)
     inner_flat(cl, P(0, 0, 0), X, Y, .57, 1.95, 2.05, .02, 0)

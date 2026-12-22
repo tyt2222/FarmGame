@@ -223,6 +223,8 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 		var look: Array = inner[part]
 		_part(model, name + part, _weathered(look[0], 0.0, look[1], -100000.0), Transform3D.IDENTITY, room)  # sem sujeira de chao
 	_part(model, name + "_int_janela", _window(), Transform3D.IDENTITY, room)
+	if model.find_child(name + "_int_pedra"):
+		_part(model, name + "_int_pedra", _weathered("stone", 0.0, Color(1.0, 0.96, 0.9), -100000.0), Transform3D.IDENTITY, room)
 	if model.find_child(name + "_int_porta"):  # abre para fora, para nao bater em quem sai; atras dela so ha nevoa
 		var leaf := _part(model, name + "_int_porta", _weathered("props", 0.0, Color(1, 1, 1), -100000.0), Transform3D.IDENTITY, room)
 		_inner[name] = [leaf, leaf.transform, Transform3D(leaf.transform.basis.rotated(Vector3.UP, deg_to_rad(-100.0)), leaf.transform.origin), _doorway(room)]
@@ -364,9 +366,12 @@ func _doorway(room: Node3D) -> MeshInstance3D:
 	s.code = """shader_type spatial;
 render_mode unshaded, shadows_disabled;
 varying vec3 local;
-void vertex() { local = VERTEX; }
+varying vec3 eye;
+void vertex() { local = VERTEX; eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz; }
 void fragment() {
-	if (local.z < -0.699) discard;   // o lado da sala fica aberto
+	// so aparece pelo vao da porta, olhando da sala: de fora, com a parede sumida, seria uma caixa preta no ar
+	vec2 hole = mix(eye, local, (-0.699 - eye.z) / (local.z - eye.z)).xy;
+	if (local.z < -0.699 || eye.z > -0.7 || abs(hole.x) > 0.5 || hole.y > 0.97) discard;
 	float near_door = (1.0 - smoothstep(-0.7, 0.3, local.z)) * (1.0 - smoothstep(-1.0, 0.6, local.y));
 	ALBEDO = mix(vec3(0.012, 0.016, 0.02), vec3(0.07, 0.075, 0.08), near_door);
 }"""
@@ -493,7 +498,8 @@ func _leave(name: String) -> void:
 	(_doors[name][0] as Node3D).transform = _doors[name][2]
 	var t: Transform3D = at[name]
 	await _travel(t * Vector3(0, 0.05, -0.8), t.basis * Vector3.BACK, "")
-	_swing(_doors[name], 1)
+	if inside == "" and not _busy:   # quem ja esta entrando de novo e que manda na porta
+		_swing(_doors[name], 1)
 
 
 ## door: uma entrada de _doors ou de _inner; to: 1 fecha, 2 abre.
@@ -506,7 +512,7 @@ func _swing(door: Array, to: int) -> void:
 	t.tween_property(door[0], "transform", door[to], 0.35).set_trans(Tween.TRANS_SINE)
 	if door.size() > 3 and to == 1:
 		t.tween_callback((door[3] as Node3D).hide)
-	await t.finished
+	await get_tree().create_timer(0.35).timeout   # e nao t.finished: um movimento interrompido nunca termina
 
 
 func _stop(leaf: Node3D) -> void:

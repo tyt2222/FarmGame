@@ -21,3 +21,6 @@ func run() -> void:
 	check(await until(func() -> bool: return f.hint == "E  sair", 1.0), "dica de sair")
 	await press("acenar")
 	check(await until(func() -> bool: return not f.inside and not f._busy), "saiu")
+	for i in 60:   # apertar E sem parar, entrando e saindo
+		await press("acenar")
+	check(await until(func() -> bool: return not f._busy and not player.rooted, 4.0), "apertar E sem parar nao trava")

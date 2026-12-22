@@ -354,44 +354,30 @@ UP = (14, .193, .235, 1.5)   # escada para o quarto do Jake: degraus, espelho, p
 def cecily_inside(rnd):
     """Dentro: lareira de pedra com o balanco da Cecily, bastidor, novelos, mesa para dois e a cama dela com colcha de
     listras, roca e estante; no fundo, a escada para o quarto do Jake (cecily_attic)."""
-    m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela")}
+    m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela", "pedra")}
     wl, fl, fu, cl = m["parede"], m["piso"], m["moveis"], m["pano"]
     room(m, rnd, [(2.5, .36)], .8, 1.5)
     # lareira na parede da esquerda
     fy, x0 = 2.2, -RW
     for s in (-1, 1):
-        for k in range(5):
-            cl.beam([P(x0, fy + s * .56, .1 + k * .2), P(x0 + .5 + .012 * (k % 2), fy + s * .56, .1 + k * .2)], (.32 + .012 * (k % 2), .188), 1, up=Z)
+        for k in range(3):
+            e = .02 * (k % 2)
+            m["pedra"].beam([P(x0 + .25 + e / 2, fy + s * .4, .17 + k * .335), P(x0 + .25 + e / 2, fy + s * (.73 + e), .17 + k * .335)], (.5 + e, .325), (0, 4, 2)[(k + (s > 0)) % 3], up=Z)
     cl.beam([P(x0 + .02, fy, .5), P(x0 + .06, fy, .5)], (.9, 1.0), 2, up=Z)
     cl.beam([P(x0 + .24, fy - .4, .02), P(x0 + .24, fy + .4, .02)], (.46, .06), 2, up=Z)
-    cl.beam([P(x0 + .74, fy - .75, .025), P(x0 + .74, fy + .75, .025)], (.44, .05), 1, up=Z)
+    m["pedra"].beam([P(x0 + .74, fy - .75, .0285), P(x0 + .74, fy + .75, .0285)], (.44, .045), 2, up=Z)
     fu.beam([P(x0 + .3, fy - .9, 1.09), P(x0 + .3, fy + .9, 1.09)], (.62, .14), 3, up=Z)
-    k, z = 0, 1.17
-    while z < RH:
-        h, e = min(.2, RH - z), .012 * (k % 2)
-        for a, b in (((-.6, -.05), (-.05, .6)) if k % 2 else ((-.6, -.25), (-.25, .3), (.3, .6))):
-            cl.beam([P(x0 + .19, fy + a + .006 + e, z + h / 2), P(x0 + .19, fy + b - .006 - e, z + h / 2)], (.38 + e, h - .012), 1, up=Z)
-        z += .2
-        k += 1
+    for k in range(4):
+        h, e = (RH - 1.17) / 4, .02 * (k % 2)
+        for a, b in (((-.6, .1), (.1, .6)) if k % 2 else ((-.6, .6),)):
+            m["pedra"].beam([P(x0 + .19 + e / 2, fy + a + .006, 1.17 + h * (k + .5)), P(x0 + .19 + e / 2, fy + b - .006, 1.17 + h * (k + .5))], (.38 + e, h - .012), (0, 4, 2, 6)[(k + (a > 0)) % 4], up=Z)
     cl.beam([P(x0 + .18, fy, 1.17), P(x0 + .18, fy, RH - .01)], (1.1, .3), 2, up=X)
     for s in (-1, 1):  # lenha e fogo
         fu.tube([P(x0 + .24, fy + s * .24, .09), P(x0 + .3, fy - s * .2, .13 + .03 * s)], .05, 3, n=6)
-    for dy, h, row in ((-.13, .3, 4), (.0, .42, 3), (.13, .27, 4), (.05, .22, 0)):
-        q = P(x0 + .27 + .03 * (row == 0), fy + dy, .12)
+    for dy, h, row in ((-.12, .32, 4), (.02, .46, 3), (.14, .26, 4)):
+        q = P(x0 + .27, fy + dy, .12)
         cl.tube([q, q + Z * h * .35, q + Z * h * .7, q + Z * h], [.05, .075, .045, .006], row, n=6)
-    cl.tube([P(x0 + .27, fy, 1.02), P(x0 + .27, fy, .78)], .01, 2, n=4)   # panela pendurada
-    cl.tube([P(x0 + .27, fy, h) for h in (.56, .6, .7, .78)], [.08, .13, .14, .11], 2, n=10)
-    top = P(x0 + .36, fy, 1.16)
-    cl.beam([top + Y * -.72 + Z * .005, top + Y * .72 + Z * .005], (.3, .01), 0, up=Z)       # paninho de renda na prateleira
-    for i in range(12):
-        q = P(x0 + .618, fy - .66 + .12 * i, 1.16)
-        cl.beam([q, q - Z * .1], [(.11, .008), (.02, .008)], 0, up=X)
-    cl.beam([top + Z * .01, top + Z * .28], (.2, .12), 3, up=X)                                # relogio
-    cl.tube([top + P(.062, 0, .18), top + P(.07, 0, .18)], .07, 0, n=12)
-    for s in (-1, 1):
-        cl.tube([top + P(0, s * .4, .01), top + P(0, s * .4, .05)], [.05, .02], 3, n=8)
-        cl.tube([top + P(0, s * .4, .05), top + P(0, s * .4, .2)], .02, 0, n=6)
-    ring = P(x0 + .41, fy, 1.95)                                                               # bordado no aro
+    ring = P(x0 + .415, fy, 1.95)                                                               # bordado no aro
     cl.tube([ring, ring + X * .012], .27, 0, n=16)
     cl.tube([ring + X * .015 + Y * .27 * math.cos(a * math.pi / 8) + Z * .27 * math.sin(a * math.pi / 8) for a in range(16)], .02, 3, n=5, closed=True)
     for a in range(5):
@@ -459,6 +445,7 @@ def cecily_inside(rnd):
         x, tp = foot - run * (i + .5), rise * (i + 1)
         y = 5.195 + .004 * (i % 2)
         wl.beam([P(x, y, 0), P(x, y, tp - .025)], (run - .004, .05), rnd.choice((2, 4, 5)), up=Y)     # lateral: tabua em pe
+        wl.beam([P(x, RD - .045, 0), P(x, RD - .045, tp - .025)], (run - .004, .05), 2, up=Y)          # e a de tras, vista de fora da sala
         fu.beam([P(x + run / 2 - .015, 5.2, tp - .03 - (rise - .03) / 2), P(x + run / 2 - .015, RD - .01, tp - .03 - (rise - .03) / 2)],
                 (.02, rise - .025), 3, up=Z)                                                          # espelho do degrau
         fu.beam([P(x + .015, 5.12, tp - .015), P(x + .015, RD - .01, tp - .015)], (run + .03, .03), 1, up=Z)
@@ -468,15 +455,23 @@ def cecily_inside(rnd):
         w = min(.3, x + RW)
         y, row = 5.195 + .004 * (k % 2), rnd.choice((2, 4, 5))
         wl.beam([P(x - w / 2, y, 0), P(x - w / 2, y, RH - .01)], (w - .004, .05), row, up=Y)
+        wl.beam([P(x - w / 2, RD - .045, 0), P(x - w / 2, RD - .045, RH - .07)], (w - .004, .05), 2, up=Y)
         wl.beam([P(x - w / 2, 5.225, RH - .04), P(x - w / 2, RD + .02, RH - .04)], (w - .004, .05), row, up=Z)
         x -= w
         k += 1
     slope = rise / run
     line = lambda x: (foot - x) * slope
-    for i in range(0, n - 3, 3):
-        x = foot - run * (i + .5)
-        fu.beam([P(x, 5.2, rise * (i + 1)), P(x, 5.2, line(x) + .95)], (.06, .06), 3, up=X)
-    fu.beam([P(foot - .1, 5.2, line(foot - .1) + .95), P(foot - run * 9.8, 5.2, line(foot - run * 9.8) + .95)], (.08, .07), 3, up=Y)
+    for k in range(4):
+        y = 5.24 + (RD - .08 - 5.24) * (k + .5) / 4
+        wl.beam([P(-RW + .03, y, 0), P(-RW + .03, y, RH - .07)], ((RD - .08 - 5.24) / 4 - .004, .05), 2, up=X)
+    # corrimao ate o ultimo degrau, com um poste grosso em cada ponta
+    for i in (0, 4, 9, n - 1):
+        x, end = foot - run * (i + .5), i in (0, n - 1)
+        top = line(x) + (1.03 if end else .95)
+        fu.beam([P(x, 5.2, rise * (i + 1) - .01), P(x, 5.2, top)], (.1, .1) if end else (.06, .06), 3, up=X)
+        if end: fu.tube([P(x, 5.2, top), P(x, 5.2, top + .05), P(x, 5.2, top + .1)], [.065, .055, .015], 3, n=8)
+    a, b = foot - run * .5, foot - run * (n - .5)
+    fu.beam([P(a, 5.2, line(a) + .95), P(b, 5.2, line(b) + .95)], (.08, .07), 3, up=Y)
     c = P(-1.45, 5.15, 0)
     fu.beam([c + Z * .08, c + Z * 1.75], (.8, .05), 1, up=Y)
     for z in (.4, 1.4):
