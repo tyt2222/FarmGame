@@ -15,6 +15,7 @@ var footprints: Footprints
 var softness := func(_p: Vector3) -> float: return 0.0  # quanto o chao marca pegada, 0..1
 var surface := func(_p: Vector3) -> String: return ""  # tipo de chao, para o som do passo
 var boat: Boat            # barco em que esta sentado, ou null
+var ship: Trawler         # traineira que esta dirigindo, ou null: ela segura o jogador no leme
 var rooted := false       # pescando: nao sai do lugar
 var standing := false     # em pe no barco (pesca), incluindo levantar e sentar
 var busy := false         # indo para o barco, subindo, descendo ou sentado
@@ -36,6 +37,7 @@ func _ready() -> void:
 	col.position.y = 0.7
 	add_child(col)
 	floor_snap_length = 0.3
+	platform_floor_layers = 0       # quem leva o jogador no conves e a propria traineira
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_ON
 	add_child(look)
 
@@ -133,6 +135,9 @@ func _walk_to_boat(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	var cmd := Input.get_vector("esquerda", "direita", "cima", "baixo")
 	if seated:
+		return
+	if ship:
+		ship.steer(cmd)
 		return
 	if _going:
 		_walk_to_boat(delta)

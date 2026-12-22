@@ -36,6 +36,8 @@ var sea_state := 0.4            # 0 mar liso, 1 tempestade: muda a altura das on
 var shore := Shore.new()
 var flora := Flora.new()
 var boat := Boat.new()
+var ship := Trawler.new()       # onde o jogador mora
+var skipper := Skipper.new()
 var hint := Label.new()
 var hotbar := Hotbar.new()
 var backpack := Backpack.new()
@@ -47,6 +49,7 @@ var spots := FishSpots.new()
 var fishing := Fishing.new()
 var _wake: Array[Vector4] = []  # rastro do barco (ver wake_path em water.gdshader)
 var _wake_t := 0.0
+var _wake_wide := 1.0
 var _spot := {}                 # onde o barco encosta para descer; vazio = longe do raso
 var _spot_t := 0.0
 
@@ -110,7 +113,7 @@ func begin() -> void:
 
 
 func _process(delta: float) -> void:
-	if not player.boat and not player.seated:  # quem sai do jogo no mar volta de onde embarcou
+	if not player.boat and not player.seated and not skipper.aboard():  # quem sai do jogo no mar volta de onde embarcou
 		last_position = player.position
 	var beach := 1.0 - smoothstep(1.0, 14.0, _shore(player.position.x, player.position.z)) if menu == null else 1.0  # 1 na beira, 0 longe
 	sea_sound.volume_linear = 0.08 * beach * beach * Music.sea_level
@@ -130,8 +133,13 @@ func _process(delta: float) -> void:
 	var afloat := boat.get_global_transform_interpolated()
 	sea_material.set_shader_parameter("to_boat", afloat.affine_inverse())
 	sea_material.set_shader_parameter("boat", Vector3(afloat.origin.x, boat.speed, afloat.origin.z))
-	_leave_wake(afloat * Vector3(0, 0, 1.2), delta)
-	Music.sailing = player.boat != null
+	var big := ship.get_global_transform_interpolated()
+	sea_material.set_shader_parameter("to_ship", big.affine_inverse())
+	if player.boat or ship.moored:
+		_leave_wake(afloat * Vector3(0, 0, 1.2), boat.speed, 1.0, delta)
+	else:
+		_leave_wake(big * Vector3(0, 0, -1.6), ship.speed, 2.6, delta)
+	Music.sailing = player.boat != null or not ship.moored
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = 0.25
@@ -437,7 +445,7 @@ func _decorate() -> void:
 
 ## O fundo, contando as pedras como terra: para a boia e os cardumes.
 func _bottom(x: float, z: float) -> float:
-	return 0.5 if shore.covers(Vector2(x, z)) else height(x, z)
+	return 0.5 if shore.covers(Vector2(x, z)) or ship.hit(Vector2(x, z)) > 0.0 else height(x, z)
 
 
 ## Onde se pisa: o chao ou o piso do pier.
@@ -446,7 +454,7 @@ func _footing(x: float, z: float) -> float:
 
 
 func _can_stand(p: Vector3) -> bool:
-	if shore.bridge.holds(Vector3(p.x, player.position.y, p.z), 0.3):
+	if skipper.below() or shore.bridge.holds(Vector3(p.x, player.position.y, p.z), 0.3) or ship.holds(Vector3(p.x, player.position.y, p.z)):
 		return true
 	# no piso, so nao pode ir mais para fora: quem esta rente a beirada ainda anda ao longo dela
 	if player.position.y > 0.1 and shore.off_deck(p.x, p.z) <= shore.off_deck(player.position.x, player.position.z) + 0.0001:
@@ -457,7 +465,7 @@ func _can_stand(p: Vector3) -> bool:
 
 ## Contornar um mourao empurra para o lado: se for para fora do piso e ali for fundo, fica na beirada.
 func _hold_back(was: Vector3, now: Vector3) -> Vector3:
-	if was.y < 0.1 or height(now.x, now.z) > -0.45 or shore.off_deck(was.x, was.z) > 0.01 or shore.off_deck(now.x, now.z) <= 0.0:
+	if ship.holds(now) or was.y < 0.1 or height(now.x, now.z) > -0.45 or shore.off_deck(was.x, was.z) > 0.01 or shore.off_deck(now.x, now.z) <= 0.0:
 		return now
 	var p := shore.onto_deck(now.x, now.z)
 	return Vector3(p.x, now.y, p.y)
@@ -538,12 +546,39 @@ func _wave(q: Vector2, dir: Vector2, length: float, speed: float, phase: float) 
 func _moor() -> void:  # encostado no pier, de proa para o mar
 	var b := shore.berth(0.0)
 	boat.ground = _footing
-	boat.hits = shore.hull_hit
+	boat.hits = func(p: Vector2, yaw: float) -> float: return maxf(shore.hull_hit(p, yaw), _ship_hit(p, yaw))
 	boat.blocked = shore.covers
 	boat.sea_level = _sea_level
 	boat.position = Vector3(b.pos.x, -0.2, b.pos.y)
 	boat.rotation.y = b.yaw
 	add_child(boat)
+	# a traineira fica atravessada na ponta do pier, com o portalo na frente da passarela
+	var home := shore._pier * Vector3(1.75, 0, Shore.END + 1.95)
+	ship.rider = player
+	ship.sea_level = _sea_level
+	ship.free_water = func(p: Vector2) -> bool: return height(p.x, p.y) < -Trawler.DRAFT and not shore.covers(p, 0.1) and _boat_gap(p) > 0.0
+	ship.position = Vector3(home.x, 0, home.z)
+	ship.rotation.y = PI * 0.5
+	add_child(ship)
+	skipper.world = self
+	skipper.ship = ship
+	skipper.berth = {"pos": Vector2(home.x, home.z), "yaw": PI * 0.5}
+	add_child(skipper)
+
+
+## Quanto o barco a remo entra na traineira.
+func _ship_hit(p: Vector2, yaw: float) -> float:
+	var worst := 0.0
+	if p.distance_to(Vector2(ship.position.x, ship.position.z)) < 6.0:
+		for q: Vector2 in Boat.KEEL + [Vector2(0.6, 0), Vector2(-0.6, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+			worst = maxf(worst, ship.hit(p + q.rotated(-yaw)))
+	return worst
+
+
+## Distancia ate o barco a remo; negativa dentro dele.
+func _boat_gap(p: Vector2) -> float:
+	var q := (p - Vector2(boat.position.x, boat.position.z)).rotated(boat.rotation.y)
+	return maxf(absf(q.x) - 0.7, absf(q.y) - 1.55)
 
 
 func _start_fishing() -> void:
@@ -562,7 +597,7 @@ func _start_fishing() -> void:
 
 
 func _near_boat() -> bool:
-	return Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6 and player.position.y < boat.position.y + 1.5   # nao de cima da ponte
+	return not skipper.aboard() and Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6 and player.position.y < boat.position.y + 1.5   # nao de cima da ponte
 
 
 ## A vaga mais proxima em que o barco boia e um dos lados e raso o bastante para ficar em pe
@@ -625,8 +660,13 @@ func _boarding_side() -> float:
 	return side
 
 
-func _leave_wake(bow: Vector3, delta: float) -> void:
-	var now := Vector4(bow.x, bow.z, 0.0, smoothstep(0.3, 2.2, boat.speed))
+## wide: quantas vezes mais larga que a do barco a remo; ao trocar de barco o rastro recomeca.
+func _leave_wake(bow: Vector3, speed: float, wide: float, delta: float) -> void:
+	var now := Vector4(bow.x, bow.z, 0.0, smoothstep(0.3, 2.2, speed))
+	if wide != _wake_wide:
+		_wake_wide = wide
+		_wake.clear()
+		sea_material.set_shader_parameter("wake_wide", wide)
 	if _wake.is_empty():
 		_wake.resize(16)
 		_wake.fill(now)
@@ -634,7 +674,7 @@ func _leave_wake(bow: Vector3, delta: float) -> void:
 		_wake[i].z += delta
 	_wake[0] = now
 	_wake_t += delta
-	if _wake_t >= 0.12 and boat.speed > 0.15:
+	if _wake_t >= 0.12 and speed > 0.15:
 		_wake_t = 0.0
 		_wake.insert(1, now)
 		_wake.resize(16)
@@ -645,6 +685,8 @@ func _boat_hint() -> void:
 	var text := ""
 	if sitting.seated:
 		text = sitting.hint
+	elif skipper.hint != "" and (ship.steering or fishing.state == Fishing.S.AWAY):
+		text = skipper.hint
 	elif player.busy:
 		pass
 	elif lighthouse.hint != "":
@@ -704,6 +746,8 @@ func _on_deck(p: Vector3) -> bool:
 	if shipyard.on_wood(p) or lighthouse.on_wood(p) or houses.on_wood(p) or shore.bridge.holds(p):
 		return true
 	var d := shore.deck(p.x, p.z)
+	if ship.holds(p):
+		return true
 	return d > -1.0 and p.y > d - 0.15
 
 

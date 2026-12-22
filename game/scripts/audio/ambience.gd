@@ -66,8 +66,9 @@ func _process(delta: float) -> void:
 	_muffle(_muffled)
 	# rajadas: o vento sobe e desce devagar, mais forte no mar
 	var gust := 0.65 + 0.35 * sin(_t * 0.23) * sin(_t * 0.071 + 1.0)
-	goal.vento = gust * (1.0 if world.player.boat else 0.7)
-	goal.grilos = 0.0 if world.player.boat else smoothstep(0.5, 1.0, world.day.lamps)
+	var sailing: bool = world.player.boat or not world.ship.moored
+	goal.vento = gust * (1.0 if sailing else 0.7)
+	goal.grilos = 0.0 if sailing else smoothstep(0.5, 1.0, world.day.lamps)
 	goal.fogo = _fire(home, at)
 	goal.chaleira = goal.fogo if home != "" and HEARTHS.has(home) and HEARTHS[home][1] else 0.0
 	var guests := company()

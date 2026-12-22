@@ -1,0 +1,382 @@
+class_name Trawler
+extends AnimatableBody3D
+## A traineira em que o jogador mora (tools/build_trawler.py). Proa em +Z, altura 0 na linha d'agua. Anda-se a pe no conves:
+## a cada tique o barco leva junto quem esta em cima. Quem cuida das teclas e o Skipper.
+## Comeca abandonada: `rust` diminui com o conserto e `paints` troca com as pinturas compradas.
+
+const PAINTS := {"fundo": Color("#3d4a4c"), "faixa": Color("#cfc8b8"), "borda": Color("#a39c90"), "cabine": Color("#d6cdbb"), "ferro": Color("#4a4644"),
+	"latao": Color("#b98a3c"), "boia": Color("#e6dcc8"), "listra": Color("#b8483c"),
+	"casco": Color("#5b2c2c"), "teto": Color("#7e3230"), "detalhe": Color("#8f3f38"), "chamine": Color("#4c6a68"), "porta": Color("#4c6a68")}
+const RUSTY := {"cabine": 0.62, "faixa": 0.6, "borda": 0.75, "latao": 0.25, "porta": 0.5, "boia": 0.0, "listra": 0.0}     # quanto cada tinta enferruja
+# medidas de tools/build_trawler.py (la a proa e -Y)
+const L := 3.0
+const W := 1.56
+const DECK := 0.48
+const DRAFT := 0.85        # agua de que precisa
+const GATE := Vector2(-1.35, -2.15)
+const CAB := Vector2(0.98, 1.05)
+const DOOR := Vector2(-0.74, -0.04)
+const HELM := Vector3(0, DECK, 0.30)      # onde fica quem dirige
+const WHEEL := Vector3(0, DECK + 0.88, 0.69)
+const HATCH := Vector3(0.43, DECK, -0.30)
+const LANTERN := Vector3(-0.38, DECK + 1.78, -1.23)
+const FUNNEL := Vector3(0.38, 3.2, -0.42)
+const OPEN_CUT := 1.35     # a cabine cortada nesta altura mostra quem esta dentro
+const WHOLE := 4.0
+const SPEED := 3.6
+const TURN := 0.62         # rad/s
+
+var sea_level := func(_x: float, _z: float) -> float: return 0.0
+var free_water := func(_p: Vector2) -> bool: return true     # da para o casco passar neste ponto?
+var rider: Player
+var rust := 1.0
+var paints := PAINTS.duplicate()
+var moored := true
+var steering := false
+var speed := 0.0
+var lamps := 0.0
+var _want := Vector2.ZERO
+var _spin := 0.0
+var _clock := 0.0
+var _heave := -0.04
+var _glide := {}
+var _wheel := 0.0
+var _ajar := 0.0           # porta da cabine: 0 fechada, 1 aberta
+var _cut := WHOLE
+var _inside := false       # mostrar a cabine por dentro
+var _mats := {}
+var _model: Node3D
+var _rest := {}            # peca que se mexe -> transform parada
+var _plank: Array[CollisionShape3D] = []
+var _gates: Array[CollisionShape3D] = []
+var _smoke: MeshInstance3D
+var _glow := OmniLight3D.new()
+var _wash := AudioStreamPlayer.new()
+var _bump := 0.0
+
+
+func _ready() -> void:
+	sync_to_physics = false
+	process_physics_priority = -10     # antes de quem esta a bordo
+	_model = load("res://assets/trawler.glb").instantiate()
+	add_child(_model)
+	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = _material(str(m.name).get_slice("_", 1))
+		if str(m.name).ends_with("_vidro"):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if str(m.name).get_slice("_", 0) in ["leme", "alcapao", "porta"]:
+			_rest[m] = m.transform
+			m.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
+	refresh()
+	_collide()
+	_glow.light_color = Color("#ffc069")
+	_glow.omni_range = 4.5
+	_glow.position = LANTERN
+	_glow.visible = false
+	add_child(_glow)
+	_smoke = MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.center_offset = Vector3(0, 0.5, 0)
+	_smoke.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/smoke.gdshader")
+	_smoke.material_override = mat
+	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_smoke.extra_cull_margin = 3.0
+	_smoke.transform = Transform3D(Basis.from_scale(Vector3(1.9, 2.9, 1.0)), FUNNEL)
+	_smoke.visible = false
+	add_child(_smoke)
+	var water: AudioStreamOggVorbis = load("res://assets/sfx/casco.ogg")
+	water.loop = true
+	_wash.stream = water
+	_wash.volume_linear = 0.0
+	add_child(_wash)
+	moor(true)
+
+
+# ------------------------------------------------------------------ pintura
+## Peca que se mexe ou some: leme, alcapao, porta, prancha, casa (todas as malhas dela).
+func pieces(piece: String) -> Array:
+	return _model.find_children(piece + "_*", "MeshInstance3D", true, false)
+
+
+func refresh() -> void:
+	for paint: String in _mats:
+		if paints.has(paint):
+			_mats[paint].set_shader_parameter("paint", paints[paint])
+			_mats[paint].set_shader_parameter("rust", rust * RUSTY.get(paint, 0.9))
+
+
+func _material(paint: String) -> Material:
+	if _mats.has(paint):
+		return _mats[paint]
+	var mat: Material
+	if paint in ["vidro", "escuro", "lampada"]:
+		var s := StandardMaterial3D.new()
+		s.albedo_color = {"vidro": Color(0.05, 0.08, 0.11, 0.72), "escuro": Color("#0b0d10"), "lampada": Color("#ffcf86")}[paint]
+		s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if paint == "vidro":
+			s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat = s
+	else:
+		mat = ShaderMaterial.new()
+		var tex: String = {"madeira": "driftwood", "corda": "props"}.get(paint, "")
+		mat.shader = load("res://shaders/%s.gdshader" % ("hull" if tex == "" else "part"))
+		if tex != "":
+			mat.set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % tex))
+			mat.set_shader_parameter("tint", Color("#cfc6bb") if paint == "madeira" else Color.WHITE)
+	_mats[paint] = mat
+	return mat
+
+
+# ------------------------------------------------------------------ forma
+## Meia largura do conves neste z (a conta de half() em build_trawler.py).
+static func half(z: float) -> float:
+	var t := -z / L
+	var bow := maxf(0.0, (-0.1 - t) / 0.9)
+	var stern := maxf(0.0, (t + 0.1) / 1.1)
+	return maxf(0.05, W * (1.0 - pow(bow, 3.0) - 0.17 * pow(stern, 2.6)))
+
+
+func _collide() -> void:
+	_box(Vector3(0, DECK - 0.25, 0), Vector3(W * 2.0, 0.5, L * 2.0))
+	for s: float in [1.0, -1.0]:
+		var zs := [-3.0, GATE.y, GATE.x, 0.0, 1.0, 1.8, 2.4, 2.8, 3.1]     # borda falsa, mais alta que o desenho: ninguem pula fora
+		for i in zs.size() - 1:
+			var a := Vector3(s * half(zs[i]), DECK + 0.55, zs[i])
+			var b := Vector3(s * half(zs[i + 1]), DECK + 0.55, zs[i + 1])
+			if i == zs.size() - 2:
+				b.x = 0.0
+			var c := _box((a + b) * 0.5, Vector3(0.14, 1.3, a.distance_to(b) + 0.04), Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)))
+			if i == 1 and s > 0.0:
+				_gates.append(c)
+	_box(Vector3(0, DECK + 0.55, -3.1), Vector3(W * 2.0, 1.3, 0.14))
+	# cabine: lados, frente e o fundo com o vao da porta
+	for s: float in [1.0, -1.0]:
+		_box(Vector3(s * CAB.x, DECK + 0.95, -0.13), Vector3(0.10, 1.9, CAB.y * 2.0 - 0.26))
+		_box(Vector3(s * (CAB.x - 0.13), DECK + 0.95, CAB.y - 0.13), Vector3(0.10, 1.9, 0.38), Basis(Vector3.UP, -s * PI * 0.25))
+	_box(Vector3(0, DECK + 0.95, CAB.y - 0.03), Vector3(1.5, 1.9, 0.10))
+	_box(Vector3(0, DECK + 0.45, 0.86), Vector3(0.74, 0.9, 0.30))     # painel do leme
+	_box(Vector3((DOOR.y + CAB.x) * 0.5, DECK + 0.95, -CAB.y), Vector3(CAB.x - DOOR.y, 1.9, 0.10))
+	_box(Vector3((DOOR.x - CAB.x) * 0.5, DECK + 0.95, -CAB.y), Vector3(CAB.x + DOOR.x, 1.9, 0.10))
+	_box(Vector3(0.70, DECK + 0.17, -2.30), Vector3(0.62, 0.34, 0.44))     # caixote
+	_box(Vector3(-0.80, DECK + 0.6, -1.22), Vector3(0.10, 1.2, 0.10))
+	# rampa por baixo do degrau de dentro e a prancha ate o pier
+	_ramp(Vector2(1.42, DECK + 0.26), Vector2(0.80, DECK - 0.02))
+	_plank = [_ramp(Vector2(1.42, DECK + 0.255), Vector2(2.55, DECK + 0.075))]
+
+
+## Tabua inclinada no meio do portalo, de um ponto (x, y) ao outro.
+func _ramp(a: Vector2, b: Vector2) -> CollisionShape3D:
+	var d := (b - a).normalized()
+	var up := Vector2(-d.y, d.x) * signf(d.x)
+	var mid := (a + b) * 0.5 - up * 0.05
+	return _box(Vector3(mid.x, mid.y, (GATE.x + GATE.y) * 0.5), Vector3(a.distance_to(b), 0.1, 0.78), Basis(Vector3.BACK, atan2(up.y, up.x) - PI * 0.5))
+
+
+func _box(at: Vector3, size: Vector3, turn := Basis.IDENTITY) -> CollisionShape3D:
+	var c := CollisionShape3D.new()
+	c.shape = BoxShape3D.new()
+	(c.shape as BoxShape3D).size = size
+	c.transform = Transform3D(turn, at)
+	add_child(c)
+	return c
+
+
+## Quanto o ponto entra no casco: acima de 0, dentro.
+func hit(p: Vector2) -> float:
+	var q := to_local(Vector3(p.x, global_position.y, p.y))
+	return minf(half(q.z) + 0.1 - absf(q.x), L + 0.15 - absf(q.z)) if absf(q.z) < L + 0.15 else 0.0
+
+
+## Em cima do conves?
+func aboard(p: Vector3) -> bool:
+	var q := to_local(p)
+	return absf(q.z) < L + 0.1 and absf(q.x) < half(q.z) and q.y > DECK - 0.3 and q.y < DECK + 1.6
+
+
+## No conves ou na prancha.
+func holds(p: Vector3) -> bool:
+	if aboard(p):
+		return true
+	var q := to_local(p)
+	return moored and q.x > 0.0 and q.x < 2.5 and absf(q.z - (GATE.x + GATE.y) * 0.5) < 0.36 and q.y > DECK - 0.3 and q.y < DECK + 1.6
+
+
+func in_cabin(p: Vector3) -> bool:
+	var q := to_local(p)
+	return absf(q.x) < CAB.x and absf(q.z) < CAB.y + 0.1 and q.y > DECK - 0.3 and q.y < DECK + 1.6
+
+
+# ------------------------------------------------------------------ comandos
+func steer(cmd: Vector2) -> void:
+	_want = cmd
+
+
+## Atracado: prancha no lugar e portalo aberto. Solto, o portalo fecha.
+func moor(on: bool) -> void:
+	moored = on
+	for m: Node3D in pieces("prancha"):
+		m.visible = on
+	for c in _plank:
+		c.set_deferred("disabled", not on)
+	for c in _gates:
+		c.set_deferred("disabled", on)
+
+
+## Desliza ate a vaga e atraca.
+func dock(to: Vector2, yaw: float) -> void:
+	var from := Vector2(position.x, position.z)
+	_glide = {"from": from, "yaw": rotation.y, "to": to, "end": yaw, "t": 0.0, "time": clampf(from.distance_to(to) * 0.6 + absf(angle_difference(rotation.y, yaw)) * 1.1, 0.6, 5.0)}
+
+
+func gliding() -> bool:
+	return not _glide.is_empty()
+
+
+func swing_lid(open: bool) -> Tween:
+	var t := create_tween().set_parallel()
+	for m: Node3D in pieces("alcapao"):
+		var rest: Transform3D = _rest[m]
+		t.tween_property(m, "transform", Transform3D(rest.basis.rotated(Vector3.BACK, deg_to_rad(-100.0)), rest.origin) if open else rest, 0.35).set_trans(Tween.TRANS_SINE)
+	return t
+
+
+## Onde vao as maos no leme, para o RowGrip.
+func grips() -> Dictionary:
+	var frame := get_global_transform_interpolated()
+	var out := {}
+	for hand: String in ["L", "R"]:
+		var a := (1.0 if hand == "L" else -1.0) * deg_to_rad(68.0) - _wheel * 0.35
+		var out_ := Vector3(sin(a), cos(a), 0)
+		out[hand] = {"point": frame * (WHEEL + out_ * 0.25), "axis": frame.basis * Vector3(cos(a), -sin(a), 0), "fingers": frame.basis * Vector3(0, 0.1, 1)}
+	return out
+
+
+# ------------------------------------------------------------------ movimento
+func _physics_process(delta: float) -> void:
+	_clock += delta
+	var was := global_transform
+	var yaw := rotation.y
+	var at := position
+	if gliding():
+		_glide.t = minf(_glide.t + delta / float(_glide.time), 1.0)
+		var k := smoothstep(0.0, 1.0, _glide.t)
+		var p: Vector2 = (_glide.from as Vector2).lerp(_glide.to, k)
+		at = Vector3(p.x, at.y, p.y)
+		yaw = lerp_angle(_glide.yaw, _glide.end, k)
+		speed = 0.0
+		_spin = 0.0
+		if _glide.t >= 1.0:
+			_glide = {}
+			moor(true)
+	else:
+		var ahead := -_want.y if steering else 0.0
+		var goal := ahead * SPEED * (1.0 if ahead > 0.0 else 0.4)
+		speed = move_toward(speed, goal, (1.1 if absf(goal) > absf(speed) else 0.8) * delta)      # pesado: demora a embalar e a parar
+		# so vira andando; de re o leme responde ao contrario
+		var bite := clampf(absf(speed) / 1.6, 0.0, 1.0) * (1.0 if speed >= 0.0 else -1.0) if steering else 0.0
+		_spin = lerpf(_spin, -_want.x * TURN * bite, 1.0 - exp(-2.0 * delta))
+		if not moored:
+			var now := _blocked(at, yaw)
+			if _blocked(at, yaw + _spin * delta) <= now:
+				yaw += _spin * delta
+			else:
+				_spin = 0.0
+			var step := Vector3(sin(yaw), 0, cos(yaw)) * speed * delta
+			if _blocked(at + step, yaw) <= now:
+				at += step
+			else:
+				if absf(speed) > 0.8 and _bump <= 0.0:
+					_bump = 1.5
+					Sfx.play(self, "batida", clampf(absf(speed) / SPEED, 0.4, 1.0))
+				speed *= exp(-9.0 * delta)
+	_bump -= delta
+	_wheel = lerpf(_wheel, _want.x if steering else 0.0, 1.0 - exp(-3.0 * delta))
+	# casco pesado: sobe devagar com a vaga e balanca pouco; atracado, quase nada
+	var calm := 0.25 if moored else 1.0
+	_heave = lerpf(_heave, lerpf(-0.04, _level(at), calm), 1.0 - exp(-2.5 * delta))
+	at.y = _heave + 0.008 * sin(_clock * 1.1)
+	var fore := Vector3(sin(yaw), 0, cos(yaw)) * 2.4
+	var port := Vector3(cos(yaw), 0, -sin(yaw)) * 1.2
+	var pitch := (0.006 * sin(_clock * 0.9) - 0.5 * atan((_level(at + fore) - _level(at - fore)) / 4.8)) * calm - 0.008 * speed
+	var roll := (0.010 * sin(_clock * 0.7 + 1.0) + 0.35 * atan((_level(at + port) - _level(at - port)) / 2.4)) * calm + 0.05 * _spin * speed / SPEED
+	rotation = Vector3(lerpf(rotation.x, pitch, 1.0 - exp(-3.0 * delta)), yaw, lerpf(rotation.z, roll, 1.0 - exp(-3.0 * delta)))
+	position = at
+	_carry(was)
+
+
+## Leva junto quem esta no conves; ao leme, a pessoa fica no lugar dela.
+func _carry(was: Transform3D) -> void:
+	if not rider or rider.boat:
+		return
+	if steering:
+		rider.global_position = global_transform * HELM
+		rider.look.rotation.y = rotation.y
+	elif holds_at(was, rider.global_position):
+		rider.global_position = global_transform * (was.affine_inverse() * rider.global_position)
+		rider.look.rotation.y += angle_difference(was.basis.get_euler().y, rotation.y)
+
+
+func holds_at(frame: Transform3D, p: Vector3) -> bool:
+	var q := frame.affine_inverse() * p
+	return absf(q.z) < L + 0.1 and absf(q.x) < half(q.z) and q.y > DECK - 0.3 and q.y < DECK + 1.6
+
+
+func _level(p: Vector3) -> float:
+	return sea_level.call(p.x, p.z)
+
+
+## Quantos pontos em volta do casco estao no raso ou em cima de alguma coisa. So se move quem nao piora.
+func _blocked(p: Vector3, yaw: float) -> int:
+	var n := 0
+	for z: float in [-3.0, -2.2, -1.1, 0.0, 1.1, 2.0, 2.6, 3.1]:
+		for s: float in [1.0, -1.0]:
+			var v := Vector2(s * (half(z) + 0.05), z).rotated(-yaw)
+			if not free_water.call(Vector2(p.x + v.x, p.z + v.y)):
+				n += 1
+	return n
+
+
+## Cabe nesta vaga?
+func fits(p: Vector2, yaw: float) -> bool:
+	return _blocked(Vector3(p.x, 0, p.y), yaw) == 0
+
+
+func _process(delta: float) -> void:
+	for m: Node3D in pieces("leme"):
+		m.transform = (_rest[m] as Transform3D) * Transform3D(Basis(Vector3.BACK, _wheel * 1.6), Vector3.ZERO)
+	var near := false
+	var hide := false
+	if rider and not rider.boat:
+		var q := to_local(rider.global_position)
+		near = aboard(rider.global_position) and Vector2(q.x - (DOOR.x + DOOR.y) * 0.5, q.z + CAB.y).length() < 1.0
+		var eye := get_viewport().get_camera_3d()
+		if eye and not steering and q.length() < 9.0:
+			hide = in_cabin(rider.global_position)
+			# alguem atras da cabine: corta tambem
+			var box := AABB(Vector3(-1.1, OPEN_CUT, -1.3), Vector3(2.2, 1.3, 2.6))
+			hide = hide or box.intersects_segment(q + Vector3.UP * 0.8, to_local(eye.global_position)) != null
+	_ajar = move_toward(_ajar, 1.0 if near else 0.0, delta / 0.3)
+	for m: Node3D in pieces("porta"):
+		var rest: Transform3D = _rest[m]
+		m.transform = Transform3D(rest.basis.rotated(Vector3.UP, deg_to_rad(105.0) * smoothstep(0.0, 1.0, _ajar)), rest.origin)
+	if hide != _inside:
+		_inside = hide
+		for m: Node3D in pieces("casa") + pieces("porta"):
+			if str(m.name).get_slice("_", 1) in ["vidro", "escuro", "lampada"] or m in pieces("porta"):
+				m.visible = not hide
+	_cut = lerpf(_cut, OPEN_CUT if hide else WHOLE, 1.0 - exp(-(12.0 if hide else 7.0) * delta))
+	for m: MeshInstance3D in pieces("casa"):
+		if m.material_override is ShaderMaterial:
+			m.set_instance_shader_parameter("cut", _cut if _cut < WHOLE - 0.1 else 1000.0)
+	_smoke.visible = steering and not hide
+	_glow.light_energy = 0.8 * lamps
+	_glow.visible = lamps > 0.02
+	var loud := clampf(absf(speed) / SPEED, 0.0, 1.0)
+	_wash.volume_linear = lerpf(_wash.volume_linear, 0.30 * loud * Music.sfx_level, 1.0 - exp(-4.0 * delta))
+	_wash.pitch_scale = 0.7 + 0.2 * loud
+	if _wash.volume_linear > 0.0002 and not _wash.playing:
+		_wash.play(randf() * 5.0)
+	elif _wash.volume_linear <= 0.0002 and _wash.playing:
+		_wash.stop()

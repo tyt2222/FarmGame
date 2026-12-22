@@ -813,7 +813,9 @@ func _process(_delta: float) -> void:
 		pass
 	elif inside != "":
 		var q := (_rooms[inside] as Node3D).transform.affine_inverse() * player.global_position
-		if inside.ends_with(UPSTAIRS):
+		if inside == Skipper.ROOM:   # o quarto da traineira cuida de si
+			pass
+		elif inside.ends_with(UPSTAIRS):
 			if q.y < -0.7:
 				_climb(false)
 		elif HOMES[inside].has("attic") and q.y > 1.6:

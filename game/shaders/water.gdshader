@@ -8,6 +8,8 @@ uniform vec3 deep : source_color = vec3(0.08, 0.30, 0.45);
 uniform vec3 froth : source_color = vec3(0.90, 0.95, 0.92);
 
 uniform mat4 to_boat = mat4(1.0);   // mundo -> barco (proa em +Z)
+uniform mat4 to_ship = mat4(1.0);   // o mesmo para a traineira
+uniform float wake_wide = 1.0;      // esteira mais larga atras da traineira
 uniform vec3 boat = vec3(0.0);      // posicao x e z do barco, e y = velocidade (m/s)
 uniform vec4 wake_path[16];              // por onde a proa passou: x, z, idade (s), forca. 0 = agora
 
@@ -43,6 +45,12 @@ float noise(vec2 p) {
 // meia largura do casco na linha d'agua (ver half_breadth em tools/build_boat.py)
 float hull(float z) {
 	return 0.040 + 0.435 * (1.0 - pow(min(abs(z) / 1.40, 1.0), 2.4));
+}
+
+// o mesmo na traineira (half em trawler.gd), um pouco por dentro do costado
+float ship_hull(float z) {
+	float t = -z / 3.0;
+	return 1.56 * (1.0 - pow(max(0.0, (-0.1 - t) / 0.9), 3.0) - 0.17 * pow(max(0.0, (t + 0.1) / 1.1), 2.6)) * 0.93 - 0.04;
 }
 
 // uma vaga: crista mais pontuda que a cava
@@ -87,6 +95,10 @@ void fragment() {
 	vec2 b = (to_boat * vec4(world, 1.0)).xz;
 	if (abs(b.y) < 1.40 && abs(b.x) < hull(b.y)) {
 		discard; // dentro do casco nao ha agua
+	}
+	vec2 s = (to_ship * vec4(world, 1.0)).xz;
+	if (abs(s.y) < 2.97 && abs(s.x) < ship_hull(s.y)) {
+		discard;
 	}
 	float behind = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, behind, 1.0);
@@ -250,6 +262,7 @@ void fragment() {
 		}
 		along += len;
 	}
+	near /= wake_wide;
 	float arm = 1.0 - smoothstep(0.03, 0.13 + 0.03 * back, abs(near - 0.16 - 0.30 * back));
 	float churn = (1.0 - smoothstep(0.1, 0.45, near)) * smoothstep(2.3, 2.8, back) * 0.8;
 	float wake = max(arm, churn) * (1.0 - smoothstep(1.5, 4.6, back)) * (1.0 - smoothstep(0.9, 2.0, age)) * force;

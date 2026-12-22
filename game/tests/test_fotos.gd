@@ -26,6 +26,14 @@ func run() -> void:
 		t = world.market.get("at") if world.market.get("at") else Transform3D(Basis.IDENTITY, world.market.get_child(0).global_position)
 	elif places.has(where):
 		t = places[where]
+	elif where == "traineira":   # ferrugem=0 mostra o barco consertado
+		t = world.ship.global_transform
+		for a in args:
+			if a.begins_with("ferrugem="):
+				world.ship.rust = float(a.trim_prefix("ferrugem="))
+				world.ship.refresh()
+		views = [["a_lado", Vector3(-9.5, 3.6, 3.5), Vector3(0, 1.1, 0)], ["b_proa", Vector3(-5.5, 3.2, 9.0), Vector3(0, 1.1, 0)],
+			["c_popa", Vector3(-5.5, 4.2, -8.0), Vector3(0, 0.9, -0.4)], ["d_cima", Vector3(-6.5, 9.0, -1.0), Vector3(0, 0.6, 0)]]
 	elif where == "ilha":
 		views = [["a_sul", Vector3(0, 26, 52), Vector3(0, 0, 8)], ["b_leste", Vector3(50, 24, 6), Vector3(4, 0, 0)],
 			["c_oeste", Vector3(-50, 24, 6), Vector3(-4, 0, 0)], ["d_cima", Vector3(0, 95, 0.1), Vector3.ZERO]]
@@ -38,6 +46,8 @@ func run() -> void:
 	for a in args.slice(1):
 		if a.begins_with("hora="):
 			DayNight.hour = float(a.trim_prefix("hora="))
+			continue
+		if not a.contains(">"):
 			continue
 		var p := a.split(">")
 		custom.append(["p%d" % custom.size(), _point(p[0]), _point(p[1]), float(p[2]) if p.size() > 2 else 45.0])
