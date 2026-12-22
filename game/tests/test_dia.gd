@@ -1,5 +1,5 @@
 extends "res://tests/test.gd"
-## Dia e noite: a hora anda, o relogio mostra, e ao escurecer acendem postes, janelas e farol.
+## Dia e noite: a hora anda, o relogio mostra, e ao escurecer acendem postes e janelas.
 
 
 func run() -> void:

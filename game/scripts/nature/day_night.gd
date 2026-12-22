@@ -1,7 +1,7 @@
 class_name DayNight
 extends Node3D
-## Dia e noite: a hora anda, o sol cruza o ceu de leste para oeste, a lua toma o lugar dele, e ao escurecer acendem os postes, as
-## janelas e o farol. Os shaders sem luz leem daylight e lamps (globais, em project.godot). F4 adianta uma hora (so em teste).
+## Dia e noite: a hora anda, o sol cruza o ceu de leste para oeste, a lua toma o lugar dele, e ao escurecer acendem os postes e as
+## janelas. Os shaders sem luz leem daylight e lamps (globais, em project.godot). F4 adianta uma hora (so em teste).
 
 const HOUR := 60.0        # segundos de verdade em cada hora do jogo: o dia inteiro dura 24 minutos
 const SUN := Vector2(5.5, 18.8)     # nasce e se poe
@@ -30,7 +30,6 @@ var running := true       # parado no menu principal
 var lamps := 0.0          # 0 de dia, 1 com tudo aceso
 var village: Village
 var houses: Houses
-var lighthouse: Lighthouse
 
 
 static func clock() -> String:
@@ -69,7 +68,6 @@ func refresh() -> void:
 	RenderingServer.global_shader_parameter_set("lamps", lamps)
 	village.light_up(lamps)
 	houses.light_up(lamps, hour, _daylight())
-	lighthouse.light_up(lamps)
 
 
 ## Quanto a luz de agora tinge o que nao recebe luz, comparada com a das 9h.

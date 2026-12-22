@@ -49,8 +49,6 @@ var _room: Node3D                 # o interior
 var _inner_mats: Array[ShaderMaterial] = []
 var _roof: MeshInstance3D
 var _lens: MeshInstance3D
-var _beams := Node3D.new()      # fachos que giram a noite
-var _halo := MeshInstance3D.new()
 var _door: MeshInstance3D
 var _door_shut := Transform3D.IDENTITY
 var _door_open := Transform3D.IDENTITY
@@ -255,38 +253,6 @@ func _lights(tower: Node3D) -> void:
 	l.light_energy = 1.1
 	l.omni_range = 14.0
 	tower.add_child(l)
-	_beams.position = Vector3(0, ZT + 1.1, 0)
-	_beams.visible = false
-	tower.add_child(_beams)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/beam.gdshader")
-	var quad := QuadMesh.new()       # clarao em volta da lampada
-	quad.size = Vector2.ONE * 5.0
-	_halo.mesh = quad
-	_halo.material_override = ShaderMaterial.new()
-	_halo.material_override.shader = load("res://shaders/lamp_halo.gdshader")
-	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_halo.position = _beams.position
-	tower.add_child(_halo)
-	for yaw: float in [0.0, PI]:     # dois fachos opostos, apontando um pouco para baixo
-		var arm := Node3D.new()
-		arm.rotation = Vector3(deg_to_rad(-4.0), yaw, 0)
-		_beams.add_child(arm)
-		var air := BoxMesh.new()        # so o espaco onde o shader procura luz
-		air.size = Vector3(18, 18, 60)
-		var m := MeshInstance3D.new()
-		m.mesh = air
-		m.material_override = mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.position.z = -30.0
-		arm.add_child(m)
-		var spot := SpotLight3D.new()
-		spot.light_color = Color("#ffe2a4")
-		spot.spot_range = 85.0
-		spot.spot_angle = 9.0
-		spot.spot_angle_attenuation = 0.5     # a mancha no chao tambem nao tem borda
-		spot.spot_attenuation = 0.6
-		arm.add_child(spot)
 	for i in 4:  # lampioes ao longo da escada
 		var a := deg_to_rad(START + 90.0 + 270.0 * i)
 		var p := Vector3((RI - 0.5) * cos(a), 1.6 + 1.5 * i, -(RI - 0.5) * sin(a))
@@ -297,14 +263,6 @@ func _lights(tower: Node3D) -> void:
 		o.omni_range = 5.0
 		o.shadow_enabled = false
 		_room.add_child(o)
-
-
-func light_up(k: float) -> void:
-	_beams.visible = k > 0.01
-	_halo.visible = _beams.visible
-	_halo.material_override.set_shader_parameter("flicker", k * 1.3)
-	for arm in _beams.get_children():
-		(arm.get_child(1) as SpotLight3D).light_energy = 5.0 * k
 
 
 func _overlay() -> void:
@@ -382,7 +340,6 @@ func _step(i: int, r: float) -> Array:
 
 func _process(delta: float) -> void:
 	_lens.rotate_y(delta * 0.6)
-	_beams.rotate_y(delta * 0.3)
 	if not player:
 		return
 	hint = ""
