@@ -87,8 +87,14 @@ func _hero() -> void:
 		await wait(0.23)
 		look.anim.pause()
 		if args.has("moradores"):
+			if " so=" in " " + " ".join(args) and not args.has("so=%s" % name.get_slice(" ", 0)):
+				i += 1
+				continue
 			look.play("parado", 1.0, 0.0)
 			await wait(0.1)
+			var up := Vector3(0, 1.28 * float(looks[name].shape.altura), 0)   # cabeca de perto: cabelo, orelha, barba e chapeu
+			for v: Array in [["a", Vector3(0.9, 0.1, 1.5)], ["b", Vector3(1.75, 0.1, 0.0)], ["c", Vector3(-1.0, 0.2, -1.45)]]:
+				await photo("m%02d_%s" % [i, v[0]], t * (up + v[1]), t * up, 27.0)
 			await photo("m%02d" % i, t * Vector3(0.9, 1.0, 3.6), t * Vector3(0, 0.80, 0), 28.0)
 			i += 1
 			continue

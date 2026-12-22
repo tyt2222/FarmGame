@@ -355,7 +355,7 @@ def w_foot(p):
     return {"foot." + s: 1 - a, "shin." + s: a}
 
 
-RULES = dict(ombro=w_shoulder, orelha=lambda p: {"head": 1}, torso=w_torso, arm=w_arm, leg=w_leg, skirt=w_skirt, hair=w_hair, tail=w_tail, foot=w_foot)
+RULES = dict(ombro=w_shoulder, orelha=lambda p: {"head": 1}, torso=w_torso, arm=w_arm, leg=w_leg, skirt=w_skirt, hair=w_hair, **{"head.coque": lambda p: {"head": 1}}, tail=w_tail, foot=w_foot)
 
 
 def weights(p, tag):
@@ -665,7 +665,7 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
             for i, v in enumerate(me.vertices): sk.data[i].co = place(src[i] + V(fn(src[i], tag[i])), i)
         if hat_fn:
             sk = ob.shape_key_add(name="sob_chapeu")
-            for i, v in enumerate(me.vertices): sk.data[i].co = warp(hat_fn(src[i].copy()), tag[i])
+            for i, v in enumerate(me.vertices): sk.data[i].co = warp(hat_fn(src[i].copy(), tag[i]), tag[i])
     ob.parent = rig
     ob.modifiers.new("Armature", "ARMATURE").object = rig
     return ob

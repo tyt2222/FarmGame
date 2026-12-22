@@ -154,8 +154,9 @@ BODY, SKULL = PRE["base__corpo"], PRE["base__cabeca"]
 
 
 # ================================================================ registro
-def under_hat(p):
+def under_hat(p, tag):
     """Achata o cabelo contra a cabeca acima da linha do chapeu."""
+    if tag == "head.coque": return p.lerp(V((0, .10, 1.32)), .8)  # o coque some dentro do chapeu
     k = smooth(1.29, 1.345, p.z)
     if k <= 0: return p
     z = min(p.z, 1.472)
@@ -216,7 +217,7 @@ def hairline(front, side, back, w=.62):
     return f
 
 
-def hair(id_, label, g, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=under_hat, bvh=SKULL, sharp=50, grad=lambda p: .80 + .20 * smooth(1.00, 1.36, p.z), **kw)  # pontas mais escuras
+def hair(id_, label, g, hat_fn=under_hat, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=hat_fn, bvh=SKULL, sharp=50, grad=lambda p: .80 + .20 * smooth(1.00, 1.36, p.z), **kw)  # pontas mais escuras
 
 
 def strand_pt(th, z, off):
@@ -251,7 +252,7 @@ def mop(g, cols, top=.030, thick=.020, crown=(0, 0)):
     g.rings(inner + rows, "hair.hair", tag, cap=(0, .003))
 
 
-def back(zs, o0=.016, o1=.034, start=112):
+def back(zs, o0=.016, o1=.034, start=118):
     """Colunas da nuca, espelhadas. zs: alturas da ponta, da lateral para o centro."""
     out = []
     for i, z in enumerate(zs):
@@ -287,7 +288,7 @@ def shag(g, angs, z0, z1, w, o=.036, flick=.012, step=.012):
         clump(g, [(a, z0, o - .016), (a, z0 + (z - z0) * .45, o), (a, z + (z0 - z) * .18, o), (a, z, o + flick)], [w * .75, w, w * .80, .003])
 
 
-EAR = both((68, 1.240, .014, .030), (75, 1.178, .010, .030), (83, 1.186, .010, .031), (90, 1.256, .014, .032), (102, 1.258, .014, .034))  # costeleta e contorno da orelha
+EAR = both((68, 1.240, .014, .030), (75, 1.178, .010, .030), (83, 1.186, .010, .031), (90, 1.256, .014, .032), (101, 1.264, .014, .034), (112, 1.258, .014, .034))  # costeleta e contorno da orelha
 
 
 def build_hair():
@@ -296,8 +297,8 @@ def build_hair():
     mop(g, [(-60, 1.300, .016, .028), (-46, 1.352, .020, .032), (-30, 1.392, .020, .032), (-16, 1.392, .026, .036), (2, 1.372, .030, .038),
             (20, 1.352, .030, .038), (38, 1.322, .028, .036), (56, 1.272, .022, .032)] + EAR + back([1.175, 1.150, 1.135, 1.128], .010, .032), top=.032, crown=(-.010, 0))
     bangs(g, [(-52, 1.300, .034), (-38, 1.335, .040), (-6, 1.338, .046), (14, 1.318, .050), (34, 1.296, .050), (54, 1.250, .042)], -24)
-    shag(g, [104, 128, 152, 178, -154, -130, -106], 1.36, 1.190, .052)
-    shag(g, [116, 142, 168, -166, -142, -118], 1.25, 1.112, .046, .022, .016)
+    shag(g, [122, 141, 160, 179, -160, -141, -122], 1.36, 1.190, .052)
+    shag(g, [126, 148, 170, -170, -148, -126], 1.25, 1.112, .046, .022, .016)
     for x, y, a in ((-.030, .010, -.030), (.028, .020, .034), (0, .050, 0)):  # topo baguncado, deitado para tras
         g.tube([(x, y - .070, 1.478), (x + a * .6, y, 1.508), (x + a, y + .070, 1.482)], [(.030, .012), (.038, .016), (.003, .002)], "hair.hair", "head", n=5)
     hair("curto", "Curto penteado", g)
@@ -312,15 +313,16 @@ def build_hair():
     for x, w, zt in ((0, 1.0, 1.030), (.034, .66, 1.105), (-.034, .66, 1.085)):
         g.tube([(x * .3, .212, 1.466), (x * .8, .278, 1.486), (x * 1.1, .332, 1.420), (x * 1.3, .345, 1.310), (x * 1.3, .322, 1.190), (x, .285, zt)],
                [(.034 * w, .034 * w), (.066 * w, .054 * w), (.084 * w, .062 * w), (.080 * w, .056 * w), (.056 * w, .040 * w), (.003, .003)], "hair.hair", "tail", n=6, up=V((1, 0, 0)))
-    hair("rabo_de_cavalo", "Rabo de cavalo", g, colors=["#3f7fc4"])
+    hair("rabo_de_cavalo", "Rabo de cavalo", g, colors=["#3f7fc4"],
+         hat_fn=lambda p, tag: V((p.x, p.y - .012, 1.285 + (p.z - 1.46) * .74)) if tag == "tail" else under_hat(p, tag))  # com chapeu o rabo desce para baixo da aba
 
     g = Geo()  # longo em camadas, mechas na frente das orelhas
     ends = [.985, .965, .955, .950]
     mop(g, [(-58, 1.297, .018, .030), (-44, 1.364, .022, .032), (-30, 1.375, .024, .032), (-15, 1.385, .026, .034), (0, 1.385, .026, .034),
-            (15, 1.385, .026, .034), (30, 1.375, .024, .032), (44, 1.362, .022, .032), (58, 1.297, .018, .030)] + EAR + back(ends, .014, .034, 110), top=.030)
+            (15, 1.385, .026, .034), (30, 1.375, .024, .032), (44, 1.362, .022, .032), (58, 1.297, .018, .030)] + EAR + back(ends, .014, .034), top=.030)
     bangs(g, [(-50, 1.275, .040), (-32, 1.318, .042), (-15, 1.335, .040), (2, 1.320, .040), (18, 1.336, .040), (34, 1.316, .042), (51, 1.275, .040)], 0)
     for s in (1, -1): clump(g, [(64 * s, 1.34, .022), (68 * s, 1.24, .030), (66 * s, 1.12, .026), (60 * s, 1.00, .014)], [.028, .036, .030, .003])
-    shag(g, [112, 135, 158, -179, -158, -135, -112], 1.20, .900, .058, .026, .010, .026)
+    shag(g, [120, 139, 159, -179, -159, -139, -120], 1.20, .900, .058, .026, .010, .026)
     shag(g, [124, 147, 169, -169, -147, -124], 1.36, 1.040, .052, .038, .010, .030)
     hair("longo", "Longo", g)
 
@@ -328,7 +330,7 @@ def build_hair():
     mop(g, [(-60, 1.265, .018, .030), (-44, 1.320, .026, .034), (-28, 1.345, .030, .036), (-10, 1.372, .030, .036), (8, 1.395, .026, .034),
             (22, 1.402, .020, .032), (38, 1.360, .020, .032), (56, 1.280, .016, .028)] + EAR + back([1.165, 1.140, 1.125, 1.120], .010, .030), top=.030, crown=(.010, .010))
     bangs(g, [(54, 1.268, .036), (40, 1.318, .040), (4, 1.330, .046), (-16, 1.312, .050), (-36, 1.290, .050), (-55, 1.244, .042)], 24)
-    shag(g, [108, 134, 160, -160, -134, -108], 1.34, 1.165, .052, .032, .004)
+    shag(g, [122, 141, 161, -161, -141, -122], 1.34, 1.165, .052, .032, .004)
     g.tube([(0, .170, 1.196), (0, .222, 1.178)], [.052, .038], "hair.hair", "tail", n=8, up=V((1, 0, 0)))
     g.tube([(0, .214, 1.182), (0, .242, 1.170)], [.046, .046], "t0.plain", "tail", n=8, up=V((1, 0, 0)))
     for x, w, zt in ((0, 1.0, .945), (.026, .68, 1.005), (-.026, .68, .990)):
@@ -344,23 +346,28 @@ def build_hair():
     hair("chanel", "Chanel", g, hides=("orelha",))
 
     g = Geo()  # cachos presos em coque
-    cap(g, hairline(1.385, 1.235, 1.135), .020)
+    line = hairline(1.385, 1.235, 1.135)
+    cap(g, lambda th: 1.264 if 83 < abs(math.degrees(th)) < 114 else line(th), .020)  # deixa a orelha livre
     for a, z, r in ((-64, 1.305, .044), (-50, 1.365, .052), (-28, 1.405, .058), (-2, 1.418, .060), (24, 1.405, .058), (48, 1.362, .052), (64, 1.305, .044),
                     (14, 1.470, .058), (-16, 1.470, .058), (84, 1.375, .056), (-84, 1.375, .056), (110, 1.40, .058), (-110, 1.40, .058)):
         g.ball(H(a, z, .020), r, "hair.hair", "head", n=6, m=4)
     for a in (72, -72): g.ball(H(a, 1.235, .012), .028, "hair.hair", "head", n=6, m=4)
     c = V((0, .225, 1.330))
-    g.tube([(0, .150, 1.330), (0, .210, 1.330)], [.062, .062], "t0.plain", "head", n=8, up=V((1, 0, 0)))
-    g.ball(c + V((0, .030, 0)), .064, "hair.hair", "head", n=6, m=4)
+    g.tube([(0, .150, 1.330), (0, .210, 1.330)], [.062, .062], "t0.plain", "head.coque", n=8, up=V((1, 0, 0)))
+    g.ball(c + V((0, .030, 0)), .064, "hair.hair", "head.coque", n=6, m=4)
     for k in range(6):
         r = 2 * PI * k / 6
-        g.ball(c + V((.060 * math.sin(r), .018, .060 * math.cos(r))), .046, "hair.hair", "head", n=6, m=4)
+        g.ball(c + V((.060 * math.sin(r), .018, .060 * math.cos(r))), .046, "hair.hair", "head.coque", n=6, m=4)
     hair("cachos", "Cachos presos", g, colors=["#d97a94"])
 
-    g = Geo()  # calvo: faixa continua de orelha a orelha
-    g.patch(head_pt, PI * .42, PI * 1.58, 1.140, 1.325, .012, "hair.hair", "head", nu=14, nv=3, thick=.034)
-    shag(g, [100, 122, 145, 168, -168, -145, -122, -100], 1.318, 1.130, .046, .018, .002)
-    for s in (1, -1): clump(g, [(84 * s, 1.318, .006), (80 * s, 1.285, .012), (74 * s, 1.235, .012), (70 * s, 1.170, .004)], [.026, .034, .028, .003])
+    g = Geo()  # calvo: faixa que contorna a orelha e some no alto da cabeca
+    side = [(63, 1.268), (69, 1.205), (77, 1.182), (83, 1.196), (87, 1.264), (100, 1.268), (112, 1.262), (118, 1.165), (132, 1.140), (148, 1.150), (164, 1.128)]
+    rs = []
+    for a, z in side + [(180, 1.140)] + [(360 - a, z) for a, z in reversed(side)]:
+        th, top = math.radians(a), 1.330 - .012 * math.cos(math.radians(a) * 6)
+        rs.append([head_pt(th, z, -.012), head_pt(th, z, .010), head_pt(th, z + (top - z) * .45, .022), head_pt(th, top - .012, .014), head_pt(th, top, -.004)])
+    g.rings(rs, "hair.hair", "head")
+    shag(g, [126, 146, 167, -167, -146, -126], 1.300, 1.112, .044, .016, .006, .014)
     hair("calvo", "Calvo com laterais", g)
 
     g = Geo()  # trancas
@@ -369,9 +376,16 @@ def build_hair():
     for s in (1, -1):
         for a, z, w in ((18, 1.345, .040), (36, 1.305, .046), (54, 1.255, .040)):
             clump(g, [(3 * s, 1.448, .022), (a * .6 * s, 1.408, .034), (a * s, 1.375 + (z - 1.345) * .5, .036), ((a + 4) * s, z, .022)], [w * .7, w, w * .86, .003])
-        pts = [V((s * (.176 + .010 * i), .020 - .016 * i, 1.140 - .050 * i)) for i in range(5)]
-        g.tube([(s * .165, .060, 1.215), pts[0]], [.030, .034], "hair.hair", "head", n=6, up=V((0, 1, 0)))
-        for i, p in enumerate(pts): g.ball(p, .043 - .003 * i, "hair.hair", "head", n=6, m=4, squash=(1 if i % 2 else 1.12, 1, .90))
+        # sai de tras da orelha, passa por baixo dela e cai pela frente do ombro
+        pts = [V((s * x, y, z)) for x, y, z in ((.150, .098, 1.128), (.170, .030, 1.074), (.176, -.060, 1.056), (.168, -.140, 1.012), (.158, -.192, .940), (.150, -.208, .860))]
+        pts = [V(p) for p in spline([tuple(p) for p in pts], 12)]
+        walk, keep = 0, [pts[0]]
+        for p, q in zip(pts, pts[1:]):  # gomos a cada 3 cm, bem encaixados
+            walk += (q - p).length
+            if walk > .031: walk, keep = 0, keep + [q]
+        pts = keep
+        g.tube([(s * .135, .110, 1.215), (s * .150, .112, 1.165), pts[0]], [.030, .034, .036], "hair.hair", "head", n=6, up=V((0, 1, 0)))
+        for i, p in enumerate(pts): g.ball(p, .044 - .0012 * i, "hair.hair", "head", n=6, m=4, squash=(1.10 if i % 2 else .92, .92 if i % 2 else 1.10, .80))
         e = pts[-1]
         g.tube([e + V((0, 0, -.022)), e + V((0, 0, -.044))], [.026, .026], "t0.plain", "head", n=6, up=V((0, 1, 0)))
         g.tube([e + V((0, 0, -.040)), e + V((0, 0, -.070)), e + V((0, 0, -.110))], [.018, .034, .004], "hair.hair", "head", n=6, up=V((0, 1, 0)))
@@ -380,22 +394,27 @@ def build_hair():
 
 def build_beards():
     b = lambda id_, label, g: item("barba", id_, label, g, shapes=(), bvh=SKULL, sharp=62)
-    def stache(g):
+    H_ = lambda a, z, o: head_pt(math.radians(a), z, o)
+    def stache(g, w=1.0):  # deitado sobre o labio, cai pelos cantos da boca
         for s in (1, -1):
-            g.tube([(s * .002, -.216, 1.160), (s * .034, -.212, 1.152), (s * .066, -.192, 1.132), (s * .090, -.166, 1.108)],
-                   [(.017, .019), (.018, .021), (.014, .016), (.004, .004)], "hair.hair", "head", n=6)
-    def beard(g, drop):
-        def f(th, v, o):
-            if v > 0: return head_pt(th, 1.135 - .085 * math.cos(th) ** 2 * (1 - v) + .085 * v * abs(math.sin(th)) ** 2, o)
-            return head_pt(th, 1.075, o + .004) + V((0, -.010 * math.cos(th), v * drop * math.cos(th) ** 2))
-        n, rows = 12, [.45, 0, -.5, -1]
-        ang = [math.radians(-82 + 164 * i / n) for i in range(n + 1)]
-        outer = [[f(a, v, {.45: .003, 0: .014, -.5: .014}.get(v, -.010)) for a in ang] for v in rows]
-        inner = [[f(a, v, -.016 if v > -1 else -.030) for a in ang] for v in rows]
-        g.rings([[r[i] for r in outer] + [r[i] for r in reversed(inner)] for i in range(n + 1)], "hair.hair", "head")
-    g = Geo(); stache(g); b("bigode", "Bigode", g)
-    g = Geo(); beard(g, .035); b("barba_curta", "Barba curta", g)
-    g = Geo(); beard(g, .13); stache(g); b("barba_longa", "Barba longa", g)
+            g.tube([H_(s * 1, 1.170, .006), H_(s * 11, 1.170, .009), H_(s * 23, 1.158, .008), H_(s * 32, 1.134, .005), H_(s * 35, 1.108, .001)],
+                   [(.011 * w, .010), (.016 * w, .013), (.015 * w, .012), (.011 * w, .010), (.004, .004)], "hair.hair", "head", n=6, up=[H_(s * a, 1.16, .1) - H_(s * a, 1.16, 0) for a in (1, 11, 23, 32, 35)])
+    def beard(g, drop, full):
+        """Barba cheia: nasce na costeleta, desce na frente da orelha, contorna a boca e fecha no queixo."""
+        edge = [(0, 1.112), (14, 1.112), (25, 1.128), (36, 1.160), (48, 1.172), (60, 1.192), (70, 1.236), (77, 1.262), (82, 1.262)]
+        jaw = [(0, 1.066), (25, 1.066), (48, 1.070), (60, 1.082), (70, 1.104), (77, 1.128), (82, 1.150)]
+        at = lambda t, a: next(p + (q - p) * (a - x) / (y - x) for (x, p), (y, q) in zip(t, t[1:]) if x <= a <= y)
+        rs = []
+        for i, a in enumerate((82, 77, 70, 62, 54, 45, 36, 27, 18, 9, 0, -9, -18, -27, -36, -45, -54, -62, -70, -77, -82)):
+            t, j, c = at(edge, abs(a)), at(jaw, abs(a)), math.cos(math.radians(a))
+            thin = 1 - .75 * smooth(62, 82, abs(a))  # na costeleta quase encosta na pele
+            tip = H_(a, j, .010 * thin) + V((0, -.012 * c * full, -(drop * c ** 3 + .010 * thin) * (1 if i % 2 else .72)))
+            rs.append([H_(a, t, -.010), H_(a, t, .003), H_(a, t - (t - j) * .28, .003 + .013 * thin), H_(a, t - (t - j) * .70, .003 + .017 * thin), H_(a, j, .003 + .013 * thin) + V((0, -.006 * c * full, 0)),
+                       tip, H_(a, max(j, 1.066), -.014)])
+        g.rings(rs, "hair.hair", "head")
+    g = Geo(); stache(g, 1.25); b("bigode", "Bigode", g)
+    g = Geo(); beard(g, .022, .4); stache(g, .85); b("barba_curta", "Barba curta", g)
+    g = Geo(); beard(g, .125, 1.0); stache(g, 1.1); b("barba_longa", "Barba longa", g)
 
 
 # ================================================================ chapeus
@@ -435,7 +454,7 @@ def build_hats():
     g.rings([[c[j] for c in cols] for j in range(6)], "t0.cloth", "head", cap=(.02, -.016))
     g.ball((0, .232, 1.250), .026, "t0.cloth", "head", n=6, m=4)
     for s in (1, -1):
-        g.tube([(s * .010, .236, 1.250), (s * .045, .262, 1.215), (s * .070, .268, 1.150)], [(.014, .010), (.034, .012), (.010, .006)], "t0.cloth", "head", n=6, up=Y)
+        g.tube([(s * .010, .236, 1.252), (s * .056, .256, 1.246), (s * .100, .240, 1.205)], [(.014, .010), (.034, .012), (.010, .006)], "t0.cloth", "head", n=6, up=Y)
     h("lenco", "Lenço", g, ["#e0647a"])
 
     g = Geo()  # bone
