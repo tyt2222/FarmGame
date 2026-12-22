@@ -105,12 +105,12 @@ def hull(m):
     ts = stations()
     m["fundo"].loft([[P(q.x, q.y, q.z - .03), P(q.x, q.y, q.z), P(-q.x, q.y, q.z), P(-q.x, q.y, q.z - .03)] for q in (skin(t, KEEL) for t in ts)], 0)
     # borda falsa: mais baixa no portalo, por onde se embarca
-    low = DECK + .15
+    low = DECK + .004
     for a, b, top in ((-1, gate[0], sheer), (gate[0], gate[1], lambda t: low), (gate[1], 1, sheer)):
         band(m["casco"], DECK - .02, top, 0, .07, a, b)
         for s in (-1, 1):
             pts = [skin(t, top(t), -.035) + Z * .03 for t in stations(a, b)]
-            rail(m["borda"], [P(q.x * s, q.y, q.z) for q in pts], (.19, .07))
+            rail(m["borda"], [P(q.x * s, q.y, q.z) for q in pts], (.17 if a == gate[0] else .19, .07))
     transom(m["casco"], DECK - .02, sheer(1), 0)
     back = skin(1, sheer(1), -.035)
     rail(m["borda"], [P(back.x * k / 4 * 1.05, back.y - .035 + .16 * (1 - (k / 4) ** 2), back.z + .034) for k in range(-4, 5)], (.19, .07))
@@ -348,24 +348,20 @@ def outfit(house):
     for s in (-1, 1): buoy_ring(house, lean(P(s * CAB[0], (CAB[1] + CAB[2]) / 2 - .02, DECK + .60)), X * s)
 
 
-def boarding(m, st):
-    """Degrau por dentro do portalo de +X, que fica, e a prancha ate o pier, que so aparece com o barco atracado."""
-    y = sum(GATE) / 2
-    m["madeira"].beam([P(1.19, y - .32, DECK + .115), P(1.19, y + .32, DECK + .115)], (.34, .05), 4, up=Z)
-    for k in (-1, 1): m["madeira"].beam([P(1.19, y + k * .25, DECK - .005), P(1.19, y + k * .25, DECK + .095)], (.28, .06), 3, up=Y)
-    a, b = P(1.38, y, DECK + .245), P(2.32, y, DECK + .10)
-    d = (b - a).normalized()
-    up = Z - d * d.z
-    for k in range(3):
-        o = Y * (.235 * (k - 1)) + up * (.003 * (k % 2))
-        st["madeira"].beam([a + o, b + o], (.225, .04), (1, 4, 0)[k], up=up)
-    for k in range(4):
-        q = a.lerp(b, .14 + .24 * k) + up * .032
-        st["madeira"].beam([q - Y * .33, q + Y * .33], (.05, .026), 3, up=up)
+def boarding():
+    """Pranchas de 1 a 4 m ao longo de X, da borda para fora: o jogo escolhe a mais parecida com a distancia ate a terra e a estica."""
+    out = {}
+    for n in (1, 2, 3, 4):
+        g = out[n] = Parts()
+        for k in range(3): g["madeira"].beam([P(0, .235 * (k - 1), .003 * (k % 2)), P(n, .235 * (k - 1), .003 * (k % 2))], (.225, .04), (1, 4, 0)[k], up=Z)
+        for k in range(n * 3):
+            x = (k + .5) / 3
+            g["madeira"].beam([P(x, -.33, .032), P(x, .33, .032)], (.05, .026), 3, up=Z)
+    return out
 
 
 def quarters():
-    """O quarto no porao, abandonado: so a cama, as escotilhas e a escada do alcapao, com tabuas faltando na parede e no piso."""
+    """O quarto no porao, abandonado: so a cama, as escotilhas e a escada do alcapao, com remendos tortos na parede e o piso gasto. Nada de buraco: e o fundo do barco."""
     H.__dict__.update(RW=RW, RD=RD, RH=RH, FINISH=None, INNER_ROWS=(2, 3, 5, 2, 6), PLANKS=(0,), LINING=2, PAINT=5)
     rnd = random.Random(8)
     m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela")}
@@ -375,13 +371,11 @@ def quarters():
     H.bed(fu, cl, x0, x0 + 1.3, y1 - 1.99, y1, 0, co)
     for g in (fu, cl, co):                             # um pe quebrado: a cama pende para esse canto
         for v in g.bm.verts: v.co.z -= .034 * max(0, y1 - v.co.y) * max(0, v.co.x - x0)
-    row = lambda k, t0, t1: (t0, t1, k * .235 + .02, k * .235 + .2)     # falta a tabua k entre t0 e t1 (0 a 1 da parede)
     corners = [P(-RW, 0, 0), P(RW, 0, 0), P(RW, RD, 0), P(-RW, RD, 0)]
-    gone = ([], [row(1, .10, .34), row(2, .16, .28), row(8, .55, .82)], [row(6, .06, .30), row(7, .10, .22), row(3, .40, .50)], [row(8, .30, .62), row(7, .44, .56), row(1, .66, .90)])
-    for a, b, n, holes in zip(corners, corners[1:] + corners[:1], (Y, -X, -Y, X), gone): H.inner_wall(wl, rnd, a, b, n, holes)
+    for a, b, n in zip(corners, corners[1:] + corners[:1], (Y, -X, -Y, X)): H.inner_wall(wl, rnd, a, b, n)
 
     def patch(c, along, n, size, turn, row):
-        """Tabua pregada torta por cima de um buraco; so tem a frente, para sumir junto com a parede."""
+        """Remendo: tabua pregada torta por cima da parede; so tem a frente, para sumir junto com a parede."""
         d = along * math.cos(turn) + Z * math.sin(turn)
         e = n.cross(d)
         q = c + n * .03
@@ -395,17 +389,15 @@ def quarters():
     ribs = cl.__dict__.setdefault("vao", S.Mesh())     # cavernas: somem junto com a parede
     for y in (.12, 1.65, 3.2):
         for s in (-1, 1): ribs.beam([P(s * (RW - .05), y, 0), P(s * (RW - .05), y, RH)], (.13, .10), 2, up=X)
-    # piso com tabuas quebradas nos cantos; embaixo, as vigas e o escuro
-    broken = {1: (.95, RW), 2: (.62, 1.62), 3: (1.05, 1.5), 6: (-RW, -1.25), 9: (1.2, RW), 10: (.98, RW)}
     k, y = 0, -.05
     while y < RD + .04:
         w = min(.232, RD + .05 - y)
-        u, v = broken.get(k, (9, 9))
-        for a, b in ((-RW - .05, u - .05 * (k % 2)), (v + .04 * (k % 3), RW + .05)) if u < 9 else ((-RW - .05, RW + .05),):
-            if b - a > .08: fl.beam([P(a, y + w / 2, -.035 - .003 * (k % 2)), P(b, y + w / 2, -.035 - .003 * (k % 2))], (w - .012, .07), rnd.choice((2, 3, 5, 6)))
+        fl.beam([P(-RW - .05, y + w / 2, -.035 - .003 * (k % 2)), P(RW + .05, y + w / 2, -.035 - .003 * (k % 2))], (w - .008, .07), rnd.choice((2, 3, 5, 6)))
         y += w
         k += 1
-    for x in (-1.5, -.5, .5, 1.42): fl.beam([P(x, -.04, -.16), P(x, RD + .04, -.16)], (.10, .14), 2, up=Z)
+    for c, turn, size in ((P(1.25, .75, 0), .10, .5), (P(.1, 1.15, 0), -.07, .42)):     # remendos no piso
+        d = P(math.cos(turn), math.sin(turn), 0)
+        fl.beam([c - d * size + Z * .012, c + d * size + Z * .012], (.21, .024), 1, up=Z)
     x = .55                                            # escada de mao, do piso ao alcapao; falta um degrau
     foot, top = P(x, RD - .62, 0), P(x, RD - .10, RH + .1)
     d = (top - foot).normalized()
@@ -430,16 +422,17 @@ def build(what):
     if what == "quarto":
         quarters()
         return save("trawler_room")
-    m, house, plank = Parts(), Parts(), Parts()        # house: a cabine, que o jogo corta para ver quem esta dentro
+    m, house = Parts(), Parts()        # house: a cabine, que o jogo corta para ver quem esta dentro
     hull(m)
     deck(m, rnd)
     cabin(house)
     hatch(m)
     helm(m, CAB[1] + .30)
     outfit(house)
-    boarding(m, plank)
-    pieces = {"fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "prancha": (plank, P(0, 0, 0)), "leme": (wheel(), P(0, CAB[1] + .36, DECK + .66 + .22)),
+    planks = boarding()
+    pieces = {"fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "leme": (wheel(), P(0, CAB[1] + .36, DECK + .66 + .22)),
               "alcapao": (lid(), P(HATCH[1], (HATCH[2] + HATCH[3]) / 2, DECK + .030))}
+    pieces.update({"prancha_%d" % n: (g, P(0, 0, 0)) for n, g in planks.items()})
     for piece, (parts, at) in pieces.items():
         every = list(parts.values()) + (list(m.values()) if piece == "casa" else list(house.values()) if piece == "fixo" else [])
         for paint, g in parts.items():

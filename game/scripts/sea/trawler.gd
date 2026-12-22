@@ -12,7 +12,10 @@ const RUSTY := {"cabine": 0.62, "faixa": 0.6, "borda": 0.75, "latao": 0.25, "boi
 const L := 3.0
 const W := 1.56
 const DECK := 0.48
-const DRAFT := 0.85        # agua de que precisa
+const EDGE_DEPTH := 0.3    # agua de que precisa no costado e no meio
+const KEEL_DEPTH := 0.5
+const SILL := 1.38         # de onde sai a prancha, no portalo
+const REACH := 5.6         # ate onde ela chega, a partir do meio do barco
 const GATE := Vector2(-1.35, -2.15)
 const CAB := Vector2(0.98, 1.05)       # meias medidas da cabine, com o meio em CZ
 const CZ := 1.2
@@ -28,7 +31,9 @@ const SPEED := 3.6
 const TURN := 0.62         # rad/s
 
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
-var free_water := func(_p: Vector2) -> bool: return true     # da para o casco passar neste ponto?
+var free_water := func(_p: Vector2, _depth: float) -> bool: return true     # ha essa agua, e nada no caminho?
+var footing := func(_p: Vector2) -> float: return -2.0       # altura do chao ou do pier
+var clear_land := func(_p: Vector3) -> bool: return true     # cabe alguem de pe neste ponto?
 var rider: Player
 var rust := 1.0
 var paints := PAINTS.duplicate()
@@ -47,8 +52,13 @@ var _inside := false       # mostrar a cabine por dentro
 var _mats := {}
 var _model: Node3D
 var _rest := {}            # peca que se mexe -> transform parada
-var _plank: Array[CollisionShape3D] = []
-var _gates: Array[CollisionShape3D] = []
+var _plank: CollisionShape3D
+var _plank_at := Transform3D.IDENTITY     # da borda para fora em +X
+var _plank_long := 0.0
+var _gates := {}           # lado (1 ou -1) -> colisao que o fecha
+var _front := 0.0          # fumaca: quanto ja subiu e quanto ja acabou
+var _tail := 1.0
+var _landing := {}         # prancha a por quando acabar de encostar
 var _smoke: MeshInstance3D
 var _glow := OmniLight3D.new()
 var _wash := AudioStreamPlayer.new()
@@ -61,7 +71,7 @@ func _ready() -> void:
 	_model = load("res://assets/trawler.glb").instantiate()
 	add_child(_model)
 	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		m.material_override = _material(str(m.name).get_slice("_", 1))
+		m.material_override = _material(str(m.name).split("_")[-1])
 		if str(m.name).ends_with("_vidro"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if str(m.name).get_slice("_", 0) in ["leme", "alcapao"]:
@@ -92,7 +102,7 @@ func _ready() -> void:
 	_wash.stream = water
 	_wash.volume_linear = 0.0
 	add_child(_wash)
-	moor(true)
+	moor({})
 
 
 # ------------------------------------------------------------------ pintura
@@ -149,8 +159,8 @@ func _collide() -> void:
 			if i == zs.size() - 2:
 				b.x = 0.0
 			var c := _box((a + b) * 0.5, Vector3(0.14, 1.3, a.distance_to(b) + 0.04), Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)))
-			if i == 1 and s > 0.0:
-				_gates.append(c)
+			if i == 1:
+				_gates[s] = c
 	_box(Vector3(0, DECK + 0.55, -3.1), Vector3(W * 2.0, 1.3, 0.14))
 	# cabine: lados, frente e o fundo com o vao da porta
 	for s: float in [1.0, -1.0]:
@@ -160,9 +170,9 @@ func _collide() -> void:
 	_box(Vector3(0, DECK + 0.45, CZ + 0.86), Vector3(0.74, 0.9, 0.30))     # painel do leme
 	_box(Vector3((DOOR.y + CAB.x) * 0.5, DECK + 0.95, CZ - CAB.y), Vector3(CAB.x - DOOR.y, 1.9, 0.10))
 	_box(Vector3((DOOR.x - CAB.x) * 0.5, DECK + 0.95, CZ - CAB.y), Vector3(CAB.x + DOOR.x, 1.9, 0.10))
-	# rampa por baixo do degrau de dentro e a prancha ate o pier
-	_ramp(Vector2(1.42, DECK + 0.26), Vector2(0.80, DECK - 0.02))
-	_plank = [_ramp(Vector2(1.42, DECK + 0.255), Vector2(2.55, DECK + 0.075))]
+	for s: float in [1.0, -1.0]:     # sobe do conves para a prancha sem tropecar na borda
+		_ramp(Vector2(s * 1.42, DECK + 0.10), Vector2(s * 0.95, DECK - 0.02))
+	_plank = _box(Vector3.ZERO, Vector3.ONE)
 
 
 ## Tabua inclinada no meio do portalo, de um ponto (x, y) ao outro.
@@ -198,8 +208,8 @@ func aboard(p: Vector3) -> bool:
 func holds(p: Vector3) -> bool:
 	if aboard(p):
 		return true
-	var q := to_local(p)
-	return moored and q.x > 0.0 and q.x < 2.5 and absf(q.z - (GATE.x + GATE.y) * 0.5) < 0.36 and q.y > DECK - 0.3 and q.y < DECK + 1.6
+	var q := _plank_at.affine_inverse() * to_local(p)
+	return moored and q.x > -0.5 and q.x < _plank_long + 0.4 and absf(q.z) < 0.36 and absf(q.y) < 1.2
 
 
 func in_cabin(p: Vector3) -> bool:
@@ -212,19 +222,59 @@ func steer(cmd: Vector2) -> void:
 	_want = cmd
 
 
-## Atracado: prancha no lugar e portalo aberto. Solto, o portalo fecha.
-func moor(on: bool) -> void:
-	moored = on
-	for m: Node3D in pieces("prancha"):
-		m.visible = on
-	for c in _plank:
-		c.set_deferred("disabled", not on)
-	for c in _gates:
-		c.set_deferred("disabled", on)
+## Atraca com a prancha {side, end (no mundo, em terra)}; vazio solta o barco. Os portalos so abrem do lado da prancha.
+func moor(plank: Dictionary) -> void:
+	moored = not plank.is_empty()
+	for n in 4:
+		for m: Node3D in pieces("prancha_%d" % (n + 1)):
+			m.visible = false
+	for s: float in _gates:
+		(_gates[s] as CollisionShape3D).set_deferred("disabled", moored and s == plank.side)
+	_plank.set_deferred("disabled", not moored)
+	if not moored:
+		return
+	# contas com o barco nivelado, como ele fica atracado
+	var level := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, -0.04, position.z))
+	var from := Vector3(float(plank.side) * SILL, DECK + 0.095, (GATE.x + GATE.y) * 0.5)
+	var way: Vector3 = level.affine_inverse() * ((plank.end as Vector3) + Vector3.UP * 0.035) - from
+	_plank_long = way.length()
+	var x := way.normalized()
+	var z := x.cross(Vector3.UP).normalized()
+	var frame := Basis(x, z.cross(x), z)
+	_plank_at = Transform3D(frame, from)
+	(_plank.shape as BoxShape3D).size = Vector3(_plank_long + 0.35, 0.1, 0.78)
+	_plank.transform = Transform3D(frame, from + x * (_plank_long * 0.5 + 0.215) - frame.y * 0.03)
+	var n := clampi(roundi(_plank_long), 1, 4)
+	for m: Node3D in pieces("prancha_%d" % n):
+		m.visible = true
+		m.transform = Transform3D(frame * Basis.from_scale(Vector3(0.02, 1, 1)), from)
+		create_tween().tween_property(m, "transform", Transform3D(frame * Basis.from_scale(Vector3(_plank_long / n, 1, 1)), from), 0.6).set_trans(Tween.TRANS_SINE)
+
+
+## Com o barco aqui, da para por a prancha ate terra firme? {side, end} da mais curta, ou vazio.
+func plank_from(at: Vector2, yaw: float, look := true) -> Dictionary:
+	var best := {}
+	var shortest := REACH
+	for s: float in [1.0, -1.0]:
+		var x := 1.7
+		while x < shortest:
+			var p := at + Vector2(s * x, (GATE.x + GATE.y) * 0.5).rotated(-yaw)
+			var h: float = footing.call(p)
+			if h > 0.03:
+				var end := at + Vector2(s * (x + 0.35), (GATE.x + GATE.y) * 0.5).rotated(-yaw)
+				var top: float = footing.call(end)
+				var foot := Vector3(end.x, top, end.y)
+				if top > 0.03 and top < 0.9 and (not look or clear_land.call(foot)):
+					best = {"side": s, "end": foot}
+					shortest = x
+				break
+			x += 0.1
+	return best
 
 
 ## Desliza ate a vaga e atraca.
-func dock(to: Vector2, yaw: float) -> void:
+func dock(to: Vector2, yaw: float, plank: Dictionary) -> void:
+	_landing = plank
 	var from := Vector2(position.x, position.z)
 	_glide = {"from": from, "yaw": rotation.y, "to": to, "end": yaw, "t": 0.0, "time": clampf(from.distance_to(to) * 0.6 + absf(angle_difference(rotation.y, yaw)) * 1.1, 0.6, 5.0)}
 
@@ -268,7 +318,7 @@ func _physics_process(delta: float) -> void:
 		_spin = 0.0
 		if _glide.t >= 1.0:
 			_glide = {}
-			moor(true)
+			moor(_landing)
 	else:
 		var ahead := -_want.y if steering else 0.0
 		var goal := ahead * SPEED * (1.0 if ahead > 0.0 else 0.4)
@@ -327,19 +377,25 @@ func _level(p: Vector3) -> float:
 
 
 ## Quantos pontos em volta do casco estao no raso ou em cima de alguma coisa. So se move quem nao piora.
-func _blocked(p: Vector3, yaw: float) -> int:
+func _blocked(p: Vector3, yaw: float, most := 99) -> int:
 	var n := 0
 	for z: float in [-3.0, -2.2, -1.1, 0.0, 1.1, 2.0, 2.6, 3.1]:
 		for s: float in [1.0, -1.0]:
 			var v := Vector2(s * (half(z) + 0.05), z).rotated(-yaw)
-			if not free_water.call(Vector2(p.x + v.x, p.z + v.y)):
+			if not free_water.call(Vector2(p.x + v.x, p.z + v.y), EDGE_DEPTH):
 				n += 1
+			if absf(z) < 2.5:
+				v = Vector2(s * 0.55, z).rotated(-yaw)
+				if not free_water.call(Vector2(p.x + v.x, p.z + v.y), KEEL_DEPTH):
+					n += 1
+			if n >= most:
+				return n
 	return n
 
 
 ## Cabe nesta vaga?
 func fits(p: Vector2, yaw: float) -> bool:
-	return _blocked(Vector3(p.x, 0, p.y), yaw) == 0
+	return _blocked(Vector3(p.x, 0, p.y), yaw, 1) == 0
 
 
 func _process(delta: float) -> void:
@@ -363,7 +419,17 @@ func _process(delta: float) -> void:
 	for m: MeshInstance3D in pieces("casa"):
 		if m.material_override is ShaderMaterial:
 			m.set_instance_shader_parameter("cut", _cut if _cut < WHOLE - 0.1 else 1000.0)
-	_smoke.visible = steering and not hide
+	# acesa, a fumaca sobe aos poucos; apagada, a ultima termina de subir e se desfaz
+	if steering:
+		_front = minf(_front + delta * 0.22, 1.0)
+		_tail = 0.0
+	else:
+		_tail = minf(_tail + delta * 0.22, 1.0)
+		if _tail >= 1.0:
+			_front = 0.0
+	_smoke.visible = _front > 0.0
+	(_smoke.material_override as ShaderMaterial).set_shader_parameter("front", _front)
+	(_smoke.material_override as ShaderMaterial).set_shader_parameter("tail", _tail)
 	var run := global_basis.z * speed      # andando, a fumaca fica para tras
 	(_smoke.material_override as ShaderMaterial).set_shader_parameter("wind", Vector2(0.5, -0.2) - Vector2(run.x, run.z) * 0.45)
 	_glow.light_energy = 0.8 * lamps

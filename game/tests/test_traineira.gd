@@ -66,6 +66,7 @@ func run() -> void:
 	check(await walk(pier), "voltou para o pier")
 	# o barco a remo nao atravessa o casco
 	check(world._ship_hit(k.berth.pos, 0.0) > 0.0 and world._ship_hit(k.berth.pos + Vector2(0, 5), 0.0) == 0.0, "o casco barra o barco a remo")
+	await _beach(s, k)
 	# nem ela a areia
 	check(not s.fits(Vector2(world.shore._pier.origin.x + 8.0, world.shore._pier.origin.z), 0.0), "nao entra no raso")
 
@@ -93,3 +94,38 @@ func _bed(s: Trawler, k: Skipper) -> void:
 	check(await until(func() -> bool: return world.houses.inside == "" and not k._busy, 5.0), "subiu")
 	check(s.in_cabin(player.global_position), "de volta na cabine")
 	await photo("g_cabine")
+
+
+## Em varias praias em volta da ilha, chegando de proa: encosta de lado, poe a prancha e da para descer e voltar.
+func _beach(s: Trawler, k: Skipper) -> void:
+	var done := 0
+	for deg: float in [20.0, 60.0, 125.0, 155.0, 200.0, 250.0, 300.0, 340.0]:
+		var dir := Vector2.from_angle(deg_to_rad(deg))
+		var r := 30.0
+		while world._shore(dir.x * r, dir.y * r) > -7.0:
+			r += 0.5
+		s.position = Vector3(dir.x * r, 0, dir.y * r)
+		s.rotation.y = atan2(-dir.x, -dir.y)
+		var spot: Dictionary = k._find_spot()
+		print("   praia %d: %s" % [deg, "sem lugar" if spot.is_empty() else "prancha de %.1f m" % (Vector2(spot.plank.end.x, spot.plank.end.z).distance_to(spot.pos) - 1.4)])
+		if spot.is_empty():
+			continue
+		done += 1
+		if done > 1:
+			continue
+		s.moor({})
+		await put(s.to_global(Trawler.HELM + Vector3.UP * 0.05))
+		await press("barco")
+		await wait(0.8)
+		check(world.hint.text == "F  atracar", "dica de atracar na praia: " + world.hint.text)
+		await press("barco")
+		check(await until(func() -> bool: return s.moored and not player.busy, 8.0), "atracou na praia")
+		await wait(0.8)
+		await photo("i_praia")
+		await walk(s.to_global(Vector3(-0.39, 0, -0.5)))
+		var side := signf(s.to_local(spot.plank.end).x)
+		await walk(s.to_global(Vector3(side * 0.7, 0, -1.75)))
+		check(await walk(spot.plank.end) and not s.aboard(player.global_position), "desceu na praia pela prancha")
+		await photo("j_desceu")
+		check(await walk(s.to_global(Vector3(side * 0.7, 0, -1.75))) and s.aboard(player.global_position), "subiu de volta")
+	check(done >= 6, "da para atracar em %d de 8 praias" % done)

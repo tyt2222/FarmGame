@@ -16,7 +16,9 @@ const BED := Vector3(-0.2, 0, -2.4)        # ao lado da cama
 var world
 var ship: Trawler
 var hint := ""
-var berth := {}                            # {pos, yaw}
+var berth := {}                            # a vaga do pier: {pos, yaw}
+var _spot := {}                            # onde da para atracar agora: {pos, yaw, plank}; vazio = nenhum lugar
+var _spot_t := 0.0
 var _grip: RowGrip
 var _busy := false
 var _view := 1.0
@@ -26,6 +28,7 @@ func _ready() -> void:
 	var model: Node3D = load("res://assets/trawler_room.glb").instantiate()
 	world.houses._make_room(model, ROOM, HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
 	model.free()
+	ship.moor(ship.plank_from(berth.pos, berth.yaw, false))
 
 
 func aboard() -> bool:
@@ -41,13 +44,18 @@ func _free() -> bool:
 	return world.menu == null and not _busy and not world.houses._busy and not (p.busy or p.boat or p.standing or p.seated or p.rooted or world.fishing.busy())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var p: Player = world.player
 	ship.lamps = world.day.lamps
 	hint = ""
+	if not ship.moored and not ship.gliding():
+		_spot_t -= delta
+		if _spot_t <= 0.0:
+			_spot_t = 0.4
+			_spot = _find_spot() if absf(ship.speed) < 1.2 else {}
 	if ship.steering:
 		if not ship.gliding():
-			hint = "F  atracar" if _can_dock() else "F  largar o leme"
+			hint = "F  atracar" if not _spot.is_empty() else "F  largar o leme"
 	elif _free():
 		if below():
 			var q := p.global_position - ROOM_AT
@@ -77,9 +85,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("barco") and hint.contains("F  "):
 		if not ship.steering:
 			take_helm()
-		elif _can_dock():
+		elif not _spot.is_empty():
 			ship.steer(Vector2.ZERO)
-			ship.dock(berth.pos, berth.yaw)
+			ship.dock(_spot.pos, _spot.yaw, _spot.plank)
 			_arrive()
 		else:
 			leave_helm()
@@ -103,7 +111,8 @@ func take_helm() -> void:
 	p.busy = true
 	p.ship = ship
 	p.velocity = Vector3.ZERO
-	ship.moor(false)
+	ship.moor({})
+	_spot = {}
 	ship.steering = true
 	Sfx.play(ship, "rangido", 1.0)
 	p.look.play("parado")
@@ -128,9 +137,35 @@ func leave_helm() -> void:
 	t.tween_callback(grip.queue_free)
 
 
-func _can_dock() -> bool:
+## Onde encostar: a vaga do pier, se estiver perto; aqui mesmo, se a prancha ja alcanca; ou de lado para a praia mais proxima.
+func _find_spot() -> Dictionary:
 	var here := Vector2(ship.position.x, ship.position.z)
-	return here.distance_to(berth.pos) < 6.0 and here.y > (berth.pos as Vector2).y - 1.2 and ship.fits(berth.pos, berth.yaw)
+	var yaw := ship.rotation.y
+	if here.distance_to(berth.pos) < 6.0 and here.y > (berth.pos as Vector2).y - 1.2 and ship.fits(berth.pos, berth.yaw):
+		var home := ship.plank_from(berth.pos, berth.yaw, false)
+		return {"pos": berth.pos, "yaw": berth.yaw, "plank": home}
+	var plank := ship.plank_from(here, yaw)
+	if not plank.is_empty():
+		return {"pos": here, "yaw": yaw, "plank": plank}
+	if world._shore(here.x, here.y) < -11.0:
+		return {}
+	var land := Vector2(world._shore(here.x + 1.0, here.y) - world._shore(here.x - 1.0, here.y), world._shore(here.x, here.y + 1.0) - world._shore(here.x, here.y - 1.0)).normalized()
+	var turn := atan2(-land.y, land.x)     # a terra do lado +X
+	if absf(angle_difference(yaw, turn)) > PI * 0.5:
+		turn += PI
+	for along: float in [0.0, 1.5, -1.5, 3.0, -3.0]:
+		var best := Vector2.INF
+		for k in 18:
+			var p := here + land.orthogonal() * along + land * (k * 0.5 - 2.5)
+			if ship.fits(p, turn):
+				best = p
+			elif best != Vector2.INF:
+				break
+		if best != Vector2.INF:
+			plank = ship.plank_from(best, turn)
+			if not plank.is_empty():
+				return {"pos": best, "yaw": turn, "plank": plank}
+	return {}
 
 
 func _arrive() -> void:

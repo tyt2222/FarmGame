@@ -4,6 +4,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 // Fumaca de chamine: um quadro em pe que olha para a camera (origem embaixo, no cano). O ruido sobe, entorta a coluna e
 // a abre com a altura; ela sai densa, vai com o vento e se desfaz.
 uniform float own_seed = -1.0;            // chamine que anda (barco): sorteio fixo, senao a fumaca muda a cada passo
+uniform float front = 1.0;               // ate onde a fumaca ja subiu, ao acender (0 a 1)
+uniform float tail = 0.0;                // e ate onde ela ja acabou, depois de apagar
 uniform vec2 wind = vec2(0.8, -0.35);   // para onde vai, em x e z do mundo
 global uniform vec3 daylight;
 varying float lean;
@@ -47,6 +49,8 @@ void fragment() {
 	float dens = body + (puff - 0.5) * mix(0.5, 2.4, smoothstep(0.0, 0.5, y));
 	float a = smoothstep(0.0, 0.85, dens) * smoothstep(-0.15, 0.25, body);
 	a *= smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.30, 0.97, y)) * 0.62;
+	a *= 1.0 - smoothstep(mix(-0.25, 1.0, front), mix(0.0, 1.25, front), y);
+	a *= smoothstep(mix(-0.30, 1.0, tail), mix(-0.05, 1.2, tail), y);
 	a *= smoothstep(1.0, 0.8, abs(UV.x * 2.0 - 1.0));         // nunca corta na borda do quadro
 	float lit = clamp(0.5 + (puff - billow(p + vec2(-0.28, 0.34))) * 2.2 + y * 0.25, 0.0, 1.0);   // clara do lado do sol
 	ALBEDO = mix(vec3(0.44, 0.45, 0.50), vec3(0.86, 0.84, 0.81), lit) * daylight;

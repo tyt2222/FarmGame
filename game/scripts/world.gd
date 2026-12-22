@@ -556,7 +556,10 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	var home := shore._pier * Vector3(1.75, 0, Shore.END + 1.95)
 	ship.rider = player
 	ship.sea_level = _sea_level
-	ship.free_water = func(p: Vector2) -> bool: return height(p.x, p.y) < -Trawler.DRAFT and not shore.covers(p, 0.1) and _boat_gap(p) > 0.0
+	ship.free_water = func(p: Vector2, depth: float) -> bool:
+		return height(p.x, p.y) < -depth and not (shore.covers(p, 0.1) or houses.covers(p, 0.0) or shipyard.covers(p)) and _boat_gap(p) > 0.0
+	ship.footing = func(p: Vector2) -> float: return _footing(p.x, p.y)
+	ship.clear_land = _room_to_stand
 	ship.position = Vector3(home.x, 0, home.z)
 	ship.rotation.y = PI * 0.5
 	add_child(ship)
@@ -564,6 +567,18 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	skipper.ship = ship
 	skipper.berth = {"pos": Vector2(home.x, home.z), "yaw": PI * 0.5}
 	add_child(skipper)
+
+
+## Cabe alguem de pe aqui, sem pedra, parede ou mourao?
+func _room_to_stand(p: Vector3) -> bool:
+	var body := CapsuleShape3D.new()
+	body.radius = 0.26
+	body.height = 1.2
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = body
+	q.transform.origin = p + Vector3.UP * 0.85
+	q.exclude = [player.get_rid(), ship.get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 ## Quanto o barco a remo entra na traineira.
