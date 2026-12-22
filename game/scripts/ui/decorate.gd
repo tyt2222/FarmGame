@@ -1,6 +1,6 @@
 class_name Decorate
 extends Control
-## Modo de arrumar o quarto do barco (B, la dentro, depois da reforma). O mouse pega e solta os moveis (Furniture), o scroll gira e X guarda.
+## Modo de arrumar o quarto do barco e o conves (B, depois da reforma do quarto). O mouse pega e solta os moveis (Furniture), o scroll gira e X guarda.
 ## Na bandeja de baixo ficam os guardados. Encosta sozinho nas paredes e fica vermelho onde nao cabe.
 
 const WELL := 62.0
@@ -9,8 +9,9 @@ const HELP := [["Clique", "pega e solta"], ["Scroll / R", "gira"], ["X", "guarda
 
 var world
 var on := false
+var deck := false              # arrumando o conves, e nao o quarto
 var held := {}                 # o movel na mao: a entrada de Furniture.placed
-var _nodes := []               # {data, node, body}
+var _nodes := []               # {data, node, shape}
 var _back := {}                # de onde ele saiu: {pos, yaw}, ou vazio se veio da bandeja
 var _grab := Vector2.ZERO
 var _press := Vector2.ZERO
@@ -41,8 +42,12 @@ static func _glaze(c: Color) -> StandardMaterial3D:
 
 
 # ------------------------------------------------------------------ o quarto
-## Poe os moveis no quarto (Skipper), que acabou de ser montado.
+## Poe os moveis no quarto (Skipper), que acabou de ser montado, e no conves.
 func build() -> void:
+	for e: Dictionary in _nodes:
+		if is_instance_valid(e.node) and Furniture.on_deck(e.data):
+			e.node.free()
+			e.shape.free()
 	_nodes = []
 	held = {}
 	_over = {}
@@ -51,13 +56,16 @@ func build() -> void:
 
 
 func _add(p: Dictionary) -> void:
+	if Furniture.on_deck(p):
+		_nodes.append(Furniture.aboard(world.ship, p, world.houses).merged({"data": p}))
+		return
 	var kind: Dictionary = Furniture.KINDS[p.id]
 	var node := Furniture.make(p.id, world.houses)
 	var body := StaticBody3D.new()
 	world.houses._box(body, Transform3D(Basis.IDENTITY, Vector3(0, kind.tall * 0.5, 0)), Vector3(kind.size.x, kind.tall, kind.size.y))
 	node.add_child(body)
 	(world.houses._rooms[Skipper.ROOM] as Node3D).add_child(node)
-	_nodes.append({"data": p, "node": node, "body": body})
+	_nodes.append({"data": p, "node": node, "shape": body.get_child(0)})
 	_settle(p)
 
 
@@ -69,7 +77,11 @@ func _entry(p: Dictionary) -> Dictionary:
 
 
 func _settle(p: Dictionary) -> void:
-	(_entry(p).node as Node3D).transform = Transform3D(Basis(Vector3.UP, p.yaw), Vector3(p.pos.x, 0, p.pos.y))
+	var e := _entry(p)
+	Furniture.settle(e.node, p)
+	if Furniture.on_deck(p):
+		var at: Transform3D = e.node.transform
+		(e.shape as CollisionShape3D).transform = Transform3D(at.basis, at.origin + Vector3(0, Furniture.KINDS[p.id].tall * 0.5, 0))
 
 
 func _tint(p: Dictionary, with: Material) -> void:
@@ -80,11 +92,13 @@ func _tint(p: Dictionary, with: Material) -> void:
 
 
 func _solid(p: Dictionary, yes: bool) -> void:
-	((_entry(p).body as StaticBody3D).get_child(0) as CollisionShape3D).set_deferred("disabled", not yes)
+	(_entry(p).shape as CollisionShape3D).set_deferred("disabled", not yes)
 
 
 # ------------------------------------------------------------------ entrar e sair
-func start() -> void:
+func start(outside := false) -> void:
+	deck = outside
+	world.ship.open_up = deck      # sem teto na frente
 	var p: Player = world.player
 	if world.fishing.state == Fishing.S.READY:
 		world.fishing.put_away()
@@ -100,8 +114,18 @@ func start() -> void:
 	_was = {"distance": c.distance, "pitch": c.pitch}
 	c.distance = 8.8
 	c.pitch = c.pitch_max
-	c.lead = Skipper.ROOM_AT + Vector3(0, 0, -1.6) - p.global_position
+	_aim()
 	Sfx.play(self, "escolha", 0.6)
+
+
+## A camera olha para o meio do lugar; o barco pode estar andando com as ondas.
+func _aim() -> void:
+	world.camera.lead = _place() * (Vector3(0, 0, -1.4) if deck else Vector3(0, 0, -1.6)) - world.player.global_position
+
+
+## O piso que se arruma: origem no meio dele, ou do barco.
+func _place() -> Transform3D:
+	return world.ship.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, Trawler.DECK, 0)) if deck else Transform3D(Basis.IDENTITY, Skipper.ROOM_AT)
 
 
 func stop() -> void:
@@ -117,9 +141,10 @@ func stop() -> void:
 	c.pitch = _was.pitch
 	c.lead = Vector3.ZERO
 	p.rooted = false
-	var at := p.global_position - Skipper.ROOM_AT
-	if Furniture.placed.any(func(q: Dictionary) -> bool: return Furniture.distance(q, Vector2(at.x, at.z)) < 0.24):     # ficou em cima dele
-		p.global_position = Skipper.ROOM_AT + Skipper.LADDER
+	world.ship.open_up = false
+	var at := _place().affine_inverse() * p.global_position
+	if Furniture.there(deck).any(func(q: Dictionary) -> bool: return Furniture.distance(q, Vector2(at.x, at.z)) < 0.24):     # ficou em cima dele
+		p.global_position = world.ship.global_transform * (Trawler.HATCH + Vector3(-0.72, 0.03, 0.05)) if deck else Skipper.ROOM_AT + Skipper.LADDER
 		p.velocity = Vector3.ZERO
 		p.reset_physics_interpolation()
 	SaveGame.store(world)
@@ -138,11 +163,11 @@ func lift(p: Dictionary, grab := Vector2.ZERO) -> void:
 
 ## Tira da bandeja um movel guardado.
 func bring(id: String, at: Vector2) -> void:
-	if int(Furniture.stored.get(id, 0)) < 1:
+	if int(Furniture.stored.get(id, 0)) < 1 or deck and Furniture.there(true).size() >= Furniture.MOST:
 		return
 	drop_back()
 	Furniture.stored[id] -= 1
-	var p := {"id": id, "pos": at, "yaw": 0.0}
+	var p := {"id": id, "pos": at, "yaw": PI if deck else 0.0, "deck": deck}
 	Furniture.placed.append(p)
 	_add(p)
 	lift(p)
@@ -196,6 +221,8 @@ func stow(p: Dictionary) -> void:
 		return
 	var e := _entry(p)
 	(e.node as Node3D).queue_free()
+	if Furniture.on_deck(p):
+		(e.shape as Node).queue_free()
 	_nodes.erase(e)
 	for i in Furniture.placed.size():
 		if is_same(Furniture.placed[i], p):
@@ -208,11 +235,12 @@ func stow(p: Dictionary) -> void:
 
 
 # ------------------------------------------------------------------ mouse e teclas
-## O ponto do chao do quarto debaixo do mouse.
+## O ponto do piso debaixo do mouse.
 func _floor(mouse: Vector2) -> Vector2:
 	var c := get_viewport().get_camera_3d()
-	var from := c.project_ray_origin(mouse) - Skipper.ROOM_AT
-	var way := c.project_ray_normal(mouse)
+	var back := _place().affine_inverse()
+	var from := back * c.project_ray_origin(mouse)
+	var way := back.basis * c.project_ray_normal(mouse)
 	var p := from + way * (-from.y / minf(way.y, -0.05))
 	return Vector2(p.x, p.z)
 
@@ -223,6 +251,8 @@ func _under(mouse: Vector2) -> Dictionary:
 	var best := {}
 	var least := INF
 	for e: Dictionary in _nodes:
+		if Furniture.on_deck(e.data) != deck:
+			continue
 		var kind: Dictionary = Furniture.KINDS[e.data.id]
 		var back := (e.node as Node3D).global_transform.affine_inverse()
 		var box := AABB(Vector3(-kind.size.x * 0.5, 0, -kind.size.y * 0.5), Vector3(kind.size.x, kind.tall, kind.size.y))
@@ -326,13 +356,14 @@ func _well_at(p: Vector2) -> int:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if world.houses.inside == Skipper.ROOM:
-		for e: Dictionary in _nodes:
-			if e.data.id == "relogio":
-				Furniture.tick(e.node, _t)
+	for e: Dictionary in _nodes:
+		if e.data.id == "relogio" and world.houses.inside == ("" if Furniture.on_deck(e.data) else Skipper.ROOM):
+			Furniture.tick(e.node, _t)
 	if on:
-		if world.houses.inside != Skipper.ROOM:
+		_aim()
+		if world.houses.inside != ("" if deck else Skipper.ROOM) or deck and not world.ship.holds(world.player.global_position):
 			stop()
+			return
 		world.player.quiet = true
 		queue_redraw()
 

@@ -244,7 +244,7 @@ func _yard(turn: int) -> void:
 			"casa", "quarto":
 				text = "Ficou uma beleza! Mais alguma coisa?" if await _paints(turn, more[pick - works.size()] == "quarto") else "Sem pressa. Tinta não estraga. Mais alguma coisa?"
 			"moveis":
-				text = "Já mandei levar para o barco. Lá no quarto, aperte *B* e ponha onde quiser." if await _furniture(turn) else "Quando precisar, é só falar. Mais alguma coisa?"
+				text = "Já mandei levar para o barco. No *quarto* ou no *convés*, aperte *B* e ponha onde quiser." if await _furniture(turn) else "Quando precisar, é só falar. Mais alguma coisa?"
 			"conversa":
 				await _line(turn, _next())
 				return
@@ -252,76 +252,113 @@ func _yard(turn: int) -> void:
 				return
 
 
-## O mostruario: a camera vai ate o barco, ou ate o quarto dele, que ja veste a cor marcada. Devolve se trocou.
+## O mostruario: a camera vai ate o barco, ou ate o quarto dele, que ja veste o que esta marcado. Devolve se trocou.
+const SHELVES := [
+	[["conjunto", "Conjuntos de cores"], ["estampa", "Estampas do casco"], ["casco", "Cor do casco"], ["cabine", "Cor da cabine"], ["teto", "Cor do teto"], ["detalhes", "Cor dos detalhes"], ["borda", "Cor da borda"]],
+	[["papel", "Papel de parede"], ["parede", "Cores lisas"], ["lambri", "Cor do lambri"]]]
+
+
 func _paints(turn: int, inside: bool) -> bool:
 	var ship: Trawler = world.ship
 	var p: Player = world.player
-	var all: Dictionary = Refit.ROOMS if inside else Refit.COATS
-	var ids := all.keys()
 	var changed := false
 	var side: float = -float(ship.tied.get("side", 1.0))       # do lado do mar
-	var eye: Vector3 = ship.position + Vector3(side * 8.6, 4.0, 7.4).rotated(Vector3.UP, ship.rotation.y)
+	var eye: Vector3 = ship.position + Vector3(side * 9.4, 3.2, 4.6).rotated(Vector3.UP, ship.rotation.y)
 	var aim := ship.position + Vector3.UP * 0.9
 	if inside:
 		eye = Skipper.ROOM_AT + Vector3(0.0, 5.3, 5.6)
 		aim = Skipper.ROOM_AT + Vector3(0, 0.9, -1.7)
 	aim -= (aim - eye).cross(Vector3.UP).normalized() * (1.6 if inside else 2.0)       # a direita do menu
-	var worn := func() -> String: return Refit.room if inside else Refit.coat
-	var show := func(i: int) -> void:
-		var id: String = ids[i] if i < ids.size() else worn.call()
-		if inside:
-			world.skipper.wear_room(id)
-		else:
-			Refit.wear(ship, true, id)
 	p.rooted = true
 	p.look.play("parado")
-	choices.looked.connect(show)
 	choices.aside = true
 	if inside:
 		world.skipper.peek(true)
 	world.story.film(func() -> Vector3: return eye, func() -> Vector3: return aim, 0.0 if inside else 0.75)
-	var from := ids.find(worn.call())
+	var shelves: Array = SHELVES[1 if inside else 0]
+	var from := 0
 	while turn == _turn:
-		var mine: Array = Refit.owned_rooms if inside else Refit.owned
-		var options := []
-		for id: String in ids:
-			var c: Dictionary = all[id]
-			var dots: Array
-			if inside:
-				dots = [c.panel, Color("#a5714a") if c.has("wood") else c.wall]
-			else:
-				var paints: Dictionary = Trawler.PAINTS.merged(c.colors, true)
-				dots = [paints.casco, paints.teto, paints.cabine]
-			var o := {"text": c.name, "dots": dots, "note": "usando" if id == worn.call() else "sua"}
-			if not id in mine:
-				o.coins = c.price
-				o.note = "faltam %d" % (c.price - Bag.coins) if c.price > Bag.coins else "comprar"
-			options.append(o)
+		var k := await choices.ask(shelves.map(func(s: Array) -> Dictionary: return {"text": s[1]}) + [{"text": "Voltar"}], from)
+		if turn != _turn or k < 0 or k >= shelves.size():
+			break
+		from = k
+		if await _shelf(turn, shelves[k][0], inside):
+			changed = true
+	choices.aside = false
+	if inside:
+		await world.story.unfilm(0.0)
+		world.skipper.peek(false)
+	else:
+		world.story.unfilm()
+	p.rooted = false
+	return changed
+
+
+func _shelf(turn: int, kind: String, inside: bool) -> bool:
+	var ids := Refit.shelf(kind)
+	var changed := false
+	var dress := func(how: Dictionary) -> void:
+		if inside:
+			world.skipper.wear_room(how)
+		else:
+			Refit.wear(world.ship, true, how)
+	var show := func(i: int) -> void:
+		dress.call(Refit.with(kind, ids[i]) if i < ids.size() and ids[i] != Refit.worn(kind) else Refit.look)
+	choices.looked.connect(show)
+	var from := maxi(ids.find(Refit.worn(kind)), 0)
+	while turn == _turn:
+		var options := ids.map(func(id: String) -> Dictionary: return _ware(kind, id))
 		options.append({"text": "Voltar"})
 		var k := await choices.ask(options, from)
 		if turn != _turn or k < 0 or k >= ids.size():
 			break
 		from = k
 		var had := Bag.coins
-		if ids[k] != worn.call() and (Refit.paint_room(ids[k]) if inside else Refit.paint(ids[k])):
+		if ids[k] != Refit.worn(kind) and Refit.take(kind, ids[k]):
 			changed = true
 			if Bag.coins != had:
 				Sfx.play(self, "moeda")
 			SaveGame.store(world)
 	choices.looked.disconnect(show)
-	choices.aside = false
-	if inside:
-		world.skipper.wear_room(Refit.room)
-		await world.story.unfilm(0.0)
-		world.skipper.peek(false)
-	else:
-		Refit.apply(ship)
-		world.story.unfilm()
-	p.rooted = false
+	dress.call(Refit.look)
 	return changed
 
 
-## Moveis para o quarto do barco. Devolve se comprou algum.
+## Uma linha do mostruario.
+func _ware(kind: String, id: String) -> Dictionary:
+	var o := {"note": "usando" if id == Refit.worn(kind) else "sua" if Refit.price(kind, id) > 0 else ""}
+	match kind:
+		"conjunto":
+			var paints: Dictionary = Trawler.PAINTS.merged(Refit.COATS[id].colors, true)
+			o.merge({"text": Refit.COATS[id].name, "dots": [paints.casco, paints.teto, paints.cabine]})
+		"estampa":
+			o.text = Refit.PRINTS[id].name
+			if id != "":
+				o.icon = _cut("estampa_" + id, Refit.PRINTS[id].mark)
+		"parede":
+			var c: Dictionary = Refit.ROOMS[id]
+			o.merge({"text": c.name, "dots": [c.panel, Color("#a5714a") if c.has("wood") else c.wall]})
+		"papel":
+			o.merge({"text": Refit.ROOMS[id].name, "icon": _cut("papel_" + str(Refit.ROOMS[id].paper), Rect2(0, 0, 48, 48))})
+		_:
+			var plain := Refit.look.duplicate()
+			plain[kind] = ""
+			var tone: Color = Refit.TINS[id][1] if id != "" else Refit.panel(plain) if kind == "lambri" else Refit.colors(plain)[Refit.PARTS[kind][0]]
+			o.merge({"text": Refit.TINS[id][0] if id != "" else "Original", "dots": [tone]})
+	if not Refit.has(kind, id):
+		o.coins = Refit.price(kind, id)
+		o.note = "faltam %d" % (o.coins - Bag.coins) if o.coins > Bag.coins else "comprar"
+	return o
+
+
+func _cut(texture: String, part: Rect2) -> AtlasTexture:
+	var out := AtlasTexture.new()
+	out.atlas = load("res://assets/textures/%s.png" % texture)
+	out.region = part
+	return out
+
+
+## Moveis para o barco. Devolve se comprou algum.
 func _furniture(turn: int) -> bool:
 	var bought := false
 	var from := 0

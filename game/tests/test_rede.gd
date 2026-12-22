@@ -68,6 +68,8 @@ func _host() -> void:
 	await told("navegou")
 	check(f.ship.position.distance_to(set_out) > 3.0, "e anda (%.1f m)" % f.ship.position.distance_to(set_out))
 	check(await until(func() -> bool: return f.ship.rust == 0.0 and f.ship.paints.casco == Refit.COATS.coral.colors.casco, 3.0) and world.ship.rust == 1.0, "com a pintura dele")
+	check(f.ship.print_id == "rali" and f.ship.paints.cabine == Refit.TINS.menta[1], "a estampa e a cabine tambem")
+	check(await until(func() -> bool: return f._deck.size() == 1, 3.0) and f._deck[0].id == "cadeira", "e a cadeira no conves dele")
 	check(f.here and f.look.global_position.distance_to(f.ship.global_transform * Trawler.HELM) < 0.15, "com ele no leme")
 	await photo("b_traineira", f.ship.position + Vector3(6, 5, 7), f.ship.position + Vector3.UP)
 	await put(f.ship.global_transform * Vector3(0, Trawler.DECK + 0.1, -2.0))
@@ -145,7 +147,11 @@ func _visit() -> void:
 	hold("cima")
 	await wait(3.5)
 	Refit.done = {"casco": true, "quarto": true}      # consertou e pintou: o dono ve
-	Refit.coat = "coral"
+	Refit.look = Refit.with("cabine", "menta")
+	Refit.look.conjunto = "coral"
+	Refit.look.estampa = "rali"
+	Furniture.stored = {}
+	Furniture.placed.append({"id": "cadeira", "pos": Vector2(0.4, -1.2), "yaw": 0.5, "deck": true})
 	mark("navegou")
 	await told("carona")
 	await wait(1.5)

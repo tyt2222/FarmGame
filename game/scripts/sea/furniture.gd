@@ -1,6 +1,6 @@
 class_name Furniture
 extends RefCounted
-## Os moveis do quarto do barco: o que o jogador comprou do Ben, o que esta guardado e onde pos cada um (Decorate arruma). Os modelos sao
+## Os moveis do barco, no quarto e no conves: o que o jogador comprou do Ben, o que esta guardado e onde pos cada um (Decorate arruma). Os modelos sao
 ## de quarters_furniture() em tools/build_trawler.py, com o meio no chao e a frente para +Z.
 
 const HALF := 1.80             # ate onde vai um movel, dos lados
@@ -9,6 +9,11 @@ const FRONT := 0.05
 const LADDER := {"pos": Vector2(0.55, -2.83), "yaw": 0.0, "size": Vector2(0.62, 1.12)}     # a escada e o pe dela ficam livres
 const TUCK := 0.24             # quanto a cadeira entra debaixo da mesa
 const GAP := 0.28              # do movel ate quem esta de pe ao lado
+const MOST := 12               # moveis no conves: vao pela rede
+const RIM := 0.20              # da borda falsa ate um movel
+## No conves ficam livres a cabine, a frente da porta e os dois portalos.
+const DECK_KEEP := [{"pos": Vector2(0, 1.2), "yaw": 0.0, "size": Vector2(2.12, 2.26)}, {"pos": Vector2(-0.39, -0.16), "yaw": 0.0, "size": Vector2(0.74, 0.56)},
+	{"pos": Vector2(1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}, {"pos": Vector2(-1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}]
 ## size: largura e fundo; tall: altura. A cama ja vem com o barco e nao se guarda.
 const KINDS := {
 	"cama": {"name": "Cama", "price": 0, "size": Vector2(1.30, 1.99), "tall": 0.8},
@@ -21,7 +26,7 @@ const FACE := Vector3(0, 1.62, 0.196)      # o meio do mostrador
 const SWING := Vector3(0, 1.32, 0.150)     # de onde pende o pendulo
 
 static var stored := {}                    # especie -> quantos guardados
-static var placed := _start()              # {id, pos, yaw}
+static var placed := _start()              # {id, pos, yaw, deck: no conves, com pos no espaco do barco}
 
 
 static func _start() -> Array:
@@ -54,6 +59,10 @@ static func inside(p: Dictionary) -> Vector2:
 	var a := _axes(p)
 	var h := _size(p) * 0.5
 	var r := Vector2(absf(a[0].x) * h.x + absf(a[1].x) * h.y, absf(a[0].y) * h.x + absf(a[1].y) * h.y)
+	if on_deck(p):
+		var z := clampf(p.pos.y, r.y - 2.80, 2.70 - r.y)
+		var wide := maxf(minf(Trawler.half(z - r.y), Trawler.half(z + r.y)) - RIM - r.x, 0.0)
+		return Vector2(clampf(p.pos.x, -wide, wide), z)
 	return Vector2(clampf(p.pos.x, r.x - HALF, HALF - r.x), clampf(p.pos.y, r.y - BACK, -FRONT - r.y))
 
 
@@ -71,7 +80,22 @@ static func _hit(a: Dictionary, b: Dictionary) -> bool:
 
 
 static func fits(p: Dictionary) -> bool:
-	return not _hit(p, LADDER) and not placed.any(func(q: Dictionary) -> bool: return not is_same(q, p) and _hit(p, q))
+	var keep := DECK_KEEP if on_deck(p) else [LADDER]
+	return not keep.any(func(q: Dictionary) -> bool: return _hit(p, q)) and not there(on_deck(p)).any(func(q: Dictionary) -> bool: return not is_same(q, p) and _hit(p, q))
+
+
+static func on_deck(p: Dictionary) -> bool:
+	return p.get("deck", false)
+
+
+## Os moveis postos no conves, ou os do quarto.
+static func there(deck: bool) -> Array:
+	return placed.filter(func(p: Dictionary) -> bool: return on_deck(p) == deck)
+
+
+## Ha o que arrumar no conves?
+static func for_deck() -> bool:
+	return stored.values().any(func(n: int) -> bool: return n > 0) or not there(true).is_empty()
 
 
 ## Distancia de um ponto do quarto ate o movel; 0 = em cima dele.
@@ -83,7 +107,7 @@ static func distance(p: Dictionary, at: Vector2) -> float:
 
 
 static func clear(at: Vector2) -> bool:
-	return absf(at.x) < HALF - 0.1 and at.y < -0.25 and at.y > 0.25 - BACK and placed.all(func(p: Dictionary) -> bool: return distance(p, at) > GAP - 0.02)
+	return absf(at.x) < HALF - 0.1 and at.y < -0.25 and at.y > 0.25 - BACK and there(false).all(func(p: Dictionary) -> bool: return distance(p, at) > GAP - 0.02)
 
 
 static func bed() -> Dictionary:
@@ -106,11 +130,39 @@ static func bedside() -> Vector3:
 
 ## Os assentos do quarto, para o Seats: cada cadeira.
 static func seats() -> Array:
-	return placed.filter(func(p: Dictionary) -> bool: return p.id == "cadeira").map(func(p: Dictionary) -> Dictionary:
+	return there(false).filter(func(p: Dictionary) -> bool: return p.id == "cadeira").map(func(p: Dictionary) -> Dictionary:
 		return {"top": Skipper.ROOM_AT + Vector3(p.pos.x, 0.47, p.pos.y), "yaw": p.yaw, "pose": "sentado_cadeira"})
 
 
+## E os do conves, que andam com o barco.
+static func deck_seats(ship: Trawler) -> Array:
+	return there(true).filter(func(p: Dictionary) -> bool: return p.id == "cadeira").map(func(p: Dictionary) -> Dictionary:
+		return {"top": ship.global_transform * Vector3(p.pos.x, Trawler.DECK + 0.47, p.pos.y), "yaw": ship.rotation.y + p.yaw, "pose": "sentado_cadeira"})
+
+
+## Os do conves em numeros, para os amigos: especie, x, z e giro.
+static func tell_deck() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for p: Dictionary in there(true).slice(0, MOST):
+		out.append_array([SALE.find(p.id), p.pos.x, p.pos.y, p.yaw])
+	return out
+
+
 # ------------------------------------------------------------------ modelo
+## Poe o movel no conves desta traineira; a colisao e do proprio barco. Devolve {node, shape}.
+static func aboard(ship: Trawler, p: Dictionary, houses: Houses) -> Dictionary:
+	var kind: Dictionary = KINDS[p.id]
+	var node := make(p.id, houses)
+	ship.add_child(node)
+	Weather.afloat(node)
+	settle(node, p)
+	return {"node": node, "shape": ship._box(node.position + Vector3(0, kind.tall * 0.5, 0), Vector3(kind.size.x, kind.tall, kind.size.y), node.basis)}
+
+
+static func settle(node: Node3D, p: Dictionary) -> void:
+	node.transform = Transform3D(Basis(Vector3.UP, p.yaw), Vector3(p.pos.x, Trawler.DECK if on_deck(p) else 0.0, p.pos.y))
+
+
 static func make(id: String, houses: Houses) -> Node3D:
 	var out := Node3D.new()
 	out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -143,7 +195,7 @@ static func tick(clock: Node3D, t: float) -> void:
 
 # ------------------------------------------------------------------ save
 static func store() -> Dictionary:
-	return {"guardados": stored, "postos": placed.map(func(p: Dictionary) -> Array: return [p.id, p.pos.x, p.pos.y, p.yaw])}
+	return {"guardados": stored, "postos": placed.map(func(p: Dictionary) -> Array: return [p.id, p.pos.x, p.pos.y, p.yaw, on_deck(p)])}
 
 
 static func restore(from: Dictionary) -> void:
@@ -154,7 +206,7 @@ static func restore(from: Dictionary) -> void:
 		if int(kept.get(id, 0)) > 0:
 			stored[id] = int(kept[id])
 	for p: Variant in from.get("postos", []):
-		if p is Array and p.size() == 4 and KINDS.has(p[0]) and not (p[0] == "cama" and not bed().is_empty()):
-			placed.append({"id": str(p[0]), "pos": Vector2(p[1], p[2]), "yaw": float(p[3])})
+		if p is Array and p.size() >= 4 and KINDS.has(p[0]) and not (p[0] == "cama" and not bed().is_empty()):
+			placed.append({"id": str(p[0]), "pos": Vector2(p[1], p[2]), "yaw": float(p[3]), "deck": p.size() > 4 and p[4] == true and p[0] != "cama"})
 	if bed().is_empty():
 		placed = _start() + placed

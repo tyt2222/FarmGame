@@ -19,6 +19,7 @@ const BED := Vector3(-0.2, 0, -2.4)        # ao lado da cama
 var world
 var ship: Trawler
 var hint := ""
+var spare := ""                            # no conves, com moveis para por: a dica do B, quando nao ha outra
 var berth := {}                            # a vaga do pier: {pos, yaw}
 var start := {}                            # do save: {pos, yaw, moored}
 var _spot := {}                            # onde da para atracar agora: {pos, yaw, plank}; vazio = nenhum lugar
@@ -26,7 +27,9 @@ var _spot_t := 0.0
 var _grip: RowGrip
 var _busy := false
 var _view := 1.0
-var _walls: ShaderMaterial
+var _walls: MeshInstance3D
+var _paint: ShaderMaterial                 # tabuas lisas
+var _paper: ShaderMaterial                 # papel de parede
 var _panel: ShaderMaterial
 
 
@@ -49,20 +52,28 @@ func _furnish() -> void:
 	houses._make_room(model, ROOM, HOLD.merged(HOLD_NEW, true) if fixed else HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
 	var room: Node3D = houses._rooms[ROOM]
 	if fixed:
-		_walls = (room.get_child(0) as MeshInstance3D).material_override      # a parede e a primeira peca de _make_room
+		_walls = room.get_child(0)      # a parede e a primeira peca de _make_room
+		_paint = _walls.material_override
+		_paper = ShaderMaterial.new()
+		_paper.shader = load("res://shaders/wallpaper.gdshader")
+		_paper.set_shader_parameter("boards", load("res://assets/textures/pintadas.png"))
 		_panel = houses._weathered("pintadas", 0.0, Color.WHITE, -100000.0)
 		houses._part(model, ROOM + "_int_lambri", _panel, Transform3D.IDENTITY, room)
-		wear_room(Refit.room)
+		wear_room(Refit.look)
 		world.decorate.build()
 	model.free()
 	room.visible = below()
 
 
-func wear_room(id: String) -> void:
-	var c: Dictionary = Refit.ROOMS[id]
-	_walls.set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % ("driftwood" if c.has("wood") else "pintadas")))
-	_walls.set_shader_parameter("tint", _tint(c.wall if c.has("wood") else c.wall.srgb_to_linear()))
-	_panel.set_shader_parameter("tint", _tint(c.panel.srgb_to_linear()))
+func wear_room(how: Dictionary) -> void:
+	var c: Dictionary = Refit.ROOMS[how.parede]
+	_walls.material_override = _paper if c.has("paper") else _paint
+	if c.has("paper"):
+		_paper.set_shader_parameter("paper", load("res://assets/textures/papel_%s.png" % c.paper))
+	else:
+		_paint.set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % ("driftwood" if c.has("wood") else "pintadas")))
+		_paint.set_shader_parameter("tint", _tint(c.wall if c.has("wood") else c.wall.srgb_to_linear()))
+	_panel.set_shader_parameter("tint", _tint(Refit.panel(how).srgb_to_linear()))
 
 
 static func _tint(c: Color) -> Vector3:
@@ -106,6 +117,7 @@ func _process(delta: float) -> void:
 	var p: Player = world.player
 	ship.lamps = world.day.lamps
 	hint = ""
+	spare = ""
 	if not ship.moored and not ship.gliding():
 		_spot_t -= delta
 		if _spot_t <= 0.0:
@@ -128,6 +140,8 @@ func _process(delta: float) -> void:
 			hint = "F  pegar o leme"
 			if _flat(q, Trawler.HATCH) < 0.85:
 				hint += "     E  descer"
+		elif Refit.done.has("quarto") and not ship.gliding() and ship.aboard(p.global_position) and Furniture.for_deck():
+			spare = "B  arrumar"
 	var view := 1.45 if ship.steering else 0.7 if ship.in_cabin(p.global_position) and not p.boat else 1.0
 	if view != _view:
 		_view = view
@@ -140,7 +154,7 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if hint == "":
+	if hint == "" and spare == "":
 		return
 	if e.is_action_pressed("barco") and hint.contains("F  "):
 		if not ship.steering:
@@ -158,8 +172,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			go_up()
 		else:
 			sleep()
-	elif e.is_action_pressed("arrumar") and hint.begins_with("B  "):
-		world.decorate.start()
+	elif e.is_action_pressed("arrumar") and (hint.begins_with("B  ") or spare != ""):
+		world.decorate.start(spare != "")
 	else:
 		return
 	get_viewport().set_input_as_handled()

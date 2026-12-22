@@ -940,6 +940,8 @@ func _boat_hint() -> void:
 		text = "F  descer" if not _spot.is_empty() else ""
 	elif _near_boat():
 		text = "F  entrar no barco"
+	if skipper.spare != "" and (text == "" or text == sitting.hint and not sitting.seated):
+		text = skipper.spare + ("     " + text if text != "" else "")
 	hint.text = text
 	hint.visible = text != ""
 

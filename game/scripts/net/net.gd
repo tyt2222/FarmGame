@@ -3,7 +3,7 @@ extends Node
 ## moradores; cada um simula o proprio personagem e a propria traineira e conta aos outros onde esta (RATE vezes por segundo).
 ## O barco a remo e um so, de quem estiver nele. Quem visita nao grava nada: o mundo dele volta como estava.
 
-const VERSION := 2
+const VERSION := 3
 const PORT := 24680            # o jogo (UDP)
 const CALL_PORT := 24681       # o aviso de "mundo aberto" na rede
 const MOST := 4                # pessoas por mundo
@@ -13,10 +13,10 @@ const SEA := Vector2(Shore.PIER_X, 76.0)     # onde os amigos chegam
 const CLEAR := 8.0
 const LOCKED := "Termine a chegada na ilha e receba o seu barco para jogar com amigos."
 ## O que cada um conta: t relogio, at lugar (sala, farol ou "" na ilha), f em que barco pisa (0 nenhum, -1 a remo, ou o dono da
-## traineira), p e y posicao e rumo nesse barco, a e v animacao, s traineira, w pintura e conserto dela, k prancha, b barco a remo, r vara, h peixe (na vara ou nos bracos), c e n assento.
+## traineira), p e y posicao e rumo nesse barco, a e v animacao, s traineira, w pintura e conserto dela, m moveis no conves dela, k prancha, b barco a remo, r vara, h peixe (na vara ou nos bracos), c e n assento.
 const TOLD := {"t": TYPE_FLOAT, "at": TYPE_STRING, "f": TYPE_INT, "p": TYPE_VECTOR3, "y": TYPE_FLOAT, "a": TYPE_STRING, "v": TYPE_FLOAT,
 	"s": TYPE_PACKED_FLOAT32_ARRAY, "k": TYPE_PACKED_FLOAT32_ARRAY, "b": TYPE_PACKED_FLOAT32_ARRAY, "r": TYPE_PACKED_FLOAT32_ARRAY,
-	"h": TYPE_STRING, "c": TYPE_STRING, "n": TYPE_INT, "w": TYPE_INT}
+	"h": TYPE_STRING, "c": TYPE_STRING, "n": TYPE_INT, "w": TYPE_INT, "m": TYPE_PACKED_FLOAT32_ARRAY}
 const SIZES := {"s": [6], "k": [0, 4], "b": [0, 8], "r": [0, Fishing.TOLD]}
 
 signal changed                 # gente, mundos achados ou aviso
@@ -440,7 +440,7 @@ func _about_me() -> Dictionary:
 	var out := {"t": Time.get_ticks_msec() * 0.001, "at": world.houses.inside, "f": 0, "p": look.global_position, "y": look.global_rotation.y,
 		"a": look._anim, "v": look.anim.get_playing_speed() if look.anim.is_playing() else 1.0,
 		"s": PackedFloat32Array([s.position.x, s.position.z, s.rotation.y, s.speed, 1.0 if s.steering else 0.0, s._want.x]),
-		"k": PackedFloat32Array(), "b": PackedFloat32Array(), "r": world.fishing.tell(), "h": world.fishing.caught() if world.fishing.state != Fishing.S.AWAY else world.held.id, "c": "", "n": 0, "w": Refit.code()}
+		"k": PackedFloat32Array(), "b": PackedFloat32Array(), "r": world.fishing.tell(), "h": world.fishing.caught() if world.fishing.state != Fishing.S.AWAY else world.held.id, "c": "", "n": 0, "w": Refit.code(), "m": Furniture.tell_deck()}
 	if s.moored and not s.tied.is_empty():
 		var end: Vector3 = s.tied.end
 		out.k = PackedFloat32Array([s.tied.side, end.x, end.y, end.z])
@@ -463,6 +463,8 @@ func _about_me() -> Dictionary:
 		out.b = PackedFloat32Array([b.position.x, b.position.z, b.rotation.y, b.speed, b.stow, 1.0 if b.rower else 0.0, b._want.x, b._want.y])
 	if world.sitting.seated:
 		out.c = world.sitting._place
+		if out.c in [Seats.DECK, "sala " + Skipper.ROOM]:      # cada barco tem as suas cadeiras
+			out.c += str(multiplayer.get_unique_id())
 		out.n = world.sitting._k
 	return out
 
@@ -484,6 +486,11 @@ static func _makes_sense(s: Dictionary) -> bool:
 		for v: float in s[k]:
 			if not is_finite(v):
 				return false
+	if s.m.size() % 4 != 0 or s.m.size() > Furniture.MOST * 4:
+		return false
+	for v: float in s.m:
+		if not is_finite(v):
+			return false
 	return (s.p as Vector3).is_finite() and is_finite(s.y) and is_finite(s.t) and is_finite(s.v)
 
 

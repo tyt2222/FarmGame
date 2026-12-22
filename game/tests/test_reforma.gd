@@ -1,6 +1,7 @@
 extends "res://tests/test.gd"
 ## O conserto do casco e do quarto com o Ben (pago de dia, pronto depois de dormir com o barco no pier), as pinturas,
-## que trocam na hora, os moveis e o modo de arrumar o quarto. reforma/quarto: ja com tudo consertado.
+## que trocam na hora, os moveis e o modo de arrumar. Ja com tudo consertado: reforma/quarto,
+## reforma/estampas (casco e pecas) e reforma/conves (moveis la fora).
 
 
 func run() -> void:
@@ -9,10 +10,16 @@ func run() -> void:
 	Refit.restore({})
 	Furniture.restore({})
 	await until(func() -> bool: return world.villagers.ready_to_walk, 10.0)
-	if "quarto" in args:
+	if not args.is_empty():
 		Refit.done = {"casco": true, "quarto": true}
 		world.skipper._furnish()
-		await _room(c)
+		Refit.apply(s)
+		if "quarto" in args:
+			await _room(c)
+		if "estampas" in args:
+			await _prints(c)
+		if "conves" in args:
+			await _deck()
 		return
 	check(s.rust == 1.0, "o barco comeca enferrujado")
 	await _ben(c)
@@ -65,43 +72,49 @@ func run() -> void:
 	check(c.choices.options.size() == 5 and c.choices.options[0].get("on", true), "consertado, sobram as pinturas")
 	await press("acenar")
 	await wait(1.2)
+	check(c.choices.options.size() == 8, "o que da para pintar por fora")
+	await press("acenar")
+	await wait(0.3)
 	check(c.choices.options.size() == Refit.COATS.size() + 1 and not world.camera.current, "o mostruario com a camera no barco")
 	await photo("f_vinho")
 	var i := 0
 	for id: String in Refit.COATS:
 		if i > 0:
 			await press("baixo")
-			check(s.paints.casco == Refit.COATS[id].colors.casco and Refit.coat == "vinho", "experimenta %s sem comprar" % id)
+			check(s.paints.casco == Refit.COATS[id].colors.casco and Refit.look.conjunto == "vinho", "experimenta %s sem comprar" % id)
 			await photo("f_" + id)
 		i += 1
 	Bag.coins = 150
 	await press("acenar")
-	check(Refit.coat == "vinho" and Bag.coins == 150, "sem moedas nao compra")
+	check(Refit.look.conjunto == "vinho" and Bag.coins == 150, "sem moedas nao compra")
 	await wait(0.3)
 	for n in 5:
 		await press("cima")
 	await press("acenar")
-	check(Refit.coat == "marinho" and Bag.coins == 30 and s.paints.casco == Refit.COATS.marinho.colors.casco, "comprou e trocou na hora")
+	check(Refit.look.conjunto == "marinho" and Bag.coins == 30 and s.paints.casco == Refit.COATS.marinho.colors.casco, "comprou e trocou na hora")
 	await wait(0.4)
 	await press("cima")
 	await press("acenar")
-	check(Refit.coat == "vinho" and Bag.coins == 30, "volta para a antiga de graca")
+	check(Refit.look.conjunto == "vinho" and Bag.coins == 30, "volta para a antiga de graca")
 	await wait(0.4)
 	await press("baixo")
 	await press("acenar")
 	await wait(0.4)
 	c.choices.picked.emit(-1)
+	await wait(0.3)
+	c.choices.picked.emit(-1)
 	await wait(1.2)
-	check(world.camera.current and Refit.coat == "marinho" and Bag.coins == 30, "a camera volta, e a comprada continua dele")
+	check(world.camera.current and Refit.look.conjunto == "marinho" and Bag.coins == 30, "a camera volta, e a comprada continua dele")
 	c._end()
 	await wait(0.3)
 	check(not player.rooted and s.paints.casco == Refit.COATS.marinho.colors.casco, "o barco fica com a cor escolhida")
-	await _room(c)
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(Refit.store()))
 	Refit.restore({})
-	check(not Refit.finished() and Refit.coat == "vinho", "jogo novo comeca abandonado")
+	check(not Refit.finished() and Refit.look.conjunto == "vinho", "jogo novo comeca abandonado")
 	Refit.restore(kept)
-	check(Refit.finished() and Refit.coat == "marinho" and Refit.owned.size() == 2, "conserto e pinturas voltam do save")
+	check(Refit.finished() and Refit.look.conjunto == "marinho" and Refit.owned.conjunto.size() == 2, "conserto e pinturas voltam do save")
+	Refit.restore({"feito": ["casco", "quarto"], "pinturas": ["vinho", "coral"], "pintura": "coral", "pinturas_quarto": ["ceu", "menta"], "pintura_quarto": "menta"})
+	check(Refit.look.conjunto == "coral" and Refit.look.parede == "menta" and Refit.has("parede", "menta") and Refit.has("conjunto", "coral"), "o save de antes das estampas continua valendo")
 
 
 ## As cores de dentro, os moveis e o modo de arrumar.
@@ -113,16 +126,32 @@ func _room(c: Chat) -> void:
 	c.choices.picked.emit(1)
 	await wait(0.6)
 	check(h.peek and (h._rooms[Skipper.ROOM] as Node3D).visible and not world.camera.current, "o mostruario do quarto")
-	await photo("g_ceu")
-	for id: String in Refit.ROOMS.keys().slice(1):
-		await press("baixo")
-		await photo("g_" + id)
-	check(Refit.room == "ceu", "so experimentou")
-	for n in 4:
-		await press("cima")
 	await press("acenar")
-	check(Refit.room == "menta" and Bag.coins == 620, "comprou a menta")
-	await wait(0.4)
+	await wait(0.3)
+	await photo("g_ceu")
+	for id: String in Refit.shelf("papel"):
+		c.choices.looked.emit(Refit.shelf("papel").find(id))
+		await photo("g_" + id)
+	check(Refit.look.parede == "ceu", "so experimentou")
+	c.choices.picked.emit(-1)
+	await wait(0.3)
+	await press("baixo")
+	await press("acenar")
+	await wait(0.3)
+	await press("baixo")
+	await press("acenar")
+	check(Refit.look.parede == "menta" and Bag.coins == 620, "comprou a menta")
+	await wait(0.3)
+	c.choices.picked.emit(-1)
+	await wait(0.3)
+	c.choices.picked.emit(2)
+	await wait(0.3)
+	c.choices.picked.emit(Refit.shelf("lambri").find("roxo"))
+	await wait(0.3)
+	check(Refit.look.lambri == "roxo" and Bag.coins == 580, "e uma lata para o lambri")
+	await photo("g_lambri")
+	c.choices.picked.emit(-1)
+	await wait(0.3)
 	c.choices.picked.emit(-1)
 	await wait(0.8)
 	check(not h.peek and world.camera.current and not (h._rooms[Skipper.ROOM] as Node3D).visible, "e a camera volta")
@@ -136,7 +165,7 @@ func _room(c: Chat) -> void:
 	await wait(0.6)
 	c.choices.picked.emit(2)
 	await wait(0.6)
-	check(Furniture.stored == {"cadeira": 2, "mesa": 1, "relogio": 1} and Bag.coins == 280, "comprou mesa, duas cadeiras e relogio")
+	check(Furniture.stored == {"cadeira": 2, "mesa": 1, "relogio": 1} and Bag.coins == 240, "comprou mesa, duas cadeiras e relogio")
 	c._end()
 	await h._travel(Skipper.ROOM_AT + Skipper.LADDER, Vector3.LEFT, Skipper.ROOM)
 	await wait(0.4)
@@ -209,8 +238,129 @@ func _room(c: Chat) -> void:
 	check(world.hint.text == "B  arrumar     E  dormir", "da para dormir (%s)" % world.hint.text)
 
 
+## As estampas do casco e a cor de cada peca.
+func _prints(c: Chat) -> void:
+	var s: Trawler = world.ship
+	Bag.coins = 600
+	await _ben(c)
+	c.choices.picked.emit(0)
+	await wait(1.2)
+	await photo("m_pecas")
+	c.choices.picked.emit(1)
+	await wait(0.3)
+	var ids := Refit.shelf("estampa")
+	for id: String in ids.slice(1):
+		c.choices.looked.emit(ids.find(id))
+		await photo("m_" + id)
+	check(s.print_id == "retro" and Refit.look.estampa == "" and Bag.coins == 600, "so experimentou as estampas")
+	c.choices.picked.emit(ids.find("rali"))
+	await wait(0.3)
+	check(Refit.look.estampa == "rali" and s.print_id == "rali" and s.paints.casco == Refit.TINS.rali[1] and Bag.coins == 380, "a estampa vem com a cor dela")
+	c.choices.picked.emit(-1)
+	await wait(0.3)
+	c.choices.picked.emit(3)
+	await wait(0.3)
+	await photo("m_tintas")
+	c.choices.picked.emit(Refit.shelf("cabine").find("amarelo"))
+	await wait(0.3)
+	check(Refit.look.cabine == "amarelo" and Bag.coins == 340 and s.paints.cabine == Refit.TINS.amarelo[1] and s.paints.casco == Refit.TINS.rali[1], "so a cabine mudou")
+	c.choices.picked.emit(-1)
+	await wait(0.3)
+	c.choices.picked.emit(4)
+	await wait(0.3)
+	c.choices.picked.emit(Refit.shelf("teto").find("amarelo"))
+	await wait(0.3)
+	check(Refit.look.teto == "amarelo" and Bag.coins == 340, "a mesma lata serve em outra peca")
+	c._end()
+	await wait(0.8)
+	check(s.print_id == "rali" and not player.rooted and world.camera.current, "e fica assim")
+	var f := Trawler.new()      # como um amigo ve
+	Refit.wear_code(f, Refit.code())
+	check(f.print_id == "rali" and f.paints == s.paints and f.rust == 0.0, "o codigo da rede leva tudo")
+	f.free()
+	check(Refit.with("estampa", "").casco == "", "sem a estampa a cor dela sai junto")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(Refit.store()))
+	var had := Refit.look.duplicate()
+	Refit.restore({})
+	Refit.restore(kept)
+	check(Refit.look == had and Refit.has("casco", "amarelo"), "e volta do save")
+	for id: String in ids.slice(1):
+		Refit.wear(s, true, Refit.with("estampa", id))
+		await photo("n_%s_lado" % id, s.global_transform * Vector3(-7.6, 1.6, 0.4), s.global_transform * Vector3(0, 0.75, 0.2), 45.0)
+	for id: String in ["rali", "tubarao", "magica"]:
+		Refit.wear(s, true, Refit.with("estampa", id))
+		await photo("o_%s_proa" % id, s.global_transform * Vector3(-3.8, 1.8, 7.0), s.global_transform * Vector3(0, 0.7, 1.0), 50.0)
+		await photo("o_%s_popa" % id, s.global_transform * Vector3(-4.2, 2.4, -7.0), s.global_transform * Vector3(0, 0.6, -1.0), 50.0)
+
+
+## Moveis no conves.
+func _deck() -> void:
+	var d: Decorate = world.decorate
+	var s: Trawler = world.ship
+	DayNight.hour = 10.0
+	var spot := Vector3(0.0, Trawler.DECK + 0.05, -0.75)
+	await put(s.global_transform * spot)
+	check(world.skipper.spare == "", "sem moveis nao ha dica no conves")
+	Furniture.stored = {"mesa": 1, "cadeira": 2, "relogio": 1}
+	await wait(0.4)
+	check(world.hint.text == "B  arrumar", "com moveis guardados, B arruma o conves (%s)" % world.hint.text)
+	await key(KEY_B)
+	await wait(1.2)
+	check(d.on and d.deck and player.rooted, "entra no modo de arrumar la fora")
+	await photo("p_vazio")
+	await _mouse(d._well(0).get_center(), true)
+	await _point(Vector2(0.0, 1.0))
+	check(not Furniture.fits(d.held), "dentro da cabine nao cabe")
+	await _point(Vector2(1.25, -1.75))
+	check(not Furniture.fits(d.held), "nem tapando o portalo")
+	await photo("p_nao_cabe")
+	await _point(Vector2(0.15, -2.2))
+	check(Furniture.fits(d.held), "no meio da popa cabe")
+	await _mouse(_screen(Vector2(0.15, -2.2)), true)
+	for at: Array in [[Vector2(0.1, -1.55), 0.0], [Vector2(0.9, -0.55), PI - 0.5]]:
+		await _mouse(d._well(1).get_center(), true)
+		d.turn(at[1])
+		await _mouse(_screen(at[0]), true)
+	await _mouse(d._well(2).get_center(), true)
+	await _mouse(_screen(Vector2(-1.0, -0.75)), true)
+	check(d.held.is_empty() and Furniture.there(true).size() == 4 and Furniture.there(false).size() == 1, "mesa, cadeiras e relogio no conves")
+	await photo("p_pronto")
+	await key(KEY_B)
+	await wait(0.8)
+	check(not d.on and not s.open_up, "B termina")
+	for v: Array in [["q_popa", Vector3(-3.6, 3.0, -5.4)], ["q_lado", Vector3(5.5, 3.2, -2.5)]]:
+		await photo(v[0], s.global_transform * v[1], s.global_transform * Vector3(0, 0.8, -1.2), 50.0)
+	# anda junto com o barco, com colisao, e da para sentar
+	var chair: Node3D = d._nodes.filter(func(e: Dictionary) -> bool: return e.data.id == "cadeira")[0].node
+	await put(s.global_transform * Vector3(0.6, Trawler.DECK + 0.05, -1.2))
+	check(world.hint.text == "B  arrumar     E  sentar", "da para sentar no conves (%s)" % world.hint.text)
+	await press("acenar")
+	await wait(0.3)
+	check(player.seated, "sentou")
+	await photo("q_sentado", s.global_transform * Vector3(3.4, 2.6, -3.4), s.global_transform * Vector3(0, 0.9, -1.4), 45.0)
+	var from := s.to_local(player.global_position)
+	var rest := s.to_local(chair.global_position)
+	s.moor({})
+	s.position += Vector3(0, 0, 9)
+	player.global_position += Vector3(0, 0, 9)
+	s.speed = 2.5
+	await wait(1.5)
+	check(s.to_local(player.global_position).distance_to(from) < 0.12, "sentado, anda com o barco (%.2f)" % s.to_local(player.global_position).distance_to(from))
+	check(s.to_local(chair.global_position).distance_to(rest) < 0.01, "e a cadeira tambem")
+	await press("acenar")
+	await wait(0.4)
+	check(not player.seated and s.aboard(player.global_position), "levanta no conves")
+	await put(s.global_transform * Vector3(0.15, Trawler.DECK + 0.05, -1.0))
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(Furniture.store()))
+	Furniture.restore({})
+	Furniture.restore(saved)
+	check(Furniture.there(true).size() == 4 and Furniture.tell_deck().size() == 16, "o conves volta do save")
+	world.skipper._furnish()
+	check(d._nodes.size() == 5 and s.find_children("*", "Node3D", false, false).filter(func(n: Node) -> bool: return n.has_node("pendulo")).size() == 1, "sem moveis repetidos")
+
+
 func _screen(at: Vector2) -> Vector2:
-	return get_viewport().get_camera_3d().unproject_position(Skipper.ROOM_AT + Vector3(at.x, 0, at.y))
+	return get_viewport().get_camera_3d().unproject_position(world.decorate._place() * Vector3(at.x, 0, at.y))
 
 
 func _point(at: Vector2) -> void:

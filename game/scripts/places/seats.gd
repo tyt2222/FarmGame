@@ -36,6 +36,8 @@ const PORCH := {
 }
 const BENCH := 0.465           # assento dos bancos da praca
 
+const DECK := "conves"         # as cadeiras no conves da traineira do jogador
+
 static var _all := {}
 
 
@@ -58,6 +60,7 @@ static func all(world) -> Dictionary:
 			_all["fora " + home] = _place(world.houses.at[home], PORCH[home])
 	if Refit.done.has("quarto"):      # as cadeiras que o jogador pos no quarto do barco
 		_all["sala " + Skipper.ROOM] = Furniture.seats()
+		_all[DECK] = Furniture.deck_seats(world.ship)
 	return _all
 
 

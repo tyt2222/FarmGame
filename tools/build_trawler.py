@@ -120,9 +120,9 @@ def hull(m):
             q = skin(t, DECK, -.035)
             rail(m["borda"], [P(q.x * s, q.y, low - .02), P(q.x * s * 1.02, q.y, sheer(t) + .058)], (.10, .184), up=X)
     # cinta: a madeira grossa que aguenta o encosto no pier
-    for s in (-1, 1): rail(m["ferro"], [P((q.x + .028) * s, q.y, q.z) for q in (skin(t, DECK - .02) for t in ts)], (.075, .10))
+    for s in (-1, 1): rail(m["cinta"], [P((q.x + .028) * s, q.y, q.z) for q in (skin(t, DECK - .02) for t in ts)], (.075, .10))
     q = skin(1, DECK - .02)
-    rail(m["ferro"], [P(q.x * k / 4 * 1.03, q.y + .028 + .16 * (1 - (k / 4) ** 2), q.z + .005) for k in range(-4, 5)], (.075, .10))
+    rail(m["cinta"], [P(q.x * k / 4 * 1.03, q.y + .028 + .16 * (1 - (k / 4) ** 2), q.z + .005) for k in range(-4, 5)], (.075, .10))
     # roda de proa
     pts = [skin(-1, z) for z in (KEEL, -.2, .3, .8, sheer(-1), sheer(-1) + .16)]
     rail(m["borda"], [P(0, q.y - .02, q.z) for q in pts], (.17, .17), up=Y)
@@ -131,7 +131,7 @@ def hull(m):
         if gate[0] - .05 < t < gate[1] + .05: continue
         for s in (-1, 1):
             a, b = skin(t, DECK, -.10), skin(t, sheer(t) - .01, -.10)
-            m["casco"].beam([P(a.x * s, a.y, a.z), P(b.x * s, b.y, b.z)], (.06, .07), 0, up=X)
+            m["costela"].beam([P(a.x * s, a.y, a.z), P(b.x * s, b.y, b.z)], (.06, .07), 0, up=X)
     # cabecos para as cordas
     for t in (-.80, -.36, .30, .93):
         for s in (-1, 1):

@@ -48,6 +48,11 @@ func _dots(o: Dictionary) -> float:
 	return o.dots.size() * 17.0 + 12.0 if o.has("dots") else 44.0 if o.has("icon") else 0.0
 
 
+func _fit(t: Texture2D, r: Rect2) -> Rect2:
+	var s := t.get_size() * 38.0 / maxf(t.get_width(), t.get_height())
+	return Rect2(r.position + Vector2(44, r.size.y * 0.5) - s * 0.5, s)
+
+
 func _row(i: int) -> Rect2:
 	var b := _box()
 	return Rect2(b.position + Vector2(12, 11 + i * ROW), Vector2(b.size.x - 24, ROW - 3))
@@ -111,7 +116,7 @@ func _draw() -> void:
 		var ink := Color(Color("#f6ead2"), a * (1.0 if on else 0.35))
 		var base := r.position.y + r.size.y * 0.5 + 6.5
 		if options[i].has("icon"):
-			draw_texture_rect(options[i].icon, Rect2(r.position + Vector2(24, -2), Vector2(40, 40)), false, Color(1, 1, 1, a))
+			draw_texture_rect(options[i].icon, _fit(options[i].icon, r), false, Color(1, 1, 1, a))
 		var k := 0
 		for c: Color in options[i].get("dots", []):
 			var at := Vector2(r.position.x + 36 + k * 17, r.position.y + r.size.y * 0.5)

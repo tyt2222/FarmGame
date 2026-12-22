@@ -7,6 +7,7 @@ extends AnimatableBody3D
 const PAINTS := {"fundo": Color("#3d4a4c"), "faixa": Color("#cfc8b8"), "borda": Color("#a39c90"), "cabine": Color("#d6cdbb"), "ferro": Color("#4a4644"),
 	"latao": Color("#b98a3c"), "boia": Color("#e6dcc8"), "listra": Color("#b8483c"),
 	"casco": Color("#5b2c2c"), "teto": Color("#7e3230"), "detalhe": Color("#8f3f38"), "chamine": Color("#4c6a68")}
+const SAME := {"costela": "casco", "cinta": "ferro"}       # pecas com a tinta de outra
 const RUSTY := {"cabine": 0.62, "faixa": 0.6, "borda": 0.75, "latao": 0.25, "boia": 0.0, "listra": 0.0}     # quanto cada tinta enferruja
 # medidas de tools/build_trawler.py (la a proa e -Y)
 const L := 3.0
@@ -43,6 +44,7 @@ var motor := false         # navegando sozinho: solta fumaca sem ninguem no leme
 var open_up := false       # mostrar a cabine por dentro numa cena
 var rust := 1.0
 var paints := PAINTS.duplicate()
+var print_id := ""         # estampa do casco: assets/textures/estampa_<id>.png
 var moored := true
 var steering := false
 var speed := 0.0
@@ -143,9 +145,19 @@ func pieces(piece: String) -> Array:
 
 func refresh() -> void:
 	for paint: String in _mats:
-		if paints.has(paint):
-			_mats[paint].set_shader_parameter("paint", paints[paint])
-			_mats[paint].set_shader_parameter("rust", rust * RUSTY.get(paint, 0.9))
+		var same: String = SAME.get(paint, paint)
+		if paints.has(same):
+			_mats[paint].set_shader_parameter("paint", paints[same])
+			_mats[paint].set_shader_parameter("rust", rust * RUSTY.get(same, 0.9))
+	for paint: String in ["casco", "cinta"]:
+		if _mats.has(paint):
+			_mats[paint].set_shader_parameter("printed", print_id != "")
+			if print_id != "":
+				_mats[paint].set_shader_parameter("decal", load("res://assets/textures/estampa_%s.png" % print_id))
+				_mats[paint].set_shader_parameter("contour", contour())
+				_mats[paint].set_shader_parameter("stern", half(-L))
+	if print_id != "" and _mats.has("cinta"):      # a estampa passa por cima da cinta, que fica da cor do casco
+		_mats.cinta.set_shader_parameter("paint", (paints.casco as Color).darkened(0.12))
 	if _mats.has("madeira"):
 		_mats.madeira.set_shader_parameter("tint", Color("#f4e3c9").lerp(Color("#cfc6bb"), rust))
 
@@ -178,6 +190,16 @@ static func half(z: float) -> float:
 	var bow := maxf(0.0, (-0.1 - t) / 0.9)
 	var stern := maxf(0.0, (t + 0.1) / 1.1)
 	return maxf(0.05, W * (1.0 - pow(bow, 3.0) - 0.17 * pow(stern, 2.6)))
+
+
+## Quantos metros de costado ha da proa ate cada z, em 32 passos: a estampa nao estica na curva da proa.
+static func contour() -> PackedFloat32Array:
+	var out := PackedFloat32Array([0.0])
+	for i in 32:
+		var a := L - L * 2.0 * i / 32.0
+		var b := L - L * 2.0 * (i + 1) / 32.0
+		out.append(out[i] + Vector2(half(a), a).distance_to(Vector2(half(b), b)))
+	return out
 
 
 func _collide() -> void:

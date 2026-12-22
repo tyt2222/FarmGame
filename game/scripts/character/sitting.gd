@@ -68,7 +68,7 @@ func sit() -> void:
 	seated = true
 	hint = ""
 	_up = false
-	_from = p.global_position
+	_from = world.ship.to_local(p.global_position) if _place == Seats.DECK else p.global_position      # o barco anda
 	p.busy = true
 	p.seated = true
 	p.velocity = Vector3.ZERO
@@ -92,5 +92,5 @@ func _physics_process(_delta: float) -> void:
 		p.busy = false
 		p.seated = false
 		p.look.play("parado", 1.0, 0.0)
-		_put(_from)
+		_put(world.ship.to_global(_from) if _place == Seats.DECK else _from)
 		world.villagers.leave_seat()

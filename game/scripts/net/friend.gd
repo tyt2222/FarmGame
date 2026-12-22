@@ -13,6 +13,8 @@ var who := ""
 var look := ModularCharacter.new()
 var ship := Trawler.new()
 var _coat := -1               # Refit.code() que o barco dele mostra
+var _goods := PackedFloat32Array()     # os moveis no conves dele (Furniture.tell_deck)
+var _deck := []               # {node, shape}
 var rowing := false            # o barco a remo esta com ele
 var sailed := false            # ja disse onde esta a traineira
 var here := false              # no mesmo lugar que eu, a vista
@@ -132,6 +134,9 @@ func _sail(a: Dictionary, b: Dictionary, k: float) -> void:
 	if b.w != _coat:
 		_coat = b.w
 		Refit.wear_code(ship, _coat)
+	if b.m != _goods:
+		_goods = b.m
+		_furnish()
 	if jump:
 		sailed = true
 		ship.visible = true
@@ -155,6 +160,16 @@ func _sail(a: Dictionary, b: Dictionary, k: float) -> void:
 			look.skeleton.add_child(_grip)
 		else:
 			_grip.queue_free()
+
+
+func _furnish() -> void:
+	for e: Dictionary in _deck:
+		e.node.queue_free()
+		e.shape.queue_free()
+	_deck = []
+	for i in range(0, _goods.size(), 4):
+		var p := {"id": Furniture.SALE[clampi(int(_goods[i]), 0, Furniture.SALE.size() - 1)], "pos": Vector2(clampf(_goods[i + 1], -2.0, 2.0), clampf(_goods[i + 2], -3.0, 3.0)), "yaw": _goods[i + 3], "deck": true}
+		_deck.append(Furniture.aboard(ship, p, world.houses).merged({"id": p.id}))
 
 
 func _row(a: Dictionary, b: Dictionary, k: float) -> void:
@@ -242,6 +257,9 @@ func _my_place() -> String:
 
 
 func _process(_delta: float) -> void:
+	for e: Dictionary in _deck:
+		if e.id == "relogio":
+			Furniture.tick(e.node, Time.get_ticks_msec() * 0.001)
 	_tag.visible = here
 	if here:
 		_tag.global_position = look.get_global_transform_interpolated().origin + Vector3.UP * (1.42 * float(look.shape.altura) + 0.22)

@@ -253,7 +253,7 @@ def main(argv):
         sys.exit(__doc__)
     what, rest = argv[0], argv[1:]
     if what in ("modelo", "tudo"):
-        for script in ("make_textures.py", "make_surfaces.py") if what == "tudo" else ():
+        for script in ("make_textures.py", "make_surfaces.py", "make_prints.py") if what == "tudo" else ():
             if run([sys.executable, "tools/" + script])[0] != 0:
                 sys.exit("FALHOU " + script)
         names = pick(rest) if what == "modelo" else list(MODELS)
