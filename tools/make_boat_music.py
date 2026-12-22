@@ -1,112 +1,126 @@
-"""Gera o tema de quando se navega (game/assets/ocean.ogg): uma barcarola em 6/8, no balanco dos remos.
+"""Gera o tema de quando se navega (game/assets/ocean.ogg): barcarola em 6/8, uma remada por compasso, tocada com gravacoes
+de instrumentos (sampler.py).
 
-Precisa de numpy e ffmpeg. As caudas dao a volta para o comeco, entao o loop nao tem emenda.
+Uso: python tools/make_boat_music.py <pasta do VSCO-2-CE>
+Forma: entrada, A (flauta), B (clarinete), luar em Si bemol (violoncelo, com o tema da ilha), A (violinos), B e A com todos, saida.
 """
 import os
-import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-SR = 44100
-EIGHTH = 0.30          # colcheia; um compasso (6 colcheias) dura 1,8 s, como uma remada
-BAR = 6 * EIGHTH
-CHORDS = {  # baixo, notas do acorde (MIDI)
-    "D": (38, [62, 66, 69, 74]), "Bm": (35, [59, 62, 66, 71]), "G": (43, [59, 62, 67, 71]),
-    "A": (33, [57, 61, 64, 69]), "F#m": (42, [57, 61, 66, 69]), "Em": (40, [59, 64, 67, 71]),
-    "Gm": (43, [58, 62, 67, 70])}
-SEA = "D D G D Bm G A A D F#m G D Em A D D".split()      # mare calma
-OPEN = "G A F#m Bm G A D D Bm F#m G D Em Gm A A".split()  # alto-mar
-SONG = SEA + SEA + OPEN + SEA
-# melodia: (colcheia no compasso, nota, duracao em colcheias)
-TUNE_SEA = [[(0, 74, 3), (3, 78, 2), (5, 76, 1)], [(0, 74, 6)], [(0, 71, 3), (3, 74, 3)], [(0, 69, 6)],
-            [(0, 71, 2), (2, 73, 1), (3, 74, 3)], [(0, 79, 3), (3, 78, 2), (5, 76, 1)], [(0, 76, 6)], [(3, 69, 3)],
-            [(0, 74, 3), (3, 78, 2), (5, 79, 1)], [(0, 81, 6)], [(0, 79, 3), (3, 83, 3)], [(0, 81, 4), (4, 78, 2)],
-            [(0, 79, 3), (3, 76, 3)], [(0, 73, 2), (2, 76, 1), (3, 81, 3)], [(0, 74, 6)], []]
-TUNE_OPEN = [[(0, 83, 6)], [(0, 81, 3), (3, 85, 3)], [(0, 81, 6)], [(0, 78, 3), (3, 74, 3)],
-             [(0, 79, 3), (3, 83, 3)], [(0, 85, 3), (3, 81, 3)], [(0, 86, 9)], [],
-             [(0, 78, 2), (2, 79, 1), (3, 78, 3)], [(0, 73, 6)], [(0, 74, 2), (2, 76, 1), (3, 79, 3)], [(0, 78, 6)],
-             [(0, 76, 3), (3, 79, 3)], [(0, 82, 6)], [(0, 81, 6)], [(0, 76, 3), (3, 73, 3)]]
+from sampler import SR, Instrument, Studio
 
-N = int(round(len(SONG) * BAR * SR))
-rng = np.random.default_rng(11)
+ROOT = sys.argv[1]
+EIGHTH = 0.30          # um compasso (6 colcheias) dura 1,8 s, como uma remada
 
+# acorde: baixo (MIDI) e quatro notas da harmonia
+G, D_Fs, Em, C, G_B, Am7, Dsus, Cm6, D7, G_D = (43, (62, 67, 71, 74)), (42, (62, 66, 69, 74)), (40, (64, 67, 71, 76)), (36, (64, 67, 72, 74)), (35, (62, 67, 71, 74)), (33, (64, 67, 69, 72)), (38, (62, 67, 69, 74)), (36, (63, 67, 69, 72)), (38, (60, 66, 69, 74)), (38, (62, 67, 71, 74))
+D, B7, D_C, Bm7 = (38, (62, 66, 69, 74)), (35, (63, 66, 69, 71)), (36, (62, 66, 69, 74)), (35, (62, 66, 69, 71))
+Bb, F_A, Gm7, Eb, Bb_D, Cm7, F, Ebm6 = (34, (62, 65, 70, 74)), (33, (60, 65, 69, 72)), (43, (62, 65, 70, 74)), (39, (63, 67, 70, 75)), (38, (62, 65, 70, 74)), (36, (63, 67, 70, 72)), (41, (60, 65, 69, 72)), (39, (63, 66, 70, 72))
 
-def hz(m):
-    return 440 * 2 ** ((m - 69) / 12)
+# melodia por compasso: (colcheia, nota, duracao em colcheias)
+WAVES = ([G, C, G, Dsus], [[], [], [], [(5, 74, 1)]])
+A = ([G, D_Fs, Em, C, G_B, C, Am7, Dsus, G, D_Fs, Em, C, G_B, Cm6, D7, G], [
+    [(0, 79, 3), (3, 83, 2), (5, 81, 1)], [(0, 81, 3), (3, 78, 2), (5, 74, 1)], [(0, 79, 3), (3, 76, 2), (5, 74, 1)], [(0, 76, 6)],
+    [(0, 74, 2), (2, 76, 1), (3, 79, 2), (5, 81, 1)], [(0, 84, 3), (3, 83, 2), (5, 79, 1)], [(0, 81, 3), (3, 79, 2), (5, 76, 1)], [(0, 81, 5), (5, 74, 1)],
+    [(0, 79, 3), (3, 83, 2), (5, 81, 1)], [(0, 86, 3), (3, 81, 3)], [(0, 83, 3), (3, 79, 2), (5, 78, 1)], [(0, 76, 3), (3, 79, 3)],
+    [(0, 83, 2), (2, 81, 1), (3, 79, 2), (5, 81, 1)], [(0, 79, 3), (3, 75, 3)], [(0, 74, 2), (2, 76, 1), (3, 78, 2), (5, 81, 1)], [(0, 79, 6)]])
+B = ([Em, C, G, D, Em, C, Am7, B7, C, D_C, Bm7, Em, Am7, Cm6, G_D, D7], [      # mar aberto
+    [(0, 83, 5), (5, 81, 1)], [(0, 79, 3), (3, 76, 3)], [(0, 79, 2), (2, 81, 1), (3, 83, 3)], [(0, 81, 6)],
+    [(0, 83, 3), (3, 86, 2), (5, 83, 1)], [(0, 84, 3), (3, 79, 3)], [(0, 81, 2), (2, 79, 1), (3, 76, 3)], [(0, 78, 3), (3, 75, 3)],
+    [(0, 76, 2), (2, 79, 1), (3, 84, 3)], [(0, 81, 2), (2, 78, 1), (3, 86, 3)], [(0, 83, 3), (3, 78, 3)], [(0, 79, 6)],
+    [(0, 81, 2), (2, 79, 1), (3, 76, 2), (5, 72, 1)], [(0, 75, 3), (3, 79, 3)], [(0, 83, 3), (3, 79, 3)], [(0, 81, 5), (5, 74, 1)]])
+MOON = ([Bb, F_A, Gm7, Eb, Bb_D, Eb, Cm7, F, Bb, F_A, Gm7, Eb, Cm7, Ebm6, Dsus, D7], [     # o tema da ilha, visto de longe
+    [(0, 62, 3), (3, 60, 1), (4, 58, 1), (5, 53, 1)], [(0, 60, 6)], [(0, 58, 3), (3, 60, 1), (4, 62, 1), (5, 65, 1)], [(0, 63, 2), (2, 62, 1), (3, 58, 3)],
+    [(0, 62, 3), (3, 63, 1), (4, 65, 1), (5, 70, 1)], [(0, 67, 6)], [(0, 63, 3), (3, 62, 1), (4, 60, 2)], [(0, 60, 3), (3, 57, 3)],
+    [(0, 62, 3), (3, 60, 1), (4, 58, 1), (5, 53, 1)], [(0, 60, 6)], [(0, 58, 3), (3, 60, 1), (4, 62, 1), (5, 65, 1)], [(0, 67, 3), (3, 65, 3)],
+    [(0, 63, 3), (3, 67, 3)], [(0, 66, 6)], [(0, 67, 6)], [(0, 66, 5)]])
+CALM = ([G, C, G, Dsus], [[], [(0, 83, 3), (3, 79, 3)], [], []])
+PARTS = [("open", WAVES), ("flute", A), ("clarinet", B), ("moon", MOON), ("violins", A), ("sea", B), ("full", A), ("end", CALM)]
 
-
-def add(track, sound, start, gain, pan=0.0):
-    i = (int(start * SR) + np.arange(len(sound))) % N
-    np.add.at(track[:, 0], i, sound * gain * np.cos((pan + 1) * np.pi / 4))
-    np.add.at(track[:, 1], i, sound * gain * np.sin((pan + 1) * np.pi / 4))
-
-
-def harp(m, dur=2.0):
-    t = np.arange(int(dur * SR)) / SR
-    f = hz(m)
-    w = sum(np.sin(2 * np.pi * f * k * t) * np.exp(-t * (1.6 + 1.7 * k)) / k ** 1.4 for k in range(1, 7))
-    return w * np.minimum(1, t / .006) * np.minimum(1, (dur - t) / .2)
+STRINGS = {"open": .07, "flute": .10, "clarinet": .11, "moon": .08, "violins": .14, "sea": .19, "full": .17, "end": .09}
 
 
-def whistle(m, dur):
-    """Flauta de lata: seno com vibrato que entra aos poucos e um pouco de sopro."""
-    t = np.arange(int((dur + .15) * SR)) / SR
-    vib = .006 * np.minimum(1, np.maximum(0, t - .25) * 3) * np.sin(2 * np.pi * 5.2 * t)
-    ph = 2 * np.pi * np.cumsum(hz(m) * (1 + vib)) / SR
-    breath = np.convolve(rng.standard_normal(len(t)), np.ones(12) / 12, "same")
-    w = np.sin(ph) + .16 * np.sin(2 * ph) + .05 * np.sin(3 * ph) + .07 * breath
-    return w * np.minimum(1, t / .07) * np.clip((dur + .15 - t) / .2, 0, 1)
+def inst(folder, pattern, octave, **k):
+    return Instrument(os.path.join(ROOT, *folder.split("/")), pattern, octave, **k)
 
 
-def concertina(m, dur):
-    """Fole: harmonicos suaves, levemente desafinados, que incham e murcham com o compasso."""
-    t = np.arange(int(dur * SR)) / SR
-    w = sum(np.sin(2 * np.pi * hz(m) * d * k * t) / k ** 2 for d in (.996, 1.004) for k in (1, 2, 3))
-    return w * np.sin(np.pi * np.clip(t / dur, 0, 1)) ** .7
+def nearest(last, notes):
+    """A nota do acorde mais perto da anterior, para as vozes andarem pouco."""
+    return min((n + o for n in notes for o in (-12, 0, 12)), key=lambda n: abs(n - last) + .01 * n)
 
 
-def bell(m, dur=3.0):
-    t = np.arange(int(dur * SR)) / SR
-    f = hz(m)
-    w = np.sin(2 * np.pi * f * t) + .4 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * 3)
-    return w * np.exp(-t * 2.0) * np.minimum(1, t / .002) * np.minimum(1, (dur - t) / .2)
+def main():
+    long = dict(decay=False, skip=.04)
+    with ThreadPoolExecutor(5) as pool:
+        jobs = [pool.submit(inst, *a, **k) for a, k in (
+            (("Keys/Upright Nr1", "_pp_", 1), {}), (("Strings/Harp", ".", 1), {}), (("Woodwinds/Flute/susvib", ".", 2), long),
+            (("Woodwinds/Clarinet/susLong", "_v1_", 2), long), (("Strings/Cello Section/susvib", ".", 2), long), (("Strings/Viola Section/susvib", ".", 2), long),
+            (("Strings/Violin Section/susVib", ".", 2), long), (("Strings/Solo Contrabass/Pizz", "_v1_", 2), {}), (("Percussion/Glock", ".", 2), {}),
+            (("Brass/F Horn/sus", "_v1_", 2), long),
+            # na melodia, os arcos ja comecam com o som cheio: do inicio eles levam quase 1 s para crescer
+            (("Strings/Violin Section/susVib", ".", 2), dict(decay=False, skip=.8)), (("Strings/Viola Section/susvib", ".", 2), dict(decay=False, skip=.6)))]
+        piano, harp, flute, clarinet, cello, viola, violin, bass, glock, horn, violins, violas = [j.result() for j in jobs]
+    st = Studio(EIGHTH, 6 * sum(len(c) for _, (c, _) in PARTS), 9)
+    rng = st.rng
+    pad, call = [55, 62, 67, 71], 62
+    t0 = 0
+    for name, (chords, tune) in PARTS:
+        big = name in ("sea", "full")
+        for b, (low, notes) in enumerate(chords):
+            # cada oito compassos sao uma onda: cresce e quebra
+            dyn = .86 + .2 * np.sin(np.pi * ((b % 8) + .5) / 8) ** 1.2
+            # harpa: sobe e desce como a agua, mais aberta no mar alto
+            wave = [notes[0] - 12, notes[1] - 12, notes[0], notes[2], notes[3], notes[1]]
+            if big: wave = [low + 12 if low < 40 else low, notes[1] - 12, notes[0], notes[2], notes[0] + 12, notes[3]]
+            for s, m in enumerate(wave):
+                st.put("harp", harp.play(m, 1.7, release=.8), t0 + s, (.30, .17, .19, .24, .19, .17)[s] * dyn * (1.2 if name in ("open", "end", "moon") else .95) * rng.uniform(.9, 1.08), -.45 + .15 * s)
+            # piano: o impulso da remada no primeiro tempo e a volta no quarto
+            if name not in ("open", "end"):
+                st.strike(piano, "piano", t0, [(0, low + 12, 5), (0, notes[1], 5)], .20 * dyn, .1)
+                st.strike(piano, "piano", t0, [(3, notes[2], 3), (3, notes[0], 3)], .13 * dyn, .1)
+            if name not in ("open", "moon", "end"):
+                st.put("bass", bass.play(low, 1.1, release=.35), t0, .56 * dyn)
+                st.put("bass", bass.play(low + 7 if low in (43, 40, 36, 38, 33) and low + 7 < 48 and notes != B7[1] and low != 38 else low, .7, release=.25), t0 + 3, .30 * dyn)
+            # cordas: enchem no meio do compasso, no balanco
+            new = []
+            for last in pad:
+                new.append(nearest(last, [n for n in notes if all((n - m) % 12 for m in new)] or notes))
+            pad = [n + 12 if n < 50 else n - 12 if n > 78 else n for n in new]
+            for v, m in enumerate(sorted(pad)):
+                if name == "moon" and v < 1: continue
+                y = (cello, viola, viola, violin)[v].play(m, 6 * EIGHTH, release=.45, attack=.4)
+                y = y * (.82 + .28 * np.sin(np.pi * np.linspace(0, 1, len(y))))[:, None]
+                st.put("strings", y, t0 - .3, STRINGS[name] * dyn, (.45, .2, -.1, -.45)[v], .015)
+            if name in ("violins", "sea", "full"):
+                st.put("strings", cello.play(low + 12 if low < 40 else low, 6 * EIGHTH, release=.6, attack=.2), t0 - .1, .17 * dyn, .4)
+            # trompa: notas longas ao fundo, o horizonte
+            if big or name == "violins" and b >= 8 or name in ("open", "end"):
+                call = nearest(call, notes[:3])
+                call = call - 12 if call > 67 else call + 12 if call < 53 else call
+                y = horn.play(call, 6 * EIGHTH, release=.5, attack=.25)
+                st.put("brass", y, t0, (.19 if big else .12) * dyn, .25, .012)
+            line = tune[b]
+            if name in ("open", "flute", "full"): st.sing(flute, "wind", t0, line, .36 * dyn, -.12)
+            if name == "clarinet": st.sing(clarinet, "wind", t0, line, .40 * dyn, .12, -12)
+            if name == "moon": st.sing(cello, "strings", t0, line, .46 * dyn, .1)
+            if name in ("violins", "sea", "full"): st.sing(violins, "strings", t0, line, (.40 if name == "sea" else .54) * dyn, -.2)
+            if name in ("sea", "full"): st.sing(violas if name == "sea" else clarinet, "strings" if name == "sea" else "wind", t0, line, .20 * dyn, .15, -12)
+            if name == "end": st.strike(piano, "piano", t0, line, .40, .08)
+            if name == "sea": st.sing(flute, "wind", t0, line, .17 * dyn, -.1)
+            if big:
+                for at, m, d in line:                    # reflexos de sol na agua
+                    if d >= 3 and at == 0: st.put("perc", glock.play(m + 12 if m < 80 else m, 1.6, release=.6), t0 + at, .05, .45)
+            t0 += 6
+    mix = st.master(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "ocean.ogg"), 3.6)
+    at = 0
+    for name, (c, _) in PARTS:
+        n = int(len(c) * 6 * EIGHTH * SR)
+        print("  %5.1f s %-9s rms %.1f dB" % (at / SR, name, 20 * np.log10(np.sqrt(np.mean(mix[at:at + n] ** 2)))))
+        at += n
 
 
-dry = np.zeros((N, 2))
-for bar, name in enumerate(SONG):
-    t0 = bar * BAR
-    part = bar // 16                      # 0 entrada, 1 tema, 2 alto-mar, 3 volta
-    bass, notes = CHORDS[name]
-    for m in notes[:3]:
-        add(dry, concertina(m, BAR + .25), t0 - .1, .022 if part != 2 else .030, (m % 3 - 1) * .4)
-    add(dry, harp(bass, 2.4), t0, .20)
-    add(dry, harp(bass + 7, 1.8), t0 + 3 * EIGHTH, .11)
-    for step, k in enumerate([0, 1, 2, 3, 2, 1]):   # ondinha de arpejo
-        add(dry, harp(notes[k] + 12 * (part == 2 and step == 3)), t0 + step * EIGHTH + rng.uniform(0, .01),
-            .10 if step % 3 == 0 else .065, -.45 + .18 * step)
-    phrase = TUNE_OPEN if part == 2 else TUNE_SEA
-    if part or bar >= 8:                  # oito compassos so de balanco antes da melodia
-        for beat, m, length in phrase[bar % 16]:
-            add(dry, whistle(m, length * EIGHTH), t0 + beat * EIGHTH, .085, .15)
-    if part == 3 and bar % 2 == 0 or bar % 8 == 0:
-        add(dry, bell(notes[2] + 24), t0 + 3 * EIGHTH, .030, .6)
-
-# reverb circular, mais longo que o da terra: espaco aberto
-tail = int(3.2 * SR)
-wet = np.zeros((N, 2))
-for c in range(2):
-    ir = rng.standard_normal(tail) * np.exp(-np.arange(tail) / SR * 2.0)
-    ir = np.convolve(ir, np.ones(10) / 10, "same")
-    ir /= np.sqrt((ir ** 2).sum())
-    wet[:, c] = np.fft.irfft(np.fft.rfft(dry[:, c]) * np.fft.rfft(ir, N), N)
-mix = dry + .36 * wet
-
-assets = os.path.join(os.path.dirname(__file__), "..", "game", "assets")
-# mesmo volume medio da trilha de terra, para a troca nao dar um salto
-old = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", os.path.join(assets, "music.ogg"), "-f", "f32le", "-"],
-                     capture_output=True, check=True).stdout
-mix *= np.sqrt(np.mean(np.frombuffer(old, "<f4") ** 2.0)) / np.sqrt(np.mean(mix ** 2))
-mix *= min(1.0, .9 / np.abs(mix).max())
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
-                "-c:a", "libvorbis", "-q:a", "4", os.path.join(assets, "ocean.ogg")], input=mix.astype("<f4").tobytes(), check=True)
-print("OK ocean.ogg %.1f s pico %.2f rms %.3f" % (len(mix) / SR, np.abs(mix).max(), np.sqrt(np.mean(mix ** 2))))
+if __name__ == "__main__":
+    main()

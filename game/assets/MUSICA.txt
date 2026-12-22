@@ -1,1 +1,1 @@
-music.ogg: composta em tools/make_island_music.py e tocada com as gravacoes da VSCO 2 Community Edition (Versilian Studios), dominio publico (CC0): github.com/sgossner/VSCO-2-CE
+music.ogg (ilha) e ocean.ogg (barco): compostas em tools/make_island_music.py e tools/make_boat_music.py, tocadas com as gravacoes da VSCO 2 Community Edition (Versilian Studios), dominio publico (CC0): github.com/sgossner/VSCO-2-CE

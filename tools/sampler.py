@@ -77,3 +77,68 @@ class Instrument:
             k = min(int(attack * SR), n)
             y[:k] *= np.sin(np.linspace(0, np.pi / 2, k))[:, None]
         return y
+
+
+class Studio:
+    """Mesa de som: grupos de instrumentos, sala e volume final. O tempo e em pulsos de `pulse` segundos e da a volta no fim."""
+
+    SEND = {"piano": .20, "harp": .28, "wind": .30, "strings": .32, "brass": .42, "bass": .06, "perc": .25}
+    CLEAN = {"piano": (70, 7000), "harp": (90, 9000), "wind": (180, 8500), "strings": (110, 7000), "brass": (90, 3200), "bass": (38, 2200), "perc": (400, 6500)}
+
+    def __init__(self, pulse, pulses, seed):
+        self.pulse, self.n = pulse, int(round(pulse * pulses * SR))
+        self.rng = np.random.default_rng(seed)
+        self.bus = {k: np.zeros((self.n, 2)) for k in self.SEND}
+
+    def put(self, bus, y, at, gain, pan=0.0, human=.007):
+        """pan: -1 esquerda, 1 direita, sem apagar o outro lado da gravacao."""
+        i = (int((at * self.pulse + self.rng.normal(0, human)) * SR) + np.arange(len(y))) % self.n
+        side = np.array([1 - max(0, pan) * .8, 1 + min(0, pan) * .8])
+        np.add.at(self.bus[bus], i, (y * (1 - abs(pan) * .5) + y.mean(1, keepdims=True) * abs(pan) * .5) * side * gain)
+
+    def sing(self, who, bus, t0, line, gain, pan=0.0, up=0):
+        """Melodia ligada: cada nota passa um pouco por cima da seguinte; as longas incham e assentam."""
+        for at, m, d in line:
+            s = d * self.pulse
+            y = who.play(m + up, s * .98, release=.16 if s < .6 else .30, attack=.035)
+            if s >= .85: y = y * (.86 + .2 * np.sin(np.pi * np.linspace(0, 1, len(y)) ** .8))[:, None]
+            self.put(bus, y, t0 + at, gain * (.9 + .14 * min(1, s / 1.1)) * (1.04 if at == 0 else 1), pan, .009)
+
+    def strike(self, who, bus, t0, line, gain, pan=0.0, up=0):
+        for at, m, d in line:
+            self.put(bus, who.play(m + up, d * self.pulse + .5, release=.5), t0 + at, gain * self.rng.uniform(.95, 1.05), pan)
+
+    def tone(self, x, lo, hi):
+        f = np.fft.rfftfreq(self.n, 1 / SR)[:, None] + 1e-6
+        return np.fft.irfft(np.fft.rfft(x, axis=0) / np.sqrt(1 + (lo / f) ** 4) / np.sqrt(1 + (f / hi) ** 4), self.n, axis=0)
+
+    def room(self, seconds):
+        """Reflexos curtos e uma cauda que escurece enquanto some. seconds: quanto a cauda dura."""
+        tail = int(seconds * SR)
+        t = np.arange(tail) / SR
+        ir = np.zeros((self.n, 2))
+        for c in range(2):
+            air = self.rng.standard_normal(tail)
+            dark = np.convolve(air, np.hanning(24) / np.hanning(24).sum(), "same")
+            ir[:tail, c] = (air * np.exp(-t * 21 / seconds) * .35 + dark * 2.2 * np.exp(-t * 7.5 / seconds)) * np.minimum(1, t / .03)
+            for k in range(9): ir[int(self.rng.uniform(.009, .06) * SR), c] += self.rng.choice((-1, 1)) * 9 * np.exp(-k / 5)
+            ir[:, c] = np.roll(ir[:, c], int(.018 * SR))
+        return ir / np.sqrt((ir ** 2).sum(0))
+
+    def master(self, path, seconds=2.8, rms=-17.2):
+        mix, send = np.zeros((self.n, 2)), np.zeros((self.n, 2))
+        for k, x in self.bus.items():
+            if not x.any(): continue
+            x = self.tone(x, *self.CLEAN[k])
+            mix += x
+            send += x * self.SEND[k]
+            print("  %-8s rms %.1f dB" % (k, 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)))
+        mix += np.fft.irfft(np.fft.rfft(self.tone(send, 200, 6000), axis=0) * np.fft.rfft(self.room(seconds), axis=0), self.n, axis=0)
+        mix *= 10 ** (rms / 20) / np.sqrt(np.mean(mix ** 2))
+        print("  pico antes do limite %.2f" % np.abs(mix).max())
+        knee, top = .6, .93
+        mix = np.where(np.abs(mix) > knee, np.sign(mix) * (knee + (top - knee) * np.tanh((np.abs(mix) - knee) / (top - knee))), mix)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", path],
+                       input=mix.astype("<f4").tobytes(), check=True)
+        print("OK %s %.1f s, emenda %.4f" % (os.path.basename(path), self.n / SR, np.abs(mix[0] - mix[-1]).max()))
+        return mix
