@@ -216,6 +216,7 @@ const MEADOW_TRAILS := [
 	[Vector2(0.0, 20.6), Vector2(6.0, 21.7), Vector2(11.0, 21.9), Vector2(18.0, 19.8), Vector2(24.0, 18.6), Vector2(27.6, 19.9)],
 	[Vector2(8.6, 22.0), Vector2(8.6, 20.7)],   # ate a loja da Lorraine
 	[Vector2(9.5, -12.4), Vector2(9.5, -13.9)],   # ate a Dra. Helen
+	[Vector2(1.1, -14.2), Vector2(-3.0, -14.8), Vector2(-5.6, -15.2), Vector2(-6.5, -16.1)],   # ate a capela
 	[Vector2(40.4, 23.6), Vector2(42.3, 24.4)],   # na ilhota: da ponte ate o Toby e ate a porta do farol
 	[Vector2(40.4, 23.6), Vector2(40.9, 25.5), Vector2(40.3, 28.2), Vector2(39.3, 30.4)],
 ]

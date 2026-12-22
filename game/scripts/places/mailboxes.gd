@@ -2,7 +2,7 @@ class_name Mailboxes
 extends Node3D
 ## Uma caixa de correio por casa, na cor da porta, no comeco do desvio que sai do caminho principal. Modelo de tools/build_path.py.
 
-const COLORS := {"marina": 5, "jonah": 6, "rook": 3, "barlow": 5, "cecily": 3, "ben": 5, "lia": 6, "toby": 4, "bea": 5, "tess": 3, "otto": 2, "lorraine": 4, "helen": 6}
+const COLORS := {"marina": 5, "jonah": 6, "rook": 3, "barlow": 5, "cecily": 3, "ben": 5, "lia": 6, "toby": 4, "bea": 5, "tess": 3, "otto": 2, "lorraine": 4, "helen": 6, "ignatius": 4}
 ## [comeco do desvio, para onde ele vai, quanto anda nele, quanto sai para o lado]. As casas que nao estao aqui tem um ramal
 ## reto ate a trilha (houses.paths) e a caixa se acha sozinha.
 const SPOTS := {
@@ -14,6 +14,7 @@ const SPOTS := {
 	"bea": [Vector2(23.0, -6.0), Vector2(29.0, -3.6), 4.2, -1.5],
 	"lorraine": [Vector2(8.6, 22.0), Vector2(8.6, 20.9), 1.9, -4.1],
 	"helen": [Vector2(9.5, -12.4), Vector2(9.5, -13.8), 2.1, 3.5],
+	"ignatius": [Vector2(-3.0, -14.8), Vector2(-6.5, -15.4), 2.2, 1.7],
 }
 
 var at := {}   # nome -> do modelo para o mundo

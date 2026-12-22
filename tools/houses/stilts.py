@@ -193,7 +193,7 @@ def shingles(rf, rnd, eave, up_slope, nrm, length, axis=Y, span=None, cross=None
     # forro de tabua escura por baixo: entre as telhas aparece madeira, nao o chao
     mid = eave + up_slope * (length / 2 - .02) - nrm * .05
     e = .006 if (nrm.x > 0 if cross is None else cross) else 0.0  # os forros das duas aguas se cruzam na cumeeira: pontas a 6 mm
-    rf.beam([mid + axis * (span[0] + e), mid + axis * (span[1] - e)], (length + .04, .02), 2, up=nrm)
+    rf.beam([mid + axis * (span[0] + e), mid + axis * (span[1] - e)], (length + .04, .02), LINING, up=nrm)
     rows = math.ceil((length - .24) / .235) + 1  # fileiras espalhadas por igual: a ultima encosta na cumeeira
     step = (length - .24) / (rows - 1)
     for k in range(rows):

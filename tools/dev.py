@@ -21,7 +21,7 @@ BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blende
 GODOT = os.environ.get("GODOT", os.path.join(ROOT, "..", "SpriteClaude", "Godot_v4.7.2-stable_win64.exe"))
 OUT = os.path.join(ROOT, "build", "testes")
 KNOWN = os.path.join(ROOT, "tools", "known_defects.json")
-HOMES = ["marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen"]
+HOMES = ["marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius"]
 # modelo: (script, glb, opcoes do check_model.py)
 MODELS = {
     "personagens": ("build_characters.py", None, []),
@@ -247,8 +247,9 @@ def main(argv):
         sys.exit(__doc__)
     what, rest = argv[0], argv[1:]
     if what in ("modelo", "tudo"):
-        if what == "tudo" and run([sys.executable, "tools/make_textures.py"])[0] != 0:
-            sys.exit("FALHOU make_textures.py")
+        for script in ("make_textures.py", "make_surfaces.py") if what == "tudo" else ():
+            if run([sys.executable, "tools/" + script])[0] != 0:
+                sys.exit("FALHOU " + script)
         names = pick(rest) if what == "modelo" else list(MODELS)
         with cf.ThreadPoolExecutor(4) as pool:
             if not all(list(pool.map(build, names))):

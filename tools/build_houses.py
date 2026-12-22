@@ -1,5 +1,5 @@
 """Gera game/assets/houses/<nome>.glb: as casas dos moradores (ver docs/npcs.md): as palafitas da Marina Cole, do Grandpa Jonah e do Rook,
-e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell, do Otto Brandt, da Lorraine Pike e da Dra. Helen Moss.
+e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell, do Otto Brandt, da Lorraine Pike, da Dra. Helen Moss e a capela do Father Ignatius.
 Uso: python tools/dev.py modelo casas (ou so uma: casas/cecily). Direto: blender -b --factory-startup -P tools/build_houses.py -- cecily
 
 Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/houses/, um arquivo por morador.
@@ -92,13 +92,18 @@ HOMES = {
                   WIN_LEFT=((3.3, .36, 1.0, 1.6), (3.3, .36, 3.25, 3.95)), WIN_RIGHT=((3.3, .36, 3.25, 3.95),),
                   WIN_BACK=((-1.1, .36, 1.0, 1.6), (1.1, .36, 1.0, 1.6), (0, .36, 3.25, 3.95)), PAINT=6, ROOF=(2, 1, .12), INNER_ROWS=(0,),
                   RW=3.6, RD=6.2, RH=2.7, CURTAIN=6),
+    # Father Ignatius: capela de reboco (ate NAVE) com a casinha de tijolo atras (COT: beiral e cumeeira); GLASS: meio dos vitrais;
+    # BEDS: canteiros da horta. Dentro, PEWS: bancos e SCREEN: o biombo entre a nave e o quarto. Porta e telhas nas texturas novas
+    "ignatius": dict(KIND="ignatius", FW=2.3, FD=9.1, W=2.3, Y0=1.4, Y1=9.1, NAVE=6.4, EAVE=2.9, RIDGE=4.9, COT=(2.2, 3.5), DOOR=(-.45, .45, 2.05),
+                     ROOF_Y=(1.75, 6.8), GLASS=(3.09, 4.87), BEDS=(3.1, 4.6, 6.1), WIN_BACK=(.6, .36, 1.0, 1.6), PAINT=7, ROOF=(0, 1, .2), LINING=1,
+                     RW=3.4, RD=8.8, RH=2.9, CURTAIN=5, PEWS=(1.45, 2.4, 3.35), SCREEN=5.6),
 }
 
 
 def use(name):
     """Poe as medidas da casa nas variaveis do modulo (as funcoes abaixo leem delas)."""
     h = HOMES[name]
-    globals().update(SHED=False, LEAN=0.0, KIND="palafita", PLANKS=(0,), INNER_ROWS=(2, 4, 5, 4, 2))
+    globals().update(SHED=False, LEAN=0.0, KIND="palafita", PLANKS=(0,), LINING=2, INNER_ROWS=(2, 4, 5, 4, 2))
     globals().update(h)
     globals().update(SLOPE=(h["RIDGE"] - h["EAVE"]) / h["W"], SLOPE2=(h["RIDGE"] - h["EAVE"]) / (2 * h["W"]),
                      ROOF_Y=h.get("ROOF_Y", (-.35, h["Y1"] + .45)))
@@ -213,6 +218,20 @@ def house(name, rnd, things):
         hip_roof(m, rnd)
         chimney(m["pedra"], rnd, -1.3, 4.3)
         things(g, m["objetos"], rnd)
+    elif KIND == "ignatius":
+        foundation(m["pedra"], rnd)
+        front_steps(m["pedra"], rnd)
+        m["pedra"].beam([P(0, -.02, -.06), P(0, Y0 + .05, -.06)], (2 * W + .06, .11), 4, up=Z)
+        floor(tex(m, "lajota"), -W - .03, W + .03, -.02, Y0 + .02, 0)
+        sill(m["pedra"])
+        facade(m, rnd)
+        nave(m, rnd)
+        door(m["janela"])
+        roof(m, rnd)
+        cottage_roof(m, rnd)
+        porch_hood(m, rnd)
+        toby_wall(m, rnd)
+        things(g, m["objetos"], rnd)
     else:
         stilts(g, m["piso"], m["estacas"], rnd)
         (shed_frame if SHED else frame)(g)
@@ -241,6 +260,8 @@ def house(name, rnd, things):
         lorraine_dress(m["objetos"], rnd)
     elif KIND == "helen":
         helen_dress(m["objetos"], rnd)
+    elif KIND == "ignatius":
+        ignatius_dress(m, rnd)
     else:
         dress(name, g, m["objetos"], rnd)
     potted(name)
@@ -264,7 +285,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen"):
+for _part in ("stilts", "style", "interior", "surfaces", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())
@@ -285,6 +306,7 @@ BUILD = {
     "otto": (otto_things, (otto_inside,), 0, 0),
     "lorraine": (lorraine_things, (lorraine_inside, lorraine_upstairs), 0, 0),
     "helen": (helen_things, (helen_inside, helen_upstairs), 0, 0),
+    "ignatius": (ignatius_things, (ignatius_inside,), 0, 0),
 }
 
 

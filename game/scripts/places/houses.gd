@@ -278,6 +278,24 @@ const HOMES := {
 			[Vector3(-1.25, -0.25, 0.3), Vector3(0.34, 0.5, 0.34)], [Vector3(-1.6, -0.25, 0.62), Vector3(0.4, 0.5, 0.4)]],
 		"trophy": null,
 	},
+	"ignatius": {   # capela no gramado do norte, a oeste da trilha. As texturas novas vem nas pecas _t_ do modelo
+		"kind": "ground", "pos": Vector2(-6.5, -17.0), "face": 90.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 9.2, 11.3), "path": false,
+		"deck": Vector2(2.3, 9.1), "body": Vector3(2.3, 1.4, 9.1), "room": Vector3(3.4, 8.8, 2.9),
+		"wood": Color(1.0, 0.95, 0.88), "roof_moss": 0.15, "roof": "telhas", "leaf": "madeiras",
+		"smoke": [[Vector3(-1.35, 4.55, -8.1), 0.55]],
+		"lights": [[Vector3(0, 2.4, -1.5), 0.9, 6.0], [Vector3(0, 2.3, -4.2), 1.1, 6.0], [Vector3(-1.7, 2.1, -7.2), 0.8, 5.0], [Vector3(1.7, 2.1, -7.2), 0.8, 5.0]],
+		"inside": [[Vector3(-1.7, 0.45, -1.52), Vector3(1.9, 0.9, 0.5)], [Vector3(1.7, 0.45, -1.52), Vector3(1.9, 0.9, 0.5)],
+			[Vector3(-1.7, 0.45, -2.47), Vector3(1.9, 0.9, 0.5)], [Vector3(1.7, 0.45, -2.47), Vector3(1.9, 0.9, 0.5)],
+			[Vector3(-1.7, 0.45, -3.42), Vector3(1.9, 0.9, 0.5)], [Vector3(1.7, 0.45, -3.42), Vector3(1.9, 0.9, 0.5)],
+			[Vector3(0, 0.6, -4.94), Vector3(1.8, 1.2, 0.6)], [Vector3(-0.83, 0.8, -5.6), Vector3(5.16, 1.6, 0.14)], [Vector3(3.22, 0.6, -5.6), Vector3(0.36, 1.2, 0.14)],
+			[Vector3(1.35, 0.45, -0.35), Vector3(0.44, 0.9, 0.44)], [Vector3(-3.06, 0.45, -6.32), Vector3(0.7, 0.9, 1.25)],
+			[Vector3(-2.1, 0.45, -8.15), Vector3(1.0, 0.9, 1.1)], [Vector3(0.1, 0.4, -8.44), Vector3(1.2, 0.8, 0.56)],
+			[Vector3(0.15, 0.4, -7.84), Vector3(0.46, 0.8, 0.46)], [Vector3(2.77, 0.45, -7.7), Vector3(1.2, 0.9, 1.95)]],
+		"porch": [[Vector3(4.5, -0.2, -3.1), Vector3(2.0, 0.7, 0.95)], [Vector3(4.5, -0.2, -4.6), Vector3(2.0, 0.7, 0.95)], [Vector3(4.5, -0.2, -6.1), Vector3(2.0, 0.7, 0.95)],   # horta
+			[Vector3(4.78, 0.1, -2.2), Vector3(2.5, 1.2, 0.14)], [Vector3(5.95, 0.1, -4.6), Vector3(0.14, 1.2, 4.9)], [Vector3(4.28, 0.1, -7.0), Vector3(3.4, 1.2, 0.14)],
+			[Vector3(1.25, -0.25, 0.35), Vector3(0.34, 0.5, 0.34)], [Vector3(-1.25, -0.25, 0.35), Vector3(0.34, 0.5, 0.34)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -361,8 +379,8 @@ func build() -> void:
 			"": ["driftwood", 0.25, (h.wood as Color) * Color(0.78, 0.74, 0.72)],
 			"_estacas" if not ground_home else "_pedra": ["driftwood", 0.0, Color(0.80, 0.72, 0.64)] if not ground_home else ["stone", 0.45, Color(1.0, 0.96, 0.9)],
 			"_paredes": walls, "_oitao": walls,
-			"_piso": ["driftwood", 0.0, Color(1.0, 0.88, 0.76)], "_telhado": ["props", h.roof_moss, Color(1, 1, 1), 1.0],
-			"_beiral": ["props", 0.0, Color(1, 1, 1)], "_janela": ["props", 0.0, Color(1, 1, 1)], "_porta": ["props", 0.0, Color(1, 1, 1)], "_objetos": ["props", 0.0, Color(1, 1, 1)],
+			"_piso": ["driftwood", 0.0, Color(1.0, 0.88, 0.76)], "_telhado": [h.get("roof", "props"), h.roof_moss, Color(1, 1, 1), 1.0],
+			"_beiral": ["props", 0.0, Color(1, 1, 1)], "_janela": ["props", 0.0, Color(1, 1, 1)], "_porta": [h.get("leaf", "props"), 0.0, Color(1, 1, 1)], "_objetos": ["props", 0.0, Color(1, 1, 1)],
 		}
 		for part: String in looks:
 			if not model.find_child(name + part):   # casa de pedra nao tem oitao nem estrutura de madeira
@@ -371,6 +389,7 @@ func build() -> void:
 			var m := _part(model, name + part, _weathered(look[0], look[1], look[2], foot, look[3] if look.size() > 3 else 0.0), t, self)
 			if part == "_porta":  # abre para dentro, como a do farol
 				_doors[name] = [m, m.transform, Transform3D(m.transform.basis.rotated(Vector3.UP, deg_to_rad(100.0)), m.transform.origin)]
+		_surfaces(model, name + "_t_", foot, t, self)
 		if model.find_child(name + "_sal"):   # salinas: sal limpo e agua rasa parada
 			_part(model, name + "_sal", _weathered("stone", 0.0, Color(1.7, 1.74, 1.8), -100000.0), t, self)
 			var water := StandardMaterial3D.new()
@@ -420,13 +439,16 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 	var inner := {"_int_parede": h.get("inner", ["driftwood", wood * Color(1.02, 1.0, 0.98)]), "_int_piso": ["driftwood", Color(1.0, 0.86, 0.72)],
 		"_int_moveis": ["driftwood", Color(1.08, 0.96, 0.84)], "_int_pano": ["props", Color(1, 1, 1)]}
 	for part: String in inner:
+		if not model.find_child(name + part):
+			continue
 		var look: Array = inner[part]
 		_part(model, name + part, _weathered(look[0], 0.0, look[1], -100000.0), Transform3D.IDENTITY, room)  # sem sujeira de chao
+	_surfaces(model, name + "_int_t_", -100000.0, Transform3D.IDENTITY, room)
 	_part(model, name + "_int_janela", _window(), Transform3D.IDENTITY, room)
 	if model.find_child(name + "_int_pedra"):
 		_part(model, name + "_int_pedra", _weathered("stone", 0.0, Color(1.0, 0.96, 0.9), -100000.0), Transform3D.IDENTITY, room)
 	if model.find_child(name + "_int_porta"):  # abre para fora, para nao bater em quem sai; atras dela so ha nevoa
-		var leaf := _part(model, name + "_int_porta", _weathered("props", 0.0, Color(1, 1, 1), -100000.0), Transform3D.IDENTITY, room)
+		var leaf := _part(model, name + "_int_porta", _weathered(h.get("leaf", "props"), 0.0, Color(1, 1, 1), -100000.0), Transform3D.IDENTITY, room)
 		_inner[name] = [leaf, leaf.transform, Transform3D(leaf.transform.basis.rotated(Vector3.UP, deg_to_rad(-100.0)), leaf.transform.origin), _doorway(room)]
 	for s: Array in h.get("tanks_in", []):
 		Aquarium.fill(room, Transform3D(Basis.IDENTITY, s[0]), s[1], s[2])
@@ -827,6 +849,20 @@ func covers(p: Vector2, margin := 0.6) -> bool:
 		if q.x > 0.0 and q.x < deck.x + STAIR.z * STEP.x + 0.4 + margin and q.z < margin and q.z > -STAIR.y - margin:
 			return true
 	return false
+
+
+## Pecas <casa>_t_<textura> e <casa>_int_t_<textura>: cada uma usa a textura do proprio nome (docs/texturas.md).
+func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, parent: Node3D) -> void:
+	for from: Node in model.find_children(prefix + "*", "MeshInstance3D"):
+		var tex := str(from.name).trim_prefix(prefix)
+		var mat: Material = _weathered(tex, 0.0, Color(1, 1, 1), foot)
+		if tex == "vitral" and parent != self:   # de dentro o vitral brilha com a luz de fora
+			var glow := StandardMaterial3D.new()
+			glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			glow.albedo_texture = load("res://assets/textures/vitral.png")
+			mat = glow
+		_part(model, str(from.name), mat, where, parent)
 
 
 ## Vidraca do laboratorio: quase so o brilho.

@@ -1,0 +1,44 @@
+# Texturas das construções
+
+Geradas por `python tools/make_surfaces.py` (as antigas, por `make_textures.py`). Todas têm 128 px = 1,536 m, em poucos tons e manchas largas.
+Exemplo de uso: a capela, em `tools/houses/ignatius.py`.
+
+## Como usar numa casa
+
+- No Blender, desenhe na malha `tex(m, "<textura>")`. A peça sai como `<casa>_t_<textura>` (ou `<casa>_int_t_<textura>` por dentro) e o
+  jogo põe a textura do nome sozinho (`_surfaces`, em `houses.gd`).
+- Superfície inteira: `skin` (parede com furos), `floor` (piso), `block` (caixa), de `tools/houses/surfaces.py`. Não use `beam` nelas.
+- Folha de faixas: `beam`, `tube` e afins, com o número da fileira, como em `props`.
+- Telhado: `"roof": "telhas"` na casa em `houses.gd`, e `ROOF` com as fileiras (`LINING`: a do forro). Porta: `"leaf": "madeiras"` e `PAINT`.
+
+## Superfícies inteiras (repetem nos dois sentidos)
+
+| Textura | Para quê |
+|---|---|
+| `reboco` | parede caiada, por dentro e por fora |
+| `tijolo` | parede, chaminé, forno, bancada |
+| `lajota` | piso de pedra irregular, terraço |
+| `xadrez` | ladrilho creme e verde-azulado |
+| `taco` | piso de tacos de madeira |
+| `terracota` | piso de lajota de barro |
+| `azulejo` | azulejo branco e azul: cozinha, balcão, banheiro |
+| `papel_flor`, `papel_listra` | papel de parede |
+| `terra` | horta, canteiro, vaso grande |
+| `palhinha` | esteira, cesto, encosto |
+
+## Folhas de oito faixas
+
+| Fileira | `madeiras` | `tecidos` | `metais` | `telhas` |
+|---|---|---|---|---|
+| 0 | bétula | xadrez vermelho | ferro | ardósia azul |
+| 1 | nogueira | xadrez azul | latão | ardósia roxa |
+| 2 | cerejeira | vichy verde | cobre | barro |
+| 3 | cinza do tempo | listra azul | cobre esverdeado | barro claro |
+| 4 | branca gasta | tricô ocre | dourado | lasca cinza |
+| 5 | azul gasta | retalhos | ferrugem | lasca com musgo |
+| 6 | verde gasta | veludo vinho | prata | chapa verde |
+| 7 | mogno | renda | chapa rebitada | sapé |
+
+## Desenho único
+
+`vitral`: metade esquerda, janela em arco (`glass_arch`); no alto à direita, rosácea (`rosette`). Por dentro ele brilha.
