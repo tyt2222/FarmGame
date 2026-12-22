@@ -126,6 +126,26 @@ const HOMES := {
 			[Vector3(-1.15, 0.4, -1.24), Vector3(0.55, 0.8, 0.25)], [Vector3(1.35, 0.15, -0.55), Vector3(0.4, 0.3, 0.4)]],
 		"trophy": null,
 	},
+	"lia": {
+		"kind": "ground", "pos": Vector2(9.0, -6.0), "face": 180.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 8.6, 8.4),
+		"deck": Vector2(2.3, 5.7), "body": Vector3(2.3, 1.5, 5.7), "room": Vector3(3.6, 6.0, 2.8),
+		"annex": Rect2(2.3, 0.0, 2.5, 3.4),   # terraco junto da varanda (x, fundo)
+		"wood": Color(1.2, 1.17, 1.1), "roof_moss": 0.15, "walls": Color(1.0, 0.98, 0.94),
+		"lights": [[Vector3(0.6, 2.4, -3.0), 1.3, 7.5], [Vector3(0.6, 1.8, -5.2), 0.8, 5.0], [Vector3(-2.4, 2.1, -2.2), 0.8, 5.0],
+			[Vector3(2.5, 2.0, -2.0), 0.6, 5.0], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(0.78, 0.6, -3.85), Vector3(0.85, 1.2, 0.6)], [Vector3(0.48, 0.25, -2.76), Vector3(0.36, 0.5, 0.36)],
+			[Vector3(1.75, 0.4, -3.2), Vector3(0.76, 0.8, 0.44)], [Vector3(-2.92, 0.45, -4.92), Vector3(1.24, 0.9, 2.05)],
+			[Vector3(-1.96, 0.8, -4.9), Vector3(0.22, 1.6, 1.65)], [Vector3(3.26, 0.6, -3.15), Vector3(0.6, 1.2, 1.7)],
+			[Vector3(3.4, 0.4, -1.35), Vector3(0.4, 0.8, 1.0)], [Vector3(3.1, 0.6, -5.5), Vector3(0.6, 1.2, 0.55)],
+			[Vector3(-3.02, 0.45, -1.3), Vector3(0.85, 0.9, 0.96)]],
+		"porch": [[Vector3(3.55, 0.5, -0.06), Vector3(2.5, 1.0, 0.1)], [Vector3(4.74, 0.5, -1.7), Vector3(0.1, 1.0, 3.4)],   # terraco
+			[Vector3(3.55, 0.5, -3.34), Vector3(2.5, 1.0, 0.1)], [Vector3(2.66, 1.1, -3.34), Vector3(0.12, 2.2, 0.12)],
+			[Vector3(4.0, 0.6, -2.4), Vector3(0.6, 1.2, 0.6)], [Vector3(3.27, 0.25, -1.7), Vector3(0.36, 0.5, 0.36)],
+			[Vector3(4.35, 0.4, -0.95), Vector3(0.4, 0.8, 0.72)], [Vector3(-1.95, 0.2, -0.38), Vector3(0.32, 0.4, 0.32)],
+			[Vector3(2.7, 0.2, -2.95), Vector3(0.32, 0.4, 0.32)], [Vector3(-1.45, 0.25, -1.28), Vector3(0.6, 0.5, 0.25)],
+			[Vector3(1.35, 0.3, -1.28), Vector3(0.48, 0.6, 0.25)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -288,6 +308,10 @@ func _collide_ground(name: String) -> void:
 	var t: Transform3D = at[name]
 	var b: Vector3 = h.body
 	var w := b.x
+	var right := [Vector3(w - 0.06, 0.5, -(b.y - 0.12) * 0.5), Vector3(0.1, 1.0, b.y - 0.12)]
+	if h.has("annex"):   # no lugar do guarda-corpo da direita, o piso do terraco
+		var r: Rect2 = h.annex
+		right = [Vector3(r.get_center().x, -0.5, -r.get_center().y), Vector3(r.size.x, 1.0, r.size.y)]
 	var body := StaticBody3D.new()
 	add_child(body)
 	for s: Array in [
@@ -296,7 +320,7 @@ func _collide_ground(name: String) -> void:
 			[Vector3(-(w + 0.92) * 0.5, 0.5, -0.06), Vector3(w - 0.92, 1.0, 0.1)],                             # guarda-corpo da frente
 			[Vector3((w + 0.92) * 0.5, 0.5, -0.06), Vector3(w - 0.92, 1.0, 0.1)],
 			[Vector3(-(w - 0.06), 0.5, -(b.y - 0.12) * 0.5), Vector3(0.1, 1.0, b.y - 0.12)],                   # lados
-			[Vector3(w - 0.06, 0.5, -(b.y - 0.12) * 0.5), Vector3(0.1, 1.0, b.y - 0.12)]] + h.porch:
+			right] + h.porch:
 		_box(body, t * Transform3D(Basis.IDENTITY, s[0]), s[1])
 	# degraus: rampa por baixo, do piso da varanda ate dentro da terra
 	var a := atan2(h.base, 0.96)
@@ -589,6 +613,8 @@ func on_wood(p: Vector3) -> bool:
 		var q := (at[name] as Transform3D).affine_inverse() * p
 		if HOMES[name].get("kind", "") == "ground":  # so a varanda e de madeira; os degraus sao de pedra
 			if absf(q.x) < deck.x + 0.1 and q.z < 0.05 and q.z > -(HOMES[name].body as Vector3).y - 0.05 and q.y > -0.3:
+				return true
+			if HOMES[name].has("annex") and (HOMES[name].annex as Rect2).grow(0.05).has_point(Vector2(q.x, -q.z)) and q.y > -0.3:
 				return true
 			continue
 		if absf(q.x) < deck.x + 0.1 and q.z < 0.1 and q.z > -deck.y - 0.1 and q.y > -0.35:
