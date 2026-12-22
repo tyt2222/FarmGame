@@ -62,10 +62,10 @@ HOMES = {
                 ROOF_Y=(1.12, 6.08), WIN_FRONT=((-1.42, .32, 1.0, 1.6), (1.42, .32, 1.0, 1.6)), WIN_SIDE=(4.3, .36, 1.0, 1.6),
                 WIN_BACK=(0, .4, 1.0, 1.6), LOFT=(0, .85, 2.5, 3.5), ANNEX=(4.8, 3.4), PAINT=6, ROOF=(3, 4, .06),
                 RW=3.6, RD=6.0, RH=2.8, CURTAIN=3),
-    # Toby Wren: pedra caiada, cumeeira de lado entre duas empenas, TURRET redonda na quina (x, y, raio, alto da parede, ponta)
+    # Toby Wren: pedra caiada, cumeeira de lado entre duas empenas
     "toby": dict(KIND="toby", FW=2.3, FD=4.9, W=2.3, Y0=1.5, Y1=4.9, EAVE=2.3, RIDGE=3.9, DOOR=(-.45, .45, 2.0),
-                 WIN_FRONT=((1.4, .34, 1.0, 1.6),), WIN_RIGHT=(2.9, .36, 1.0, 1.6), WIN_LEFT=(3.95, .28, 1.0, 1.6), WIN_BACK=(.5, .36, 1.0, 1.6),
-                 TURRET=(-2.35, 1.5, 1.12, 3.45, 5.1), PAINT=4, ROOF=(1, 2, .12), INNER_ROWS=(0,),
+                 WIN_FRONT=((-1.4, .34, 1.0, 1.6), (1.4, .34, 1.0, 1.6)), WIN_RIGHT=(2.9, .36, 1.0, 1.6), WIN_LEFT=(3.2, .36, 1.0, 1.6), WIN_BACK=(.5, .36, 1.0, 1.6),
+                 PAINT=4, ROOF=(1, 2, .12), INNER_ROWS=(0,),
                  RW=3.2, RD=5.4, RH=2.7, CURTAIN=4),
 }
 
@@ -132,7 +132,6 @@ def house(name, rnd, things):
         front_steps(m["pedra"], rnd)
         porch_floor(m["piso"], rnd)
         toby_body(m, rnd)
-        toby_turret(m, rnd)
         toby_wall(m, rnd)
         chimney(m["pedra"], rnd, W - .42, (Y0 + Y1) / 2)
         things(g, m["objetos"], rnd)

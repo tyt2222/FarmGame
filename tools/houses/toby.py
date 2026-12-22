@@ -1,5 +1,5 @@
-"""Toby Wren, o faroleiro: chale de pedra caiada ao lado do farol, com empenas de pedra passando do telhado e uma torrinha
-redonda na quina. masonry(), quoins() e round_wall() servem para as outras casas de pedra.
+"""Toby Wren, o faroleiro: chale de pedra caiada ao lado do farol, com empenas de pedra passando do telhado e terraco de
+mureta. masonry() e quoins() servem para as outras casas de pedra.
 Pedaco de build_houses.py: roda no mesmo espaco de nomes que ele e os outros arquivos desta pasta."""
 
 
@@ -47,56 +47,6 @@ def quoins(st, rnd, x, y, sx, sy, top, course=.235):
         k += 1
 
 
-def round_wall(g, rnd, c, r, z0, z1, rows, course=.235, n=14):
-    """Parede redonda de blocos. rows(z): fileiras de cor na altura z."""
-    g.tube([P(c.x, c.y, z0 + .02), P(c.x, c.y, z1 - .02)], r - .035, 1, n=28)
-    k = 0
-    while z0 + k * course < z1 - .04:
-        zb, zt = z0 + k * course + .005, min(z0 + (k + 1) * course, z1) - .005
-        for i in range(n):
-            a0, a1 = ((i + (k % 2) / 2 + s) * 2 * math.pi / n for s in (0, 1))
-            out = r + rnd.uniform(0, .018)
-            rings = []
-            for j in range(3):
-                a = a0 + .004 / r + (a1 - a0 - .008 / r) * j / 2
-                d = P(math.cos(a), math.sin(a), 0)
-                o = P(c.x, c.y, 0)
-                rings.append([o + d * (r - .07) + Z * zb, o + d * out + Z * zb, o + d * out + Z * zt, o + d * (r - .07) + Z * zt])
-            g.loft(rings, rnd.choice(rows((zb + zt) / 2)))
-        k += 1
-
-
-def cone_roof(m, rnd, c, r, z0, z1, row):
-    """Telhado em cone, de telhas em voltas, com beirada branca e um cata-vento."""
-    rf, trim, o = m["telhado"], m["beiral"], m["objetos"]
-    c = P(c.x, c.y, 0)
-    length = math.hypot(r, z1 - z0)
-    rf.tube([c + Z * (z0 - .03), c + Z * (z1 - .06)], [r - .03, .03], 2, n=24)
-    rows = math.ceil(length / .235)
-    for k in range(rows):
-        s = .1 + k * (length - .2) / (rows - 1)
-        q = r * (1 - s / length)
-        n = max(5, round(2 * math.pi * q / .32))
-        for i in range(n):
-            a = (i + (k % 2) / 2) * 2 * math.pi / n
-            d, t = P(math.cos(a), math.sin(a), 0), P(-math.sin(a), math.cos(a), 0)
-            up_slope = (Z * (z1 - z0) - d * r).normalized()
-            nrm = (d * (z1 - z0) + Z * r).normalized()
-            p = c + d * q + Z * (z0 + (z1 - z0) * s / length) + nrm * (.03 + .004 * (k % 2) + rnd.uniform(-.003, .003))
-            w0, w1 = 2 * math.pi * (q + .12) / n, 2 * math.pi * max(.03, q - .16) / n
-            half = up_slope * .15
-            tilt = nrm * .025
-            ring = lambda e, w, lift: [e - t * w / 2 - nrm * .025 + lift, e + t * w / 2 - nrm * .025 + lift, e + t * w / 2 + nrm * .025 + lift, e - t * w / 2 + nrm * .025 + lift]
-            rf.loft([ring(p - half, w0 - .012, tilt), ring(p + half, w1 - .01, -tilt * .4)], row)
-    trim.tube([c + P(math.cos(i * math.pi / 12), math.sin(i * math.pi / 12), 0) * (r - .02) + Z * (z0 - .05) for i in range(24)], .055, 0, n=6, closed=True)
-    o.tube([c + Z * (z1 - .1), c + Z * (z1 + .04), c + Z * (z1 + .14)], [.1, .09, .03], 3, n=8)
-    o.tube([c + Z * z1, c + Z * (z1 + .75)], .018, 2, n=5)
-    h = c + Z * (z1 + .62)                      # cata-vento de peixe
-    d = P(.8, .6, 0)
-    side = d.cross(Z)
-    o.beam([h - d * .3, h - d * .16, h + d * .02, h + d * .2, h + d * .3], [(.03, .02), (.15, .03), (.19, .03), (.05, .02), (.2, .02)], 3, up=side)
-
-
 def toby_roof_z(y):
     yc = (Y0 + Y1) / 2
     return RIDGE + .13 - (RIDGE - EAVE) / ((Y1 - Y0) / 2) * abs(y - yc)
@@ -125,6 +75,7 @@ def toby_body(m, rnd):
         st.beam([P(sx * (W - .07), Y0 - e - .06, pz(Y0 - e - .06) + .04), P(sx * (W - .07), yc, pz(yc) + .04), P(sx * (W - .07), Y1 + e + .06, pz(Y1 + e + .06) + .04)],
                 [(.1, .38), (.1 / c, .38), (.1, .38)], 0, up=X)
     quoins(st, rnd, W, Y0, 1, -1, 2.1)
+    quoins(st, rnd, -W, Y0, -1, -1, 2.1)
     quoins(st, rnd, W, Y1, 1, 1, 2.1)
     quoins(st, rnd, -W, Y1, -1, 1, 2.1)
     for x, h, z0, z1 in WIN_FRONT:
@@ -143,39 +94,14 @@ def toby_body(m, rnd):
     rf.tube([ridge + Z * .07 + X * x0, ridge + Z * .07 + X * x1], .085, 2, n=8)
 
 
-def slit(paint, c, r, a, half, z0, z1):
-    """Janela estreita na parede redonda."""
-    n = P(math.cos(a), math.sin(a), 0)
-    u = n.cross(Z)
-    q = P(c.x, c.y, 0) + n * r
-    paint.beam([q + n * .04 + Z * z0, q + n * .04 + Z * z1], (2 * half, .06), 2, up=n)
-    for s in (-1, 1):
-        paint.beam([q + n * .045 + u * s * (half + .035) + Z * (z0 - .06), q + n * .045 + u * s * (half + .035) + Z * (z1 + .06)], (.08, .09), 4, up=n)
-    for z in (z0 - .04, z1 + .04):
-        paint.beam([q + n * .05 - u * (half + .09) + Z * z, q + n * .05 + u * (half + .09) + Z * z], (.09, .11), 4, up=n)
-    paint.beam([q + n * .066 + Z * z0, q + n * .066 + Z * z1], (.03, .03), 0, up=n)
-    paint.beam([q + n * .07 - u * half + Z * (z0 + z1) / 2, q + n * .07 + u * half + Z * (z0 + z1) / 2], (.03, .03), 0, up=n)
-
-
-def toby_turret(m, rnd):
-    x, y, r, top, tip = TURRET
-    c = P(x, y, 0)
-    round_wall(m["pedra"], rnd, c, r + .08, -1.0, -.06, lambda z: (0, 2, 4))
-    round_wall(m["paredes"], rnd, c, r + .03, 0, top, lambda z: (4,) if 1.88 < z < 2.6 else (0,))
-    m["pedra"].tube([c - Z * .078, c + Z * .004], r + .07, 0, n=28)
-    cone_roof(m, rnd, c, r + .3, top - .02, tip, 4)
-    for a in (-90, 180):
-        slit(m["janela"], c, r + .03, math.radians(a), .17, 1.05, 1.7)
-        slit(m["janela"], c, r + .03, math.radians(a), .17, 2.72, 3.12)
-
-
 def toby_wall(m, rnd):
     """Mureta de pedra do terraco, com laje por cima, aberta na escada."""
     st = m["pedra"]
-    for a, b, out in ((P(-1.55, .06, 0), P(-.8, .06, 0), -Y), (P(.8, .06, 0), P(W + .14, .06, 0), -Y), (P(W + .02, .2, 0), P(W + .02, Y0 - .1, 0), X)):
+    for a, b, out in ((P(-W - .14, .06, 0), P(-.8, .06, 0), -Y), (P(.8, .06, 0), P(W + .14, .06, 0), -Y), (P(W + .02, .2, 0), P(W + .02, Y0 - .1, 0), X),
+                      (P(-W - .02, Y0 - .1, 0), P(-W - .02, .2, 0), -X)):
         stones(st, rnd, a, b, out, z0=-.06, z1=.78, course=.21)
         d = (b - a).normalized()
-        lift = Z * (.83 + (.005 if out == X else 0))
+        lift = Z * (.83 + (.005 if out.y == 0 else 0))
         st.beam([a - d * .05 + lift, b + d * .05 + lift], (.34, .09), 0, up=Z)
 
 
@@ -209,6 +135,13 @@ def toby_things(g, o, rnd):
     s = q - Y * .27
     o.tube([s - Z * .03, s - Z * .08, s - Z * .12, s - Z * .2, s - Z * .25], [.02, .04, .075, .09, .125], 3, n=10)
     o.tube([s - Z * .2, s - Z * .31], [.012, .03], 2, n=6)
+    # cata-vento de peixe no alto da empena da esquerda
+    h = P(-W + .07, (Y0 + Y1) / 2, RIDGE + .42)
+    o.tube([h - Z * .05, h + Z * .06], [.07, .04], 3, n=8)
+    o.tube([h, h + Z * .72], .018, 2, n=5)
+    h += Z * .6
+    d = P(.8, .6, 0)
+    o.beam([h - d * .3, h - d * .16, h + d * .02, h + d * .2, h + d * .3], [(.03, .02), (.15, .03), (.19, .03), (.05, .02), (.2, .02)], 3, up=d.cross(Z))
     # boia na empena que olha para a torre
     x, y, z = W + .11, 4.35, 1.3
     ring = [P(x, y + .25 * math.cos(k * math.pi / 8), z + .25 * math.sin(k * math.pi / 8)) for k in range(16)]
@@ -220,9 +153,9 @@ def toby_things(g, o, rnd):
 
 
 def toby_dress(o, rnd):
-    pot(o, rnd, P(-.98, .42, 0))
-    x, h, z0, z1 = WIN_FRONT[0]
-    flower_box(o, rnd, P(x, Y0, 0), X, -Y, h, z0 - .27)
+    pot(o, rnd, P(-1.98, .42, 0))
+    for x, h, z0, z1 in WIN_FRONT:
+        flower_box(o, rnd, P(x, Y0, 0), X, -Y, h, z0 - .27)
 
 
 def fireplace(m, fy):

@@ -147,7 +147,7 @@ const HOMES := {
 		"trophy": null,
 	},
 	"toby": {   # na ilhota do farol, do lado do mar aberto, virada para a ilha como a torre
-		"kind": "ground", "pos": Vector2(43.4, 25.2), "face": 218.0, "base": 0.45, "flat": Rect2(-3.9, -1.5, 6.7, 7.0), "path": false,
+		"kind": "ground", "pos": Vector2(43.4, 25.2), "face": 218.0, "base": 0.45, "flat": Rect2(-3.0, -1.5, 5.8, 7.0), "path": false,
 		"deck": Vector2(2.3, 4.9), "body": Vector3(2.3, 1.5, 4.9), "room": Vector3(3.2, 5.4, 2.7),
 		"wood": Color(1.0, 0.96, 0.9), "roof_moss": 0.35, "walls": Color(1.02, 1.0, 0.96), "inner": ["props", Color(1.0, 0.95, 0.86)],
 		"lights": [[Vector3(-2.4, 0.8, -2.5), 1.2, 5.5], [Vector3(1.8, 2.1, -1.6), 0.8, 6.0], [Vector3(1.6, 2.0, -4.2), 0.7, 5.0],
@@ -156,9 +156,8 @@ const HOMES := {
 			[Vector3(-2.45, 0.8, -4.7), Vector3(0.8, 1.6, 0.8)], [Vector3(2.84, 0.4, -1.57), Vector3(0.66, 0.8, 1.5)],
 			[Vector3(2.22, 0.25, -1.55), Vector3(0.36, 0.5, 0.36)], [Vector3(2.52, 0.45, -4.35), Vector3(1.26, 0.9, 2.0)],
 			[Vector3(2.52, 0.25, -3.02), Vector3(0.88, 0.5, 0.46)]],
-		"porch": [[Vector3(-2.35, 1.0, -1.5), Vector3(1.7, 4.0, 2.2)], [Vector3(-2.35, 1.0, -1.5), Vector3(2.2, 4.0, 1.7)],   # torrinha
-			[Vector3(1.45, 0.6, -0.68), Vector3(0.45, 1.2, 0.45)], [Vector3(1.4, 0.25, -1.28), Vector3(1.08, 0.5, 0.3)],
-			[Vector3(-0.98, 0.2, -0.42), Vector3(0.32, 0.4, 0.32)]],
+		"porch": [[Vector3(1.45, 0.6, -0.68), Vector3(0.45, 1.2, 0.45)], [Vector3(1.4, 0.25, -1.28), Vector3(1.08, 0.5, 0.3)],
+			[Vector3(-1.98, 0.2, -0.42), Vector3(0.32, 0.4, 0.32)]],
 		"trophy": null,
 	},
 }
