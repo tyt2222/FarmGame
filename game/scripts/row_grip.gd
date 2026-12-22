@@ -1,0 +1,68 @@
+class_name RowGrip
+extends SkeletonModifier3D
+## Leva as maos ate os cabos dos remos, qualquer que seja a altura do personagem.
+
+const PALM := 0.045  # do pulso ao centro do punho fechado
+
+## lado ("L"/"R") -> {point, axis, weight?, thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
+var grips := func() -> Dictionary: return {}
+var reach_error := 0.0  # quanto faltou para alcancar o cabo (m), para testes
+
+
+func _process_modification_with_delta(_delta: float) -> void:
+	var sk := get_skeleton()
+	var inv := sk.global_transform.affine_inverse()
+	var all: Dictionary = grips.call()
+	reach_error = 0.0
+	for side: String in all:
+		var up := _bone(sk, "upperarm", side)
+		var fore := _bone(sk, "forearm", side)
+		var hand := _bone(sk, "hand", side)
+		var point: Vector3 = inv * (all[side].point as Vector3)
+		var axis: Vector3 = (inv.basis * (all[side].axis as Vector3)).normalized()
+		var a := sk.get_bone_global_pose(up)
+		var b := sk.get_bone_global_pose(fore)
+		var c := sk.get_bone_global_pose(hand)
+		var free := [sk.get_bone_pose_rotation(up), sk.get_bone_pose_rotation(fore), sk.get_bone_pose_rotation(hand)]
+		var la := sk.get_bone_global_rest(up).origin.distance_to(sk.get_bone_global_rest(fore).origin)
+		var lb := sk.get_bone_global_rest(fore).origin.distance_to(sk.get_bone_global_rest(hand).origin)
+		# a mao fica atravessada no cabo, apontando do ombro para ele
+		var toward: Vector3 = inv.basis * (all[side].fingers as Vector3) if all[side].has("fingers") else point - a.origin
+		var to := toward.slide(axis).normalized()
+		var wrist := point - to * PALM
+		var dir := wrist - a.origin
+		var d := clampf(dir.length(), absf(la - lb) + 0.01, la + lb - 0.002)
+		reach_error = maxf(reach_error, dir.length() - d)
+		dir = dir.normalized()
+		# cotovelo para baixo e para fora
+		var out := 1.0 if side == "L" else -1.0
+		var pole := Vector3(out * 0.75, -1.0, -0.25).slide(dir).normalized()
+		var k := (la * la - lb * lb + d * d) / (2.0 * d)
+		var elbow := a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
+		var end := a.origin + dir * d
+		a.basis = _aim(a.basis, b.origin - a.origin, elbow - a.origin)
+		sk.set_bone_global_pose(up, a)
+		b = sk.get_bone_global_pose(fore)
+		b.basis = _aim(b.basis, sk.get_bone_global_pose(hand).origin - b.origin, end - elbow)
+		sk.set_bone_global_pose(fore, b)
+		c = sk.get_bone_global_pose(hand)
+		var rest := sk.get_bone_global_rest(hand).basis
+		var width := Vector3(0, 0, 1)  # largura da mao na pose de repouso: e ela que corre ao longo do cabo
+		var along := axis if all[side].get("thumb", false) or (c.basis * rest.inverse() * width).dot(axis) > 0.0 else -axis
+		var from := Basis(rest.y.normalized(), width, rest.y.normalized().cross(width))
+		c.basis = Basis(to, along, to.cross(along)) * from.inverse() * rest
+		sk.set_bone_global_pose(hand, c)
+		var weight: float = all[side].get("weight", 1.0)
+		if weight < 1.0:
+			for i in 3:
+				var bone: int = [up, fore, hand][i]
+				sk.set_bone_pose_rotation(bone, (free[i] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), weight))
+
+
+func _bone(sk: Skeleton3D, part: String, side: String) -> int:
+	var i := sk.find_bone(part + "." + side)
+	return i if i >= 0 else sk.find_bone(part + "_" + side)
+
+
+func _aim(b: Basis, from: Vector3, to: Vector3) -> Basis:
+	return Basis(Quaternion(from.normalized(), to.normalized())) * b

@@ -10,24 +10,28 @@ TILE = 0.22  # metros por repeticao de textura
 
 # ---------------------------------------------------------------- perfis
 # z: (rx, ry, cy)
-TORSO = [(.46, .128, .098, .010), (.50, .138, .104, .011), (.56, .142, .106, .009), (.64, .138, .102, .004), (.72, .134, .098, .000),
-         (.82, .134, .102, -.002), (.92, .138, .104, -.002), (.975, .131, .090, .004), (1.01, .106, .074, .007),
-         (1.035, .056, .058, .007), (1.10, .052, .054, .004)]
-# queixo estreito e projetado, bochecha larga, testa reta
-HEAD = [(1.046, .030, .034, -.078), (1.068, .086, .084, -.056), (1.105, .150, .140, -.028), (1.16, .177, .166, -.009),
-        (1.25, .184, .180, 0), (1.33, .181, .180, .002), (1.40, .158, .160, .004), (1.45, .108, .112, .004), (1.478, .050, .052, .004)]
-LEG = [(.56, .076, .084, .006), (.43, .071, .077, .004), (.34, .066, .070, .001), (.28, .062, .066, .001), (.20, .058, .062, .005),
-       (.12, .052, .056, .006), (.07, .050, .055, .006)]  # raio x, raio y, centro y (panturrilha para tras)
-ARM = [(-.04, .046), (.02, .050), (.09, .051), (.17, .052), (.215, .056), (.27, .054), (.32, .048), (.345, .046)]
-LEG_X = .083
-HEAD_SX, HEAD_SY, HEAD_SZ, HEAD_Z0 = .71, .75, .87, 1.05
+TORSO = [(.46, .168, .096, -.004), (.50, .168, .098, -.006), (.56, .160, .101, -.007), (.64, .151, .101, -.011), (.72, .146, .100, -.018),
+         (.82, .141, .100, -.021), (.92, .135, .099, -.011), (.975, .128, .091, -.002), (1.01, .112, .073, .006),
+         (1.035, .056, .058, .004), (1.10, .052, .054, .004)]
+# medidos na malha de referencia (tools/reference.py): as roupas e os cabelos seguem estes perfis
+HEAD = [(1.046, .040, .060, -.098), (1.06, .084, .083, -.084), (1.08, .122, .101, -.078), (1.10, .145, .130, -.062), (1.12, .156, .153, -.050),
+        (1.14, .161, .172, -.044), (1.163, .165, .177, -.028), (1.19, .171, .181, -.010), (1.22, .178, .188, -.002), (1.25, .182, .192, -.001),
+        (1.29, .181, .197, .000), (1.33, .178, .194, -.004), (1.37, .174, .178, -.003), (1.40, .155, .165, -.003), (1.43, .128, .139, -.003),
+        (1.45, .108, .106, .003), (1.478, .050, .052, .004)]
+LEG = [(.56, .084, .084, -.002), (.43, .089, .084, -.004), (.34, .087, .081, -.005), (.28, .086, .080, -.004), (.20, .081, .075, -.004),
+       (.15, .073, .068, -.002), (.12, .060, .061, .001), (.07, .043, .046, .006)]  # raio x, raio y, centro y
+ARM = [(-.04, .057), (.06, .057), (.12, .054), (.215, .057), (.27, .055), (.32, .051), (.345, .046)]
+LEG_X = .095
+SPLAY = .035  # quanto os pes se afastam em relacao ao quadril
+HAND_S = .90  # tamanho da mao
+HEAD_SX, HEAD_SY, HEAD_SZ, HEAD_Z0 = .71, .75, .78, 1.05
 HEAD_DROP = -.010  # pescoco curto
 ZMAP = [(0, 0), (.09, .09), (.30, .335), (.462, .560), (.70, .708), (.865, .865), (9, 9)]
 SHOULDER = V((.122, .004, .953))
 ARM_DIR = V((math.cos(math.radians(56)), 0, -math.sin(math.radians(56))))
 HOLE = (.865, .925, .985)  # alturas do tronco que formam a abertura do braco
 CROTCH_Z, SPLIT_Z, ARM_T0 = .462, .50, .085
-ARM_CUT = .216  # quanto o braco encurta
+ARM_CUT = .07  # quanto o braco encurta
 ELBOW_T, WRIST_T, KNEE_Z, ANKLE_Z = .18, .34, .30, .09
 
 
@@ -42,18 +46,25 @@ def lerp_profile(prof, z):
 
 def warp(p, tag):
     """Proporcao final. As pecas sao modeladas em um espaco base e todas passam por aqui:
-    cabeca mais estreita, pernas mais longas, pes maiores."""
+    cabeca mais estreita, pernas mais longas e abertas, pes grandes, maos menores."""
     base = tag.split(".")[0]
     if base in ("head", "orelha", "hair", "tail"): return V((p.x * HEAD_SX, p.y * HEAD_SY, (p.z if p.z < HEAD_Z0 else HEAD_Z0 + (p.z - HEAD_Z0) * HEAD_SZ) - HEAD_DROP))
     if base in ("arm", "ombro", "hand", "upperarm", "forearm"):  # braco mais curto; a mao so acompanha o pulso
         t = (V((abs(p.x), p.y, p.z)) - SHOULDER).dot(ARM_DIR)
         cut = (WRIST_T if base == "hand" else max(t, ARM_T0)) - ARM_T0
-        return V(p) - V((math.copysign(ARM_DIR.x, p.x), 0, ARM_DIR.z)) * cut * ARM_CUT
+        q = V(p) - V((math.copysign(ARM_DIR.x, p.x), 0, ARM_DIR.z)) * cut * ARM_CUT
+        if base == "hand":
+            wt = WRIST_T - (WRIST_T - ARM_T0) * ARM_CUT
+            w = V((math.copysign(SHOULDER.x + ARM_DIR.x * wt, p.x), SHOULDER.y, SHOULDER.z + ARM_DIR.z * wt))
+            q = w + (q - w) * HAND_S
+        return q
     q = V((p.x, p.y, p.z))
     if base in ("leg", "foot", "shin"):
         k = 1 - smooth(.07, .15, p.z)
         c = math.copysign(LEG_X, p.x)
-        q.x, q.y = c + (p.x - c) * (1 + .28 * k), p.y * (1 + .28 * k)
+        q.x, q.y = c + (p.x - c) * (1 + .72 * k), p.y * (1 + .72 * k)
+    if base in ("leg", "foot", "shin", "thigh") and p.x:
+        q.x += math.copysign(SPLAY * (1 - smooth(.08, .48, p.z)), p.x)
     for (a, b), (c, d) in zip(ZMAP, ZMAP[1:]):
         if a <= p.z <= c: q.z = b + (d - b) * (p.z - a) / (c - a)
     return q
@@ -72,7 +83,7 @@ def sup(a, n):
 def torso_pt(th, z, off=0):
     """theta 0 = frente (-Y), positivo = +X."""
     rx, ry, cy = lerp_profile(TORSO, z)
-    s, c = sup(th, 2.3)
+    s, c = sup(th, 3.1)  # tronco quase quadrado
     return V(((rx + off) * s, cy - (ry + off) * c, z))
 
 
@@ -288,7 +299,7 @@ def w_torso(p):
     w = {"pelvis": 1 - a, "spine": a * (1 - b), "chest": b * (1 - c), "neck": c * (1 - d), "head": d}
     # ombro e quadril ja acompanham um pouco o membro, para a dobra se espalhar
     s, x = ("L" if p.x > 0 else "R"), abs(p.x)
-    arm = .30 * smooth(.080, .125, x) * smooth(.80, .90, z) * (1 - smooth(1.0, 1.04, z))
+    arm = .30 * smooth(.080, .125, x) * smooth(.90, .97, z) * (1 - smooth(1.0, 1.04, z))
     leg = .50 * smooth(.0, .10, x) * (1 - smooth(.48, .60, z))
     w = {k: v * (1 - arm - leg) for k, v in w.items()}
     w["upperarm." + s], w["thigh." + s] = arm, leg
@@ -304,7 +315,8 @@ def w_arm(p):
     s = "L" if p.x > 0 else "R"
     q = V((abs(p.x), p.y, p.z)) - SHOULDER
     t = q.dot(ARM_DIR)
-    a, b, c = smooth(-.06, .07, t), smooth(ELBOW_T - .035, ELBOW_T + .035, t), smooth(WRIST_T - .015, WRIST_T + .02, t)
+    k = smooth(0, .035, q.x * ARM_DIR.z - q.z * ARM_DIR.x)  # parte de baixo da raiz fica no tronco, senao sai pela axila
+    a, b, c = smooth(-.06 + .15 * k, .07 + .15 * k, t), smooth(ELBOW_T - .035, ELBOW_T + .035, t), smooth(WRIST_T - .015, WRIST_T + .02, t)
     return {"chest": 1 - a, "upperarm." + s: a * (1 - b), "forearm." + s: b * (1 - c), "hand." + s: c}
 
 
@@ -315,11 +327,13 @@ def w_leg(p):
 
 
 def w_skirt(p):
-    a = .92 * (1 - smooth(.34, .60, p.z))
-    l = smooth(-.10, .10, p.x)
+    a = 1 - smooth(.42, .64, p.z)  # segue a coxa pelo menos tanto quanto a pele, senao ela fura a frente
+    l = smooth(-.045, .045, p.x)
     w = w_torso(V((0, p.y, p.z)))
     w = {k: v * (1 - a) for k, v in w.items()}
-    w["thigh.L"], w["thigh.R"] = a * l, a * (1 - l)
+    h = 1 - smooth(KNEE_Z - .05, KNEE_Z + .05, p.z)
+    w["thigh.L"], w["thigh.R"] = a * l * (1 - h), a * (1 - l) * (1 - h)
+    w["skirt.L"], w["skirt.R"] = a * l * h, a * (1 - l) * h
     return w
 
 
@@ -363,15 +377,17 @@ def shape_offset(p, w, kind):
     d, z, sx = V(), p.z, (1 if p.x > 0 else -1)
     if kind == "feminino":
         waist = math.exp(-((z - .74) / .10) ** 2)
-        hip = (1 - smooth(.54, .68, z)) * smooth(.30, .46, z)
-        d.x += trunk * p.x * (-.17 * waist - .13 * smooth(.80, .92, z) + .07 * hip)
-        d.y += trunk * p.y * (-.12 * waist + (.12 if p.y > 0 else 0) * hip)
-        front = smooth(0, .07, -p.y) * math.exp(-((z - .868) / .055) ** 2) * math.exp(-((abs(p.x) - .050) / .050) ** 2)
-        d.y -= trunk * front * .046
+        hip = (1 - smooth(.56, .70, z)) * smooth(.27, .40, z)  # do alto do quadril ate logo acima do joelho
+        d.x += trunk * p.x * (-.17 * waist - .10 * smooth(.80, .92, z) + .04 * hip)
+        d.y += trunk * p.y * (-.12 * waist + (.10 if p.y > 0 else 0) * hip)
+        front = smooth(0, .07, -p.y) * math.exp(-((z - .872) / (.072 if z > .872 else .056)) ** 2) * math.exp(-((abs(p.x) - .060) / .052) ** 2)
+        d.y -= trunk * front * .032
+        d.x += trunk * front * p.x * .07
         shin, foot = w.get("shin.L", 0) + w.get("shin.R", 0), w.get("foot.L", 0) + w.get("foot.R", 0)
-        slim = .05 * thigh * (1 - hip) + .12 * shin + .14 * foot  # perna que afina e pe menor
-        d.x += (p.x - sx * LEG_X) * (.06 * thigh * hip - slim)
-        d.y -= p.y * slim
+        slim = .03 * shin + .14 * foot  # pe menor
+        side = abs(p.x) - LEG_X  # para dentro engrossa menos, para uma coxa nao entrar na outra
+        d.x += sx * side * ((.09 if side > 0 else .05 * smooth(0, .03, abs(p.x))) * thigh * hip - slim)
+        d.y += p.y * (.07 * thigh * hip - slim)
         d.x -= arm * .013 * sx
     elif kind == "robusto":
         belly = math.exp(-((z - .68) / .15) ** 2)
@@ -403,6 +419,7 @@ for _s, _n in ((1, "L"), (-1, "R")):
     BONES["forearm." + _n] = (_a(ELBOW_T), _a(WRIST_T), "upperarm." + _n)
     BONES["hand." + _n] = (_a(WRIST_T), _a(WRIST_T + .13), "forearm." + _n)
     BONES["thigh." + _n] = (_m((LEG_X, 0, .54)), _m((LEG_X, 0, KNEE_Z)), "pelvis")
+    BONES["skirt." + _n] = (_m((LEG_X, 0, KNEE_Z)), _m((LEG_X, 0, KNEE_Z - .12)), "thigh." + _n)  # barra das saias: so age sentado
     BONES["shin." + _n] = (_m((LEG_X, 0, KNEE_Z)), _m((LEG_X, .01, ANKLE_Z)), "thigh." + _n)
     BONES["foot." + _n] = (_m((LEG_X, .01, ANKLE_Z)), _m((LEG_X, -.12, .03)), "shin." + _n)
 
@@ -524,6 +541,19 @@ def bvh_of(ob):
 
 
 PRE = {}  # BVH de cada peca antes de warp(), para o AO das outras
+SKIN = {}  # corpo base (vertices, faces, pesos): pecas "cling" copiam dele
+
+
+def cling(p):
+    """Triangulo da pele mais proximo e as coordenadas baricentricas de p nele."""
+    loc, _, fi, _ = PRE["base__corpo"].find_nearest(p)
+    ids = SKIN["f"][fi]
+    a, b, c = (SKIN["v"][i] for i in ids)
+    v0, v1, v2 = b - a, c - a, loc - a
+    d00, d01, d11, d20, d21 = v0.dot(v0), v0.dot(v1), v1.dot(v1), v2.dot(v0), v2.dot(v1)
+    den = (d00 * d11 - d01 * d01) or 1
+    v, w = (d11 * d20 - d01 * d21) / den, (d00 * d21 - d01 * d20) / den
+    return list(zip(ids, (1 - v - w, v, w)))
 
 
 def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn=None, sharp=48, grad=None):
@@ -531,7 +561,20 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
     ob, tags = realize(geo, name, sharp)
     me = ob.data
     tag = [tags[min(max(d.value, 0), len(tags) - 1)] for d in me.attributes["tag"].data]
-    W = [weights(v.co, tag[v.index]) for v in me.vertices]
+    near = {v.index: cling(v.co) for v in me.vertices if tag[v.index] == "cling"}
+    def skin_weights(i):
+        out = {}
+        for j, f in near[i]:
+            for b, x in SKIN["w"][j].items(): out[b] = out.get(b, 0) + x * f
+        for b in list(out):  # tecido do tronco quase nao segue o braco, senao estica ao levanta-lo
+            if b.startswith(("upperarm", "forearm", "hand")):
+                move = out[b] * .85
+                out[b] -= move
+                out["chest"] = out.get("chest", 0) + move
+        return {b: x for b, x in out.items() if x > .004}
+    W = [skin_weights(v.index) if v.index in near else weights(v.co, tag[v.index]) for v in me.vertices]
+    if name == "base__corpo":
+        SKIN.update(v=[v.co.copy() for v in me.vertices], f=[tuple(p.vertices) for p in me.polygons], w=W)
     for b in BONES: ob.vertex_groups.new(name=b)
     for i, w in enumerate(W):
         t = sum(w.values()) or 1
@@ -545,7 +588,7 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
         for d in _dirs:
             for t in trees:
                 h = t.ray_cast(v.co + v.normal * .006, q @ d, .22)
-                if h[0] is not None:
+                if h[0] is not None and h[1].dot(q @ d) < 0:  # face de costas = pele coberta saindo da roupa, nao faz sombra
                     hit += 1 - h[3] / .30
                     break
         a = 1 - .75 * hit / len(_dirs)
@@ -571,7 +614,12 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
         ob.shape_key_add(name="Basis")
         for k in shapes:
             sk = ob.shape_key_add(name=k)
-            for i, v in enumerate(me.vertices): sk.data[i].co = warp(src[i] + shape_offset(src[i], W[i], k), tag[i])
+            for i, v in enumerate(me.vertices):
+                if i in near:  # exatamente a mesma deformacao da pele embaixo
+                    off = sum((shape_offset(SKIN["v"][j], SKIN["w"][j], k) * f for j, f in near[i]), V())
+                else:
+                    off = shape_offset(src[i], {"pelvis": 1} if tag[i] == "skirt" else W[i], k)  # saia alarga com o quadril, nao com a coxa
+                sk.data[i].co = warp(src[i] + off, tag[i])
         if hat_fn:
             sk = ob.shape_key_add(name="sob_chapeu")
             for i, v in enumerate(me.vertices): sk.data[i].co = warp(hat_fn(src[i].copy()), tag[i])

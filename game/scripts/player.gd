@@ -1,17 +1,27 @@
 class_name Player
 extends CharacterBody3D
-## Anda em relacao a camera. WASD/setas correm, Shift caminha, E acena.
+## Anda em relacao a camera. WASD/setas correm, Shift caminha, E acena. No barco, W/S rema e A/D vira.
 
 const RUN := 4.0
 const WALK := 1.4
-const ACCEL := 28.0
+const ACCEL := 16.0
 const TURN := 14.0
 
 var camera: OrbitCamera
 var look: ModularCharacter
 var can_stand := func(_p: Vector3) -> bool: return true  # o mundo usa para barrar a agua funda
+var hold_back := func(_was: Vector3, now: Vector3) -> Vector3: return now  # o mundo segura quem seria empurrado para fora do pier
 var footprints: Footprints
 var softness := func(_p: Vector3) -> float: return 0.0  # quanto o chao marca pegada, 0..1
+var surface := func(_p: Vector3) -> String: return ""  # tipo de chao, para o som do passo
+var boat: Boat            # barco em que esta sentado, ou null
+var rooted := false       # pescando: nao sai do lugar
+var standing := false     # em pe no barco (pesca), incluindo levantar e sentar
+var busy := false         # indo para o barco, subindo ou descendo
+var _going: Boat          # barco para onde esta andando
+var _side := 1.0
+var _walked := 0.0
+var _stand := Vector3.ZERO
 var _waving := 0.0
 var _feet := {}          # osso do pe -> esta no ar
 
@@ -31,7 +41,7 @@ func _ready() -> void:
 
 ## Marca o chao quando cada pe desce de verdade, seguindo os ossos da animacao.
 func _process(_delta: float) -> void:
-	if not footprints:
+	if not footprints or boat:
 		return
 	var sk := look.skeleton
 	for side in ["L", "R"]:
@@ -50,13 +60,91 @@ func _process(_delta: float) -> void:
 			var yaw := look.global_rotation.y
 			var p := t.origin + Vector3(sin(yaw), 0, cos(yaw)) * 0.05
 			p.y = global_position.y - (n.x * (p.x - global_position.x) + n.z * (p.z - global_position.z)) / n.y
+			Sfx.play(self, surface.call(p), 1.0 if look.anim.current_animation.begins_with("correr") else 0.7)
 			var s: float = softness.call(p)
 			if s > 0.0:
-				footprints.stamp(p, n, yaw, side == "L", s)
+				var shoe: String = look.get_config().get("parts", {}).get("pes", {}).get("id", "")
+				footprints.stamp(p, n, yaw, side == "L", s, shoe)
+
+
+## Anda ate a lateral do barco e sobe.
+func enter_boat(b: Boat, side: float) -> void:
+	busy = true
+	_going = b
+	_side = side
+	_walked = 0.0
+	_waving = 0.0
+
+
+## spot: vaga no raso {pos, yaw, side}. O barco encosta nela antes.
+func leave_boat(spot: Dictionary) -> void:
+	busy = true
+	var side: float = spot.side
+	_side = side
+	_stand = boat.global_position + Vector3.UP * 0.25
+	await boat.dock(spot.pos, spot.yaw).finished
+	_stand = boat.side_point(side)
+	await boat.rise(look, 0.35).finished
+	await boat.climb(look, side, true).finished
+	global_position = boat.side_point(side)
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	look.reparent(self)
+	look.position = Vector3.ZERO
+	look.rotation = Vector3(0, look.rotation.y, 0)
+	look.reset_physics_interpolation()
+	boat.create_tween().tween_property(boat, "stow", 0.0, 0.6)
+	boat.held = false
+	boat = null
+	busy = false
+	look.play("parado")
+
+
+## O visual vira filho do barco, para balancar junto sem atraso.
+func _climb_in() -> void:
+	var b := _going
+	_going = null
+	boat = b
+	_feet.clear()
+	_stand = b.side_point(_side)
+	look.reparent(b)
+	await b.climb(look, _side, false).finished
+	await b.settle(look).finished
+	b.held = false
+	busy = false
+
+
+## Caminho automatico ate o lado do barco.
+func _walk_to_boat(delta: float) -> void:
+	var goal := _going.side_point(_side)
+	var to := Vector3(goal.x - global_position.x, 0, goal.z - global_position.z)
+	_walked += delta
+	if to.length() < 0.08 or _walked > 3.0:
+		_climb_in()
+		return
+	var flat := to.normalized() * minf(WALK, to.length() / delta)
+	velocity = Vector3(flat.x, velocity.y - 18.0 * delta, flat.z)
+	move_and_slide()
+	look.rotation.y = lerp_angle(look.rotation.y, atan2(to.x, to.z), 1.0 - exp(-TURN * delta))
+	look.play("andar", WALK / 1.12)
 
 
 func _physics_process(delta: float) -> void:
 	var cmd := Input.get_vector("esquerda", "direita", "cima", "baixo")
+	if _going:
+		_walk_to_boat(delta)
+		return
+	if boat:
+		boat.row(Vector2.ZERO if busy or standing else cmd)
+		# a camera segue o jogador: acompanha sem pulos o barco (ou o lado dele)
+		var follow := _stand if busy else boat.global_position + Vector3.UP * 0.25
+		global_position = global_position.lerp(follow, 1.0 - exp(-8.0 * delta))
+		velocity = Vector3.ZERO
+		return
+	if rooted:
+		velocity = Vector3(0, velocity.y - 18.0 * delta, 0)
+		move_and_slide()
+		return
 	var speed := WALK if Input.is_action_pressed("caminhar") else RUN
 	var want := camera.ground_direction(cmd) * speed
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, ACCEL * delta)
@@ -66,7 +154,9 @@ func _physics_process(delta: float) -> void:
 	if not can_stand.call(position + Vector3(0, 0, ahead.z)):
 		flat.z = 0.0
 	velocity = Vector3(flat.x, velocity.y - 18.0 * delta, flat.z)
+	var was := position
 	move_and_slide()
+	position = hold_back.call(was, position)
 
 	_waving -= delta
 	if Input.is_action_just_pressed("acenar"):

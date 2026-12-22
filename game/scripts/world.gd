@@ -3,31 +3,129 @@ extends Node3D
 
 const SAVE := "user://personagem.json"
 const EDITOR := "res://demo.tscn"
-const SIZE := 100
+const SIZE := 140                # lado do terreno (m)
+const ISLAND := 1.4              # escala da ilha: a beira fica a 29 m x isto do centro, a faixa de areia nao muda
 const KEYS := {"cima": [KEY_W, KEY_UP], "baixo": [KEY_S, KEY_DOWN], "esquerda": [KEY_A, KEY_LEFT], "direita": [KEY_D, KEY_RIGHT],
-	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C]}
-const NPCS := {"Explorador": Vector2(2.0, -5.4), "Vovó": Vector2(7.6, -5.6), "Mecânica": Vector2(-7.5, -3.0), "Praiana": Vector2(-12, 12)}
+	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE]}
+## Moradores: visual de presets.gd e lugar na ilha, ex.: "Vovó": Vector2(7.6, -5.6). Os visuais continuam todos la.
+const NPCS := {}
 
 static var last_position := Vector3(0, 0, 4)
+static var started := false     # ja passou pelo menu principal
 
 var player: Player
 var camera: OrbitCamera
 var noise := FastNoiseLite.new()
+var _south := 10.0
+var shipyard := Shipyard.new()
+var market := Market.new()
+var lighthouse := Lighthouse.new()
+var houses := Houses.new()
 var npcs: Array[ModularCharacter] = []
+var sea_sound := AudioStreamPlayer.new()
+var sea_material := ShaderMaterial.new()
+var ground_material := ShaderMaterial.new()
+var _seas: Array[MeshInstance3D] = []  # os planos de agua, que andam junto com o jogador
+var _swell_time := 0.0
+var sea_state := 0.4            # 0 mar liso, 1 tempestade: muda a altura das ondas, o balanco e a espuma
+var shore := Shore.new()
+var flora := Flora.new()
+var boat := Boat.new()
+var hint := Label.new()
+var hotbar := Hotbar.new()
+var backpack := Backpack.new()
+var menu: MainMenu              # menu principal, enquanto aberto
+var _screen := CanvasLayer.new()
+var spots := FishSpots.new()
+var fishing := Fishing.new()
+var _wake: Array[Vector4] = []  # rastro do barco (ver wake_path em water.gdshader)
+var _wake_t := 0.0
+var _spot := {}                 # onde o barco encosta para descer; vazio = longe do raso
+var _spot_t := 0.0
 
 
 func _ready() -> void:
 	noise.seed = 4
 	noise.frequency = 0.05
+	lighthouse.place(_main_shore)
+	while _shore(Shore.PIER_X, _south) > 0.0:  # beira sul, onde fica o pier
+		_south += 0.05
+	shipyard.ground = height
+	shipyard.place()
+	market.ground = height
+	market.trail = _path
+	market.place()
+	houses.ground = height
+	houses.place()
+	_ramals.clear()  # o mercado ja usou a trilha antes das casas terem lugar
 	_setup_input()
 	_light()
 	_terrain()
+	_decorate()
 	_people()
+	_moor()
+	_start_fishing()
 	_hud()
+	_sea_audio()
+	if OS.is_debug_build():   # F3: arrastar enfeites de lugar
+		var arrange := Arrange.new()
+		arrange.world = self
+		add_child(arrange)
+	if not started:
+		_wait_for_player(true)
+		menu = MainMenu.new()
+		menu.world = self
+		add_child(menu)
+
+
+## Com o menu principal aberto o mundo segue vivo, mas ninguem joga.
+func _wait_for_player(wait: bool) -> void:
+	player.set_physics_process(not wait)
+	for n: Node in [fishing, spots]:
+		n.process_mode = PROCESS_MODE_DISABLED if wait else PROCESS_MODE_INHERIT
+	_screen.visible = not wait
+
+
+## Chamado pelo menu quando a camera chega no personagem.
+func begin() -> void:
+	started = true
+	menu = null
+	sea_material.set_shader_parameter("foam_map", shore.foam_map)
+	_wait_for_player(false)
+	camera.make_current()
 
 
 func _process(delta: float) -> void:
-	last_position = player.position
+	if not player.boat:  # quem sai do jogo no mar volta de onde embarcou
+		last_position = player.position
+	var beach := 1.0 - smoothstep(1.0, 14.0, _shore(player.position.x, player.position.z)) if menu == null else 1.0  # 1 na beira, 0 longe
+	sea_sound.volume_linear = 0.08 * beach * beach * Music.sea_level
+	# as ondas desenhadas seguem o que esta saindo na caixa de som
+	sea_material.set_shader_parameter("clock", _sea_clock())
+	ground_material.set_shader_parameter("clock", _sea_clock())
+	_swell_time += delta
+	sea_material.set_shader_parameter("swell_time", _swell_time)
+	sea_material.set_shader_parameter("sea_state", sea_state)
+	# o mar nao tem fim: a malha segue o jogador, de vertice em vertice para as ondas nao tremerem
+	var mid := Vector2(player.position.x, player.position.z).snappedf(0.5)
+	sea_material.set_shader_parameter("center", mid)
+	for s in _seas:
+		var at: Vector2 = mid + s.get_meta("offset")
+		s.position.x = at.x
+		s.position.z = at.y
+	var afloat := boat.get_global_transform_interpolated()
+	sea_material.set_shader_parameter("to_boat", afloat.affine_inverse())
+	sea_material.set_shader_parameter("boat", Vector3(afloat.origin.x, boat.speed, afloat.origin.z))
+	_leave_wake(afloat * Vector3(0, 0, 1.2), delta)
+	Music.sailing = player.boat != null
+	_spot_t -= delta
+	if _spot_t <= 0.0:
+		_spot_t = 0.25
+		_spot = _dock() if player.boat and not player.busy else {}
+	sea_material.set_shader_parameter("fish_spots", spots.for_shader())
+	sea_material.set_shader_parameter("rings", fishing.rings)
+	sea_material.set_shader_parameter("hooked", fishing.hooked)
+	_boat_hint()
 	for n in npcs:
 		var to := player.position - n.position
 		var near := to.length() < 2.6
@@ -38,6 +136,18 @@ func _process(delta: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("personalizar"):
 		get_tree().change_scene_to_file(EDITOR)
+	elif e.is_action_pressed("barco"):
+		if player.busy or player.standing or fishing.busy():
+			return
+		if not player.boat:
+			if _near_boat():
+				if fishing.state == Fishing.S.READY:
+					fishing.put_away()
+				player.enter_boat(boat, _boarding_side())
+		else:
+			var spot := _dock()
+			if not spot.is_empty():
+				player.leave_boat(spot)
 
 
 func _setup_input() -> void:
@@ -49,26 +159,115 @@ func _setup_input() -> void:
 			var e := InputEventKey.new()
 			e.physical_keycode = k
 			InputMap.action_add_event(a, e)
+		if a == "pescar":
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			InputMap.action_add_event(a, click)
 
 
 # ------------------------------------------------------------------ terreno
 func _shore(x: float, z: float) -> float:  # metros ate a beira; negativo = mar
-	return 29.0 + noise.get_noise_2d(x, z) * 9.0 - Vector2(x, z).length()
+	return maxf(_main_shore(x, z), lighthouse.islet(x, z))
+
+
+func _main_shore(x: float, z: float) -> float:
+	return (29.0 + noise.get_noise_2d(x / ISLAND, z / ISLAND) * 9.0) * ISLAND - Vector2(x, z).length()
+
+
+## Na frente do pier o chao e nivelado de lado a lado, senao a rampa entra torta na areia.
+func _level_x(x: float, z: float) -> float:
+	return lerpf(x, Shore.PIER_X, smoothstep(_south - 10.0, _south - 5.0, z) * (1.0 - smoothstep(2.0, 4.5, absf(x - Shore.PIER_X))))
 
 
 func height(x: float, z: float) -> float:
+	x = _level_x(x, z)
 	var s := _shore(x, z)
 	var h := clampf(s * (0.10 if s > 0.0 else 0.16), -2.2, 0.55) + smoothstep(9.0, 12.0, s) * 0.35
-	return h + smoothstep(12.0, 20.0, s) * noise.get_noise_2d(x * 1.5 + 90, z * 1.5) * 0.8
+	return houses.flatten(x, z, market.flatten(x, z, h + smoothstep(12.0, 20.0, s) * noise.get_noise_2d(x * 1.5 + 90, z * 1.5) * 0.8))
 
 
-func _path(x: float, z: float) -> float:  # trilha que cruza a ilha
-	var d := absf(x - 1.2 - 2.0 * sin(z * 0.22))
-	return 1.0 - smoothstep(0.7, 1.5, d)
+func _trail_x(z: float) -> float:
+	# endireita antes da praia para chegar de frente na rampa do pier, e acaba debaixo dela
+	return lerpf(1.2 + 2.0 * sin(z * 0.22), Shore.PIER_X, smoothstep(_south - 19.0, _south - 11.0, z))
+
+
+## Ramal reto: sai da porta na direcao dela ate encontrar a trilha.
+func _ramal(from: Vector2, out: Vector2) -> Array:
+	var p := from
+	for i in 400:
+		if absf(p.x - _trail_x(p.y)) < 0.3:
+			break
+		p += out * 0.05
+	return [from, p]
+
+
+## Caminho das palafitas: sai da trilha entre a casa da familia e o estaleiro e passa na escada de cada uma.
+const STILT_TRAILS := [
+	[Vector2(0.1, 26.0), Vector2(-5.0, 25.0), Vector2(-11.0, 24.2), Vector2(-17.0, 24.6), Vector2(-24.0, 27.6), Vector2(-26.4, 28.9)],
+	[Vector2(-17.0, 24.6), Vector2(-22.0, 23.0), Vector2(-25.5, 19.6), Vector2(-31.0, 18.0), Vector2(-36.0, 17.2), Vector2(-40.6, 16.6), Vector2(-41.1, 15.0)],
+	[Vector2(-36.0, 17.2), Vector2(-37.3, 12.0), Vector2(-37.6, 8.0), Vector2(-40.0, 6.0), Vector2(-42.6, 5.6), Vector2(-42.6, 4.0)],
+]
+var _ramals := []
+
+
+func _path(x: float, z: float) -> float:  # qualquer trilha: nada de planta em cima
+	return maxf(_road(x, z), _beach_trail(x, z))
+
+
+## Caminho das palafitas: estreito e fraco (marcado de tanto passar), e some antes de chegar na agua.
+func _beach_trail(x: float, z: float) -> float:
+	var d := _stilt_distance(x, z)
+	var join := _junction(x, z)   # perto da trilha principal alarga ate quase a largura dela
+	return (1.0 - smoothstep(0.6 + 0.2 * join, 1.3 + 0.2 * join, d)) * smoothstep(1.4, 2.6, _shore(x, z))
+
+
+func _stilt_distance(x: float, z: float) -> float:
+	var q := Vector2(x, z)
+	var d := INF
+	for t: Array in STILT_TRAILS:
+		for i in t.size() - 1:
+			d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, t[i], t[i + 1])))
+	return d
+
+
+## 1 em cima da trilha principal, 0 longe: o caminho das palafitas sai dela forte e vai se apagando.
+func _junction(x: float, z: float) -> float:
+	return 1.0 - smoothstep(0.8, 11.0, absf(x - _trail_x(z)))
+
+
+func _road(x: float, z: float) -> float:  # trilha que cruza a ilha
+	var d := absf(x - _trail_x(z))
+	# ramais retos ate a porta do estaleiro e ate a escada das casas no chao
+	if _ramals.is_empty():
+		_ramals.append(_ramal(shipyard.door, Vector2(shipyard.at.basis.x.x, shipyard.at.basis.x.z).normalized()))
+		for r: Array in houses.paths():
+			_ramals.append(_ramal(r[0], r[1]))
+	var q := Vector2(x, z)
+	for r: Array in _ramals:
+		d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, r[0], r[1])) + 0.15)
+	# ramal ate a praca do mercado (antes de place() o mercado ainda nao sabe onde fica a trilha)
+	if market.gate != Vector2.ZERO:
+		var stem := Vector2(lerpf(1.2 + 2.0 * sin(market.gate.y * 0.22), Shore.PIER_X, smoothstep(_south - 19.0, _south - 11.0, market.gate.y)), market.gate.y)
+		d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, market.gate, stem)) + 0.15)
+	return (1.0 - smoothstep(0.7, 1.5, d)) * smoothstep(0.0, 1.5, _shore(x, z))
+
+
+## Divisa entre o gramado e a praia do sul: segue o meio do caminho das palafitas e continua ate o mercado.
+const BORDER := [Vector2(-31.0, 18.0), Vector2(-25.5, 19.6), Vector2(-22.0, 23.0), Vector2(-17.0, 24.6), Vector2(-11.0, 24.2), Vector2(-5.0, 25.0), Vector2(0.1, 26.0), Vector2(6.0, 26.6), Vector2(20.0, 25.6)]
+
+
+func _border(x: float) -> float:
+	for i in BORDER.size() - 1:
+		if x < BORDER[i + 1].x:
+			return lerpf(BORDER[i].y, BORDER[i + 1].y, clampf(inverse_lerp(BORDER[i].x, BORDER[i + 1].x, x), 0.0, 1.0))
+	return BORDER[-1].y
 
 
 func _grass(x: float, z: float) -> float:
-	return smoothstep(8.0, 11.0, _shore(x, z))
+	# junto do caminho o gramado encosta nele; mais a oeste, onde ele so passa na areia, a grama fica longe
+	var near := 1.0 - smoothstep(3.0, 8.0, _stilt_distance(x, z))
+	var mid := lerpf(9.6, lerpf(12.5, 5.0, smoothstep(-30.0, -25.0, x)), near)
+	return smoothstep(mid - 2.4, mid + 2.4, _shore(x, z)) * (1.0 - smoothstep(-0.8, 0.8, z - _border(x)))
 
 
 func _terrain() -> void:
@@ -79,27 +278,310 @@ func _terrain() -> void:
 			for k in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
 				var x := float(i + k[0]) - SIZE / 2.0
 				var z := float(j + k[1]) - SIZE / 2.0
-				st.set_color(Color(_grass(x, z), _path(x, z), 0))
+				st.set_color(Color(_grass(x, z), _road(x, z), _beach_trail(x, z), _junction(x, z)))
 				st.add_vertex(Vector3(x, height(x, z), z))
 	st.index()
 	st.generate_normals()
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/terrain.gdshader")
-	m.material_override = mat
+	ground_material.shader = load("res://shaders/terrain.gdshader")
+	m.material_override = ground_material
 	add_child(m)
 	m.create_trimesh_collision()
 
-	var sea := MeshInstance3D.new()
+	# 120 x 120 m em volta do jogador, com um vertice a cada 50 cm, em blocos: so os que aparecem na tela sao desenhados
+	sea_material.shader = load("res://shaders/water.gdshader")
+	var cells := SIZE * 2
+	var map := Image.create_empty(cells, cells, false, Image.FORMAT_RH)  # distancia ate a beira, de 50 em 50 cm
+	for i in cells:
+		for j in cells:
+			var x := (i + 0.5) * 0.5 - SIZE * 0.5
+			var z := (j + 0.5) * 0.5 - SIZE * 0.5
+			map.set_pixel(i, j, Color(_shore(_level_x(x, z), z), 0, 0))
+	var shore_map := ImageTexture.create_from_image(map)
+	sea_material.set_shader_parameter("shore_map", shore_map)
+	sea_material.set_shader_parameter("shore_span", float(SIZE))
+	ground_material.set_shader_parameter("shore_span", float(SIZE))
+	ground_material.set_shader_parameter("shore_map", shore_map)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(400, 400)
-	sea.mesh = plane
+	plane.size = Vector2(20, 20)
+	plane.subdivide_width = 39
+	plane.subdivide_depth = 39
+	for i in 36:
+		_sea_piece(plane, Vector2(i % 6, i / 6) * 20.0 - Vector2(50, 50))
+
+	# mar ate o horizonte: quatro placas em volta da malha, na mesma altura e sem sobrepor
+	for side: Array in [[Vector2(0, -160), Vector2(520, 200)], [Vector2(0, 160), Vector2(520, 200)],
+			[Vector2(-160, 0), Vector2(200, 120)], [Vector2(160, 0), Vector2(200, 120)]]:
+		var slab := PlaneMesh.new()
+		slab.size = side[1]
+		_sea_piece(slab, side[0])
+
+
+func _sea_piece(mesh: Mesh, offset: Vector2) -> void:
+	var sea := MeshInstance3D.new()
+	sea.mesh = mesh
 	sea.position.y = -0.12
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://shaders/water.gdshader")
-	sea.material_override = wm
+	sea.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	sea.material_override = sea_material
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sea.extra_cull_margin = 3.0  # as vagas passam da altura da malha
+	sea.set_meta("offset", offset)
 	add_child(sea)
+	_seas.append(sea)
+
+
+func _decorate() -> void:
+	shore.ground = height
+	shore.sea_level = _sea_level
+	shore.boat = boat
+	add_child(shore)
+	shipyard.build(shore)
+	add_child(shipyard)
+	market.build()
+	add_child(market)
+	lighthouse.ground = height
+	lighthouse.build()
+	add_child(lighthouse)
+	houses.build()
+	add_child(houses)
+	var blots := PackedVector4Array()
+	var dirs := PackedVector2Array()
+	for b: Array in shipyard.blots() + market.blots() + lighthouse.blots() + houses.blots():
+		blots.append(b[0])
+		dirs.append(b[1])
+	ground_material.set_shader_parameter("blots", blots)
+	ground_material.set_shader_parameter("blot_dirs", dirs)
+	sea_material.set_shader_parameter("foam_map", shore.foam_map)
+	flora.ground = height
+	flora.shore = shore
+	flora.trail = _path
+	flora.edge = _road   # pedrinhas so na beira da trilha principal
+	flora.meadow = _grass
+	flora.keep_out = func(p: Vector2) -> bool: return shipyard.covers(p) or market.covers(p) or lighthouse.covers(p) or houses.covers(p)
+	add_child(flora)
+	sea_material.set_shader_parameter("foam_span", Shore.FOAM_SPAN)
+
+
+## O fundo, contando as pedras como terra: para a boia e os cardumes.
+func _bottom(x: float, z: float) -> float:
+	return 0.5 if shore.covers(Vector2(x, z)) else height(x, z)
+
+
+## Onde se pisa: o chao ou o piso do pier.
+func _footing(x: float, z: float) -> float:
+	return maxf(height(x, z), shore.deck(x, z))
+
+
+func _can_stand(p: Vector3) -> bool:
+	# no piso, so nao pode ir mais para fora: quem esta rente a beirada ainda anda ao longo dela
+	if player.position.y > 0.1 and shore.off_deck(p.x, p.z) <= shore.off_deck(player.position.x, player.position.z) + 0.0001:
+		return true
+	var h := height(p.x, p.z)
+	return h > -0.45 or h > _footing(player.position.x, player.position.z)
+
+
+## Contornar um mourao empurra para o lado: se for para fora do piso e ali for fundo, fica na beirada.
+func _hold_back(was: Vector3, now: Vector3) -> Vector3:
+	if was.y < 0.1 or height(now.x, now.z) > -0.45 or shore.off_deck(was.x, was.z) > 0.01 or shore.off_deck(now.x, now.z) <= 0.0:
+		return now
+	var p := shore.onto_deck(now.x, now.z)
+	return Vector3(p.x, now.y, p.y)
+
+
+func _exit_tree() -> void:
+	Music.sailing = false
+
+
+func _sea_audio() -> void:
+	var waves: AudioStreamOggVorbis = load("res://assets/sea.ogg")
+	waves.loop = true
+	sea_sound.stream = waves
+	sea_sound.volume_linear = 0.0
+	add_child(sea_sound)
+	sea_sound.play()
+
+
+func _sea_clock() -> float:
+	return sea_sound.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+
+
+## Altura da agua num ponto: a mesma conta do water.gdshader.
+func _sea_level(x: float, z: float) -> float:
+	var off := _open_sea(x, z)
+	return -0.12 + (_beach(Vector2(x, z)) * (1.0 - off) if off < 1.0 else 0.0) + _swell(x, z, off)
+
+
+## Ondas da praia: a conta de beach.gdshaderinc, linha por linha.
+func _beach(q: Vector2) -> float:
+	var so := -0.75 - _shore(_level_x(q.x, q.y), q.y)
+	var c := _sea_clock() / 7.0 + 0.05 * sin(q.x * 0.21 + q.y * 0.13) + 0.04 * sin(q.y * 0.31 - q.x * 0.17)
+	var r := Vector2(q.y, q.x)
+	var run := maxf(_reach(q, floorf(c)) * _surge(fposmod(c, 1.0)), 0.42 * _reach(r, floorf(c + 0.5)) * _surge(fposmod(c + 0.5, 1.0)))
+	return lerpf(run, 0.08, smoothstep(1.0, 8.0, so)) + 0.13 * _crest(q, so, c) + 0.06 * _crest(r, so, c + 0.5)
+
+
+func _reach(q: Vector2, n: float) -> float:
+	n = fposmod(n, 8.0)
+	return 0.20 + 0.055 * sin(q.x * 0.35 + n * 2.1) + 0.045 * sin(q.y * 0.47 - n * 3.3) + 0.025 * sin((q.x + q.y) * 1.1 + n * 1.7)
+
+
+func _surge(t: float) -> float:
+	return sin(t / 0.4 * PI * 0.5) if t < 0.4 else 0.5 + 0.5 * cos((t - 0.4) / 0.6 * PI)
+
+
+func _crest(q: Vector2, so: float, c: float) -> float:
+	var f := fposmod(c + so / 7.0, 1.0)
+	var b := (f if f < 0.5 else f - 1.0) * 7.0
+	b /= 0.65 if b < 0.0 else 1.5
+	var n := fposmod(floorf(c + so / 7.0 + 0.5), 8.0)
+	var size := clampf(0.62 + 0.30 * sin(q.x * 0.42 - n * 2.7) + 0.28 * sin(q.y * 0.38 + n * 1.9), 0.12, 1.1)
+	return exp(-b * b) * size * (1.0 - smoothstep(4.0, 10.5, so)) * smoothstep(-0.4, 1.8, so)
+
+
+func _open_sea(x: float, z: float) -> float:
+	var r := Vector2(x, z).length() + 7.0 * sin(x * 0.11 + z * 0.05) + 5.0 * sin(z * 0.17 - x * 0.07)
+	return smoothstep(42.0, 155.0, r)
+
+
+func _swell(x: float, z: float, off: float) -> float:
+	var q := Vector2(x + 3.0 * sin(z * 0.071 + x * 0.023), z + 3.0 * sin(x * 0.053 - z * 0.031))
+	var h := 0.10 * _wave(q, Vector2(0.62, 0.785), 19.7, 1.15, 0.6) \
+		+ 0.14 * _wave(q, Vector2(0.80, 0.60), 13.0, 1.45, 0.0) \
+		+ 0.09 * smoothstep(0.0, 0.5, off) * _wave(q, Vector2(0.96, 0.28), 8.3, 1.80, 1.7) \
+		+ 0.055 * smoothstep(0.15, 0.7, off) * _wave(q, Vector2(0.45, 0.893), 5.7, 2.15, 4.1) \
+		+ 0.032 * smoothstep(0.3, 0.9, off) * _wave(q, Vector2(0.98, -0.199), 3.9, 2.60, 2.3)
+	var group := 0.75 + 0.25 * sin(q.x * 0.11 + q.y * 0.047 - _swell_time * 0.3)
+	return h * group * off * lerpf(0.4, 4.0, sea_state)
+
+
+func _wave(q: Vector2, dir: Vector2, length: float, speed: float, phase: float) -> float:
+	return 2.0 * pow(0.5 + 0.5 * sin(q.dot(dir) * TAU / length - _swell_time * speed + phase), 1.6) - 0.78
+
+
+# ------------------------------------------------------------------ barco
+func _moor() -> void:  # encostado no pier, de proa para o mar
+	var b := shore.berth(0.0)
+	boat.ground = _footing
+	boat.hits = shore.hull_hit
+	boat.blocked = shore.covers
+	boat.sea_level = _sea_level
+	boat.position = Vector3(b.pos.x, -0.2, b.pos.y)
+	boat.rotation.y = b.yaw
+	add_child(boat)
+
+
+func _start_fishing() -> void:
+	spots.player = player
+	spots.sea_level = _sea_level
+	spots.ground = _bottom
+	spots.to_shore = func(x: float, z: float) -> float: return -0.75 - _shore(x, z)
+	add_child(spots)
+	fishing.player = player
+	fishing.camera = camera
+	fishing.spots = spots
+	fishing.sea_level = _sea_level
+	fishing.ground = _bottom
+	fishing.open_sea = _open_sea
+	add_child(fishing)
+
+
+func _near_boat() -> bool:
+	return Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6
+
+
+## A vaga mais proxima em que o barco boia e um dos lados e raso o bastante para ficar em pe
+## (o mesmo limite de quem anda). Devolve {pos, yaw, side}, ou vazio se estiver longe da praia.
+func _dock() -> Dictionary:
+	var here := Vector2(boat.position.x, boat.position.z)
+	var pier := shore.berth(boat.rotation.y)
+	if here.distance_to(pier.pos) < 2.6:
+		return pier
+	if height(here.x, here.y) < -1.2:
+		return {}
+	var best := {}
+	var cost := INF
+	for r: float in [0.0, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.5]:
+		if r >= cost:
+			break
+		for i in (1 if r == 0.0 else 12):
+			var p := here + Vector2.from_angle(TAU * i / 12.0) * r
+			for k in 16:
+				var turn := PI / 8.0 * ((k + 1) / 2) * (1 if k % 2 else -1)
+				var c := r + 0.5 * absf(turn)
+				if c >= cost:
+					break
+				var yaw := boat.rotation.y + turn
+				var side := _shallow_side(p, yaw)
+				if side != 0.0 and _fits(p, yaw):
+					best = {"pos": p, "yaw": yaw, "side": side}
+					cost = c
+	return best
+
+
+func _shallow_side(p: Vector2, yaw: float) -> float:
+	var out := 0.0
+	var top := -0.45
+	for side: float in [1.0, -1.0]:
+		var q := p + Vector2(side * 0.95, 0.12).rotated(-yaw)
+		if height(q.x, q.y) > top and not shore.covers(q, 0.3):
+			top = height(q.x, q.y)
+			out = side
+	return out
+
+
+func _fits(p: Vector2, yaw: float) -> bool:
+	if shore.hull_hit(p, yaw) > 0.0:
+		return false
+	for q: Vector2 in Boat.KEEL:
+		var v := p + q.rotated(-yaw)
+		if height(v.x, v.y) > -0.34:
+			return false
+	return true
+
+
+## O lado do jogador, a nao ser que ali seja fundo demais e do outro nao.
+func _boarding_side() -> float:
+	var side := 1.0 if boat.to_local(player.global_position).x > 0.0 else -1.0
+	var here := boat.side_point(side)
+	var there := boat.side_point(-side)
+	if _footing(here.x, here.z) < -0.45 and _footing(there.x, there.z) > _footing(here.x, here.z):
+		return -side
+	return side
+
+
+func _leave_wake(bow: Vector3, delta: float) -> void:
+	var now := Vector4(bow.x, bow.z, 0.0, smoothstep(0.3, 2.2, boat.speed))
+	if _wake.is_empty():
+		_wake.resize(16)
+		_wake.fill(now)
+	for i in range(1, 16):
+		_wake[i].z += delta
+	_wake[0] = now
+	_wake_t += delta
+	if _wake_t >= 0.12 and boat.speed > 0.15:
+		_wake_t = 0.0
+		_wake.insert(1, now)
+		_wake.resize(16)
+	sea_material.set_shader_parameter("wake_path", _wake)
+
+
+func _boat_hint() -> void:
+	var text := ""
+	if player.busy:
+		pass
+	elif lighthouse.hint != "":
+		text = lighthouse.hint
+	elif houses.hint != "":
+		text = houses.hint
+	elif fishing.state != Fishing.S.AWAY and (fishing.busy() or player.boat or not _near_boat()):
+		text = fishing.hint_text()
+	elif player.boat:
+		text = "F  descer" if not _spot.is_empty() else ""
+	elif _near_boat():
+		text = "F  entrar no barco"
+	hint.text = text
+	hint.visible = text != ""
 
 
 func _light() -> void:
@@ -107,9 +589,12 @@ func _light() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#1b4c66")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#a9b9d6")
+	env.ambient_light_color = Color("#9db2e2")
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.03
 	env.ssao_enabled = true
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.6
@@ -118,20 +603,43 @@ func _light() -> void:
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-44, 52, 0)
-	sun.light_color = Color("#ffdfad")
-	sun.light_energy = 0.95
+	sun.light_color = Color("#ffd595")
+	sun.light_energy = 1.08
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.4
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 90.0  # longe o bastante para o farol ter sombra visto da ilha
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_split_1 = 0.08
+	sun.directional_shadow_split_2 = 0.2
+	sun.directional_shadow_split_3 = 0.45
 	add_child(sun)
 
 
 func _softness(p: Vector3) -> float:  # areia marca bem, trilha de terra marca pouco, grama e agua nao
-	if p.y < -0.10:
+	if p.y < -0.10 or _on_deck(p) or market.paved(p) or lighthouse.paved(p):
 		return 0.0
 	if _path(p.x, p.z) > 0.5:
 		return 0.5
 	return 1.0 if _grass(p.x, p.z) < 0.45 else 0.0
+
+
+func _on_deck(p: Vector3) -> bool:
+	if shipyard.on_wood(p) or lighthouse.on_wood(p) or houses.on_wood(p):
+		return true
+	var d := shore.deck(p.x, p.z)
+	return d > -1.0 and p.y > d - 0.15
+
+
+func _surface(p: Vector3) -> String:
+	if _on_deck(p):
+		return "madeira"
+	if market.paved(p) or lighthouse.paved(p):
+		return "pedra"
+	if height(p.x, p.z) < -0.12:
+		return "agua"
+	if _path(p.x, p.z) > 0.5:
+		return "terra"
+	return "grama" if _grass(p.x, p.z) >= 0.45 else "areia"
 
 
 # ------------------------------------------------------------------ personagens
@@ -141,13 +649,23 @@ func _people() -> void:
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) else null
 	player.look.apply_config(saved if saved is Dictionary else CharacterPresets.ALL["Campo"])
 	player.position = Vector3(last_position.x, height(last_position.x, last_position.z) + .05, last_position.z)
-	player.can_stand = func(p: Vector3) -> bool: return height(p.x, p.z) > -0.45 or height(p.x, p.z) > height(player.position.x, player.position.z)
+	player.can_stand = _can_stand
+	player.hold_back = _hold_back
 	player.softness = _softness
+	player.surface = _surface
 	player.footprints = Footprints.new()
 	add_child(player.footprints)
 	camera = OrbitCamera.new()
 	camera.target = player
 	player.camera = camera
+	shore.player = player
+	flora.player = player
+	lighthouse.player = player
+	lighthouse.can_use = func() -> bool: return not (player.busy or player.standing or player.boat or fishing.busy())
+	lighthouse.camera = camera
+	houses.player = player
+	houses.can_use = lighthouse.can_use
+	houses.camera = camera
 	add_child(player)
 	add_child(camera)
 	camera.make_current()
@@ -156,10 +674,11 @@ func _people() -> void:
 	for id: String in NPCS:
 		var p: Vector2 = NPCS[id]
 		var n := ModularCharacter.new()
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # viram em _process
 		n.apply_config(CharacterPresets.ALL[id])
 		n.position = Vector3(p.x, height(p.x, p.y), p.y)
-		n.set_meta("yaw", [0.4, -0.5, 0.8, 2.4][i])
-		n.set_meta("anim", ["maos_na_cintura", "parado", "maos_na_cintura", "parado"][i])
+		n.set_meta("yaw", [0.4, -0.5, 0.8, 2.4][i % 4])
+		n.set_meta("anim", ["maos_na_cintura", "parado", "maos_na_cintura", "parado"][i % 4])
 		add_child(n)
 		npcs.append(n)
 		var b := StaticBody3D.new()
@@ -175,18 +694,22 @@ func _people() -> void:
 
 
 func _hud() -> void:
-	var layer := CanvasLayer.new()
+	var layer := _screen
 	add_child(layer)
-	var l := Label.new()
-	l.text = "WASD  correr     Shift  caminhar     Botão direito  girar a câmera     E  acenar     C  personalizar"
-	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", Color("#f6ead2"))
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("#241a1ecc")
 	bg.set_corner_radius_all(8)
 	bg.set_content_margin_all(8)
-	l.add_theme_stylebox_override("normal", bg)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(l)
-	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
-	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint.add_theme_font_size_override("font_size", 20)
+	hint.add_theme_color_override("font_color", Color("#f6ead2"))
+	hint.add_theme_stylebox_override("normal", bg)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.visible = false
+	layer.add_child(hint)
+	layer.add_child(fishing.ui)
+	hotbar.fishing = fishing
+	hotbar.player = player
+	layer.add_child(hotbar)
+	layer.add_child(backpack)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH

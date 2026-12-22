@@ -12,7 +12,12 @@
   "pe",
   "orelha",
   "cano",
-  "barra"
+  "barra",
+  "peito",
+  "ombro",
+  "coxa_alta",
+  "tornozelo",
+  "sola"
  ],
  "items": [
   {
@@ -21,7 +26,7 @@
    "label": "Curto penteado",
    "colors": [],
    "hide": 0,
-   "tris": 556
+   "tris": 1350
   },
   {
    "slot": "cabelo",
@@ -31,7 +36,7 @@
     "#3f7fc4"
    ],
    "hide": 0,
-   "tris": 664
+   "tris": 1076
   },
   {
    "slot": "cabelo",
@@ -39,7 +44,7 @@
    "label": "Longo",
    "colors": [],
    "hide": 0,
-   "tris": 600
+   "tris": 1400
   },
   {
    "slot": "cabelo",
@@ -49,7 +54,7 @@
     "#2f8a68"
    ],
    "hide": 0,
-   "tris": 652
+   "tris": 1188
   },
   {
    "slot": "cabelo",
@@ -57,15 +62,17 @@
    "label": "Chanel",
    "colors": [],
    "hide": 1024,
-   "tris": 440
+   "tris": 1160
   },
   {
    "slot": "cabelo",
    "id": "cachos",
    "label": "Cachos presos",
-   "colors": [],
+   "colors": [
+    "#d97a94"
+   ],
    "hide": 0,
-   "tris": 1260
+   "tris": 1368
   },
   {
    "slot": "cabelo",
@@ -73,7 +80,7 @@
    "label": "Calvo com laterais",
    "colors": [],
    "hide": 0,
-   "tris": 576
+   "tris": 636
   },
   {
    "slot": "cabelo",
@@ -83,7 +90,7 @@
     "#c8473f"
    ],
    "hide": 0,
-   "tris": 1024
+   "tris": 1408
   },
   {
    "slot": "barba",
@@ -186,8 +193,8 @@
     "#f4efe4",
     "#e3dccb"
    ],
-   "hide": 12,
-   "tris": 472
+   "hide": 24588,
+   "tris": 560
   },
   {
    "slot": "cima",
@@ -198,8 +205,8 @@
     "#f0e2c0",
     "#6b4128"
    ],
-   "hide": 12,
-   "tris": 772
+   "hide": 24588,
+   "tris": 796
   },
   {
    "slot": "cima",
@@ -209,8 +216,8 @@
     "#fbf6ec",
     "#f6ead4"
    ],
-   "hide": 12,
-   "tris": 712
+   "hide": 24588,
+   "tris": 736
   },
   {
    "slot": "cima",
@@ -221,7 +228,7 @@
     "#a35c6b"
    ],
    "hide": 0,
-   "tris": 448
+   "tris": 864
   },
   {
    "slot": "cima",
@@ -231,8 +238,8 @@
     "#4f8a8b",
     "#f0dfbf"
    ],
-   "hide": 62,
-   "tris": 776
+   "hide": 24638,
+   "tris": 800
   },
   {
    "slot": "cima",
@@ -241,8 +248,8 @@
    "colors": [
     "#f3e9d6"
    ],
-   "hide": 4,
-   "tris": 360
+   "hide": 8196,
+   "tris": 696
   },
   {
    "slot": "cima",
@@ -251,8 +258,8 @@
    "colors": [
     "#8d9c4c"
    ],
-   "hide": 12,
-   "tris": 472
+   "hide": 24588,
+   "tris": 496
   },
   {
    "slot": "cima",
@@ -261,8 +268,8 @@
    "colors": [
     "#efe6cf"
    ],
-   "hide": 4,
-   "tris": 360
+   "hide": 8196,
+   "tris": 696
   },
   {
    "slot": "baixo",
@@ -271,7 +278,7 @@
    "colors": [
     "#8a5a3a"
    ],
-   "hide": 2434,
+   "hide": 100738,
    "tris": 452
   },
   {
@@ -282,7 +289,7 @@
     "#a9804f",
     "#8f6a3f"
    ],
-   "hide": 2,
+   "hide": 32770,
    "tris": 420
   },
   {
@@ -293,7 +300,7 @@
     "#4d4763",
     "#d9d2d6"
    ],
-   "hide": 2434,
+   "hide": 100738,
    "tris": 484
   },
   {
@@ -303,7 +310,7 @@
    "colors": [
     "#a07c56"
    ],
-   "hide": 2,
+   "hide": 32770,
    "tris": 420
   },
   {
@@ -315,8 +322,8 @@
     "#7fb0e2",
     "#e8c35a"
    ],
-   "hide": 6530,
-   "tris": 984
+   "hide": 104834,
+   "tris": 1248
   },
   {
    "slot": "baixo",
@@ -327,8 +334,8 @@
     "#8d7a6c",
     "#b8423f"
    ],
-   "hide": 4226,
-   "tris": 744
+   "hide": 36994,
+   "tris": 856
   },
   {
    "slot": "baixo",
@@ -338,8 +345,8 @@
     "#ffffff",
     "#2f5a4a"
    ],
-   "hide": 4098,
-   "tris": 256
+   "hide": 36866,
+   "tris": 320
   },
   {
    "slot": "baixo",
@@ -349,20 +356,20 @@
     "#a8424a",
     "#5a2730"
    ],
-   "hide": 4098,
-   "tris": 336
+   "hide": 36866,
+   "tris": 480
   },
   {
    "slot": "pes",
    "id": "botas",
    "label": "Botas",
    "colors": [
-    "#6b4530",
+    "#8a5230",
     "#4a2f22",
     "#dfe6ea"
    ],
-   "hide": 512,
-   "tris": 810
+   "hide": 197120,
+   "tris": 818
   },
   {
    "slot": "pes",
@@ -372,8 +379,8 @@
     "#d9b24c",
     "#8a6230"
    ],
-   "hide": 0,
-   "tris": 292
+   "hide": 131072,
+   "tris": 272
   },
   {
    "slot": "pes",
@@ -383,8 +390,8 @@
     "#4a3630",
     "#5c443c"
    ],
-   "hide": 0,
-   "tris": 400
+   "hide": 131072,
+   "tris": 384
   },
   {
    "slot": "pes",
@@ -394,8 +401,8 @@
     "#c94f43",
     "#f4efe4"
    ],
-   "hide": 512,
-   "tris": 840
+   "hide": 131584,
+   "tris": 908
   },
   {
    "slot": "pescoco",
@@ -405,7 +412,7 @@
     "#4e8a52"
    ],
    "hide": 0,
-   "tris": 216
+   "tris": 312
   },
   {
    "slot": "pescoco",
@@ -426,7 +433,7 @@
     "#f0dfbf"
    ],
    "hide": 0,
-   "tris": 168
+   "tris": 240
   },
   {
    "slot": "cintura",
@@ -471,7 +478,7 @@
     "#c8573f"
    ],
    "hide": 0,
-   "tris": 336
+   "tris": 840
   }
  ]
 }

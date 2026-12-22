@@ -1,0 +1,11 @@
+Efeitos sonoros de dominio publico (CC0), baixados do opengameart.org e cortados/normalizados.
+areia      - Fantozzi's Footsteps (Grass/Sand & Stone): opengameart.org/content/fantozzis-footsteps-grasssand-stone
+grama, terra, madeira, pedra - Different steps on wood, stone, leaves, gravel and mud: opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+folha      - os mesmos passos em folhas e terra (grama, terra), mais agudos e sem graves
+agua, boia, beliscada, fisgada, puxada, remo, remo_sai, casco - 40 CC0 water / splash / slime SFX: opengameart.org/content/40-cc0-water-splash-slime-sfx
+lancamento - Swishes sound pack: opengameart.org/content/swishes-sound-pack
+molinete   - reel.wav de Just for the Halibut fishing sounds (opcao CC0), Memoraphile @ You're Perfect Studio: opengameart.org/node/87279
+rangido    - tree creaking (Department64, limpo por AntumDeluge): opengameart.org/content/tree-creaking; e 50 RPG sound effects (Kenney): opengameart.org/content/50-rpg-sound-effects
+batida, placa, escolha - 50 RPG sound effects (Kenney)
+martelo    - chop e metalClick do 50 RPG sound effects (Kenney), misturados
+escama, corte - knifeSlice, knifeSlice2 e chop do 50 RPG sound effects (Kenney), filtrados

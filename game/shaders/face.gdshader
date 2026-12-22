@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, specular_disabled;
+varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 eye_color : source_color = vec3(0.3, 0.5, 0.3);
@@ -20,6 +21,7 @@ vec2 cell(vec2 uv, vec2 c) {
 }
 
 void fragment() {
+	sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
 	vec2 uv = clamp(UV, 0.002, 0.998);
 	vec3 ao = mix(vec3(0.52, 0.34, 0.36), vec3(1.0), clamp(COLOR.r * 1.06, 0.0, 1.0));
 	vec3 c = tint;

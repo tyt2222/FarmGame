@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 from rig import *
 import anims
+import reference as ref
 
 OUT = os.path.join(ROOT, "..", "game", "assets")
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -21,19 +22,22 @@ LEGS = {1: leg_pt(1), -1: leg_pt(-1)}
 ARMS = {1: arm_pt(1), -1: arm_pt(-1)}
 
 # regioes do corpo que uma roupa pode esconder (bit = indice)
-REGIONS = ["nunca", "quadril", "tronco", "braco_alto", "braco_baixo", "antebraco", "mao", "coxa", "canela", "pe", "orelha", "cano", "barra"]
+REGIONS = ["nunca", "quadril", "tronco", "braco_alto", "braco_baixo", "antebraco", "mao", "coxa", "canela", "pe", "orelha", "cano", "barra", "peito", "ombro", "coxa_alta", "tornozelo", "sola"]
 
 
 def body_region(p, tag):
     if tag in ("arm", "ombro"):
         q = V((abs(p.x), p.y, p.z)) - SHOULDER
         t = q.dot(ARM_DIR)
-        return 0 if t < ARM_T0 else 3 if t < .12 else 4 if t < .17 else 5 if t < .32 else 6
+        return 3 if t < .115 else 4 if t < .17 else 5 if t < .30 else 0
     if tag == "hand.*": return 6
-    if tag == "foot": return 9
+    if tag == "foot": return 17 if p.z < .004 else 9  # a sola some com qualquer sapato: era o z-fighting
     if tag == "orelha": return 10
+    if tag == "torso" and p.z > .80 and abs(p.x) > .146: return 3  # axila: acompanha o braco
+    if tag == "torso" and p.z >= .865:  # so o pescoco nunca some
+        return 0 if p.z > 1 and math.hypot(p.x, p.y) < .060 else 13 if p.z < .945 else 14
     if p.z < .865 and tag in ("leg", "torso"):
-        return 2 if p.z > .64 else 1 if p.z > .43 else 7 if p.z > .28 else 8 if p.z > .12 else 9
+        return 2 if p.z > .64 else 1 if p.z > .43 else 15 if p.z > .395 else 7 if p.z > .28 else 8 if p.z > .20 else 16 if p.z > .12 else 9
     return 0
 
 
@@ -41,68 +45,89 @@ def body_region(p, tag):
 def mirror(p, s): return V((p[0] * s, p[1], p[2]))
 
 
-def hand(g, s):
-    """Punho em bloco facetado, solido separado do braco para marcar o degrau do pulso."""
-    o, a, u, f = SHOULDER, ARM_DIR, V((-ARM_DIR.z, 0, ARM_DIR.x)), V((0, -1, 0))
-    # t apos o pulso: (lado do corpo, lado de fora, costas, frente, inclinacao). De lado e bem mais larga que de frente
-    # a primeira secao e mais larga que o braco: a tampa vira o degrau do pulso
-    secs = [(-.014, -.054, .055, .056, .056, 0), (.084, -.067, .088, .102, .078, 0), (.140, -.064, .062, .070, .090, .006), (.176, -.028, .046, .044, .036, .006)]
-    X = [0, 8, 12, 20, 24, 32, 36, 44, 48]  # colunas na tela 48x16: frente, quina, fora, quina, costas, quina, dentro, quina
-    rings = []
-    for t, u0, u1, bk, fr, tilt in secs:
-        c, h = (u0 + u1) / 2, (u1 - u0) / 2
-        pts = [(fr, c - h * .5), (fr, c + h * .5), (fr * .5, u1), (-bk * .5, u1), (-bk, c + h * .5), (-bk, c - h * .5), (-bk * .5, u0), (fr * .5, u0)]
-        rings.append([mirror(o + a * (WRIST_T + t + tilt * (z - c) / h) + f * y + u * z, s) for y, z in pts])
-    verts, faces, uvs = [p for r in rings for p in r], [], []
-    vv = [1 - (t - secs[0][0]) / .190 for t, *_ in secs]
-    for j in range(len(rings) - 1):
-        for i in range(8):
-            k = (i + 1) % 8
-            faces.append((j * 8 + i, j * 8 + k, j * 8 + 8 + k, j * 8 + 8 + i))
-            uvs.append(((X[i] / 48, vv[j]), (X[i + 1] / 48, vv[j]), (X[i + 1] / 48, vv[j + 1]), (X[i] / 48, vv[j + 1])))
-    for j, v in ((0, .97), (len(rings) - 1, .03)):
-        faces.append(tuple(j * 8 + i for i in range(8)))
-        uvs.append(tuple((x / 48, v) for x in X[:8]))
-    g.add(verts, faces, uvs, "skin.p_mao", "hand.*")
+# pe de referencia na proporcao final: (y, meia largura, altura), do calcanhar para a ponta
+FOOT = [(.105, .042, .062), (.053, .084, .168), (-.035, .087, .160), (-.093, .090, .120), (-.175, .094, .100), (-.231, .040, .056)]
 
 
-def foot_rings(s, off=0.0, sole=0.0, y0=.070, y1=-.150):
-    """Secoes do pe ao longo de Y; 'off' engrossa para virar sapato."""
-    prof = [(0, .030, .050), (.12, .044, .078), (.35, .048, .092), (.58, .055, .074), (.80, .056, .054), (.94, .044, .042), (1, .026, .030)]
+def on_foot(s, dx, y, z):
+    """Ponto medido em volta do pe final (dx a partir do centro dele), levado ao espaco base das pecas."""
+    return mirror(ref.unwarp(V((LEG_X + SPLAY + dx, y, z)), "foot"), s)
+
+
+def foot_rings(s, off=.012, z0=0.0, top=None):
+    """Secoes do sapato em volta do pe: 'off' e a folga; 'top' corta a altura (sola)."""
     out = []
-    ya, yb = y0 + off, y1 - off
-    for t, w, h in prof:
-        y = ya + (yb - ya) * t
-        w, h, x = w + off, h + off, LEG_X + .006 * t
-        pts = [(-w * .92, 0), (w * .92, 0), (w, h * .45), (w * .66, h * .92), (0, h), (-w * .66, h * .92), (-w, h * .45)]
-        out.append([V((s * (x + px), y, pz + sole)) for px, pz in pts])
+    for i, (y, w, h) in enumerate(FOOT):
+        y += off if i == 0 else -off if i == len(FOOT) - 1 else 0
+        w, h = w + off, h + off
+        if top is None:
+            pts = [(-w * .94, z0), (w * .94, z0), (w, h * .5), (w * .60, h * .96), (0, h + .004), (-w * .60, h * .96), (-w, h * .5)]
+        else:
+            pts = [(-w, z0), (w, z0), (w, top), (-w, top)]
+        out.append([on_foot(s, x, y, z) for x, z in pts])
     return out
 
 
+def tuck_armpit(p):
+    """O toco de ombro do tronco fica dentro do braco: erguendo o braco ele sobraria para fora, sobre a roupa."""
+    q = ref.place_torso(p)
+    over = abs(q.x) - .128
+    if over > 0 and .78 < q.z < .945:
+        q.x = math.copysign(.128 + over * .25, q.x)
+    return q
+
+
 def build_body():
+    """Corpo de referencia (Base_body.obj), com a panturrilha reta, encaixado no esqueleto."""
     g = Geo()
-    g.trunk([(z, 0) for z in (.50, .56, .64, .72, .79, *HOLE, 1.01, 1.035, 1.10)], "skin.p_pele", group="corpo", cap=.004,
-            sleeve=[(t, 0) for t in (ARM_T0, .12, .17, .215, .27, .32, .345)], legs=[(z, 0) for z in (.43, .36, .32, .28, .20, .12, .06)])
+    parts = ref.load("Base_body")
+    lo = lambda q, k: min(p[k] for p in q[0])
+    right = [q for q in parts if lo(q, 0) > 0 and len(q[1]) in (16, 60, 134, 168)]  # o esquerdo e espelhado; sem a pulseira
+    arm, leg, foot, hnd = (next(q for q in right if len(q[1]) == n) for n in (168, 134, 60, 16))
+    turn = lambda c, s=1: lambda p: math.atan2((p.x - c) * s, -p.y) / (2 * PI)
+    Z = V((0, 0, 1))
+    px = lambda x, y: (x / 128, 1 - y / 96)  # telas pintadas: ver Paint em make_textures.py
+    clamp = lambda a: min(.999, max(.001, a))  # nao invade o desenho vizinho na tela
+    def add(verts, faces, planes, place, s, tag, mat, group, ang, height, uv):
+        verts, faces = ref.cut([place(p) for p in verts], faces, planes)
+        uvs = ref.wrap_uv(verts, faces, ang, height, uv)
+        g.add([mirror(p, s) for p in verts], faces, uvs, mat, tag, group)
+    for q, zs in ((max((q for q in parts if abs(lo(q, 0)) < .2 and len(q[1]) == 120), key=lambda q: lo(q, 2)), (.585, .64, .805, .865, .91, .945)),
+                  (next(q for q in ref.load("Head_Male_001") if len(q[1]) == 64), (1.03,))):  # tronco e pescoco
+        add(*q, [(V((0, 0, z)), Z) for z in zs], tuck_armpit, 1, "torso", "skin.p_pele", "corpo",
+            lambda p: turn(0)(p) + .5, lambda p: p.z, lambda a, z: px(72 * clamp(a), (1.10 - z) * 80))
+    u = V((-ARM_DIR.z, 0, ARM_DIR.x))
+    along = lambda p: (p - SHOULDER).dot(ARM_DIR)
+    round_arm = lambda p: math.atan2((p - SHOULDER).dot(u), -(p.y - SHOULDER.y)) / (2 * PI)
     for s in (1, -1):
-        hand(g, s)
-        g.rings(foot_rings(s), "skin", "foot", group="corpo")
+        add(*arm, [(SHOULDER + ARM_DIR * t, ARM_DIR) for t in (.115, .30)], ref.place_limb("arm"), s, "arm", "skin.p_pele", "corpo",
+            lambda p: round_arm(p) + .5, along, lambda a, t: px(80 + 32 * clamp(a), min(40, max(0, t) * 80)))
+        add(*leg, [(V((0, 0, z)), Z) for z in (.43, .395, .20)], ref.place_leg, s, "leg", "skin.p_pele", "corpo",
+            lambda p: turn(LEG_X)(p) + .125, lambda p: p.z, lambda a, z: px(40 * clamp(a), 48 + (.50 - z) * 96))
+        add(*foot, [], ref.place_foot, s, "foot", "skin", "corpo", turn(LEG_X), lambda p: p.z, lambda a, z: (a, z / TILE))
+        vs, fs = [ref.place_limb("hand")(p) for p in hnd[0]], hnd[1]
+        g.add([mirror(p, s) for p in vs], fs, ref.hand_uv(vs, fs), "skin.p_mao", "hand.*")
     finish(g, "base__corpo", rig, region_fn=body_region, sharp=80)
 
 
-def build_head():
+def build_head(src, name):
+    """Cabeca de referencia. Os olhos em relevo saem: o rosto e pintado pelo shader."""
     g = Geo()
-    zs = [1.046, 1.068, 1.105, 1.16, 1.21, 1.27, 1.33, 1.40, 1.45, 1.478]
-    g.surf(head_pt, [(z, 0) for z in zs], "skin", "head", n=12, phase=.5, group="cab", cap=(0, -.006))
-    # nariz e orelhas
-    g.rings([[V((x, y, 1.212)) for x, y in ((-.008, -.160), (.008, -.160), (.004, -.181), (-.004, -.181))],
-             [V((x, y, 1.168)) for x, y in ((-.019, -.155), (.019, -.155), (.009, -.203), (-.009, -.203))],
-             [V((x, y, 1.152)) for x, y in ((-.014, -.150), (.014, -.150), (.006, -.184), (-.006, -.184))]], "skin", "head", group="cab")
-    for s in (1, -1):
-        rs = []
-        for x, r in ((.160, .024), (.186, .032), (.204, .036), (.206, .022)):
-            rs.append([V((s * x, .022 + r * .72 * math.cos(a) + (x - .16) * .4, 1.205 + r * math.sin(a) * 1.15)) for a in [2 * PI * i / 7 for i in range(7)]])
-        g.rings(rs, "skin", "orelha", group="cab", cap=(0, .010))
-    ob = finish(g, "base__cabeca", rig, shapes=(), sharp=80, region_fn=body_region)
+    parts = ref.load(src)
+    skull = next(q for q in parts if len(q[1]) == 188)
+    verts = [ref.place_head(p) for p in skull[0]]
+    g.add(verts, skull[1], [tuple((verts[i].x / TILE, verts[i].z / TILE) for i in f) for f in skull[1]], "skin", "head")
+    for q in (q for q in parts if len(q[1]) == 2):  # a orelha e um plano: ganha espessura
+        vs = [ref.place_head(p) for p in q[0]]
+        a, b = q[1]
+        ring = [next(i for i in a if i not in b)]
+        rest = [i for i in a if i in b]
+        ring = [ring[0], rest[0], next(i for i in b if i not in a), rest[1]]
+        back = [V((p.x * .99, p.y + .016, p.z)) for p in vs]
+        fs = [tuple(ring), tuple(i + 4 for i in reversed(ring))] + [(ring[k], ring[(k + 1) % 4], ring[(k + 1) % 4] + 4, ring[k] + 4) for k in range(4)]
+        allv = vs + back
+        g.add(allv, fs, [tuple((allv[i].x / TILE, allv[i].z / TILE) for i in f) for f in fs], "skin", "orelha", flat=True)
+    ob = finish(g, name, rig, shapes=(), sharp=80, region_fn=body_region)
     # frente da cabeca usa o material "face": UV planar 0.42 x 0.42 m
     me = ob.data
     me.materials.append(material("face"))
@@ -117,7 +142,8 @@ def build_head():
 
 
 build_body()
-build_head()
+build_head("Head_Male_001", "base__cabeca")
+build_head("Head_Female_001", "base__cabeca_f")
 BODY, SKULL = PRE["base__corpo"], PRE["base__cabeca"]
 
 
@@ -184,7 +210,7 @@ def hairline(front, side, back, w=.62):
     return f
 
 
-def hair(id_, label, g, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=under_hat, bvh=SKULL, sharp=62, **kw)
+def hair(id_, label, g, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=under_hat, bvh=SKULL, sharp=50, grad=lambda p: .80 + .20 * smooth(1.00, 1.36, p.z), **kw)  # pontas mais escuras
 
 
 def strand_pt(th, z, off):
@@ -231,82 +257,118 @@ def back(zs, o0=.016, o1=.034, start=112):
 def both(*cols): return [(s * a, z, o0, o1) for a, z, o0, o1 in cols for s in (1, -1)]
 
 
-def tuft(g, pts, w, th=.45):
-    """Ponta solta: lamina curva de 4 lados."""
-    g.tube(pts, [(x, x * th) for x in w], "hair.hair", "head", n=4, flat=True)
+def clump(g, pts, w, th=.42, n=5):
+    """Mecha grande e facetada colada na cabeca. pts: (angulo, altura, distancia); w: larguras, a ultima fecha a ponta."""
+    P = [strand_pt(math.radians(a), z, o) for a, z, o in pts]
+    ups = [V((p.x, p.y, max(0, p.z - 1.36) * 2.2)).normalized() for p in P]
+    g.tube(P, [(x, x * th) for x in w], "hair.hair", "hair" if abs(pts[-1][0]) > 100 else "head", n=n, up=ups)
 
 
-def cowlick(g, s=1):
-    tuft(g, [(.020 * s, -.060, 1.470), (.012 * s, -.085, 1.520), (-.018 * s, -.105, 1.560), (-.052 * s, -.112, 1.572)], [.040, .036, .022, .002])
+def bangs(g, locks, part, z0=1.448, o=.030):
+    """Franja: cada mecha sai do repartido (angulo part) e cai ate (angulo, altura, largura)."""
+    o0 = o
+    for a, z, w in locks:
+        o = o0 * (1 - .55 * min(1, abs(a) / 56) ** 2)  # assenta nas temporas
+        m = part + (a - part) * .62
+        clump(g, [(part + (a - part) * .25, z0, o - .006), (m, 1.405, o + .012), (a, z + (1.405 - z) * .45, o + .014), (a + (a - part) * .06, z, o - .004)],
+              [w * .70, w, w * .86, .003])
+
+
+def shag(g, angs, z0, z1, w, o=.036, flick=.012, step=.012):
+    """Fileira de mechas que desce pela cabeca, com as pontas em alturas alternadas."""
+    for i, a in enumerate(angs):
+        z = z1 + step * (i % 2)
+        clump(g, [(a, z0, o - .016), (a, z0 + (z - z0) * .45, o), (a, z + (z0 - z) * .18, o), (a, z, o + flick)], [w * .75, w, w * .80, .003])
 
 
 EAR = both((68, 1.240, .014, .030), (75, 1.178, .010, .030), (83, 1.186, .010, .031), (90, 1.256, .014, .032), (102, 1.258, .014, .034))  # costeleta e contorno da orelha
 
 
 def build_hair():
-    g = Geo()  # curto, penteado para o lado
-    mop(g, [(-60, 1.300, .016, .030), (-46, 1.352, .022, .036), (-30, 1.405, .020, .036), (-16, 1.392, .034, .046), (2, 1.352, .046, .054),
-            (20, 1.322, .050, .056), (38, 1.300, .044, .050), (56, 1.262, .028, .040)] + EAR + back([1.165, 1.130, 1.105, 1.092], .014, .044), top=.040, crown=(-.012, 0))
-    tuft(g, [(-.030, -.085, 1.450), (-.052, -.130, 1.500), (-.044, -.158, 1.545), (-.016, -.168, 1.575)], [.044, .044, .028, .002])
-    tuft(g, [(-.010, .060, 1.480), (-.016, .105, 1.510), (-.010, .150, 1.512)], [.036, .030, .002])
+    sides = lambda *a: [x * k for x in a for k in (1, -1)]
+    g = Geo()  # curto e cheio, franja jogada para o lado
+    mop(g, [(-60, 1.300, .016, .028), (-46, 1.352, .020, .032), (-30, 1.392, .020, .032), (-16, 1.392, .026, .036), (2, 1.372, .030, .038),
+            (20, 1.352, .030, .038), (38, 1.322, .028, .036), (56, 1.272, .022, .032)] + EAR + back([1.175, 1.150, 1.135, 1.128], .010, .032), top=.032, crown=(-.010, 0))
+    bangs(g, [(-52, 1.300, .034), (-38, 1.335, .040), (-6, 1.338, .046), (14, 1.318, .050), (34, 1.296, .050), (54, 1.250, .042)], -24)
+    shag(g, [104, 128, 152, 178, -154, -130, -106], 1.36, 1.190, .052)
+    shag(g, [116, 142, 168, -166, -142, -118], 1.25, 1.112, .046, .022, .016)
+    for x, y, a in ((-.030, .010, -.030), (.028, .020, .034), (0, .050, 0)):  # topo baguncado, deitado para tras
+        g.tube([(x, y - .070, 1.478), (x + a * .6, y, 1.508), (x + a, y + .070, 1.482)], [(.030, .012), (.038, .016), (.003, .002)], "hair.hair", "head", n=5)
     hair("curto", "Curto penteado", g)
 
-    g = Geo()  # rabo de cavalo com elastico
-    mop(g, [(-56, 1.300, .014, .022), (-40, 1.352, .018, .026), (-24, 1.395, .020, .028), (-8, 1.415, .020, .028), (8, 1.392, .028, .032),
-            (26, 1.362, .032, .034), (44, 1.322, .028, .030), (58, 1.275, .018, .024)] + EAR + back([1.185, 1.160, 1.145, 1.140], .010, .020), top=.024, crown=(0, .030))
-    g.tube([(0, .135, 1.425), (0, .175, 1.452), (0, .205, 1.470)], [.044, .036, .040], "hair.hair", "tail", n=8)
-    g.tube([(0, .178, 1.452), (0, .208, 1.470)], [.047, .047], "t0.plain", "tail", n=8)
-    g.tube([(0, .200, 1.468), (0, .262, 1.486), (0, .318, 1.420), (0, .330, 1.310), (0, .308, 1.190), (0, .262, 1.080)],
-           [(.036, .036), (.070, .058), (.088, .066), (.082, .058), (.058, .042), (.004, .004)], "hair.hair", "tail", n=7, up=V((1, 0, 0)))
+    g = Geo()  # rabo de cavalo alto com elastico
+    mop(g, [(-56, 1.300, .014, .022), (-40, 1.352, .018, .026), (-24, 1.395, .020, .028), (-8, 1.415, .020, .028), (8, 1.402, .022, .028),
+            (26, 1.372, .022, .028), (44, 1.322, .020, .026), (58, 1.275, .016, .024)] + EAR + back([1.185, 1.165, 1.155, 1.150], .008, .022), top=.026, crown=(0, .030))
+    bangs(g, [(-50, 1.268, .036), (-30, 1.330, .040), (12, 1.325, .046), (32, 1.300, .046), (52, 1.256, .038)], -12, o=.022)
+    for s in (1, -1): clump(g, [(62 * s, 1.31, .022), (66 * s, 1.24, .026), (64 * s, 1.16, .020), (60 * s, 1.095, .012)], [.022, .028, .022, .003])
+    g.tube([(0, .150, 1.420), (0, .190, 1.450), (0, .218, 1.466)], [.046, .038, .040], "hair.hair", "tail", n=8)
+    g.tube([(0, .192, 1.450), (0, .222, 1.468)], [.050, .050], "t0.plain", "tail", n=8)
+    for x, w, zt in ((0, 1.0, 1.030), (.034, .66, 1.105), (-.034, .66, 1.085)):
+        g.tube([(x * .3, .212, 1.466), (x * .8, .278, 1.486), (x * 1.1, .332, 1.420), (x * 1.3, .345, 1.310), (x * 1.3, .322, 1.190), (x, .285, zt)],
+               [(.034 * w, .034 * w), (.066 * w, .054 * w), (.084 * w, .062 * w), (.080 * w, .056 * w), (.056 * w, .040 * w), (.003, .003)], "hair.hair", "tail", n=6, up=V((1, 0, 0)))
     hair("rabo_de_cavalo", "Rabo de cavalo", g, colors=["#3f7fc4"])
 
-    g = Geo()  # longo e liso, atras das orelhas
-    ends = [.955, .920, .935, .905, .925, .900]
-    mop(g, [(-58, 1.297, .018, .030), (-44, 1.364, .026, .036), (-30, 1.350, .030, .038), (-15, 1.368, .032, .040), (0, 1.354, .032, .040),
-            (15, 1.372, .032, .040), (30, 1.350, .030, .038), (44, 1.362, .026, .036), (58, 1.297, .018, .030)] + EAR + back(ends, .018, .034, 110), top=.030)
+    g = Geo()  # longo em camadas, mechas na frente das orelhas
+    ends = [.985, .965, .955, .950]
+    mop(g, [(-58, 1.297, .018, .030), (-44, 1.364, .022, .032), (-30, 1.375, .024, .032), (-15, 1.385, .026, .034), (0, 1.385, .026, .034),
+            (15, 1.385, .026, .034), (30, 1.375, .024, .032), (44, 1.362, .022, .032), (58, 1.297, .018, .030)] + EAR + back(ends, .014, .034, 110), top=.030)
+    bangs(g, [(-50, 1.275, .040), (-32, 1.318, .042), (-15, 1.335, .040), (2, 1.320, .040), (18, 1.336, .040), (34, 1.316, .042), (51, 1.275, .040)], 0)
+    for s in (1, -1): clump(g, [(64 * s, 1.34, .022), (68 * s, 1.24, .030), (66 * s, 1.12, .026), (60 * s, 1.00, .014)], [.028, .036, .030, .003])
+    shag(g, [112, 135, 158, -179, -158, -135, -112], 1.20, .900, .058, .026, .010, .026)
+    shag(g, [124, 147, 169, -169, -147, -124], 1.36, 1.040, .052, .038, .010, .030)
     hair("longo", "Longo", g)
 
     g = Geo()  # franja para o lado e rabo baixo
-    mop(g, [(-60, 1.255, .020, .032), (-44, 1.300, .034, .042), (-28, 1.318, .044, .050), (-10, 1.345, .044, .050), (8, 1.385, .032, .044),
-            (22, 1.402, .020, .036), (38, 1.350, .022, .036), (56, 1.270, .018, .030)] + EAR + back([1.160, 1.130, 1.115, 1.110], .012, .030), top=.034, crown=(.010, .010))
-    g.tube([(0, .150, 1.190), (0, .205, 1.172)], [.050, .038], "hair.hair", "tail", n=8, up=V((1, 0, 0)))
-    g.tube([(0, .198, 1.176), (0, .226, 1.164)], [.044, .044], "t0.plain", "tail", n=8, up=V((1, 0, 0)))
-    g.tube([(0, .218, 1.168), (0, .268, 1.130), (0, .280, 1.060), (0, .256, .965)], [(.034, .034), (.054, .062), (.046, .056), (.003, .004)], "hair.hair", "tail", n=7, up=V((1, 0, 0)))
-    cowlick(g)
+    mop(g, [(-60, 1.265, .018, .030), (-44, 1.320, .026, .034), (-28, 1.345, .030, .036), (-10, 1.372, .030, .036), (8, 1.395, .026, .034),
+            (22, 1.402, .020, .032), (38, 1.360, .020, .032), (56, 1.280, .016, .028)] + EAR + back([1.165, 1.140, 1.125, 1.120], .010, .030), top=.030, crown=(.010, .010))
+    bangs(g, [(54, 1.268, .036), (40, 1.318, .040), (4, 1.330, .046), (-16, 1.312, .050), (-36, 1.290, .050), (-55, 1.244, .042)], 24)
+    shag(g, [108, 134, 160, -160, -134, -108], 1.34, 1.165, .052, .032, .004)
+    g.tube([(0, .170, 1.196), (0, .222, 1.178)], [.052, .038], "hair.hair", "tail", n=8, up=V((1, 0, 0)))
+    g.tube([(0, .214, 1.182), (0, .242, 1.170)], [.046, .046], "t0.plain", "tail", n=8, up=V((1, 0, 0)))
+    for x, w, zt in ((0, 1.0, .945), (.026, .68, 1.005), (-.026, .68, .990)):
+        g.tube([(x * .3, .234, 1.172), (x, .288, 1.135), (x * 1.3, .302, 1.060), (x, .276, zt)], [(.032 * w, .032 * w), (.058 * w, .062 * w), (.050 * w, .058 * w), (.003, .004)], "hair.hair", "tail", n=6, up=V((1, 0, 0)))
     hair("rabo_baixo", "Rabo baixo", g, colors=["#2f8a68"])
 
-    g = Geo()  # chanel com franja reta
-    mop(g, [(a, 1.322 + (.010 if i % 2 else 0), .034, .042) for i, a in enumerate(range(-42, 43, 14))]
-        + both((55, 1.200, .032, .046), (68, 1.085, .030, .054), (84, 1.070, .034, .058), (100, 1.075, .034, .058)) + back([1.070, 1.080, 1.070, 1.080], .022, .052, 118), top=.032, thick=.030)
+    g = Geo()  # chanel: franja reta e pontas viradas para dentro
+    mop(g, [(a, 1.345, .026, .034) for a in range(-42, 43, 14)]
+        + both((55, 1.200, .026, .040), (68, 1.100, .020, .050), (84, 1.085, .020, .054), (100, 1.085, .020, .054)) + back([1.085, 1.085, 1.085, 1.085], .010, .048, 118), top=.032, thick=.026)
+    bangs(g, [(-46, 1.292, .038), (-30, 1.300, .040), (-15, 1.304, .040), (0, 1.300, .040), (15, 1.304, .040), (30, 1.300, .040), (46, 1.292, .038)], 0)
+    for a in (62, 82, 104, 128, 153, 178, -153, -128, -104, -82, -62):
+        clump(g, [(a, 1.35, .030), (a, 1.22, .058), (a, 1.115, .054), (a * .99, 1.062, .020)], [.044, .060, .054, .032])
     hair("chanel", "Chanel", g, hides=("orelha",))
 
-    g = Geo()  # cachos presos
-    cap(g, hairline(1.390, 1.235, 1.13), .018)
-    for a, z, r in ((-62, 1.32, .046), (-44, 1.385, .056), (-22, 1.425, .060), (4, 1.435, .062), (28, 1.415, .060), (48, 1.365, .054), (66, 1.30, .044),
-                    (12, 1.475, .058), (-16, 1.478, .054)):
-        g.ball(H(a, z, .024), r, "hair.hair", "head", n=7, m=5)
-    for a in (0, 72, 144, 216, 288):
-        r = math.radians(a)
-        g.ball((.046 * math.sin(r), .205 + .020 * abs(math.cos(r)), 1.30 + .046 * math.cos(r)), .054, "hair.hair", "head", n=7, m=5)
-    hair("cachos", "Cachos presos", g)
+    g = Geo()  # cachos presos em coque
+    cap(g, hairline(1.385, 1.235, 1.135), .020)
+    for a, z, r in ((-64, 1.305, .044), (-50, 1.365, .052), (-28, 1.405, .058), (-2, 1.418, .060), (24, 1.405, .058), (48, 1.362, .052), (64, 1.305, .044),
+                    (14, 1.470, .058), (-16, 1.470, .058), (84, 1.375, .056), (-84, 1.375, .056), (110, 1.40, .058), (-110, 1.40, .058)):
+        g.ball(H(a, z, .020), r, "hair.hair", "head", n=6, m=4)
+    for a in (72, -72): g.ball(H(a, 1.235, .012), .028, "hair.hair", "head", n=6, m=4)
+    c = V((0, .225, 1.330))
+    g.tube([(0, .150, 1.330), (0, .210, 1.330)], [.062, .062], "t0.plain", "head", n=8, up=V((1, 0, 0)))
+    g.ball(c + V((0, .030, 0)), .064, "hair.hair", "head", n=6, m=4)
+    for k in range(6):
+        r = 2 * PI * k / 6
+        g.ball(c + V((.060 * math.sin(r), .018, .060 * math.cos(r))), .046, "hair.hair", "head", n=6, m=4)
+    hair("cachos", "Cachos presos", g, colors=["#d97a94"])
 
-    g = Geo()  # calvo com laterais
-    for s in (1, -1):
-        g.patch(head_pt, s * PI * .40, s * PI * 1.002, 1.135, 1.325, .010, "hair.hair", "head", nu=6, nv=3, thick=.026)
-        lock(g, [H(70 * s, 1.30, .006), H(70 * s, 1.23, .012), H(66 * s, 1.15, .010)], [.018, .022, .006])
-        for a in (100, 125, 150, 172):
-            lock(g, [H(a * s, 1.315, .000), H(a * s, 1.24, .016), H((a + 4) * s, 1.14, .012)], [.026, .038, .010])
+    g = Geo()  # calvo: faixa continua de orelha a orelha
+    g.patch(head_pt, PI * .42, PI * 1.58, 1.140, 1.325, .012, "hair.hair", "head", nu=14, nv=3, thick=.034)
+    shag(g, [100, 122, 145, 168, -168, -145, -122, -100], 1.318, 1.130, .046, .018, .002)
+    for s in (1, -1): clump(g, [(84 * s, 1.318, .006), (80 * s, 1.285, .012), (74 * s, 1.235, .012), (70 * s, 1.170, .004)], [.026, .034, .028, .003])
     hair("calvo", "Calvo com laterais", g)
 
-    g = Geo()  # tranças
-    mop(g, both((10, 1.392, .024, .030), (26, 1.352, .030, .034), (42, 1.318, .028, .034), (58, 1.275, .018, .028)) + [(0, 1.425, .010, .020)]
-        + EAR + back([1.170, 1.140, 1.125, 1.120], .010, .026), top=.026)
+    g = Geo()  # trancas
+    mop(g, both((10, 1.400, .022, .028), (26, 1.362, .026, .030), (42, 1.322, .024, .030), (58, 1.275, .016, .026)) + [(0, 1.425, .010, .022)]
+        + EAR + back([1.175, 1.150, 1.140, 1.135], .010, .026), top=.026)
     for s in (1, -1):
-        pts = [V((s * (.196 + .012 * math.sin(i)), .030 - .012 * i, 1.165 - .052 * i)) for i in range(4)]
-        for i, p in enumerate(pts): g.ball(p, .040 - .0025 * i, "hair.hair", "head", n=6, m=4, squash=(1, 1, .95))
+        for a, z, w in ((18, 1.345, .040), (36, 1.305, .046), (54, 1.255, .040)):
+            clump(g, [(3 * s, 1.448, .022), (a * .6 * s, 1.408, .034), (a * s, 1.375 + (z - 1.345) * .5, .036), ((a + 4) * s, z, .022)], [w * .7, w, w * .86, .003])
+        pts = [V((s * (.176 + .010 * i), .020 - .016 * i, 1.140 - .050 * i)) for i in range(5)]
+        g.tube([(s * .165, .060, 1.215), pts[0]], [.030, .034], "hair.hair", "head", n=6, up=V((0, 1, 0)))
+        for i, p in enumerate(pts): g.ball(p, .043 - .003 * i, "hair.hair", "head", n=6, m=4, squash=(1 if i % 2 else 1.12, 1, .90))
         e = pts[-1]
-        g.tube([e + V((0, 0, -.026)), e + V((0, 0, -.044))], [.023, .023], "t0.plain", "head", n=6, up=V((0, 1, 0)))
-        g.tube([e + V((0, 0, -.040)), e + V((0, 0, -.066)), e + V((0, 0, -.100))], [.018, .029, .004], "hair.hair", "head", n=6, up=V((0, 1, 0)))
+        g.tube([e + V((0, 0, -.022)), e + V((0, 0, -.044))], [.026, .026], "t0.plain", "head", n=6, up=V((0, 1, 0)))
+        g.tube([e + V((0, 0, -.040)), e + V((0, 0, -.070)), e + V((0, 0, -.110))], [.018, .034, .004], "hair.hair", "head", n=6, up=V((0, 1, 0)))
     hair("trancas", "Tranças", g, colors=["#c8473f"])
 
 
@@ -314,7 +376,7 @@ def build_beards():
     b = lambda id_, label, g: item("barba", id_, label, g, shapes=(), bvh=SKULL, sharp=62)
     def stache(g):
         for s in (1, -1):
-            g.tube([(s * .002, -.190, 1.158), (s * .034, -.192, 1.152), (s * .066, -.176, 1.134), (s * .088, -.158, 1.112)],
+            g.tube([(s * .002, -.216, 1.160), (s * .034, -.212, 1.152), (s * .066, -.192, 1.132), (s * .090, -.166, 1.108)],
                    [(.017, .019), (.018, .021), (.014, .016), (.004, .004)], "hair.hair", "head", n=6)
     def beard(g, drop):
         def f(th, v, o):
@@ -396,6 +458,56 @@ def build_hats():
     h("laco", "Laço", g, ["#d8404f"])
 
 
+# ================================================================ alcas e pontas soltas
+def on_body(p, off):
+    """Ponto da pele mais proximo de p, afastado 'off' para fora: nada fica voando."""
+    loc, nor = BODY.find_nearest(V(p))[:2]
+    return loc + nor * off
+
+
+def strap(g, pts, radii, mat, off, tag="cling", cuts=3):
+    """Fita deitada sobre o corpo; pts so precisa indicar o caminho. radii: (largura, espessura) ou um por ponto."""
+    radii = radii if isinstance(radii, list) else [radii] * len(pts)
+    path, rs = [V(pts[0])], [radii[0]]
+    for (a, ra), (b, rb) in zip(zip(pts, radii), zip(pts[1:], radii[1:])):
+        for k in range(1, cuts + 1):
+            path.append(V(a).lerp(V(b), k / cuts))
+            rs.append(tuple(x + (y - x) * k / cuts for x, y in zip(ra, rb)))
+    path = [on_body(p, off) for p in path]
+    g.tube(path, rs, mat, tag, n=6, up=[BODY.find_nearest(p)[1] for p in path])
+
+
+def over_shoulder(g, x0, x1, z_front, z_back, mat, off, size=(.019, .006), steps=18):
+    """Alca de um lado ao outro do ombro num unico plano: arco liso, sem torcer. x0 na frente, x1 nas costas."""
+    c = V((0, -.015, .93))
+    def angle(z, back):  # angulo (0 = frente, 90 = em cima) em que o arco chega a altura z
+        a = math.asin(max(-1, min(1, (z - c.z) / math.hypot(z - c.z, .105))))
+        return math.pi - a if back else a
+    a0, a1 = angle(z_front, False), angle(z_back, True)
+    pts = []
+    for k in range(steps + 1):
+        a = a0 + (a1 - a0) * k / steps
+        x = x0 + (x1 - x0) * smooth(math.pi / 2, a1, a)
+        o, d = V((x, c.y, c.z)), V((0, -math.cos(a), math.sin(a)))
+        hit = BODY.ray_cast(o + d * .5, -d, .5)[0]
+        r = (hit - o).length if hit is not None else .1
+        pts.append([x, r + off + .014 * max(0, math.sin(a)) ** 4, a])
+    for _ in range(3):  # tira os degraus das faces do corpo
+        for i in range(1, steps): pts[i][1] = max((pts[i - 1][1] + 2 * pts[i][1] + pts[i + 1][1]) / 4, pts[i][1] - .004)
+    path = [V((x, c.y - r * math.cos(a), c.z + r * math.sin(a))) for x, r, a in pts]
+    ups = [V((0, -math.cos(a), math.sin(a))) for _, _, a in pts]
+    for s in (1, -1):
+        g.tube([V((s * p.x, p.y, p.z)) for p in path], [size] * len(path), mat, "cling", n=6, up=ups)
+
+
+def skin_pt(th, z, off):
+    """Como torso_pt, mas medido na pele de verdade (sem passar do tronco, para nao pegar o braco)."""
+    c, p = V((0, -.008, z)), torso_pt(th, z, 0)
+    d = (p - c).normalized()
+    hit = BODY.ray_cast(c, d, (p - c).length + (.02 if abs(d.y) > 1.6 * abs(d.x) else 0))[0]  # de lado o braco esta perto
+    return (p if hit is None else hit) + d * off
+
+
 # ================================================================ roupas de cima
 def torso_shell(g, levels, mat, group=None, n=12, **kw): g.surf(torso_pt, levels, mat, "torso", n=n, group=group, **kw)
 
@@ -414,7 +526,7 @@ def collar(g, mat, off=.016, drop=.05):
     """Gola em duas abas."""
     g.surf(torso_pt, [(1.005, off + .004), (1.045, off + .010), (1.052, off - .004)], mat, "torso", n=12)
     for s in (1, -1):
-        a, b, c = V((s * .010, -.100, 1.010)), V((s * .082, -.074, 1.030)), V((s * .060, -.128, 1.010 - drop))
+        a, b, c = on_body((s * .010, -.100, 1.010), off), on_body((s * .082, -.074, 1.030), off), on_body((s * .060, -.128, 1.010 - drop), off + .004)
         d = V((0, -.011, .004))
         vs = [a, b, c, a + d, b + d, c + d]
         fs = [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]
@@ -425,13 +537,13 @@ def top(id_, label, g, colors, hides): item("cima", id_, label, g, colors, hides
 
 
 def build_tops():
-    T = ("tronco",)
-    base = lambda o, z0=.56: [(z0, o), (.64, o), (.69, o), (.72, o), (.79, o), *((z, o) for z in HOLE), (1.01, o)]
+    T = ("tronco", "peito")
+    base = lambda o, z0=.56: [(z0, o - .002), (.64, o - .003), (.69, o - .003), (.72, o), (.78, o), (.825, o), *((z, o) for z in HOLE), (1.01, o)]
     g = Geo()
     g.trunk(base(.013) + [(1.030, .010)], "t0.p_camiseta", sleeve=[(ARM_T0, .018), (.125, .024)])
-    sleeves(g, [(.108, .0285), (.130, .0295)], "t1.cloth", None, cap=(0, .02))
+    sleeves(g, [(.104, .026), (.108, .031), (.132, .032), (.136, .024)], "t1.cloth", None, cap=(0, .02))
     g.surf(torso_pt, [(1.012, .012), (1.034, .016), (1.040, .004)], "t1.cloth", "torso")
-    top("camiseta", "Camiseta", g, ["#f4efe4", "#e3dccb"], T + ("braco_alto",))
+    top("camiseta", "Camiseta", g, ["#f4efe4", "#e3dccb"], T + ("braco_alto", "ombro"))
 
     g = Geo()
     g.trunk(base(.015) + [(1.030, .012)], "t0.cloth", sleeve=[(ARM_T0, .020), (.130, .025)])
@@ -442,47 +554,43 @@ def build_tops():
     for s in (1, -1):
         g.patch(torso_pt, s * .52 - .26, s * .52 + .26, .825, .900, .023, "t0.cloth", "torso", thick=.014)
         g.patch(torso_pt, s * .52 - .29, s * .52 + .29, .888, .912, .028, "t1.cloth", "torso", nv=1, thick=.016)
-    top("explorador", "Camisa de explorador", g, ["#c98a4b", "#f0e2c0", "#6b4128"], T + ("braco_alto",))
+    top("explorador", "Camisa de explorador", g, ["#c98a4b", "#f0e2c0", "#6b4128"], T + ("braco_alto", "ombro"))
 
     g = Geo()
     g.trunk(base(.013) + [(1.030, .010)], "t0.plain", cap=.01, sleeve=[(ARM_T0, .032), (.105, .036), (.132, .022), (.140, .014)])
     sleeves(g, [(.132, .014), (.136, .021), (.154, .021), (.158, .013)], "t1.plain", None, cap=(0, .01))
     collar(g, "t1.plain", .014, .035)
     buttons(g, (.70, .78, .86, .93), .015, "t1.wood")
-    top("blusa", "Blusa bufante", g, ["#fbf6ec", "#f6ead4"], T + ("braco_alto",))
+    top("blusa", "Blusa bufante", g, ["#fbf6ec", "#f6ead4"], T + ("braco_alto", "ombro"))
 
-    g = Geo()
-    torso_shell(g, [(.765, .010), (.772, .018), (.82, .016), (.875, .016), (.925, .015), (.932, .006)], "t0.knit", n=16)
-    torso_shell(g, [(.758, .016), (.764, .022), (.784, .022), (.790, .014)], "t1.cloth", n=16)
-    torso_shell(g, [(.912, .014), (.916, .020), (.934, .020), (.938, .008)], "t1.cloth", n=16)
+    g = Geo()  # nasce da propria pele: tecido fino, sem volume sobrando
+    g.surf(skin_pt, [(.765, .002), (.772, .007), (.805, .007), (.835, .007), (.850, .008), (.865, .008), (.880, .008), (.895, .007), (.925, .007), (.932, .002)], "t0.knit", "cling", n=24)
+    g.surf(skin_pt, [(.758, .002), (.764, .010), (.784, .010), (.790, .002)], "t1.cloth", "cling", n=24)
+    g.surf(skin_pt, [(.912, .002), (.916, .010), (.934, .010), (.938, .002)], "t1.cloth", "cling", n=24)
     top("faixa", "Top faixa", g, ["#b9707c", "#a35c6b"], ())
 
     g = Geo()
-    g.trunk([(.545, .018), (.565, .030), (.64, .032), (.69, .030), (.72, .026), (.79, .022), *((z, .020) for z in HOLE), (1.01, .018), (1.03, .012)], "t0.knit",
+    g.trunk([(.545, .018), (.565, .030), (.64, .032), (.69, .030), (.72, .026), (.78, .022), (.825, .021), *((z, .020) for z in HOLE), (1.01, .018), (1.03, .012)], "t0.knit",
             sleeve=[(ARM_T0, .023), (.12, .026), (.18, .026), (.25, .027), (.315, .025)])
     torso_shell(g, [(.530, .018), (.534, .030), (.572, .038), (.580, .030)], "t1.knit", cap=(.03, 0))
     sleeves(g, [(.300, .020), (.304, .032), (.338, .028), (.342, .016)], "t1.knit", None, cap=(0, .01))
     g.surf(torso_pt, [(1.005, .018), (1.018, .030), (1.050, .030), (1.058, .014)], "t1.knit", "torso")
-    top("sueter", "Suéter", g, ["#4f8a8b", "#f0dfbf"], T + ("quadril", "braco_alto", "braco_baixo", "antebraco"))
+    top("sueter", "Suéter", g, ["#4f8a8b", "#f0dfbf"], T + ("quadril", "ombro", "braco_alto", "braco_baixo", "antebraco"))
 
     g = Geo()
     torso_shell(g, base(.013)[:-2] + [(.965, .012), (.972, .002)], "t0.stripes")
-    for s in (1, -1):
-        g.tube([(s * .076, -.098, .94), (s * .080, -.086, .985), (s * .078, -.030, 1.022), (s * .078, .030, 1.022), (s * .080, .098, .985), (s * .076, .106, .94)],
-               [(.022, .008)] * 6, "t0.plain", "torso", n=6, up=[V(u) for u in ((0, -1, .1), (0, -1, .6), (0, -.2, 1), (0, .2, 1), (0, 1, .6), (0, 1, .1))])
+    over_shoulder(g, .078, .078, .935, .935, "t0.plain", .014, (.022, .007))
     top("regata", "Regata", g, ["#f3e9d6"], T)
 
     g = Geo()  # tudo pintado na textura: gola, botoes e bolso
     g.trunk(base(.013) + [(1.030, .010)], "t0.p_gola", sleeve=[(ARM_T0, .017), (.13, .022)])
     sleeves(g, [(.116, .0245), (.134, .0255)], "t0.cloth", None, cap=(0, .02))
     g.surf(torso_pt, [(1.010, .012), (1.032, .017), (1.040, .004)], "t0.cloth", "torso")
-    top("gola_botao", "Camisa com botões", g, ["#8d9c4c"], T + ("braco_alto",))
+    top("gola_botao", "Camisa com botões", g, ["#8d9c4c"], T + ("braco_alto", "ombro"))
 
     g = Geo()
     g.trunk(base(.012)[:-2] + [(.962, .012), (.968, .003)], "t0.p_regata")
-    for s in (1, -1):
-        g.tube([(s * .082, -.098, .93), (s * .088, -.084, .985), (s * .088, -.030, 1.014), (s * .088, .034, 1.014), (s * .088, .096, .985), (s * .082, .108, .93)],
-               [(.026, .008)] * 6, "t0.plain", "torso", n=6, up=[V(u) for u in ((0, -1, .1), (0, -1, .6), (0, -.2, 1), (0, .2, 1), (0, 1, .6), (0, 1, .1))])
+    over_shoulder(g, .086, .086, .925, .925, "t0.plain", .014, (.024, .007))
     top("regata_lisa", "Regata lisa", g, ["#efe6cf"], T)
 
 
@@ -498,135 +606,143 @@ def waist(g, mat, o=.018, z0=.655, z1=.700):
 def bottom(id_, label, g, colors, hides): item("baixo", id_, label, g, colors, hides, bvh=BODY)
 
 
+def hip_sq(z):
+    """Perto do cos a saia e quase quadrada como o tronco; na barra arredonda."""
+    return 2.1 + 1.0 * smooth(.66, .50, z)
+
+
+def skirt_pt(a, z, rx, ry):
+    """Ate o cos a saia e o proprio tronco um pouco folgado; para baixo abre ate (rx, ry)."""
+    s, c = sup(a, hip_sq(z))
+    flare = V((rx * s, -.008 - ry * c, z))
+    return torso_pt(a, z, .016).lerp(flare, smooth(.69, .53, z))
+
+
 def skirt(g, levels, mat, n=16, tag="skirt", **kw):
     ang = [2 * PI * (i + .5) / n for i in range(n)]
-    g.rings([[V((rx * sup(a, 2.1)[0], .004 - ry * sup(a, 2.1)[1], z)) for a in ang] for z, rx, ry in levels], mat, tag, **kw)
+    g.rings([[skirt_pt(a, z, rx, ry) for a in ang] for z, rx, ry in levels], mat, tag, **kw)
+
+
+def waistband(g, mat, n=16, z0=.668, z1=.712):
+    """Cos das saias: mesmos angulos da saia, para as facetas coincidirem."""
+    torso_shell(g, [(z0, .014), (z0 + .004, .025), (z1 - .004, .025), (z1, .004)], mat, n=n, phase=.5)
 
 
 def build_bottoms():
-    hip = lambda o: [(SPLIT_Z, o), (.56, o), (.62, o), (.68, o - .002)]
+    hip = lambda o: [(SPLIT_Z, o + .003), (.56, o + .004), (.64, o + .004), (.68, o)]
     g = Geo()
-    g.trunk(hip(.018), "t0.cloth", legs=[(.41, .020), (.35, .022), (.30, .022), (.25, .022), (.18, .022), (.105, .024)])
+    g.trunk(hip(.018), "t0.cloth", legs=[(.41, .020), (.35, .022), (.30, .022), (.25, .022), (.18, .022), (.105, .019)])
     waist(g, "t0.cloth")
     for s in (1, -1): g.patch(LEGS[s], s * 1.25 - .5, s * 1.25 + .5, .34, .43, .032, "t0.cloth", "leg", thick=.016)
-    bottom("calca", "Calça", g, ["#8a5a3a"], ("quadril", "coxa", "canela", "cano"))
+    bottom("calca", "Calça", g, ["#8a5a3a"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano"))
 
     g = Geo()
     g.trunk(hip(.018), "t0.cloth", cap=.03, legs=[(.41, .022), (.378, .030), (.350, .034)])
     for s in (1, -1): g.surf(LEGS[s], [(.374, .034), (.370, .041), (.338, .042), (.334, .034)], "t1.cloth", "thigh.*", n=8, cap=(0, .02))
     waist(g, "t1.cloth")
-    bottom("bermuda", "Bermuda", g, ["#a9804f", "#8f6a3f"], ("quadril",))
+    bottom("bermuda", "Bermuda", g, ["#a9804f", "#8f6a3f"], ("quadril", "coxa_alta"))
 
     g = Geo()  # jeans com barra dobrada, detalhes pintados
     g.trunk(hip(.016), "t0.p_jeans", cap=.03, legs=[(.41, .018), (.35, .018), (.30, .020), (.25, .018), (.165, .022)])
-    legs_shell(g, [(.178, .025), (.174, .031), (.112, .033), (.108, .024)], "t1.cloth", None, cap=(0, .02))
+    legs_shell(g, [(.178, .023), (.174, .029), (.112, .022), (.108, .014)], "t1.cloth", None, cap=(0, .02))
     waist(g, "t0.cloth", .018)
-    bottom("jeans", "Jeans com barra", g, ["#4d4763", "#d9d2d6"], ("quadril", "coxa", "canela", "cano"))
+    bottom("jeans", "Jeans com barra", g, ["#4d4763", "#d9d2d6"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano"))
 
     g = Geo()
     g.trunk(hip(.016), "t0.p_short", cap=.03, legs=[(.43, .020), (.405, .023), (.385, .022)])
     for s in (1, -1): g.surf(LEGS[s], [(.408, .024), (.404, .031), (.372, .031), (.368, .022)], "t0.cloth", "thigh.*", n=8, cap=(0, .02))
     waist(g, "t0.cloth", .018)
-    bottom("short", "Short", g, ["#a07c56"], ("quadril",))
+    bottom("short", "Short", g, ["#a07c56"], ("quadril", "coxa_alta"))
 
     g = Geo()  # macacao jeans
     g.trunk([(SPLIT_Z, .025), (.56, .027), (.64, .031), (.70, .032), (.725, .026)], "t0.p_macacao", cap=.03,
-            legs=[(.40, .027), (.35, .030), (.30, .032), (.25, .034), (.165, .038)])
-    legs_shell(g, [(.185, .040), (.180, .048), (.130, .050), (.126, .038)], "t1.denim", None, cap=(0, .02))
-    g.patch(torso_pt, -.74, .74, .70, .905, .034, "t0.denim", "torso", nu=4, nv=3, taper=.16, thick=.016)
-    g.patch(torso_pt, -.64, .64, .890, .912, .039, "t1.denim", "torso", nu=4, nv=1, thick=.018)
-    g.patch(torso_pt, -.34, .34, .755, .845, .043, "t1.denim", "torso", nu=2, nv=1, thick=.014)
+            legs=[(.40, .027), (.35, .030), (.30, .032), (.25, .033), (.165, .032)])
+    legs_shell(g, [(.185, .036), (.180, .044), (.130, .036), (.126, .026)], "t1.denim", None, cap=(0, .02))
+    g.patch(torso_pt, -.74, .74, .70, .905, .028, "t0.denim", "torso", nu=4, nv=3, taper=.16, thick=.016)
+    g.patch(torso_pt, -.64, .64, .890, .912, .033, "t1.denim", "torso", nu=4, nv=1, thick=.018)
+    g.patch(torso_pt, -.34, .34, .755, .845, .036, "t1.denim", "torso", nu=2, nv=1, thick=.014)
     g.patch(torso_pt, PI - .62, PI + .62, .70, .80, .032, "t0.denim", "torso", nu=4, nv=2, taper=.3, thick=.016)
     for s in (1, -1):
-        g.tube([(s * .074, -.142, .885), (s * .080, -.136, .955), (s * .080, -.082, 1.018), (s * .078, -.010, 1.046), (s * .076, .060, 1.030), (s * .066, .124, .965), (s * .046, .140, .87), (s * .034, .138, .78)],
-               [(.019, .007)] * 8, "t0.denim", "torso", n=6, up=[V(u) for u in ((0, -1, .1), (0, -1, .4), (0, -1, 1), (0, 0, 1), (0, .7, 1), (0, 1, .4), (0, 1, .1), (0, 1, 0))])
-        p = V((s * .074, -.147, .893))
-        g.tube([p, p + V((0, -.012, 0))], .015, "t2.plain", "torso", n=8)
+        if s == 1: over_shoulder(g, .076, .036, .885, .775, "t0.denim", .022)
+        p = on_body((s * .074, -.14, .893), .032)
+        g.tube([p, p + V((0, -.010, 0))], .014, "t2.plain", "cling", n=8)
         g.patch(LEGS[s], s * .10 - .52, s * .10 + .52, .262, .345, .042, "t1.denim", "leg", thick=.016)
         g.patch(torso_pt, s * 1.12 - .30, s * 1.12 + .30, .53, .61, .042, "t1.denim", "torso", thick=.016)
-    bottom("macacao", "Macacão jeans", g, ["#5b8fcf", "#7fb0e2", "#e8c35a"], ("quadril", "coxa", "canela", "cano", "barra"))
+    bottom("macacao", "Macacão jeans", g, ["#5b8fcf", "#7fb0e2", "#e8c35a"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano", "barra"))
 
     g = Geo()  # saia longa com avental
-    L = [(.715, .146, .120), (.66, .162, .132), (.58, .184, .156), (.46, .204, .182), (.32, .222, .204), (.185, .236, .220)]
+    L = [(.705, .160, .120), (.66, .170, .130), (.62, .180, .144), (.58, .188, .156), (.46, .204, .182), (.32, .222, .204), (.185, .236, .220)]
     skirt(g, L, "t0.cloth", cap=(0, .08))
     skirt(g, [(.232, .237, .221), (.228, .240, .224), (.200, .242, .226), (.196, .238, .222)], "t2.cloth", cap=(0, .02))
     prof = sorted(L)
     def sk(th, z, o):
         rx, ry = lerp_profile(prof, z)
-        a, b = sup(th, 2.1)
-        return V(((rx + o) * a, .004 - (ry + o) * b, z))
-    g.patch(sk, -.92, .92, .245, .700, .012, "t1.cloth", "skirt", nu=5, nv=5, thick=.016, taper=.1)
-    g.patch(sk, -.94, .94, .262, .280, .016, "t2.cloth", "skirt", nu=5, nv=1, thick=.014)
-    torso_shell(g, [(.672, .020), (.676, .032), (.716, .032), (.722, .012)], "t1.cloth")
+        p = skirt_pt(th, z, rx, ry)
+        return p + V((p.x, p.y + .008, 0)).normalized() * o
+    g.patch(sk, -.92, .92, .245, .700, .024, "t1.cloth", "skirt", nu=5, nv=5, thick=.016, taper=.1)
+    g.patch(sk, -.94, .94, .262, .280, .034, "t2.cloth", "skirt", nu=5, nv=1, thick=.014)
+    waistband(g, "t1.cloth")
     for s in (1, -1):
-        g.tube([(s * .008, .134, .695), (s * .045, .160, .722), (s * .080, .152, .706)], [(.010, .010), (.030, .012), (.020, .010)], "t1.cloth", "pelvis", n=6, up=V((0, 1, 0)))
-        g.tube([(s * .008, .140, .690), (s * .026, .190, .600), (s * .036, .212, .500)], [(.012, .007), (.020, .007), (.026, .006)], "t1.cloth", "skirt", n=6, up=V((0, 1, 0)))
-    bottom("saia_avental", "Saia com avental", g, ["#6b5a52", "#8d7a6c", "#b8423f"], ("barra", "quadril", "coxa"))
+        g.tube([sk(PI - s * .04, .695, .016), sk(PI - s * .18, .715, .018), sk(PI - s * .32, .702, .014)], [(.010, .010), (.030, .012), (.020, .010)], "t1.cloth", "pelvis", n=6, up=V((0, 1, 0)))
+        g.tube([sk(PI - s * a, z, o) for a, z, o in ((.05, .690, .014), (.08, .660, .009), (.11, .630, .007), (.15, .570, .006), (.20, .500, .006))], [(.012, .007), (.015, .007), (.018, .007), (.022, .006), (.026, .006)], "t1.cloth", "skirt", n=6, up=V((0, 1, 0)))
+    bottom("saia_avental", "Saia com avental", g, ["#6b5a52", "#8d7a6c", "#b8423f"], ("barra", "quadril", "coxa_alta", "coxa"))
 
     g = Geo()
-    skirt(g, [(.700, .138, .114), (.655, .156, .126), (.58, .180, .146), (.48, .200, .168), (.385, .214, .186)], "t0.floral", cap=(0, .06), tile=.55)
-    waist(g, "t1.cloth", .014, .672, .705)
-    bottom("saia_floral", "Saia floral", g, ["#ffffff", "#2f5a4a"], ("barra", "quadril",))
+    skirt(g, [(.700, .158, .118), (.655, .166, .128), (.62, .176, .140), (.58, .188, .150), (.48, .200, .168), (.385, .214, .186)], "t0.floral", cap=(0, .06), tile=.55)
+    waistband(g, "t1.cloth")
+    bottom("saia_floral", "Saia floral", g, ["#ffffff", "#2f5a4a"], ("barra", "quadril", "coxa_alta"))
 
     g = Geo()
     n = 24
     rs = []
-    for z, r, pl in ((.700, .140, 0), (.65, .160, .004), (.56, .188, .012), (.44, .214, .020), (.345, .230, .024)):
+    for z, r, pl in ((.700, .156, 0), (.655, .166, .002), (.62, .176, .006), (.56, .190, .012), (.44, .214, .020), (.345, .230, .024)):
         ring = []
         for k in range(n):
             a, o = 2 * PI * k / n, pl * (1 if k % 2 else -1)
-            ring.append(V(((r + o) * math.sin(a), .004 - (r * .86 + o) * math.cos(a), z)))
+            ring.append(skirt_pt(a, z, r + o, r * .86 + o))
         rs.append(ring)
     g.rings(rs, "t0.plaid", "skirt", cap=(0, .06))
-    waist(g, "t1.cloth", .014, .672, .705)
-    bottom("saia_pregas", "Saia de pregas", g, ["#a8424a", "#5a2730"], ("barra", "quadril",))
+    waistband(g, "t1.cloth", n)
+    bottom("saia_pregas", "Saia de pregas", g, ["#a8424a", "#5a2730"], ("barra", "quadril", "coxa_alta"))
 
 
 # ================================================================ sapatos
 def build_shoes():
-    sh = lambda id_, label, g, colors, hides=("pe",), **kw: item("pes", id_, label, g, colors, hides, bvh=BODY, **kw)
-    def sole(g, s, off, h, mat, y0=.070, y1=-.150):
-        rs = []
-        for t, w in ((0, .030), (.12, .046), (.35, .048), (.58, .056), (.80, .057), (.94, .046), (1, .028)):
-            y = y0 + off + (y1 - off - y0 - off) * t
-            x = LEG_X + .006 * t
-            rs.append([V((s * (x + px * (w + off)), y, z)) for px, z in ((-1, .0), (1, .0), (1, h), (-1, h))])
-        g.rings(rs, mat, "foot")
+    sh = lambda id_, label, g, colors, hides=("pe",), **kw: item("pes", id_, label, g, colors, (*hides, "sola"), bvh=BODY, **kw)
+    def sole(g, s, off, h, mat): g.rings(foot_rings(s, off, top=h), mat, "foot")
+    def lace(g, s, y, z, mat): g.tube([on_foot(s, -.030, y, z), on_foot(s, 0, y - .004, z + .008), on_foot(s, .030, y, z)], .0048, mat, "foot", n=5)
     g = Geo()
     for s in (1, -1):
-        g.rings(foot_rings(s, .020, .014), "t0.leather", "foot", group="bota%d" % s)
-        g.surf(LEGS[s], [(.05, .016), (.10, .018), (.17, .014), (.228, .015)], "t0.leather", "leg", n=8, group="bota%d" % s, cap=(0, .02))
+        g.rings(foot_rings(s, .012, .012), "t0.leather", "foot", group="bota%d" % s)
+        g.surf(LEGS[s], [(.05, .012), (.10, .015), (.17, .014), (.228, .015)], "t0.leather", "leg", n=8, group="bota%d" % s, cap=(0, .02))
         g.surf(LEGS[s], [(.205, .014), (.210, .021), (.240, .021), (.245, .014)], "t2.cloth", "leg", n=8, cap=(0, .02))
-        sole(g, s, .026, .024, "t1.leather")
-        for y, z in ((-.052, .112), (-.078, .100), (-.030, .128)):
-            g.tube([(s * LEG_X - .028, y, z), (s * LEG_X, y - .004, z + .010), (s * LEG_X + .028, y, z)], .006, "t1.plain", "foot", n=5)
-    sh("botas", "Botas", g, ["#6b4530", "#4a2f22", "#dfe6ea"], region_fn=lambda p, tag: 11 if p.z > .18 else 0)
+        sole(g, s, .020, .022, "t1.leather")
+        for y, z in ((-.093, .136), (-.130, .128), (-.062, .152)): lace(g, s, y, z, "t1.plain")
+    sh("botas", "Botas", g, ["#8a5230", "#4a2f22", "#dfe6ea"], ("pe", "tornozelo"), region_fn=lambda p, tag: 11 if p.z > .18 else 0)
 
     g = Geo()
     for s in (1, -1):
-        g.rings(foot_rings(s, .020, .018)[2:], "t0.leather", "foot")
-        sole(g, s, .024, .034, "t1.wood")
-        g.patch(lambda u, v, o: V((s * LEG_X + u, -.085 + v, .105 + o - abs(u) * .6 + v * .28)), -.036, .036, -.012, .012, .006, "t1.wood", "foot", nu=2, nv=1, thick=.01)
+        g.rings(foot_rings(s, .012, .014)[2:], "t0.leather", "foot")
+        sole(g, s, .018, .026, "t1.wood")
+        g.tube([on_foot(s, -.082, -.080, .112), on_foot(s, -.048, -.080, .140), on_foot(s, .048, -.080, .140), on_foot(s, .082, -.080, .112)], [(.012, .005)] * 4, "t1.wood", "foot", n=4)
     sh("tamancos", "Tamancos", g, ["#d9b24c", "#8a6230"], ())
 
     g = Geo()
     for s in (1, -1):
-        sole(g, s, .010, .020, "t0.leather")
-        x = s * (LEG_X + .004)
-        arch = [(x - .062, -.072, .016), (x - .058, -.072, .051), (x - .031, -.072, .082), (x + .031, -.072, .082), (x + .058, -.072, .051), (x + .062, -.072, .016)]
-        g.tube(arch, [(.018, .006)] * 6, "t1.leather", "foot", n=4, up=[V(u) for u in ((-1, 0, .1), (-1, 0, .5), (-.3, 0, 1), (.3, 0, 1), (1, 0, .5), (1, 0, .1))])
-        g.tube([(x, -.135, .045), (x, -.110, .068), (x, -.072, .084), (x, -.030, .104)], [(.009, .006)] * 4, "t1.leather", "foot", n=4)
-        g.surf(LEGS[s], [(.098, .004), (.102, .010), (.120, .010), (.124, .003)], "t1.leather", "foot", n=8)
+        sole(g, s, .012, .018, "t0.leather")
+        arch = [(-.100, .012), (-.097, .068), (-.048, .130), (.048, .130), (.097, .068), (.100, .012)]
+        g.tube([on_foot(s, x, -.105, z) for x, z in arch], [(.016, .006)] * 6, "t1.leather", "foot", n=4, up=[V(u) for u in ((-1, 0, .1), (-1, 0, .5), (-.3, 0, 1), (.3, 0, 1), (1, 0, .5), (1, 0, .1))])
+        g.tube([on_foot(s, 0, y, z) for y, z in ((-.205, .094), (-.170, .114), (-.105, .132), (-.045, .170))], [(.008, .006)] * 4, "t1.leather", "foot", n=4)
+        g.surf(LEGS[s], [(.150, .010), (.154, .022), (.178, .019), (.182, .004)], "t1.leather", "foot", n=8)
     sh("sandalias", "Sandálias", g, ["#4a3630", "#5c443c"], ())
 
     g = Geo()
     for s in (1, -1):
-        g.rings(foot_rings(s, .014, .014), "t0.cloth", "foot", group="t%d" % s)
-        g.surf(LEGS[s], [(.043, .0085), (.088, .0175), (.128, .0165)], "t0.cloth", "foot", n=8, group="t%d" % s, cap=(0, .015))
-        sole(g, s, .020, .030, "t1.plain")
-        for y, z in ((-.050, .104), (-.076, .092), (-.100, .080)):
-            g.tube([(s * LEG_X - .026, y, z), (s * LEG_X, y - .003, z + .008), (s * LEG_X + .026, y, z)], .0055, "t1.plain", "foot", n=5)
-        g.surf(LEGS[s], [(.130, .004), (.134, .010), (.160, .010), (.164, .002)], "t1.knit", "leg", n=8)
+        g.rings(foot_rings(s, .009, .010), "t0.cloth", "foot", group="t%d" % s)
+        g.surf(LEGS[s], [(.043, .0085), (.088, .0155), (.134, .0155)], "t0.cloth", "foot", n=8, group="t%d" % s, cap=(0, .015))
+        sole(g, s, .014, .026, "t1.plain")
+        for y, z in ((-.093, .133), (-.130, .124), (-.060, .150)): lace(g, s, y, z, "t1.plain")
+        g.surf(LEGS[s], [(.126, .008), (.132, .018), (.172, .016), (.178, .004)], "t1.knit", "leg", n=8)
     sh("tenis", "Tênis", g, ["#c94f43", "#f4efe4"])
 
 
@@ -638,11 +754,11 @@ def build_extras():
     g = Geo()
     scarf_ring(g, "t0.cloth")
     for s in (1, -1):
-        g.tube([(s * .004, -.122, 1.016), (s * .026, -.146, .975), (s * .040, -.150, .918)], [(.016, .012), (.030, .012), (.008, .006)], "t0.cloth", "chest", n=6, up=Y)
-    g.ball((0, -.126, 1.018), .021, "t0.cloth", "chest", n=6, m=4)
+        strap(g, [(s * .004, -.12, 1.000), (s * .026, -.14, .970), (s * .040, -.15, .918)], [(.016, .010), (.030, .010), (.008, .006)], "t0.cloth", .024)
+    g.ball(on_body((0, -.12, 1.006), .034), .021, "t0.cloth", "chest", n=6, m=4)
     nk("bandana", "Lenço no pescoço", g, ["#4e8a52"])
     g = Geo()
-    c = V((0, -.136, .990))
+    c = on_body((0, -.13, .985), .026)
     for s in (1, -1):
         g.tube([c, c + V((s * .032, -.004, .010)), c + V((s * .062, 0, .006))], [(.010, .010), (.024, .014), (.030, .010)], "t0.cloth", "chest", n=6, up=Y)
         g.tube([c, c + V((s * .016, -.006, -.040)), c + V((s * .026, -.008, -.075))], [(.010, .007), (.015, .007), (.018, .005)], "t0.cloth", "chest", n=6, up=Y)
@@ -650,8 +766,8 @@ def build_extras():
     nk("laco", "Laço", g, ["#c8383f"])
     g = Geo()
     scarf_ring(g, "t0.knit")
-    g.tube([(.050, -.112, 1.020), (.062, -.150, .960), (.064, -.160, .860), (.062, -.160, .780)], [(.026, .014), (.034, .014), (.036, .013), (.037, .012)], "t0.knit", "torso", n=6, up=Y)
-    g.tube([(.062, -.160, .800), (.061, -.160, .765)], [(.040, .016), (.041, .015)], "t1.knit", "torso", n=6, up=Y)
+    strap(g, [(.050, -.11, 1.015), (.062, -.14, .960), (.064, -.15, .860), (.062, -.15, .780)], [(.026, .012), (.034, .012), (.036, .011), (.037, .010)], "t0.knit", .030)
+    strap(g, [(.062, -.15, .800), (.061, -.15, .765)], [(.040, .014), (.041, .013)], "t1.knit", .031, cuts=1)
     nk("cachecol", "Cachecol", g, ["#c8573f", "#f0dfbf"])
 
     ct = lambda id_, label, g, colors: item("cintura", id_, label, g, colors, bvh=BODY)
@@ -685,16 +801,16 @@ def build_extras():
     g = Geo()  # mochila
     def bx(w, y0, y1, z0, z1, k=.8):
         oct_ = ((-k, 0), (k, 0), (1, .15), (1, .85), (k, 1), (-k, 1), (-1, .85), (-1, .15))
-        return [[V((w * a, y, z0 + (z1 - z0) * b)) for a, b in oct_] for y in (y0, y1)]
+        return [[V((w * a, y - .028, z0 + (z1 - z0) * b)) for a, b in oct_] for y in (y0, y1)]
     r0, r1 = bx(.130, .118, .215, .66, .985)
-    r2 = [p.lerp(V((0, .24, .82)), .12) + V((0, .018, 0)) for p in r1]
+    r2 = [p.lerp(V((0, .212, .82)), .12) + V((0, .018, 0)) for p in r1]
     g.rings([r0, r1, r2], "t0.cloth", "chest")
     g.rings(bx(.088, .20, .268, .68, .815), "t1.leather", "chest")
     g.rings(bx(.134, .16, .246, .885, .995), "t1.leather", "chest")
-    g.tube([(-.155, .165, 1.022), (.155, .165, 1.022)], .042, "t2.stripes", "chest", n=8, up=Y, tile=.12)
+    g.tube([(-.155, .137, 1.022), (.155, .137, 1.022)], .042, "t2.stripes", "chest", n=8, up=Y, tile=.12)
     for s in (1, -1):
-        g.tube([(s * .092, .125, .955), (s * .092, .080, 1.030), (s * .094, .0, 1.054), (s * .096, -.090, 1.028), (s * .100, -.142, .945), (s * .118, -.130, .84), (s * .160, -.050, .765), (s * .140, .100, .735)],
-               [(.019, .008)] * 8, "t1.leather", "torso", n=6, up=[V(u) for u in ((0, .4, 1), (0, .5, 1), (0, 0, 1), (0, -.8, 1), (0, -1, .2), (.3 * s, -1, 0), (s, -.4, 0), (s, .6, 0))])
+        if s == 1: over_shoulder(g, .098, .094, .81, .93, "t1.leather", .030)
+        strap(g, [(s * .098, -.13, .815), (s * .14, -.10, .775), (s * .17, -.02, .75), (s * .12, .08, .74)], (.019, .006), "t1.leather", .030)  # volta por baixo do braco
     item("costas", "mochila", "Mochila", g, ["#7d8a4e", "#8a5a3a", "#c8573f"], bvh=BODY)
 
 

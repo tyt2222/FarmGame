@@ -20,6 +20,7 @@ static var _by_slot := {}     # slot -> Array de ids
 static var _faces := {}       # eyes/brows/mouth/marks -> Array de nomes
 static var _meshes := {}      # "slot__id" -> {mesh, skin}
 
+const ONCE := ["levantar", "pescar_lancar", "pescar_fisgar", "pescar_triste"]  # tocam uma vez e param no fim
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
 var parts := {}               # slot -> {"id": String, "colors": Array}
@@ -30,6 +31,7 @@ var shape := {"feminino": 0.0, "robusto": 0.0, "altura": 1.0, "cabeca": 1.0}
 var _nodes := {}              # slot (ou corpo/cabeca) -> MeshInstance3D
 var _face_mat: ShaderMaterial
 var _blink_t := 2.0
+var _anim := "parado"         # nome pedido em play(), sem o sufixo masculino
 
 
 static func _load_static() -> void:
@@ -65,11 +67,11 @@ func _ready() -> void:
 		m.get_parent().remove_child(m)
 		m.queue_free()
 	for a in anim.get_animation_list():
-		anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-	anim.playback_default_blend_time = 0.18
+		anim.get_animation(a).loop_mode = Animation.LOOP_NONE if a.begins_with("embarcar") or a in ONCE else Animation.LOOP_LINEAR
+	anim.playback_default_blend_time = 0.35
 	_add_hair_physics()
 	_nodes["corpo"] = _spawn("base__corpo")
-	_nodes["cabeca"] = _spawn("base__cabeca")
+	_nodes["cabeca"] = _spawn(_head_key())
 	_blink_t = randf_range(1.0, 4.0)
 	_rebuild()
 	play("parado")
@@ -83,8 +85,36 @@ func _process(delta: float) -> void:
 		_blink_t = randf_range(1.8, 5.0)
 
 
-func play(anim_name: String, speed := 1.0) -> void:
-	anim.play(anim_name, -1, speed)
+## fade: tempo de mistura com a animacao anterior; negativo = o de costume.
+func play(anim_name: String, speed := 1.0, fade := -1.0) -> void:
+	_anim = anim_name
+	var clip := anim_name
+	if float(shape.feminino) < 0.5 and anim.has_animation(anim_name + "_m"):
+		clip += "_m"
+	# entre uma passada e outra, continua do mesmo ponto do ciclo para as pernas nao pularem
+	var from := str(anim.current_animation)
+	var phase := -1.0
+	if from != clip and _is_gait(from) and _is_gait(clip):
+		phase = anim.current_animation_position / anim.current_animation_length
+	# gestos levam mais tempo para entrar e sair; entre passadas a troca e curta
+	var blend := 0.45
+	if _is_gesture(from) or _is_gesture(clip):
+		blend = 0.6
+	elif _is_gait(from) and _is_gait(clip):
+		blend = 0.3
+	if fade >= 0.0:
+		blend = fade
+	anim.play(clip, blend, speed, speed < 0.0)
+	if phase >= 0.0:
+		anim.seek(phase * anim.current_animation_length)
+
+
+func _is_gesture(clip: String) -> bool:
+	return clip == "acenar" or clip == "maos_na_cintura"
+
+
+func _is_gait(clip: String) -> bool:
+	return clip.begins_with("andar") or clip.begins_with("correr")
 
 
 ## Troca a peca de um slot. id vazio = remove. Sem cores, usa as padrao da peca.
@@ -125,6 +155,9 @@ func set_face(slot: String, id: String) -> void:
 ## key: feminino, robusto (0..1), altura, cabeca (multiplicador)
 func set_shape(key: String, value: float) -> void:
 	shape[key] = value
+	if key == "feminino" and anim:
+		_update_head()
+		play(_anim)
 	_update_shared()
 
 
@@ -163,7 +196,22 @@ func _spawn(key: String) -> MeshInstance3D:
 	return m
 
 
+func _head_key() -> String:
+	return "base__cabeca_f" if float(shape.feminino) >= 0.5 else "base__cabeca"
+
+
+## Cabeca masculina e feminina sao malhas diferentes: troca quando o controle passa da metade.
+func _update_head() -> void:
+	if _nodes["cabeca"].mesh == _meshes[_head_key()].mesh:
+		return
+	_nodes["cabeca"].queue_free()
+	_nodes["cabeca"] = _spawn(_head_key())
+	_apply_materials(_nodes["cabeca"], [])
+	_update_face()
+
+
 func _rebuild() -> void:
+	_update_head()
 	for slot in SLOTS:
 		_rebuild_slot(slot)
 	_apply_materials(_nodes["corpo"], [])

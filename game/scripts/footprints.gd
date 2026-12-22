@@ -4,6 +4,7 @@ extends MultiMeshInstance3D
 
 const MAX := 240
 const LIFE := 16.0
+const SOLES := {"": 0, "botas": 1, "tenis": 2, "sandalias": 3, "tamancos": 4}  # id do calcado -> desenho no shader
 
 var _next := 0
 var _clock := 0.0
@@ -34,12 +35,12 @@ func _process(delta: float) -> void:
 	material_override.set_shader_parameter("clock", _clock)
 
 
-## left espelha a sola; strength 0..1 diz quanto o chao marca.
-func stamp(pos: Vector3, normal: Vector3, yaw: float, left: bool, strength := 1.0) -> void:
+## left espelha a sola; strength 0..1 diz quanto o chao marca; shoe e o id do calcado ("" = descalco).
+func stamp(pos: Vector3, normal: Vector3, yaw: float, left: bool, strength := 1.0, shoe := "") -> void:
 	var fwd := Vector3(sin(yaw), 0, cos(yaw)).slide(normal).normalized()
 	var b := Basis(normal.cross(fwd), normal, fwd)
 	if left:
 		b.x = -b.x
 	multimesh.set_instance_transform(_next, Transform3D(b, pos + normal * 0.012))
-	multimesh.set_instance_custom_data(_next, Color(_clock, strength, 0, 0))
+	multimesh.set_instance_custom_data(_next, Color(_clock, strength, SOLES.get(shoe, 0), 0))
 	_next = (_next + 1) % MAX
