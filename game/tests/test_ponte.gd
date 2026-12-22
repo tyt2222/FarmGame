@@ -32,11 +32,16 @@ func run() -> void:
 	boat.held = false
 	player.boat = boat
 	player.look.reparent(boat)
+	player.look.transform = boat.seat_transform(player.look)
 	boat.board(player.look)
 	player.busy = false
 	var side := func() -> float: return (b.at.affine_inverse() * boat.global_position).z
 	hold("cima")
 	await until(func() -> bool: return absf(side.call()) < 0.4, 8.0)
+	var bones: Skeleton3D = player.look.skeleton
+	var head: float = (bones.global_transform * bones.get_bone_global_pose(bones.find_bone("head")).origin).y + 0.38   # ate o alto do cabelo
+	var beam: float = (b.at * Vector3(0, b.HIGH - 0.26, 0)).y
+	check(head < beam, "a cabeca passa: %.2f m embaixo de vigas a %.2f m" % [head, beam])
 	await photo("por_baixo", b.at * Vector3(4.5, 2.2, 8.0), b.at * Vector3(0, 0.8, 0), 50.0)
 	check(await until(func() -> bool: return side.call() > 2.4, 10.0), "remou por baixo da ponte (%.1f m)" % side.call())
 	hold("cima", false)
@@ -44,5 +49,5 @@ func run() -> void:
 	for name: String in world.mail.at:
 		var o: Vector3 = world.mail.at[name].origin
 		var p := Vector2(o.x, o.z)
-		check(o.y > 0.1 and world._path(o.x, o.z) < 0.6 and (name == "bea" or not world.houses.covers(p, 0.0)) and not world.market.covers(p, 0.0) and not world.shipyard.covers(p),
+		check(o.y > 0.1 and world._path(o.x, o.z) < 0.6 and (name == "toby" or not world.houses.covers(p, 0.0)) and not world.market.covers(p, 0.0) and not world.shipyard.covers(p),
 				"caixa de %s em (%.1f, %.1f): chao %.2f, caminho %.2f" % [name, p.x, p.y, o.y, world._path(o.x, o.z)])

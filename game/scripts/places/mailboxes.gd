@@ -8,10 +8,10 @@ const COLORS := {"marina": 5, "jonah": 6, "rook": 3, "barlow": 5, "cecily": 3, "
 const SPOTS := {
 	"marina": [Vector2(-17.0, 24.6), Vector2(-24.0, 27.6), 2.4, 1.6],
 	"jonah": [Vector2(-36.0, 17.2), Vector2(-40.6, 16.6), 2.6, -1.5],
-	"rook": [Vector2(-36.0, 17.2), Vector2(-37.3, 12.0), 2.6, -1.5],
+	"rook": [Vector2(-37.6, 8.0), Vector2(-40.0, 6.0), 1.5, -1.5],
 	"tess": [Vector2(0.0, 20.6), Vector2(6.0, 21.2), 2.6, -1.7],
-	"toby": [Vector2(40.4, 23.6), Vector2(42.3, 24.4), 0.9, 1.5],
-	"bea": [Vector2(29.0, -3.6), Vector2(33.5, -4.0), 1.0, 1.5],
+	"toby": [Vector2(41.7, 23.9), Vector2(42.5, 24.5), 0.6, 1.7],
+	"bea": [Vector2(23.0, -6.0), Vector2(29.0, -3.6), 4.2, -1.5],
 }
 
 var at := {}   # nome -> do modelo para o mundo

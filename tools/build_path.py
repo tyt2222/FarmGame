@@ -14,7 +14,7 @@ import build_shore as S
 
 P = lambda x, y, z: V((x, y, z))
 X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1))
-LONG, HIGH, HALF = 13.5, 2.1, .92        # comprimento, altura do meio e meia largura do piso
+LONG, HIGH, HALF = 13.5, 1.5, .92        # comprimento, altura do meio e meia largura do piso
 RAIL = .85
 PILES, SMALL = (2.6, 4.6), (.9, 6.35)    # esteios que descem ate o fundo (fora do vao do barco) e os que so seguram o corrimao
 
@@ -64,6 +64,7 @@ def bridge():
                 g.beam([P(sx * px, sy * RAIL, rise(px) - (.6 if px > 5 else .3)), P(sx * px, sy * RAIL, rise(px) + h)], (r * 1.7, r * 1.7), 3, up=X)
                 if px > 5:
                     g.beam([P(sx * px, sy * RAIL, rise(px) + h - .005), P(sx * px, sy * RAIL, rise(px) + h + .05)], (.26, .26), 1, up=X)
+        g.beam([P(sx * (LONG / 2 + .035), -HALF - .05, -.1), P(sx * (LONG / 2 + .035), HALF + .05, -.1)], (.24, .1), 3, up=X)   # soleira: fecha a ponta do piso
     end = SMALL[1]
     for sy in (-1, 1):                               # corrimao e duas tabuas por dentro dos esteios
         g.beam(curve(sy * RAIL, .93, -end, end), (.15, .06), 1)

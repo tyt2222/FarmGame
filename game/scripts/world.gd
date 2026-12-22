@@ -58,6 +58,7 @@ func _ready() -> void:
 	market.place()
 	houses.ground = height
 	houses.place()
+	shore.bridge.place(height)
 	_ramals.clear()  # o mercado ja usou a trilha antes das casas terem lugar
 	_setup_input()
 	_light()
@@ -184,7 +185,7 @@ func height(x: float, z: float) -> float:
 	x = _level_x(x, z)
 	var s := _shore(x, z)
 	var h := clampf(s * (0.10 if s > 0.0 else 0.16), -2.2, 0.55) + smoothstep(9.0, 12.0, s) * 0.35
-	return houses.flatten(x, z, market.flatten(x, z, h + smoothstep(12.0, 20.0, s) * noise.get_noise_2d(x * 1.5 + 90, z * 1.5) * 0.8))
+	return shore.bridge.flatten(x, z, houses.flatten(x, z, market.flatten(x, z, h + smoothstep(12.0, 20.0, s) * noise.get_noise_2d(x * 1.5 + 90, z * 1.5) * 0.8)))
 
 
 func _trail_x(z: float) -> float:

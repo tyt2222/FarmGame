@@ -1,16 +1,18 @@
 {
  "barco": [],
  "caminho": [
-  "FRESTA path.glb: entre ponte e ponte em (-6.75, -0.66, -0.03), ~1 cm de largura, vista 9 vezes, olhando para (1.0, 0.0)",
-  "FRESTA path.glb: entre ponte e ponte em (-6.75, 0.58, -0.03), ~1 cm de largura, vista 9 vezes, olhando para (1.0, 0.0)",
-  "FRESTA path.glb: entre ponte e ponte em (2.54, 0.69, 1.17), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
-  "FRESTA path.glb: entre ponte e ponte em (0.83, -0.69, 1.98), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
-  "FRESTA path.glb: entre ponte e ponte em (-0.35, -0.69, 2.05), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
-  "FRESTA path.glb: entre ponte e ponte em (-4.53, 0.67, 0.23), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
-  "FRESTA path.glb: entre ponte e ponte em (-4.53, -0.57, 0.23), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
-  "FRESTA path.glb: entre ponte e ponte em (-0.70, 0.69, 2.00), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
-  "FRESTA path.glb: entre ponte e ponte em (0.30, 0.69, 2.05), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)",
-  "FRESTA path.glb: entre ponte e ponte em (0.59, 0.69, 2.02), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)"
+  "FRESTA path.glb: entre ponte e ponte em (4.53, -0.55, 0.10), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (4.53, 0.69, 0.10), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (2.53, -0.57, 0.76), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (2.53, 0.67, 0.76), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (0.61, -0.69, 1.43), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (-0.62, -0.68, 1.43), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (-2.53, 0.66, 0.76), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (-2.54, -0.58, 0.76), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (-4.54, 0.68, 0.10), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (-4.53, -0.56, 0.10), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (-0.73, 0.69, 1.42), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
+  "FRESTA path.glb: entre ponte e ponte em (0.39, 0.68, 1.45), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)"
  ],
  "casas/barlow": [
   "ZFIGHT barlow.glb: barlow_janela / barlow_janela em (2.43, 3.99, 1.76), 266 cm2",

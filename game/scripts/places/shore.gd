@@ -125,7 +125,6 @@ func _build_old_pier(model: Node3D) -> void:
 
 
 func _build_bridge() -> void:
-	bridge.place(ground)
 	var model: Node3D = load("res://assets/path.glb").instantiate()
 	_part(model, "ponte", _material("driftwood", 0.0), bridge.at)
 	_float_line(_part(model, "ponte_estacas", _material("driftwood", 0.0), bridge.at), 0.5)

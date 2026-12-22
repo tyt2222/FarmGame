@@ -6,21 +6,32 @@ extends RefCounted
 const FROM := Vector2(27.6, 19.9)
 const TO := Vector2(40.6, 23.6)
 const LONG := 13.5
-const HIGH := 2.1
+const HIGH := 1.5
 const HALF := 0.92
 const RAIL := 0.85
 const OPEN := 2.3          # ate onde, a partir do meio, o barco passa por baixo
 
-var at := Transform3D.IDENTITY
+var at := Transform3D.IDENTITY   # em pe, mas acompanha a diferenca de altura entre as duas pontas
+var _ends: Array[Vector3] = []   # x, altura, z: o chao nivelado em cada ponta
 
 
+## Antes do terreno, que depois nivela as pontas com flatten().
 func place(ground: Callable) -> void:
 	var mid := (FROM + TO) * 0.5
 	var dir := (TO - FROM).normalized()
 	var a := mid - dir * LONG * 0.5
 	var b := mid + dir * LONG * 0.5
-	var x := Vector3(dir.x, 0, dir.y)
-	at = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), Vector3(mid.x, minf(ground.call(a.x, a.y), ground.call(b.x, b.y)), mid.y))
+	var ha: float = ground.call(a.x, a.y)
+	var hb: float = ground.call(b.x, b.y)
+	at = Transform3D(Basis(Vector3(dir.x, (hb - ha) / LONG, dir.y), Vector3.UP, Vector3(-dir.y, 0, dir.x)), Vector3(mid.x, (ha + hb) * 0.5, mid.y))
+	_ends = [Vector3(a.x, ha, a.y), Vector3(b.x, hb, b.y)]
+
+
+## O chao plano na entrada e na saida: inclinado, ele cobria as tabuas de um lado so.
+func flatten(x: float, z: float, y: float) -> float:
+	for e in _ends:
+		y = lerpf(e.y, y, smoothstep(1.5, 2.6, Vector2(x - e.x, z - e.z).length()))
+	return y
 
 
 func _rise(x: float) -> float:
@@ -35,12 +46,15 @@ func collide(body: StaticBody3D) -> void:
 		var b := Vector3(-LONG * 0.5 + LONG * (i + 1) / n, 0, 0)
 		a.y = _rise(a.x) + 0.03
 		b.y = _rise(b.x) + 0.03
-		var tilt := Basis(Vector3.BACK, atan2(b.y - a.y, b.x - a.x))
+		a = at * a
+		b = at * b
+		var along := (b - a).normalized()
+		var tilt := Basis(along, at.basis.z.cross(along), at.basis.z)
 		var size := a.distance_to(b) + 0.03
 		var mid := (a + b) * 0.5
 		_box(body, Transform3D(tilt, mid - tilt.y * 0.1), Vector3(size, 0.2, HALF * 2.0))
 		for s: float in [-1.0, 1.0]:
-			_box(body, Transform3D(tilt, mid + Vector3(0, 0.55, s * RAIL)), Vector3(size, 1.1, 0.1))
+			_box(body, Transform3D(tilt, mid + Vector3(0, 0.55, 0) + at.basis.z * s * RAIL), Vector3(size, 1.1, 0.1))
 
 
 func _box(body: StaticBody3D, where: Transform3D, size: Vector3) -> void:
@@ -48,7 +62,7 @@ func _box(body: StaticBody3D, where: Transform3D, size: Vector3) -> void:
 	var box := BoxShape3D.new()
 	box.size = size
 	c.shape = box
-	c.transform = at * where
+	c.transform = where
 	body.add_child(c)
 
 
@@ -57,7 +71,7 @@ func deck(x: float, z: float, margin := 0.0) -> float:
 	var q := at.affine_inverse() * Vector3(x, 0, z)
 	if absf(q.x) > LONG * 0.5 or absf(q.z) > HALF + margin:
 		return -INF
-	return at.origin.y + _rise(q.x) + 0.03
+	return (at * Vector3(q.x, _rise(q.x) + 0.03, q.z)).y
 
 
 ## Alguem nesta altura esta em cima dela (e nao passando por baixo)?
