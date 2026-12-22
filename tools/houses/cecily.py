@@ -458,10 +458,7 @@ def cecily_inside(rnd):
     ring = P(x0 + .415, fy, 1.95)                                                               # bordado no aro
     cl.tube([ring, ring + X * .012], .27, 0, n=16)
     cl.tube([ring + X * .015 + Y * .27 * math.cos(a * math.pi / 8) + Z * .27 * math.sin(a * math.pi / 8) for a in range(16)], .02, 3, n=5, closed=True)
-    for a in range(5):
-        q = ring + X * .014 + Y * .1 * math.cos(a * 1.257) + Z * .1 * math.sin(a * 1.257)
-        cl.tube([q, q + X * .01], .05, 4, n=7)
-    cl.tube([ring + X * .014, ring + X * .03], .045, 3, n=7)
+    medal(m, ring + X * .018, X, Z, .26, "bordado", 16)
     # tapete redondo, balanco virado para o fogo, cesto e bastidor
     c = P(-1.75, 2.2, 0)
     for r, row, h in ((.95, 4, .006), (.75, 0, .01), (.55, 5, .014), (.3, 0, .018)):
@@ -470,7 +467,7 @@ def cecily_inside(rnd):
     b = P(-1.95, 2.95, 0)
     cl.tube([b, b + Z * .26], [.17, .22], 7, n=10)
     for k, row in enumerate((4, 5, 0, 3, 6)):
-        yarn(cl, b + P(.1 * math.cos(k * 1.3), .1 * math.sin(k * 1.3), .29 + .02 * (k % 2)), .085, row)
+        ball(m, b + P(.1 * math.cos(k * 1.3), .1 * math.sin(k * 1.3), .29 + .02 * (k % 2)), .085, row)
     e = P(-.55, 3.3, 0)  # bastidor de pe com o bordado
     for s in (-1, 1):
         fu.beam([e + P(s * .42, 0, 0), e + P(s * .42, 0, 1.15)], (.05, .05), 3, up=Y)
@@ -478,22 +475,18 @@ def cecily_inside(rnd):
     for h in (.5, 1.1):
         fu.beam([e + P(-.46, -.01, h), e + P(.46, -.01, h)], (.06, .06), 3, up=Y)
     cl.beam([e + P(-.38, 0, .8), e + P(.38, 0, .8)], (.56, .012), 0, up=Y)
-    for i, (dx, dz, row) in enumerate(((-.22, .72, 5), (-.05, .7, 5), (.12, .72, 5), (.0, .9, 4), (.24, .92, 3), (-.22, .93, 6))):
-        for s in (-1, 1):
-            q = e + P(dx, s * .009, dz)
-            cl.tube([q, q + Y * s * .008], .06, row, n=7)
+    for s in (-1, 1): poster(m, e + P(0, s * .012, .8), Y * s, Z, .72, .53, "casinha")
     # mesa para dois junto da janela da direita
     t = P(2.45, 1.5, 0)
     fu.tube([t, t + Z * .7], [.07, .06], 3, n=8)
     fu.tube([t + Z * .02, t + Z * .06], [.32, .3], 3, n=10)
     fu.tube([t + Z * .7, t + Z * .75], [.55, .55], 1, n=16)
     cl.tube([t + Z * .75, t + Z * .76], .42, 0, n=16)
-    cl.tube([t + Z * h for h in (.76, .8, .9, .94)], [.07, .1, .09, .04], 5, n=9)        # bule
-    cl.tube([t + P(.08, 0, .83), t + P(.17, 0, .92)], [.025, .015], 5, n=5)
+    teapot(m, t + P(-.10, 0, .761), FLORAL, (X + Y * .5).normalized(), 1.1)
     fd = tex(m, "comidas")
     rolls(fd, plate(fd, t + P(.29, .0, .761), .15), .055)
     for s in (-1, 1):
-        cl.tube([t + P(-.1, s * .28, .76), t + P(-.1, s * .28, .83)], [.035, .05], 0, n=8)
+        cup(m, t + P(-.02, s * .30, .761), FLORAL, 1, X)
         ch, f = t + P(0, s * .85, 0), Y * -s
         for a in (-1, 1):
             for d in (-1, 1):
@@ -516,7 +509,10 @@ def cecily_inside(rnd):
         fu.beam([h + P(-.46, -.06, zz), h + P(.46, -.06, zz)], (.26, .03), 3, up=Z)
         for k in range(4):
             q = h + P(-.33 + k * .22, -.03, zz + .015)
-            cl.tube([q, q + Z * (.13 + .03 * (k % 2))], .06, (5, 0, 4, 6)[(k + (zz > 1.3)) % 4], n=8)
+            if (k + (zz > 1.3)) % 2: jar(m, q, (5, 0, 4, 6)[(k + (zz > 1.3)) % 4], 1.25)
+            else: cup(m, q, (FLORAL, RED, GREEN, OCHER)[(k + (zz > 1.3)) % 4], None, X, 1.1)
+    cloths(m, h + P(-.22, .0, .9), X, Y, .34, .26, (1, 0, 3))
+    jug(m, h + P(.24, .0, .9), FLORAL, X)
     for s in (-1, 1):
         fu.beam([h + P(s * .47, -.06, .9), h + P(s * .47, -.06, 1.75)], (.04, .28), 3, up=Y)
     stair_up(m, rnd)
@@ -527,12 +523,8 @@ def cecily_inside(rnd):
     for z in (.1, .62, 1.14, 1.77):
         fu.beam([s + P(0, -.575, z), s + P(0, .575, z)], (.3, .04), 3, up=Z)
     for j, z in enumerate((.12, .64, 1.16)):
-        y = -.52
-        while y < (.2 if j == 1 else .45):
-            w, h = rnd.uniform(.05, .08), rnd.uniform(.26, .38)
-            cl.beam([s + P(.02, y + w / 2, z), s + P(.02, y + w / 2, z + h)], (w - .006, .22), rnd.choice((4, 5, 6, 3, 0)), up=X)
-            y += w
-    yarn(cl, s + P(.02, .36, .74), .09, 4)
+        books(m, rnd, s + P(.02, -.55, 0), s + P(.02, .2 if j == 1 else .5, 0), z, .22, X)
+    ball(m, s + P(.02, .38, .735), .095, 4)
     # roca de fiar
     r = P(-2.2, 4.35, 0)
     for a, b in (((-.3, -.12), (-.2, -.05)), ((-.3, .12), (-.2, .05)), ((.42, 0), (.3, 0))):
@@ -615,7 +607,7 @@ def cecily_attic(rnd):
     toy_boat(cl, P(-.1, .32, .815), X, 2.0, 0)
     for k, row in enumerate((4, 5, 3)):
         q = P(.42 + .09 * k, .42 - .08 * (k % 2), .75)
-        cl.tube([q, q + Z * .1], [.035, .035], row, n=8)
+        paint_pot(m, q, row, .95, Y)
     cl.beam([P(-.6, .2, .76), P(-.4, .3, .76)], (.05, .02), 2, up=Z)
     q = P(.05, .95, 0)
     fu.tube([q, q + Z * .42], [.05, .04], 3, n=6)
@@ -623,14 +615,7 @@ def cecily_attic(rnd):
     # mapa do mundo no oitao da esquerda, com a rota, e a prateleira de barquinhos embaixo
     mp = P(-w + .02, 3.0, 1.75)
     fu.beam([mp - Y * .72, mp + Y * .72], (.92, .025), 3, up=X)
-    cl.beam([mp - Y * .66 + X * .02, mp + Y * .66 + X * .02], (.8, .012), 5, up=X)
-    for dy, dz, ww, h, row in ((-.42, .15, .26, .2, 6), (-.36, -.02, .12, .16, 6), (-.3, -.2, .16, .22, 3), (.02, .2, .2, .13, 6), (.06, -.03, .22, .3, 3),
-                               (.36, .18, .38, .24, 6), (.4, .0, .14, .16, 3), (.5, -.22, .18, .12, 3)):
-        q = mp + P(.03, dy, dz)
-        cl.beam([q - Y * ww / 2, q, q + Y * ww / 2], [(h * .5, .008), (h, .008), (h * .6, .008)], row, up=X)
-    for i in range(7):
-        q = mp + P(.036, -.24 + .08 * i, -.06 + .05 * math.sin(i))
-        cl.tube([q, q + X * .006], .014, 4, n=5)
+    poster(m, mp + X * .018, X, Z, 1.34, .82, "mundo")
     fu.beam([P(-w + .13, 2.3, 1.0), P(-w + .13, 3.7, 1.0)], (.24, .035), 1, up=Z)
     for k, row in enumerate((4, 0, 5)):
         toy_boat(cl, P(-w + .14, 2.55 + k * .45, 1.05), Y, .95, row)

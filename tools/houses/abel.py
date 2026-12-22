@@ -292,7 +292,7 @@ def marble_hearth(m, fy):
 
 def bookcase(m, rnd, a, b, n, d=.32, h=2.2):
     """Estante de mogno cheia de livros. a, b: os pes na parede; n: para a sala."""
-    wd, cl = tex(m, "madeiras"), m["pano"]
+    wd = tex(m, "madeiras")
     u = (b - a).normalized()
     for q in (a, b): wd.beam([q + n * d / 2, q + n * d / 2 + Z * h], (d, .06), 7, up=u)
     wd.beam([a + n * .02 + Z * h / 2, b + n * .02 + Z * h / 2], (h - .04, .03), 1, up=n)
@@ -301,7 +301,7 @@ def bookcase(m, rnd, a, b, n, d=.32, h=2.2):
     wd.beam([a + n * (d / 2 + .02) - u * .07 + Z * (h + .03), b + n * (d / 2 + .02) + u * .07 + Z * (h + .03)], (d + .08, .08), 7, up=Z)
     for k, z in enumerate(zs[:-1]):
         gap = (0, .22, 0, .3, .1)[k]
-        books(cl, rnd, a + u * .05 + n * .17, b - u * (.05 + gap) + n * .17, z + .023, .2, n)
+        books(m, rnd, a + u * .05 + n * .17, b - u * (.05 + gap) + n * .17, z + .023, .2, n)
 
 
 def abel_inside(rnd):
@@ -335,12 +335,12 @@ def abel_inside(rnd):
     for x, y, a, row in ((-.12, .05, .1, 0), (.1, .09, -.15, 0), (.32, -.05, .3, 3)):
         u = P(math.sin(a), math.cos(a), 0)
         q = t + P(x, y, .834 + .005 * (x > 0) + .005 * (row == 3))
-        cl.beam([q - u * .14, q + u * .14], (.2, .006), row, up=Z)
+        sheet(m, q, -u.cross(Z), -u, .22, .30)
     q = t + P(.66, -.12, .815)                 # luminaria de latao com cupula verde
     mt.tube([q, q + Z * .03, q + Z * .05, q + Z * .34], [.09, .08, .015, .015], 1, n=9)
     cl.tube([q + P(-.03, 0, .3), q + P(-.03, 0, .4)], [.14, .07], 6, n=10)
     q = t + P(-.66, -.1, .815)                 # tinteiro com pena, e a sineta
-    cl.tube([q, q + Z * .06, q + Z * .08], [.05, .045, .025], 5, n=8)
+    lathe(tex(m, "objetos"), q, [(.056, 0), (.056, .045), (.026, .062), (.026, .078)], tira(GLAZE, FLORAL), 8)
     cl.beam([q + Z * .07, q + P(.05, .02, .2), q + P(.12, .04, .32)], [(.01, .008), (.05, .008), (.015, .008)], 0, up=Y)
     q = t + P(-.6, .2, .815)
     mt.tube([q, q + Z * .02, q + Z * .06, q + Z * .08], [.055, .05, .03, .012], 4, n=9)
@@ -366,8 +366,7 @@ def abel_inside(rnd):
     mt.tube([c + P(0, .155, .85), c + P(0, .155, 1.36)], .01, 1, n=5)
     mt.tube([c + P(0, .15, .8), c + P(0, .17, .8)], .075, 4, n=10)
     mt.tube([c + P(0, .178, 1.74), c + P(0, .192, 1.74)], .19, 4, n=14)
-    cl.tube([c + P(0, .19, 1.74), c + P(0, .198, 1.74)], .165, 0, n=14)
-    for a, r in ((.6, .13), (-1.1, .09)): cl.beam([c + P(0, .204, 1.74), c + P(math.sin(a) * r, .204, 1.74 + math.cos(a) * r)], (.02, .008), 2, up=Y)
+    dial(m, c + P(0, .188, 1.74), Y, Z, .18, CLOCK)
     # lustre de latao
     c = P(0, 2.7, 2.2)
     mt.tube([c + Z * z for z in (-.12, -.06, .05, .12)], [.02, .09, .07, .02], 1, n=9)
@@ -434,7 +433,7 @@ def abel_upstairs(rnd):
     q = P(1.5, 1.95, .008)
     fu.beam([q, q + Z * .02], (.02, .02), 3, up=X)
     stool(fu, q, .45)
-    for k in range(3): cl.beam([q + P(-.13, 0, .485 + .05 * k), q + P(.13, 0, .485 + .05 * k)], (.24 - .02 * k, .045), (0, 5, 0)[k], up=Z)      # toalhas
+    cloths(m, q + Z * .452, X, Y, .30, .24, (0, 2, 1))      # toalhas
     # luneta apontada para o mar, tapete e poltrona
     c = P(-1.0, 1.35, 0)
     for r, row, h in ((.85, 5, .006), (.68, 0, .012), (.48, 3, .018)): cl.tube([c, c + Z * h], r, row, n=20)
@@ -452,7 +451,7 @@ def abel_upstairs(rnd):
     mt.tube([q, q + X * .03], .4, 4, n=16)
     mt.tube([q + X * .03, q + X * .04], .34, 6, n=16)
     q = c + P(.02, .3, .84)
-    cl.tube([q + Z * z for z in (0, .06, .16, .22, .27)], [.06, .09, .07, .045, .06], 5, n=10)
+    jug(m, q, FLORAL, Y)
     # cartola em cima da comoda
     q = c + P(.03, -.25, .84)
     cl.tube([q, q + Z * .015], .15, 2, n=12)

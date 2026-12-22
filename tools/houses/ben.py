@@ -257,12 +257,13 @@ def ben_inside(rnd):
         cl.loft([[c + P(-.006, y0, z0), c + P(.006, y0, z0), c + P(.006, y0 + .012, z0), c + P(-.006, y0 + .012, z0)],
                  [c + P(-.006, y1, z1), c + P(.006, y1, z1), c + P(.006, .02 if y1 < 0 else .1, z1 + .01), c + P(-.006, .02 if y1 < 0 else .1, z1 + .01)]], 0)
     q = P(bx + .05, 1.15, .875)     # caneca com lapis e um rolo de papel
-    cl.tube([q, q + Z * .11], .05, 4, n=9)
+    cup(m, q, RED, None, X, 1.05)
     for k in range(3):
         cl.tube([q + P(.015 * (k - 1), 0, .05), q + P(.04 * (k - 1), .02, .2)], .008, 3, n=4)
     cl.tube([P(bx - .12, 2.62, .915), P(bx + .22, 2.8, .915)], .038, 0, n=8)
     for y, z in ((1.35, 1.7), (2.55, 1.76)):
-        plan(cl, P(-RW, y, z), Y, X)
+        inner_flat(cl, P(-RW, y, z), Y, X, .39, -.29, .29, .008, 0)
+        poster(m, P(-RW + .014, y, z), X, Z, .73, .52, "barco")
     # banquinho da bancada
     s = P(bx + .72, 1.9, 0)
     for a in range(3):
@@ -276,10 +277,9 @@ def ben_inside(rnd):
             fu.beam([t + P(sx * .34, sy * .5, 0), t + P(sx * .34, sy * .5, .72)], (.08, .08), 3, up=X)
     for k in range(4):
         fu.beam([t + P(-.345 + k * .23, -.62, .745), t + P(-.345 + k * .23, .62, .745)], (.222, .05), (0, 4, 1, 5)[k], up=Z)
-    cl.beam([t + P(-.05, -.12, .777), t + P(-.05, .48, .777)], (.44, .008), 5, up=Z)
-    hull = [(-.24, 0), (-.16, .09), (.05, .13), (.24, .0), (.05, -.13), (-.16, -.09)]
-    cl.tube([t + P(-.05 + b, .18 + a, .784) for a, b in hull], .006, 0, n=4, closed=True)
-    cl.tube([t + P(.2, -.4, .77), t + P(.2, -.4, .87)], .05, 0, n=9)
+    poster(m, t + P(-.02, .16, .776), Z, Y, .62, .42, "barco")
+    cup(m, t + P(.2, -.42, .77), OCHER, 1, X)
+    oil_lamp(m, t + P(-.24, -.45, .77))
     chair(fu, t + P(-.72, 0, 0), X)
     chair(fu, t + P(.72, 0, 0), -X)
     # cama no canto do fundo, com tapete ao lado
@@ -298,7 +298,7 @@ def ben_inside(rnd):
     cl.beam([st + Z * .66, st + Z * .71], (.68, .62), 1, up=Y)
     cl.beam([st - Y * .275 + Z * .25, st - Y * .275 + Z * .5], (.32, .014), 4, up=Y)
     cl.tube([st + P(.05, .1, .7), st + P(.05, .1, RH + .2)], .075, 2, n=8)
-    cl.tube([st + P(-.16, -.08, .71), st + P(-.16, -.08, .8), st + P(-.16, -.08, .88)], [.1, .11, .05], 5, n=10)   # chaleira
+    kettle(m, st + P(-.15, -.08, .71), ENAMEL, -X * .7 - Y * .7)
     # lenha ao lado
     for k in range(5):
         y = RD - .28

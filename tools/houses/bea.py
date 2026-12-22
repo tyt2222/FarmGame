@@ -185,13 +185,6 @@ def bea_dress(o, rnd):
     pot(o, rnd, P(2.55, .36, 0))
 
 
-def jar(cl, q, row, s=1.0):
-    """Pote de vidro com sal temperado e tampa de rolha."""
-    cl.tube([q, q + Z * .1 * s], .05 * s, 0, n=8)
-    cl.tube([q + Z * .02 * s, q + Z * .075 * s], .053 * s, row, n=8)
-    cl.tube([q + Z * .1 * s, q + Z * .13 * s], .036 * s, 3, n=7)
-
-
 def dried_fish(cl, top, s, row, d):
     """Peixe aberto secando, pendurado pelo rabo. d: para onde a chapa olha."""
     cl.beam([top, top - Z * .07 * s, top - Z * .12 * s, top - Z * .25 * s, top - Z * .4 * s, top - Z * .47 * s],
@@ -245,7 +238,7 @@ def bea_inside(rnd):
         cl.tube([e - Z * .245, e - Z * .22], [.05, .1], 3, n=10)
     salt(cl, b + P(-.24, 0, .175), .075, .07, 8)
     for k, row in enumerate((4, 6, 3)):
-        jar(cl, top + P(.52 + .15 * k, -.05 + .1 * (k % 2), 0), row, 1.1)
+        jar(m, top + P(.52 + .15 * k, -.05 + .1 * (k % 2), 0), row, 1.1)
     stool(fu, P(-.7, 1.88, 0))
     stool(fu, P(.35, 3.2, 0))
     # sacos cheios perto da mesa
@@ -257,7 +250,7 @@ def bea_inside(rnd):
         for y in (1.85, 3.2):
             fu.beam([P(-RW + .03, y, z - .17), P(-RW + .2, y, z - .02)], (.035, .035), 3, up=Y)
         for k in range(8):
-            jar(cl, P(-RW + .13, 1.88 + k * .185, z + .018), (4, 0, 6, 3, 0, 4, 5, 3)[(k + 3 * i) % 8], 1.25 if (k + i) % 3 else 1.0)
+            jar(m, P(-RW + .13, 1.88 + k * .185, z + .018), (4, 0, 6, 3, 0, 4, 5, 3)[(k + 3 * i) % 8], 1.25 if (k + i) % 3 else 1.0)
     fu.beam([P(-RW + .09, 1.75, .98), P(-RW + .09, 3.3, .98)], (.04, .04), 3, up=Z)
     for k in range(6):
         dried_fish(cl, P(-RW + .1, 1.92 + k * .24, .96), 1.1 + .12 * (k % 2), (1, 3, 1)[k % 3], X)
@@ -276,6 +269,6 @@ def bea_inside(rnd):
         fu.beam([k_ + P(-.262, -.4, z), k_ + P(-.262, .4, z)], (.23, .02), 1, up=X)
         for y in (-.2, .2):
             cl.tube([k_ + P(-.27, y, z), k_ + P(-.3, y, z)], .02, 3, n=6)
-    cl.tube([k_ + P(0, -.12, .83), k_ + P(0, -.12, .86), k_ + P(0, -.12, .94)], [.1, .17, .2], 0, n=12)
-    cl.tube([k_ + P(.02, .28, .83), k_ + P(.02, .28, .92), k_ + P(.02, .28, 1.04), k_ + P(.02, .28, 1.12)], [.06, .1, .05, .07], 5, n=10)
+    basin(m, k_ + P(0, -.14, .83))
+    jug(m, k_ + P(.02, .27, .83), FLORAL, Y)
     finish_room("bea", m)

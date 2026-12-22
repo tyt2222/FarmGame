@@ -244,7 +244,7 @@ def lorraine_inside(rnd):
     for z in (.42, .98):
         fu.beam([P(-RW + .16, 1.4, z), P(-RW + .16, 3.3, z)], (.28, .04), 3, up=Z)
         for k in range(6):
-            jar(cl, P(-RW + .17, 1.6 + k * .3, z + .02), (5, 3, 6, 4, 0, 3)[(k + (z > .5) * 2) % 6], 1.0)
+            jar(m, P(-RW + .17, 1.6 + k * .3, z + .02), (5, 3, 6, 4, 0, 3)[(k + (z > .5) * 2) % 6], 1.5)
     for y in (1.42, 3.28):
         fu.beam([P(-RW + .16, y, 0), P(-RW + .16, y, .994)], (.05, .27), 3, up=Y)
     iron_stove(m, P(-RW + .55, 4.3, 0))
@@ -256,7 +256,7 @@ def lorraine_inside(rnd):
     fd = tex(m, "comidas")
     for s in (-1, 1): baked_fish(fd, plate(fd, t + P(-.03 * s, .27 * s, .761), .16) - Y * .02, .3 + math.pi * (s > 0), .115)
     loaf(fd, t + P(-.27, .0, .761), 1.4, .12)
-    cl.tube([t + P(.32, .02, .762), t + P(.32, .02, .87)], .05, 5, n=8)
+    cup(m, t + P(.33, .02, .761), RED, 1, X)
     chair(fu, t + P(0, -.82, 0), Y)
     chair(fu, t + P(0, .82, 0), -Y)
     # aparador com temperos e panela na parede da direita
@@ -268,15 +268,13 @@ def lorraine_inside(rnd):
         fu.beam([P(x - .262, y, .1), P(x - .262, y, .76)], (.39, .03), 3, up=X)
         cl.tube([P(x - .275, y + .13, .45), P(x - .31, y + .13, .45)], [.018, .026], 3, n=6)
     for k in range(4):
-        jar(cl, P(x + .08, y0 + .16 + k * .2, .9), (6, 4, 3, 6)[k], .9)
+        jar(m, P(x + .08, y0 + .16 + k * .2, .9), (6, 4, 3, 0)[k], 1.2)
     q = P(x - .02, y1 - .3, .9)
-    cl.tube([q, q + Z * .17], [.15, .16], 2, n=12)
-    cl.tube([q + Z * .17, q + Z * .2, q + Z * .22], [.17, .1, .02], 1, n=12)
+    pan(m, q, .16, .16, ENAMEL, Y)
     fu.beam([P(RW - .04, y0, 1.72), P(RW - .04, y1, 1.72)], (.1, .05), 3, up=X)      # frigideiras e concha
     for k, r in enumerate((.13, .16, .11)):
         c = P(RW - .085, y0 + .25 + k * .4, 1.36)
-        cl.tube([c + X * .02, c - X * .015], [r, r * .9], (2, 3, 2)[k], n=12)
-        cl.beam([c + Z * r * .9, c + Z * (.33 + .02 * k)], (.035, .02), 2, up=X)
+        frypan(m, c + X * .035, -X, r, (IRON, COPPER, IRON)[k])
     # tapete da entrada e um barril de sal
     for k, row in enumerate((5, 0, 5, 0, 5)):
         cl.beam([P(-.6 + k * .3, .55, .006), P(-.6 + k * .3, 1.35, .006)], (.3, .012), row, up=Z)
@@ -304,11 +302,10 @@ def lorraine_upstairs(rnd):
             fu.beam([t + P(sx * .55, sy * .2, 0), t + P(sx * .55, sy * .2, .71)], (.07, .07), 3, up=X)
     fu.beam([t + P(-.64, 0, .74), t + P(.64, 0, .74)], (.54, .06), 1, up=Z)
     fu.beam([t + P(-.52, .2, .62), t + P(.52, .2, .62)], (.16, .04), 4, up=Y)
-    for s in (-1, 1):
-        cl.beam([t + P(s * .1 - .1, -.12, .785 + .004 * s), t + P(s * .1 - .1, .14, .785 + .004 * s)], (.19, .024), 0, up=(Z + X * .12 * -s).normalized())
+    open_book(m, t + P(-.12, .0, .77), X, -Y, .42, .30)
     for k, h in enumerate((.05, .09, .03, .07)):
         q = t + P(.24 + .08 * (k % 2), -.08 + .07 * k, .77)
-        cl.tube([q, q + Z * h], .032, 3, n=8)
+        lathe(tex(m, "objetos"), q, [(.036, 0), (.036, h), (.002, h + .002)], tira(METAL, BRASS), 8)
     q = t + P(.5, -.12, .77)
     cl.tube([q, q + Z * .02], .07, 3, n=9)
     cl.tube([q + Z * .02, q + Z * .16], .025, 0, n=7)
@@ -323,8 +320,8 @@ def lorraine_upstairs(rnd):
             fu.beam([t + P(s * .265 - .24, .24, z), t + P(s * .265 + .24, .24, z)], (.32, .03), 3, up=Y)
             cl.tube([t + P(s * .265, .25, z), t + P(s * .265, .29, z)], [.018, .026], 3, n=6)
     q = t + P(-.25, 0, .84)
-    cl.tube([q, q + Z * .02], [.13, .19], 0, n=12)
-    cl.tube([q + Z * h for h in (.02, .08, .18, .25)], [.06, .1, .06, .07], 5, n=10)
+    basin(m, q)
+    jug(m, t + P(.18, 0, .84), FLORAL, X)
     # cama de colcha listrada, bau, tapete redondo
     bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, tex(m, "colcha_lorraine"), 2)
     c = P(w - .7, 2.68, 0)
@@ -343,8 +340,6 @@ def lorraine_upstairs(rnd):
     # quadro dos peixes, na parede da esquerda
     c = P(-w + .02, 3.75, 1.5)
     fu.beam([c - Y * .62, c + Y * .62], (.98, .03), 3, up=X)
-    cl.beam([c - Y * .56 + X * .02, c + Y * .56 + X * .02], (.86, .012), 0, up=X)
-    for k, row in enumerate((4, 5, 3)):
-        fish(cl, c + P(.035, 0, .27 - .27 * k), Y * (1 if k % 2 else -1), X, .8, row, 1 if row == 3 else 0, .03)
+    poster(m, c + X * .022, X, Z, 1.16, .86, "peixes")
     finish_room("lorraine_sotao", m)
     globals().update(RW=keep[0], RD=keep[1], RH=keep[2])

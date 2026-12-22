@@ -236,7 +236,7 @@ def otto_inside(rnd):
     burger(fd, q + P(-.03, .02, 0), .09)
     fries(fd, q + P(.08, -.05, 0), .6)
     cheese(fd, t + P(.1, .2, .761), .7, .16)
-    cl.tube([t + P(.2, -.12, .762), t + P(.2, -.12, .87)], .05, 1, n=8)
+    cup(m, t + P(.24, -.16, .761), OCHER, 1, X)
     chair(fu, t + P(-.75, .1, 0), X)
     chair(fu, t + P(.76, -.05, 0), -X)
     # cama e bau no canto do fundo, a direita; tapete; a primeira ancora dele na parede

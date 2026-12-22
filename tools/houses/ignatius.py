@@ -264,8 +264,7 @@ def ignatius_inside(rnd):
     for x in (-.72, .72): candle(m, P(x, 4.98, .905))
     gold_cross(mt, P(0, 5.02, .93), .8)
     mt.tube([P(0, 5.02, .918), P(0, 5.02, .94)], [.12, .09], 4, n=10)
-    for sx in (-1, 1):    # livro aberto
-        cl.beam([P(-.3 + sx * .085, 4.76, .94 + .003 * sx), P(-.3 + sx * .085, 5.0, .94 + .003 * sx)], (.165, .024), 0, up=(Z - X * .12 * sx).normalized())
+    open_book(m, P(-.3, 4.88, .919), X, Y, .40, .28)
     # retabulo com o vitral, e o biombo baixo com passagem a direita
     for k in range(9):
         x = -.96 + .24 * k
@@ -299,7 +298,7 @@ def ignatius_inside(rnd):
     block(tex(m, "tijolo"), P(-RW + .02, 5.75, 0), P(-RW + .62, 6.9, .8), "-z-x+z")
     wd.beam([P(-RW + .34, 5.71, .84), P(-RW + .34, 6.94, .84)], (.68, .07), 0, up=Z)
     c = P(-RW + .34, 6.05, .876)
-    mt.tube([c, c + Z * .1, c + Z * .14], [.13, .15, .13], 2, n=11)
+    pan(m, c, .15, .14, COPPER, Y)
     c = P(-RW + .34, 6.6, .876)
     pa = tex(m, "palhinha")
     pa.tube([c, c + Z * .06, c + Z * .13], [.13, .17, .19], 3, n=11)
@@ -314,8 +313,8 @@ def ignatius_inside(rnd):
             wd.beam([t + P(sx * .5, sy * .2, 0), t + P(sx * .5, sy * .2, .71)], (.07, .07), 2, up=X)
     wd.beam([t + P(-.6, 0, .74), t + P(.6, 0, .74)], (.54, .06), 7, up=Z)
     candle(m, t + P(.45, .08, .772), .18)
-    books(cl, rnd, t + P(-.52, .1, 0), t + P(-.15, .1, 0), .772, .2, -Y)
-    cl.beam([t + P(.12, -.14, .778), t + P(.12, .1, .778)], (.22, .012), 0, up=Z)
+    books(m, rnd, t + P(-.52, .1, 0), t + P(-.15, .1, 0), .772, .2, -Y)
+    open_book(m, t + P(.14, -.03, .77), X, Y, .40, .28)
     chair(fu, t + P(.05, -.6, 0), Y)
     c = P(.1, RD - .03, 1.75)
     gold_cross(mt, c - Z * .1, .75)

@@ -22,6 +22,8 @@ const LOOK := [
 	[24.0, Color("#8fb2ff"), 0.34, Color("#5a74bd"), 0.46, Color("#0b1c36")],
 ]
 
+const INDOORS := 9.0      # dentro das casas a luz e sempre a desta hora
+
 static var hour := 9.0    # continua ao ir para a tela de personagem e voltar
 static var day := 0       # dias desde o comeco; o primeiro e uma segunda-feira
 
@@ -31,6 +33,7 @@ var running := true       # parado no menu principal
 var lamps := 0.0          # 0 de dia, 1 com tudo aceso
 var village: Village
 var houses: Houses
+var lighthouse: Lighthouse
 
 
 ## 0 = segunda ... 6 = domingo
@@ -59,6 +62,20 @@ func _process(delta: float) -> void:
 
 
 func refresh() -> void:
+	lamps = maxf(smoothstep(17.5, 18.8, hour), 1.0 - smoothstep(5.3, 6.3, hour))
+	_shine(INDOORS if inside() else hour)
+	RenderingServer.global_shader_parameter_set("daylight", _daylight())
+	RenderingServer.global_shader_parameter_set("lamps", lamps)
+	village.light_up(lamps)
+	houses.light_up(lamps, hour, _daylight())
+
+
+func inside() -> bool:
+	return houses.inside != "" or (lighthouse and lighthouse.inside)
+
+
+## Poe o sol (ou a lua), a luz ambiente e o fundo de uma hora.
+func _shine(hour: float) -> void:
 	var i := 0
 	while hour >= LOOK[i + 1][0]:
 		i += 1
@@ -77,11 +94,6 @@ func refresh() -> void:
 	else:
 		var f := clampf(fposmod(hour - MOON.x, 24.0) / fposmod(MOON.y - MOON.x, 24.0), 0.0, 1.0)
 		sun.rotation_degrees = Vector3(-32.0 - 22.0 * sin(PI * f), lerpf(75.0, -75.0, f), 0)
-	lamps = maxf(smoothstep(17.5, 18.8, hour), 1.0 - smoothstep(5.3, 6.3, hour))
-	RenderingServer.global_shader_parameter_set("daylight", _daylight())
-	RenderingServer.global_shader_parameter_set("lamps", lamps)
-	village.light_up(lamps)
-	houses.light_up(lamps, hour, _daylight())
 
 
 ## Quanto a luz de agora tinge o que nao recebe luz, comparada com a das 9h.

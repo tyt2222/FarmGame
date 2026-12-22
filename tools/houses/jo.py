@@ -467,10 +467,9 @@ def jo_upstairs(rnd):
         wd.beam([t + P(s * .22, .215, .1), t + P(s * .22, .215, .62)], (.38, .02), 0, up=Y)
         mt.tube([t + P(s * .06, .225, .4), t + P(s * .06, .26, .4)], [.014, .02], 1, n=6)
     q = t + P(-.14, 0, .76)
-    cl.tube([q, q + Z * .03, q + Z * .1], [.09, .16, .2], 0, n=12)
-    cl.tube([q + Z * .085, q + Z * .093], .175, 5, n=12)
+    basin(m, q)
     q = t + P(.27, 0, .76)
-    cl.tube([q + Z * z for z in (0, .06, .16, .22, .27)], [.06, .09, .07, .045, .06], 5, n=10)
+    jug(m, q, GREEN, X)
     # cama da Jo com colcha de retalhos, bau e tapete
     bed(fu, cl, w - 1.35, w - .06, 3.05, 5.2, 0, tex(m, "colcha_jo"), 2)
     c = P(0, 2.2, 0)

@@ -200,7 +200,7 @@ def toby_inside(rnd):
     toy_lighthouse(cl, P(-RW + .32, 2.0, 1.16), 1.0)
     toby_shelf = P(-RW + .3, 2.95, 1.16)
     for k, row in enumerate((4, 5, 3)):
-        cl.beam([toby_shelf + P(0, k * .055, 0), toby_shelf + P(0, k * .055, .24 - .02 * k)], (.17, .048), row, up=Y)
+        lying_book(m, toby_shelf + P(.05, .02 * (k % 2) - .014, .004 + .062 * k), Y, .28 - .02 * k, .2 - .01 * k, .06, (0, 1, 3)[k])
     c = P(-1.65, 2.5, 0)
     for r, row, h in ((.95, 4, .006), (.76, 0, .01), (.56, 4, .014), (.34, 0, .018)):
         cl.tube([c, c + Z * h], r, row, n=20)
@@ -223,17 +223,13 @@ def toby_inside(rnd):
     for k in range(3):
         fu.beam([P(dx - .2 + k * .2, y0, .75), P(dx - .2 + k * .2, y1, .75)], (.192, .055), (1, 4, 0)[k], up=Z)
     b = P(dx - .06, 1.55, .78)
-    cl.beam([b - Y * .23, b + Y * .23], (.32, .018), 4, up=Z)
-    for s in (-1, 1):
-        cl.beam([b + Y * s * .11 - Y * .1 + Z * .02, b + Y * s * .11 + Y * .1 + Z * .02], (.28, .03), 0, up=Z)
-    cl.tube([P(dx + .08, 1.98, .776), P(dx + .08, 1.98, .85)], .045, 5, n=8)
+    open_book(m, b - Z * .003, -Y, X, .46, .32)
+    lathe(tex(m, "objetos"), P(dx + .08, 1.98, .776), [(.056, 0), (.056, .045), (.026, .062), (.026, .078)], tira(GLAZE, FLORAL), 8)
     fu.tube([P(dx + .08, 1.98, .82), P(dx + .02, 2.05, 1.04)], .008, 0, n=4)
     cl.tube([P(dx - .08, 1.05, .82), P(dx + .1, 1.2, .82)], .036, 3, n=8)
     cl.tube([P(dx + .1, 1.2, .82), P(dx + .22, 1.3, .82)], .046, 4, n=8)
     h = P(dx + .08, 2.16, .776)
-    cl.tube([h, h + Z * .05], .075, 3, n=8)
-    cl.tube([h + Z * .05, h + Z * .2], .055, 0, n=8)
-    cl.tube([h + Z * .2, h + Z * .24, h + Z * .29], [.075, .06, .015], 3, n=8)
+    oil_lamp(m, h, 1.08)
     stool(fu, P(dx - .62, 1.55, 0))
     # cama no canto do fundo, a direita, e a carta nautica em cima dela
     bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_toby"))
@@ -242,28 +238,11 @@ def toby_inside(rnd):
     fu.beam([ch + Z * .4, ch + Z * .48], (.88, .46), 5, up=Y)
     c = P(1.85, RD, 1.72)
     fu.beam([c + P(-.8, -.016, 0), c + P(.8, -.016, 0)], (1.06, .024), 3, up=Y)
-    inner_flat(cl, P(c.x, RD, 0), X, -Y, .74, c.z - .47, c.z + .47, .034, 0)
-    for z in (-.3, 0, .3):   # mar em tres faixas, para a textura nao esticar
-        inner_flat(cl, P(c.x, RD, 0), X, -Y, .68, c.z + z - .135, c.z + z + .135, .04, 5)
-    def land(pts, row, k):
-        cl.solid([c + P(a, -.044 - .004 * k, b) for a, b in pts], [tuple(range(len(pts)))], [[(a, tv(row, .5 + b)) for a, b in pts]])
-        cl.bm.faces.ensure_lookup_table()
-        f = cl.bm.faces[-1]
-        f.normal_update()
-        if f.normal.dot(-Y) < 0: f.normal_flip()
-    coast = [(-6, -42), (1, -40), (8, -36), (24, -35), (32, -29), (27, -24), (22, -20), (25, -10), (33, -5), (28, 0), (27, 8), (21, 14), (16, 21), (14, 27),
-             (8, 33), (6, 42), (-4, 41), (-12, 36), (-20, 32), (-31, 26), (-36, 18), (-42, 12), (-43, -5), (-32, -12), (-35, -20), (-30, -31), (-15, -33)]
-    to = lambda x, z, k=1.0: (-.12 + .0099 * (-5 + (x + 5) * k), -.0099 * (-2 + (z + 2) * k))   # a ilha de verdade, com o norte para cima
-    land([to(x, z) for x, z in coast], 3, 0)
-    land([to(x, z, .74) for x, z in coast], 6, 1)
-    land([to(41 + 9 * math.cos(a * .785), 31 + 9 * math.sin(a * .785)) for a in range(8)], 3, 0)
-    land([to(38.5, 35), to(43.5, 35), to(42.5, 21), to(39.5, 21)], 4, 1)
-    land([to(38.5, 21), to(43.5, 21), to(41, 15)], 0, 1)
+    poster(m, c - Y * .034, -Y, Z, 1.48, .95, "carta")
     # barometro e boia na parede da porta
     q = P(1.35, .02, 1.62)
-    fu.tube([q, q + Y * .04], .17, 3, n=12)
-    cl.tube([q + Y * .04, q + Y * .05], .13, 0, n=12)
-    cl.beam([q + P(0, .056, -.02), q + P(.05, .056, .08)], (.016, .006), 4, up=Y)
+    fu.tube([q, q + Y * .04], .2, 3, n=12)
+    dial(m, q + Y * .04, Y, Z, .17)
     k = P(-1.5, .08, 1.6)
     ring = [k + P(.26 * math.cos(i * math.pi / 8), 0, .26 * math.sin(i * math.pi / 8)) for i in range(16)]
     cl.tube(ring, .06, 0, n=8, closed=True)

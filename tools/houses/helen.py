@@ -270,17 +270,6 @@ def microscope(o, c, f):
     o.tube([c - f * .02 + Z * .36, c - f * .032 + Z * .39], .032, 2, n=8)
 
 
-def books(o, rnd, a, b, z, depth, up, rows=(4, 5, 6, 3, 0)):
-    """Livros em pe de a ate b numa prateleira; up: para onde olham as lombadas."""
-    d = (b - a).normalized()
-    t, size = 0.0, (b - a).length
-    while t < size - .05:
-        w, h = rnd.uniform(.045, .08), rnd.uniform(.22, .32)
-        q = a + d * (t + w / 2) + Z * z
-        o.beam([q, q + Z * h], (w - .006, depth), rnd.choice(rows), up=up)
-        t += w
-
-
 def helen_inside(rnd):
     """O consultorio de um lado (mesa, maca, armario de remedios) e o laboratorio do outro (bancada, microscopio, aquario)."""
     m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela")}
@@ -296,12 +285,11 @@ def helen_inside(rnd):
     cl.beam([P(x, y0 - .03, .83), P(x, y1 + .03, .83)], (.68, .06), 0, up=Z)
     t = .86
     microscope(cl, P(x - .05, 1.5, t), -X)
-    cl.beam([P(x - .12, 1.95, t + .012), P(x - .12, 2.27, t + .012)], (.24, .02), 0, up=Z)       # caderno e lapis
-    cl.tube([P(x - .1, 2.0, t + .03), P(x - .18, 2.2, t + .03)], .008, 3, n=5)
+    open_book(m, P(x - .10, 2.12, t), -Y, X, .36, .25)       # caderno e lapis
+    cl.tube([P(x - .1, 2.0, t + .045), P(x - .18, 2.2, t + .045)], .008, 3, n=5)
     for k, (row, h) in enumerate(((6, .15), (4, .2), (5, .12), (3, .17))):                          # frascos
         q = P(x + .1 - .1 * (k % 2), .58 + .15 * k, t)
-        cl.tube([q, q + Z * h * .55, q + Z * h * .8, q + Z * h], [.055, .05, .02, .02], row, n=8)
-        cl.tube([q + Z * h, q + Z * (h + .03)], .024, 3, n=6)
+        bottle(m, q, h * 1.35, row, .75)
     q = P(x + .17, 2.2, t)       # luminaria
     cl.tube([q, q + Z * .02], .07, 2, n=9)
     cl.tube([q + Z * .02, q + Z * .3, q + P(-.12, 0, .4)], .012, 2, n=5)
@@ -320,17 +308,20 @@ def helen_inside(rnd):
     tank(cl, P(x, (y0 + y1) / 2, .59), Y, 1.6, .6, .8, rnd)
     fu.beam([P(RW - .13, y0, 1.72), P(RW - .13, y1, 1.72)], (.24, .04), 3, up=Z)
     for k, row in enumerate((3, 4, 3, 5)):
-        shell(cl, P(RW - .14, y0 + .2 + .42 * k, 1.74), .24, row, Y)
+        q = P(RW - .14, y0 + .2 + .42 * k, 1.74)
+        if k % 2: scallop(m, q, .115, math.pi)
+        else: conch(m, q, .20, Y)
     # mesa do consultorio, de frente para a porta, com a cadeira dela atras
     t = P(-1.75, 1.25, 0)
     for s in (-1, 1):
         fu.beam([t + P(s * .42, 0, 0), t + P(s * .42, 0, .73)], (.36, .5), 4, up=Y)
     fu.beam([t + P(-.68, 0, .76), t + P(.68, 0, .76)], (.62, .06), 1, up=Z)
-    cl.beam([t + P(-.12, -.05, .797), t + P(.14, -.05, .797)], (.32, .014), 0, up=Z)
-    cl.tube([t + P(.42, .1, .79), t + P(.42, .1, .9)], [.045, .055], 5, n=8)
+    sheet(m, t + P(-.06, -.05, .793), P(-.99, .12, 0), P(-.12, -.99, 0), .23, .31)
+    sheet(m, t + P(.16, -.06, .795), P(-.98, -.2, 0), P(.2, -.98, 0), .23, .31)
+    cup(m, t + P(.42, .1, .79), GREEN, None, X)
     for k in range(3):
         cl.tube([t + P(.42, .1, .85), t + P(.4 + .03 * k, .06 + .04 * k, 1.02)], .008, (3, 4, 2)[k], n=4)
-    books(cl, rnd, t + P(-.6, .12, 0), t + P(-.28, .12, 0), .79, .2, Y)
+    books(m, rnd, t + P(-.6, .12, 0), t + P(-.28, .12, 0), .79, .2, Y)
     chair(fu, t + P(0, -.62, 0), Y)
     stool(fu, t + P(.1, .72, 0))
     # maca com lencol e travesseiro, e a tabela de letras na parede
@@ -345,11 +336,7 @@ def helen_inside(rnd):
     pillow(cl, P(x, y1 - .25, .692), .5, .3)
     c = P(-RW + .02, 4.15, 1.55)
     cl.beam([c - Y * .3, c + Y * .3], (.84, .02), 0, up=X)
-    for k, (n, w) in enumerate(((1, .15), (2, .1), (3, .075), (5, .045))):
-        for i in range(n):
-            q = c + X * .014 + Y * (i - (n - 1) / 2) * w * 1.45 + Z * (.27 - .19 * k)
-            cl.beam([q - Z * w / 2, q + Z * w / 2], (w * .28, .008), 2, up=X)
-            cl.beam([q + Z * w * .5 * (1 if (i + k) % 2 else -1) - Y * w * .4, q + Z * w * .5 * (1 if (i + k) % 2 else -1) + Y * w * .4], (w * .28, .0095), 2, up=X)
+    poster(m, c + X * .014, X, Z, .57, .81, "letras")
     # armario branco de remedios com a cruz, na parede da frente
     c = P(-RW + .36, .24, 0)
     cl.beam([c + Z * .05, c + Z * 1.7], (.66, .4), 0, up=Y)
@@ -386,9 +373,8 @@ def helen_upstairs(rnd):
         for sy in (-1, 1):
             fu.beam([t + P(sx * .55, sy * .2, 0), t + P(sx * .55, sy * .2, .71)], (.07, .07), 3, up=X)
     fu.beam([t + P(-.64, 0, .74), t + P(.64, 0, .74)], (.54, .06), 1, up=Z)
-    for s in (-1, 1):
-        cl.beam([t + P(s * .1, -.1, .785 + .003 * s), t + P(s * .1, .16, .785 + .003 * s)], (.19, .024), 0, up=(Z + X * .12 * -s).normalized())
-    shell(cl, t + P(-.42, .05, .77), .17, 3)
+    open_book(m, t + P(.02, .02, .77), -X, -Y, .42, .30)
+    conch(m, t + P(-.42, .05, .77), .17, X)
     starfish(cl, t + P(.42, .02, .785), Z, .09, 4)
     chair(fu, t + P(0, .62, 0), -Y)
     # comoda com o aquario pequeno embaixo da outra janela
@@ -408,19 +394,14 @@ def helen_upstairs(rnd):
         fu.beam([s + P(0, -.725, z), s + P(0, .725, z)], (.3, .04), 3, up=Z)
     for j, z in enumerate((.12, .6, 1.08, 1.56)):
         a, b = ((-.7, .3), (-.2, .7), (-.7, .1), (-.7, .7))[j]
-        books(cl, rnd, s + P(.02, a, 0), s + P(.02, b, 0), z, .22, X)
-    shell(cl, s + P(0, .52, .12), .22, 4, Y)
-    shell(cl, s + P(0, -.48, .6), .22, 3, Y)
+        books(m, rnd, s + P(.02, a, 0), s + P(.02, b, 0), z, .22, X)
+    conch(m, s + P(0, .52, .12), .20, Y)
+    scallop(m, s + P(0, -.48, .6), .12)
     coral(cl, s + P(0, .42, 1.08), .3, 0, rnd)
     # mapa da ilha com os recifes marcados, no fundo
     c = P(-.35, dep - .02, 1.6)
     fu.beam([c - X * .85, c + X * .85], (1.1, .03), 3, up=Y)
-    cl.beam([c - X * .79 - Y * .02, c + X * .79 - Y * .02], (.98, .012), 5, up=Y)
-    for k, (r, row) in enumerate(((.36, 3), (.27, 6))):
-        cl.tube([c + P(-.08, -.026 - .006 * k, 0), c + P(-.08, -.032 - .006 * k, 0)], r, row, n=11)
-    cl.tube([c + P(.42, -.026, -.22), c + P(.42, -.032, -.22)], .13, 3, n=9)
-    for x, z in ((-.62, .25), (-.55, -.3), (.2, .38), (.62, .1), (.1, -.4), (.66, -.36)):
-        cl.tube([c + P(x, -.026, z), c + P(x, -.034, z)], .035, 4, n=6)
+    poster(m, c - Y * .022, -Y, Z, 1.58, .99, "recifes")
     # cama, bau e tapete
     bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, tex(m, "colcha_helen"), 2)
     c = P(w - .7, 2.68, 0)

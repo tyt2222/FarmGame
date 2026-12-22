@@ -1,11 +1,10 @@
 shader_type spatial;
-render_mode unshaded, cull_back;
+render_mode cull_back, specular_disabled;
+varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
 // Bebida dentro do vidro. Ocre = cerveja, dourada no meio e ambar nas bordas, com bolhas; branco = espuma; o resto, a cor da garrafa.
 uniform sampler2D albedo_tex : source_color, filter_nearest;
 uniform float cut = 100000.0;
-uniform float indoors = 1.0;      // la fora a luz do dia manda, como no glass.gdshader
-global uniform vec3 daylight;
 
 varying vec3 world;
 
@@ -20,6 +19,7 @@ void vertex() {
 }
 
 void fragment() {
+	sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
 	if (world.y > cut) discard;
 	vec3 tint = texture(albedo_tex, UV).rgb;
 	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -36,5 +36,10 @@ void fragment() {
 	beer = mix(beer, vec3(1.0, 0.90, 0.55), bubble * 0.75);
 	vec3 foam = mix(vec3(0.80, 0.72, 0.60), vec3(0.98, 0.94, 0.85), smoothstep(-0.2, 0.9, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
 	vec3 c = mix(mix(tint * 0.62, beer, ocher), foam, white);
-	ALBEDO = c * mix(daylight, vec3(0.94, 0.88, 0.82), indoors);
+	c *= 0.62;     // as velas e o sol ja clareiam bastante
+	ALBEDO = c;
+	EMISSION = c * 0.10 * (1.0 - white);      // a luz atravessa um pouco a bebida
+	ROUGHNESS = 1.0;
 }
+
+#include "res://shaders/toon_light.gdshaderinc"

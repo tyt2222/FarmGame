@@ -74,6 +74,7 @@ func _ready() -> void:
 	_sea_audio()
 	day.village = village
 	day.houses = houses
+	day.lighthouse = lighthouse
 	add_child(day)
 	day.refresh()
 	if OS.is_debug_build():   # F3: arrastar enfeites de lugar

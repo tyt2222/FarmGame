@@ -201,16 +201,8 @@ def rook_inside(rnd):
     pillow(cl, P(px, y1 - .35, .70), .44, .3, .11, .08)
     # mapa dos naufragios na parede do fundo: costa, rota pontilhada e cruzes vermelhas
     mx, mz = .7, 1.5
-    cl.beam([P(mx, RD - .02, mz - .36), P(mx, RD - .02, mz + .36)], (1.15, .01), 3, up=-Y)
-    yy = RD - .034
-    coast = [P(mx - .45 + .3 * k / 6, yy, mz + .25 - .45 * k / 6 + .05 * math.sin(k * 2.1)) for k in range(7)]
-    cl.tube(coast, .007, 2, n=4)
-    for k in range(6):
-        x = mx - .1 + k * .08
-        cl.beam([P(x, yy, mz - .05 + .03 * k), P(x + .04, yy, mz - .05 + .03 * k + .015)], (.012, .008), 2, up=-Y)
-    for x, z in ((mx + .38, mz + .14), (mx + .12, mz - .2), (mx - .2, mz + .22)):
-        for s in (-1, 1):
-            cl.beam([P(x - .04, yy, z - .04 * s), P(x + .04, yy, z + .04 * s)], (.016, .008), 4, up=-Y)
+    cl.beam([P(mx, RD - .02, mz - .38), P(mx, RD - .02, mz + .38)], (1.18, .01), 3, up=-Y)
+    poster(m, P(mx, RD - .030, mz), -Y, Z, 1.12, .73, "naufragios")
     for x, z in ((mx - .53, mz + .31), (mx + .53, mz + .31), (mx - .53, mz - .31), (mx + .53, mz - .31)):
         cl.tube([P(x, RD - .02, z), P(x, RD - .045, z)], .015, 4, n=5)
     # prateleiras de achados na parede da direita: conchas, garrafas, estrela-do-mar, bussola e um lampiao velho
@@ -219,42 +211,33 @@ def rook_inside(rnd):
         fu.beam([P(RW - .17, sy0, z), P(RW - .17, sy1, z)], (.3, .035), 1, up=Z)
     for y in (sy0 + .03, sy1 - .03):
         fu.beam([P(RW - .17, y, 0), P(RW - .17, y, 1.7)], (.32, .04), 3, up=Y)
-    for k in range(5):  # conchas
-        p = P(RW - .17 + .05 * (k % 2), sy0 + .2 + k * .27, .52)
-        cl.tube([p, p + Z * .05, p + Z * .08], [.07, .05, .01], (0, 3, 0, 4, 3)[k], n=7)
+    for k in range(5):  # conchas e buzios
+        p = P(RW - .17, sy0 + .2 + k * .3, .52)
+        if k % 2: conch(m, p, .16, Y)
+        else: scallop(m, p, .10, math.pi)
     for k in range(5):  # garrafas
-        p = P(RW - .17, sy0 + .15 + k * .3, 1.018)
-        cl.tube([p, p + Z * .17, p + Z * .24, p + Z * .3], [.055, .055, .02, .018], (6, 5, 6, 0, 5)[k], n=8)
-    st = P(RW - .17, sy0 + .4, 1.53)
-    for k in range(5):
-        a = k * 2 * math.pi / 5
-        cl.beam([st + Z * .004 * k, st + Z * .004 * k + P(.0, math.cos(a) * .12, 0) + X * math.sin(a) * .1], (.04, .02), 4, up=Z)
-    cp = P(RW - .17, sy0 + .9, 1.518)
-    cl.tube([cp, cp + Z * .03], .07, 3, n=12)
-    cl.beam([cp + Z * .035 - Y * .05, cp + Z * .035 + Y * .05], (.015, .006), 4, up=Z)
-    lp = P(RW - .17, sy0 + 1.3, 1.518)
-    cl.tube([lp, lp + Z * .03, lp + Z * .2, lp + Z * .24, lp + Z * .28], [.07, .06, .06, .04, .015], 2, n=8)
+        bottle(m, P(RW - .17, sy0 + .18 + k * .3, 1.018), (.3, .26, .32, .28, .3)[k], (6, 5, 4, 6, 5)[k], .7)
+    starfish(cl, P(RW - .17, sy0 + .4, 1.545), Z, .14, 4)
+    dial(m, P(RW - .17, sy0 + .85, 1.518), Z, -X, .09)
+    oil_lamp(m, P(RW - .17, sy0 + 1.28, 1.518), 1.05)
     # bau aberto com moedas no canto do fundo, a direita
     ch = P(RW - .55, RD - .45, 0)
     fu.beam([ch, ch + Z * .42], (.8, .5), 3, up=Y)
     for s in (-1, 1):
         fu.beam([ch + X * s * .3 + Z * .004, ch + X * s * .3 + Z * .414], (.05, .52), 2, up=Y)
     fu.beam([ch + Y * .3 + Z * .42, ch + Y * .38 + Z * .9], (.8, .05), 3, up=-Y)  # tampa aberta encostada na parede
-    cl.tube([ch + Z * .38, ch + Z * .44, ch + Z * .47], [.36, .26, .05], 3, n=12)
+    disc(tex(m, "objetos"), ch, [(.35, .38), (.27, .45), (.10, .50)], COINS, 12, 1, .62, wave=.006)
     for k, (x, y) in enumerate(((-.5, -.4), (-.35, -.55), (-.7, -.3), (-.2, -.45))):
-        q = ch + P(x, y, .002)
-        cl.tube([q, q + Z * .008], .035, 3, n=8)
+        lathe(tex(m, "objetos"), ch + P(x, y, .002), [(.042, 0), (.042, .012), (.002, .013)], tira(METAL, BRASS), 8)
     # bancada com lampiao, bussola grande e um banquinho
     t = P(.7, 2.3, 0)
     for sx in (-1, 1):
         for sy in (-1, 1):
             fu.beam([t + P(sx * .48, sy * .28, 0), t + P(sx * .48, sy * .28, .76)], (.07, .07), 3, up=X)
     fu.beam([t + P(-.6, 0, .785), t + P(.6, 0, .785)], (.7, .05), 1, up=Z)
-    lt = t + P(-.3, .1, .81)
-    cl.tube([lt, lt + Z * .03, lt + Z * .2, lt + Z * .24, lt + Z * .3], [.08, .07, .07, .05, .02], 2, n=8)
-    cl.tube([lt + Z * .05, lt + Z * .18], .06, 0, n=8)
-    cl.tube([t + P(.25, -.05, .81), t + P(.25, -.05, .86)], .12, 3, n=14)
-    cl.beam([t + P(.25, -.13, .865), t + P(.25, .03, .865)], (.02, .006), 4, up=Z)
+    oil_lamp(m, t + P(-.34, .1, .81), 1.15)
+    dial(m, t + P(.32, -.02, .81), Z, Y, .13)
+    sheet(m, t + P(.0, -.08, .813), P(.97, .24, 0), P(-.24, .97, 0), .24, .32)
     s = t + P(0, -.7, 0)
     fu.tube([s, s + Z * .42], [.05, .04], 3, n=6)
     fu.tube([s + Z * .42, s + Z * .46], [.2, .2], 1, n=12)

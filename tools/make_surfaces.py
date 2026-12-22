@@ -7,7 +7,7 @@ Cada uma tem o proprio sorteio: mexer numa nao muda as outras.
 """
 import os, zlib
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "textures")
 N = 64
@@ -503,6 +503,280 @@ def comidas():
     Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/comidas.png")
 
 
+# ------------------------------------------------------------------ objetos: 16 quadros de 32 pixels (houses/objects.py diz qual e qual)
+def objetos():
+    r = dice("objetos")
+    y, x = np.mgrid[0:32, 0:32]
+    dx, dy = x - 15.5, y - 15.5
+    R, A = np.hypot(dx, dy), np.arctan2(dy, dx)
+    out = np.zeros((128, 128, 3))
+    tone = lambda c, h=32, w=32, *a: rich(c, brush(r, h, w, *(a or (5, 5, .7))))
+    edge = lambda c: rich(c, edges(brush(r, 8, 32, 2, 9, .9), 1.12, .8))
+
+    def put(k, img):
+        out[k // 4 * 32:k // 4 * 32 + 32, k % 4 * 32:k % 4 * 32 + 32] = img
+
+    def specks(img, n, color, size=1):
+        h, w = img.shape[:2]
+        for _ in range(n):
+            i, j = r.integers(0, w - size + 1), r.integers(0, h - size + 1)
+            img[j:j + size, i:i + size] = np.array(color) * r.uniform(.88, 1.08)
+        return img
+
+    # 0 e 1 lombadas: 8 livros de 8 x 32, com nervuras, titulo e friso
+    gold, cream = (232, 186, 92), (238, 222, 184)
+    books = [((168, 58, 52), gold, 0), ((62, 96, 134), cream, 1), ((84, 118, 72), gold, 2), ((206, 146, 66), (126, 62, 44), 0),
+             ((128, 48, 60), cream, 2), ((58, 116, 122), gold, 0), ((118, 126, 62), cream, 1), ((226, 206, 164), (150, 70, 56), 2)]
+    for q in (0, 1):
+        img = np.zeros((32, 32, 3))
+        for i in range(4):
+            c, ink, style = books[q * 4 + i]
+            a = rich(c, brush(r, 32, 8, 6, 2, .7))
+            a[:, 0] = a[:, 0] * .74; a[:, 7] = a[:, 7] * .80; a[:, 2] = np.minimum(a[:, 2] * 1.14, 255)
+            if style == 0:
+                for j in (4, 22): a[j:j + 2, 1:7] = ink
+                a[9:15, 2:6] = np.array(c) * .62; a[10, 3:5] = ink; a[12, 2:6] = ink
+            elif style == 1:
+                a[6:16, 2:6] = ink; a[8, 3:5] = c; a[10, 3:5] = c; a[12, 3:5] = c; a[24, 1:7] = ink
+            else:
+                for j in (3, 11, 19, 25): a[j, 1:7] = ink
+                a[14:17, 3:5] = ink
+            a[28:] = rich(c, np.ones((4, 8)))
+            img[:, i * 8:i * 8 + 8] = a
+        put(q, img)
+    # 2 tiras: miolo de paginas, rolha, (livre) latao liso, escuro
+    pages = edge((240, 224, 188)); pages[2::3] = (206, 182, 142)
+    cork = specks(edge((190, 138, 88)), 16, (140, 92, 58))
+    put(2, np.concatenate([pages, cork, edge((214, 160, 72)), edge((58, 46, 52))]))
+    # 3 livro aberto: linhas escritas, um desenho e a dobra
+    img = tone((244, 230, 196), 32, 32, 4, 4, .35)
+    for j in range(5, 28, 3):
+        for x0 in (3, 18):
+            if x0 == 18 and j > 15: continue
+            img[j, x0:x0 + r.integers(7, 11)] = (128, 98, 92)
+    img[18:27, 19:29] = (206, 220, 210); img[22:24, 21:27] = (74, 112, 134); img[21, 22:25] = (74, 112, 134); img[21:25, 27] = (74, 112, 134)
+    img[:, 15:17] = (196, 170, 132)
+    put(3, img)
+    # 4 tiras: sal, ervas, paprica, feijao    5 tiras: picles, geleia, mel, conchinhas
+    def fill(c, *bits):
+        a = rich(c, brush(r, 8, 32, 3, 10, 1.0))
+        for n, k, s in bits: specks(a, n, k, s)
+        return a
+    put(4, np.concatenate([fill((240, 228, 220), (26, (255, 250, 244), 1), (12, (226, 178, 166), 1)), fill((96, 128, 62), (24, (148, 172, 84), 1), (16, (62, 88, 50), 2)),
+                           fill((198, 78, 46), (28, (232, 124, 64), 1), (10, (150, 48, 42), 1)), fill((196, 134, 76), (18, (232, 184, 120), 2), (10, (132, 76, 52), 2))]))
+    put(5, np.concatenate([fill((158, 168, 78), (12, (96, 126, 56), 3), (10, (204, 206, 120), 1)), fill((112, 48, 92), (16, (158, 76, 124), 2), (8, (72, 32, 68), 2)),
+                           fill((234, 164, 54), (10, (252, 206, 104), 2)), fill((226, 196, 160), (14, (250, 236, 214), 2), (8, (206, 136, 118), 2))]))
+    # 6 tampa de pano xadrez com o cordao, vista de cima
+    a, b = (x // 4) % 2, (y // 4) % 2
+    img = np.where((a + b == 0)[..., None], tone((246, 234, 212)), np.where((a + b == 1)[..., None], tone((226, 138, 116)), tone((190, 66, 58))))
+    img[(R > 10.4) & (R < 12)] = (196, 148, 92)
+    put(6, img)
+    # 7 tiras de louca: branca com flores azuis, vermelha com faixa creme, verde pingada, amarela com risco marrom
+    china = edge((242, 236, 220)); china[1] = (78, 116, 158); china[6] = (78, 116, 158)
+    for i in range(1, 32, 8):
+        china[3:5, i:i + 2] = (78, 116, 158); china[4, i + 3] = (110, 150, 104); china[3, i + 4] = (110, 150, 104); china[2, i] = (128, 164, 196); china[5, i + 1] = (128, 164, 196)
+    red = edge((186, 66, 56)); red[2:4] = (240, 218, 178); red[2, ::4] = (186, 66, 56)
+    green = edge((112, 148, 108)); green[:2] = edge((226, 216, 178))[:2]; green[2, 1::3] = (226, 216, 178)
+    ocher = edge((222, 172, 92)); ocher[2] = (138, 78, 52); ocher[5, ::2] = (138, 78, 52)
+    put(7, np.concatenate([china, red, green, ocher]))
+    # 8 monte de moedas
+    img = tone((150, 96, 44))
+    for _ in range(46):
+        i, j = r.integers(2, 29), r.integers(2, 29)
+        d = np.hypot(x - i, y - j)
+        k = r.uniform(.9, 1.06)
+        img[d < 3.3] = np.array((178, 116, 44)) * k; img[d < 2.5] = np.array((240, 190, 84)) * k; img[j - 1, i - 1:i + 1] = (255, 236, 160)
+    put(8, img)
+    # 9 tiras de metal: cobre, ferro, esmalte azul salpicado, latao
+    def metal(c, lit):
+        a = edge(c); a[2, ::1] = np.array(c) * 1.10; a[2, 4:12] = lit; a[2, 20:28] = lit
+        return a
+    enamel = edge((74, 108, 142)); specks(enamel, 26, (206, 220, 226)); enamel[0] = (46, 58, 84)
+    put(9, np.concatenate([metal((198, 112, 70), (246, 186, 134)), metal((84, 80, 92), (138, 136, 148)), enamel, metal((218, 164, 74), (255, 226, 146))]))
+    # 10 tampa de panela, aneis de metal com um brilho
+    img = tone((104, 98, 108), 32, 32, 4, 4, .5)
+    img[(R > 13) | ((R > 8) & (R < 9.2))] = (70, 64, 76)
+    img[(R > 10) & (R < 12.4) & (np.abs(A + 2.2) < .5)] = (176, 174, 180)
+    put(10, img)
+    # 11 la: 4 cores de 16 x 16, fios em duas direcoes
+    img = np.zeros((32, 32, 3))
+    for j, c in enumerate(((196, 74, 66), (84, 128, 162), (118, 146, 84), (238, 216, 172))):
+        u, v = np.meshgrid(np.arange(16), np.arange(16))
+        w = np.where((u + v) % 16 < 8, (u + v * 2) % 4, (u * 2 - v) % 4)
+        a = rich(c, np.array([.80, 1.0, 1.14, 1.0])[w])
+        img[j // 2 * 16:j // 2 * 16 + 16, j % 2 * 16:j % 2 * 16 + 16] = a
+    put(11, img)
+    # 12 rosa dos ventos    13 mostrador de relogio
+    base = tone((244, 232, 200), 32, 32, 4, 4, .3)
+    img = base.copy()
+    img[(R > 13.4)] = (120, 78, 54)
+    for k in range(4):
+        t = k * np.pi / 2
+        u, v = dx * np.cos(t) + dy * np.sin(t), -dx * np.sin(t) + dy * np.cos(t)
+        arm = (u > 0) & (u < 11.5) & (np.abs(v) < 3.2 * (1 - u / 11.5))
+        c = (196, 66, 56) if k == 3 else (64, 88, 118)
+        img[arm & (v >= 0)] = c; img[arm & (v < 0)] = np.array(c) * .7
+        u, v = dx * np.cos(t + .785) + dy * np.sin(t + .785), -dx * np.sin(t + .785) + dy * np.cos(t + .785)
+        img[(u > 4) & (u < 9) & (np.abs(v) < 1.0)] = (206, 156, 84)
+    put(12, img)
+    img = base.copy()
+    img[(R > 14)] = (120, 78, 54)
+    for k in range(12):
+        t = k * np.pi / 6
+        i, j = int(round(15.5 + 11.5 * np.cos(t))), int(round(15.5 + 11.5 * np.sin(t)))
+        img[j - (k % 3 == 0):j + 1, i - (k % 3 == 0):i + 1] = (72, 48, 52)
+    for t, n, w in ((-1.57 + .52 * 10, 7, .9), (-1.57 + .52 * 2, 10.5, .7)):
+        u, v = dx * np.cos(t) + dy * np.sin(t), -dx * np.sin(t) + dy * np.cos(t)
+        img[(u > -1.5) & (u < n) & (np.abs(v) < w)] = (72, 48, 52)
+    put(13, img)
+    # 14 concha em leque: raios que saem da base (u = 0) e faixas
+    fx = x + 3.0
+    t, d = np.arctan2(dy, fx), np.hypot(fx, dy)
+    img = np.where((d % 9 < 5)[..., None], tone((240, 196, 166)), tone((222, 142, 122)))
+    img[np.sin(t * 17) > .55] = (250, 232, 208)
+    img[np.sin(t * 17) < -.82] = (184, 104, 98)
+    put(14, img)
+    # 15 panos: 4 padroes de 16 x 16
+    u, v = np.meshgrid(np.arange(16), np.arange(16))
+    pats = [np.where((v % 8 < 3)[..., None], (92, 128, 160), (240, 230, 208)), np.where(((u // 4 + v // 4) % 2 == 0)[..., None], (198, 80, 68), (240, 224, 198)),
+            np.where(((u % 5 == 2) & (v % 5 == 2))[..., None], (246, 236, 210), (222, 168, 92)), np.where(((u % 8 < 2) | (v % 8 < 2))[..., None], (232, 222, 186), (120, 148, 104))]
+    img = np.zeros((32, 32, 3))
+    for j, a in enumerate(pats): img[j // 2 * 16:j // 2 * 16 + 16, j % 2 * 16:j % 2 * 16 + 16] = rich(a, brush(r, 16, 16, 3, 3, .5))
+    put(15, img)
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/objetos.png")
+
+
+# ------------------------------------------------------------------ cartazes: mapas e desenhos de parede (POSTERS em houses/objects.py)
+COAST = [(-6, -42), (1, -40), (8, -36), (24, -35), (32, -29), (27, -24), (22, -20), (25, -10), (33, -5), (28, 0), (27, 8), (21, 14), (16, 21), (14, 27),
+         (8, 33), (6, 42), (-4, 41), (-12, 36), (-20, 32), (-31, 26), (-36, 18), (-42, 12), (-43, -5), (-32, -12), (-35, -20), (-30, -31), (-15, -33)]
+
+
+def cartazes():
+    r = dice("cartazes")
+    out = np.zeros((192, 128, 3))
+
+    def put(x0, y0, w, h, bg, draw, grain=.5):
+        im = Image.new("RGB", (w, h), bg)
+        draw(ImageDraw.Draw(im), w, h)
+        out[y0:y0 + h, x0:x0 + w] = rich(np.asarray(im, float), brush(r, h, w, 5, 7, grain))
+
+    paper, sea, sea2, land, sand, ink, red = (238, 216, 168), (120, 172, 184), (98, 150, 170), (130, 156, 92), (232, 200, 136), (104, 68, 58), (196, 62, 50)
+    cross = lambda d, x, y, c=red: (d.line([x - 1, y - 1, x + 1, y + 1], c), d.line([x - 1, y + 1, x + 1, y - 1], c))
+
+    def rose(d, x, y):
+        d.line([x - 3, y, x + 3, y], ink); d.line([x, y - 4, x, y + 3], ink); d.point([(x, y - 4), (x, y - 3)], red)
+
+    def world(d, w, h):
+        d.rectangle([2, 2, w - 3, h - 3], sea, ink)
+        for x in range(12, w - 4, 11): d.line([x, 3, x, h - 4], sea2)
+        for y in (13, 24): d.line([3, y, w - 4, y], sea2)
+        for pts, c in (([(6, 7), (14, 5), (21, 8), (19, 13), (14, 15), (12, 19), (8, 14)], land), ([(14, 20), (20, 22), (21, 28), (17, 36), (14, 29)], sand),
+                       ([(28, 8), (35, 6), (38, 10), (33, 13), (28, 12)], land), ([(28, 16), (37, 15), (41, 21), (36, 31), (32, 32), (29, 23)], sand),
+                       ([(39, 7), (52, 5), (60, 9), (57, 16), (49, 19), (43, 14)], land), ([(50, 27), (58, 26), (59, 32), (52, 33)], sand)):
+            d.polygon(pts, c, ink)
+        way = [(23, 15), (25, 19), (25, 24), (27, 34), (34, 36), (42, 30), (47, 24)]
+        for a, b in zip(way, way[1:]): d.line([*a, (a[0] + b[0]) // 2, (a[1] + b[1]) // 2], red)
+        cross(d, 47, 24); rose(d, 9, 33)
+
+    def wreck(d, w, h):
+        d.rectangle([1, 1, w - 2, h - 2], None, (190, 148, 96))
+        d.polygon([(0, 0), (20, 0), (17, 7), (22, 14), (17, 21), (12, 27), (14, 35), (8, 42), (0, 42)], land, ink)
+        for x, y in ((4, 8), (9, 14), (5, 25)): d.polygon([(x, y), (x + 2, y - 4), (x + 4, y)], (92, 116, 70))
+        for x in range(24, 52, 4): d.line([x, 33 - (x - 24) // 2, x + 2, 32 - (x - 24) // 2], ink)
+        for x, y in ((54, 14), (37, 31), (29, 8)): d.ellipse([x - 4, y - 3, x + 4, y + 3], (208, 176, 122)); cross(d, x, y)
+        for x, y in ((40, 14), (50, 26), (26, 24)): d.arc([x, y, x + 4, y + 3], 180, 360, sea2); d.arc([x + 4, y, x + 8, y + 3], 180, 360, sea2)
+        rose(d, 54, 34)
+
+    def isle(d, w, h, marks):
+        to = lambda x, z, k=1.0: (w * .41 + (-5 + (x + 5) * k) * .47, h / 2 + (-2 + (z + 2) * k) * .43)
+        d.polygon([to(*p, 1.22) for p in COAST], (142, 190, 192))
+        d.polygon([to(*p) for p in COAST], sand, ink)
+        d.polygon([to(*p, .76) for p in COAST], land)
+        x, y = to(41, 31); d.ellipse([x - 4, y - 4, x + 4, y + 4], sand, ink)
+        marks(d, to)
+
+    def chart(d, w, h):
+        for k in range(8, w, 12): d.line([k, 0, k, h], sea2)
+        for k in range(6, h, 10): d.line([0, k, w, k], sea2)
+        def marks(d, to):
+            x, y = to(41, 31); d.rectangle([x - 1, y - 7, x + 1, y], (246, 238, 220), ink); d.point([(x, y - 6), (x, y - 3)], red)
+            x, y = to(-4, 2); d.rectangle([x - 1, y - 1, x + 1, y + 1], red)
+            for p in ((-20, 8), (8, 14), (-14, -16), (12, -20)): x, y = to(*p); d.rectangle([x, y, x + 1, y + 1], (150, 82, 60))
+            rose(d, 57, 7)
+        isle(d, w, h, marks)
+        d.rectangle([0, 0, w - 1, h - 1], None, paper)
+
+    def reefs(d, w, h):
+        def marks(d, to):
+            for x, y in ((6, 9), (8, 32), (39, 5), (53, 14), (36, 38), (56, 36), (47, 24)):
+                d.line([x, y + 2, x, y - 2], (232, 112, 92)); d.point([(x - 1, y - 1), (x + 1, y - 2), (x - 2, y - 2), (x + 2, y)], (232, 112, 92)); d.point([(x + 3, y + 2)], (250, 214, 130))
+        isle(d, w, h, marks)
+        d.rectangle([0, 0, w - 1, h - 1], None, paper)
+
+    def fishes(d, w, h):
+        for k, (c, b) in enumerate((((198, 84, 66), (246, 206, 160)), ((82, 124, 156), (222, 230, 224)), ((214, 162, 74), (248, 226, 164)))):
+            x, y = (17, 45, 17)[k], (10, 20, 31)[k]
+            d.ellipse([x - 11, y - 5, x + 9, y + 5], c, ink); d.chord([x - 11, y - 5, x + 9, y + 5], 20, 160, b)
+            d.polygon([(x + 8, y), (x + 14, y - 4), (x + 14, y + 4)], c, ink); d.polygon([(x - 4, y - 4), (x, y - 8), (x + 4, y - 4)], c, ink)
+            d.rectangle([x - 8, y - 2, x - 7, y - 1], ink); d.line([x - 4, y - 2, x - 4, y + 2], ink)
+            t = 36 if x < 30 else 6
+            for j, n in ((-2, 14), (1, 18), (4, 10)):
+                if x < 30 or j: d.line([t, y + j, t + n, y + j], (164, 124, 96))
+
+    def plan(d, w, h):
+        white, faint = (222, 234, 238), (104, 146, 178)
+        for k in range(4, w, 8): d.line([k, 0, k, h], faint)
+        for k in range(3, h, 8): d.line([0, k, w, k], faint)
+        d.line([(8, 23), (12, 32), (30, 35), (48, 33), (57, 20), (33, 25), (8, 23)], white)
+        d.line([31, 24, 31, 4], white); d.polygon([(33, 6), (33, 21), (47, 19)], None, white); d.polygon([(29, 8), (29, 21), (17, 21)], None, white)
+        for x in (20, 30, 40): d.line([x, 25, x, 34], white)
+        d.line([8, 38, 57, 38], white); d.point([(8, 37), (57, 37), (8, 39), (57, 39)], white)
+        d.rectangle([0, 0, w - 1, h - 1], None, white)
+
+    def letters(d, w, h):
+        glyph = {"E": "11111000111010001111", "F": "11111000111010001000", "P": "11111001111110001000", "T": "11110110011001100110", "O": "01101001100110010110", "L": "10001000100010001111", "D": "11101001100110011110", "Z": "11110001011010001111"}
+        y = 3
+        for row, s in (("E", 4), ("FP", 3), ("TOZ", 2), ("LPED", 1)):
+            step = 5 * s + 3
+            x = (w - step * len(row) + 3 + s) // 2
+            for ch in row:
+                for i, bit in enumerate(glyph[ch]):
+                    if bit == "1": d.rectangle([x + i % 4 * s, y + i // 4 * s, x + i % 4 * s + s - 1, y + i // 4 * s + s - 1], (54, 46, 58))
+                x += step
+            y += 5 * s + 2
+        d.rectangle([0, 0, w - 1, h - 1], None, (206, 196, 176))
+
+    def bloom(d, x, y, c, s=3):
+        for a in range(5):
+            i, j = x + s * np.cos(a * 1.257 - 1.57), y + s * np.sin(a * 1.257 - 1.57)
+            d.ellipse([i - s * .62, j - s * .62, i + s * .62, j + s * .62], c)
+        d.ellipse([x - 1, y - 1, x + 1, y + 1], (240, 190, 84))
+
+    def hoop(d, w, h):
+        green = (104, 140, 84)
+        d.arc([9, 9, 34, 34], 0, 360, green)
+        for a in range(10):
+            x, y = 21.5 + 14.5 * np.cos(a * .628), 21.5 + 14.5 * np.sin(a * .628); d.ellipse([x - 1.6, y - 1.6, x + 1.6, y + 1.6], green)
+        bloom(d, 21, 21, (204, 84, 74), 5)
+        for x, y, c in ((21, 8, (92, 134, 172)), (34, 25, (228, 168, 78)), (11, 29, (92, 134, 172))): bloom(d, x, y, c, 2.4)
+
+    def bear(d, w, h):
+        d.ellipse([5, 9, 14, 17], (236, 196, 140)); d.rectangle([4, 6, 5, 7], ink); d.rectangle([13, 6, 14, 7], ink)
+        d.rectangle([8, 10, 11, 11], ink); d.line([9, 12, 9, 13], ink); d.line([7, 14, 12, 14], ink)
+
+    def cottage(d, w, h):
+        d.rectangle([0, 22, w, h], (156, 178, 112)); d.rectangle([26, 17, w, 21], sea)
+        d.rectangle([12, 13, 25, 23], (240, 206, 150), ink); d.polygon([(10, 13), (18, 5), (27, 13)], (198, 78, 66), ink); d.rectangle([17, 17, 20, 23], (112, 74, 58)); d.rectangle([22, 16, 23, 17], sea2)
+        for x, y, c in ((4, 24, (204, 84, 74)), (8, 26, (228, 168, 78)), (30, 25, (204, 84, 74)), (35, 24, (246, 236, 214))): d.line([x, y, x, y + 3], (88, 120, 70)); d.rectangle([x - 1, y - 2, x + 1, y], c)
+        d.polygon([(32, 16), (32, 9), (37, 16)], (250, 244, 230), ink); d.ellipse([2, 2, 6, 6], (240, 190, 84))
+        for x in range(0, w, 2): d.point([(x, 0), (x, h - 1)], red)
+
+    put(0, 0, 64, 42, paper, world); put(64, 0, 64, 42, paper, wreck); put(0, 42, 64, 42, sea, chart); put(64, 42, 64, 42, sea, reefs)
+    put(0, 84, 64, 42, (242, 230, 200), fishes); put(64, 84, 64, 42, (68, 112, 152), plan, .4); put(0, 126, 44, 64, (244, 238, 222), letters, .25)
+    put(44, 126, 44, 44, (244, 234, 212), hoop, .3); put(88, 126, 20, 20, (190, 134, 82), bear, .3); put(88, 148, 40, 30, (226, 232, 220), cottage, .3)
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/cartazes.png")
+
+
 FULL = [reboco, tijolo, lajota, xadrez, taco, terracota, azulejo, papel_flor, papel_listra, terra, sal, palhinha]
 ROWS = [madeiras, tecidos, metais, telhas]
 
@@ -513,4 +787,6 @@ if __name__ == "__main__":
         r = dice("colcha_" + k)
         save("colcha_" + k, stitch(f(r), r))
     comidas()
+    objetos()
+    cartazes()
     print("ok")

@@ -48,3 +48,10 @@ Exemplo de uso: a capela, em `tools/houses/ignatius.py`.
 
 - `colcha_<nome>`: uma por cama (`COLCHAS`, em `make_surfaces.py`). Cama nova: `bed(fu, cl, ..., tex(m, "colcha_<nome>"))`; cama feita a mão: `bedding`.
 - `comidas`: folha de 4 x 4 desenhos usada por `tools/houses/food.py` (`burger`, `taco`, `pie`, `loaf`, `stew`, `rolls`, `baked_fish`, `cheese`, `bun_basket`, `plate`).
+
+## Objetos e cartazes
+Props de dentro das casas: forma simples de poucos lados, um pouco maior que o natural, e o detalhe pintado (nao modelado).
+- `objetos`: folha de 4 x 4 desenhos usada por `tools/houses/objects.py` (`jar`, `cup`, `teapot`, `kettle`, `pan`, `frypan`, `jug`, `basin`, `books`, `lying_book`, `open_book`, `sheet`, `ball`, `scallop`, `conch`, `oil_lamp`, `dial`, `paint_pot`, `cloths`).
+- `cartazes`: mapas, planta do barco, quadro de peixes, tabela de letras e bordados (`poster` e `medal`; os nomes estao em `POSTERS`).
+- Vidro e bebida vao nas malhas `copo` e `liquido` (`glass.gdshader` e `drink.gdshader`), que recebem luz e sombra.
+- Dentro das casas a luz e sempre a das 9h (`INDOORS` em `day_night.gd`).

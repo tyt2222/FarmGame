@@ -218,7 +218,7 @@ def stool(fu, s, h=.5):
     fu.tube([s + Z * (h - .05), s + Z * h], .19, 1, n=10)
 
 
-def paint_table(fu, cl, c, f, w=.36, d=.2, h=.7):
+def paint_table(fu, cl, c, f, w=.36, d=.2, h=.7, m=None):
     """Mesinha com potes de tinta, pinceis e a paleta. f: para onde fica a frente."""
     u = f.cross(Z)
     for a in (-1, 1):
@@ -228,6 +228,9 @@ def paint_table(fu, cl, c, f, w=.36, d=.2, h=.7):
     t = c + Z * (h + .025)
     for k, row in enumerate((4, 3, 6, 5)):
         q = t + u * (-w + .1 + k * .125) - f * (d - .1)
+        if m:
+            paint_pot(m, q, row, 1.0, f)
+            continue
         cl.tube([q, q + Z * .09], .045, 0, n=8)
         cl.tube([q + Z * .09, q + Z * .096], .037, row, n=8)
     q = t + u * (w - .1) - f * (d - .1)
@@ -306,7 +309,7 @@ def lia_inside(rnd):
     f = P(-.35, -.94, 0).normalized()
     easel(fu, cl, e, f, "barco", .5, .4)
     stool(fu, e + f * 1.05 + X * .1)
-    paint_table(fu, cl, P(1.75, 3.2, 0), -Y, .38, .22)
+    paint_table(fu, cl, P(1.75, 3.2, 0), -Y, .38, .22, m=m)
     for k, (r, row) in enumerate(((1.15, 4), (.92, 3), (.68, 0), (.42, 6))):   # tapete redondo em aneis
         cl.tube([P(.55, 2.9, .002), P(.55, 2.9, .008 + .005 * k)], r, row, n=20)
     # galeria na parede da esquerda e nas laterais da porta
@@ -338,12 +341,10 @@ def lia_inside(rnd):
         fu.beam([P(RW - .13, b0 + .1, z), P(RW - .13, b1 - .1, z)], (.24, .035), 1, up=Z)
         for k in range(7):
             q = P(RW - .13, b0 + .26 + k * .2, z + .018)
-            cl.tube([q, q + Z * .12], .06, (0, 1)[k % 2], n=8)
-            cl.tube([q + Z * .12, q + Z * .126], .05, (4, 3, 6, 5, 0, 4, 3)[(k + int(z * 10)) % 7], n=8)
-    for k, row in enumerate((5, 4, 3)):     # panos dobrados
-        cl.beam([P(bx, b0 + .22, .877 + .034 * k), P(bx, b0 + .54, .877 + .034 * k)], (.3, .032), row, up=Z)
+            paint_pot(m, q, (4, 3, 6, 5, 0, 4, 3)[(k + int(z * 10)) % 7], 1.35, -X)
+    cloths(m, P(bx, b0 + .38, .86), Y, X, .34, .3, (0, 2, 3))     # panos dobrados
     q = P(bx + .05, 3.45, .86)               # jarro com pinceis grandes
-    cl.tube([q, q + Z * .08, q + Z * .2], [.07, .09, .06], 5, n=10)
+    lathe(tex(m, "objetos"), q, [(.07, 0), (.095, .07), (.062, .20)], tira(GLAZE, FLORAL), 10)
     for k in range(5):
         t = q + P(.08 * math.cos(k * 1.3), .08 * math.sin(k * 1.3), .4)
         fu.tube([q + Z * .14, t], .01, 3, n=4)
@@ -360,7 +361,7 @@ def lia_inside(rnd):
     cl.beam([st + Z * .62, st + Z * .67], (.6, .54), 1, up=Y)
     cl.beam([st - Y * .235 + Z * .2, st - Y * .235 + Z * .44], (.28, .014), 4, up=Y)
     cl.tube([st + P(.05, .08, .66), st + P(.05, .08, RH + .2)], .07, 2, n=8)
-    cl.tube([st + P(-.13, -.08, .67), st + P(-.13, -.08, .76), st + P(-.13, -.08, .84)], [.09, .1, .05], 3, n=10)
+    kettle(m, st + P(-.12, -.08, .67), COPPER, -X * .7 - Y * .7, .95)
     # poltrona perto da porta, a esquerda
     a = P(-RW + .62, 1.3, 0)
     cl.beam([a + P(-.05, 0, .0), a + P(-.05, 0, .4)], (.66, .688), 4, up=Y)

@@ -71,7 +71,7 @@ def marina_inside(rnd):
         for sx in (-1, 1):
             fu.beam([s + P(sx * .18, 0, 0), s + P(sx * .18, 0, .43)], (.06, .2), 3, up=Y)
         fu.beam([s + P(-.25, 0, .455), s + P(.25, 0, .455)], (.26, .05), 1, up=Z)
-    cl.tube([t + P(.18, .05, .77), t + P(.18, .05, .9)], [.06, .05], 4, n=8)          # caneca
+    cup(m, t + P(.24, .06, .77), RED, d=Y)
     cl.beam([t + P(-.3, -.05, .776), t + P(.0, -.05, .776)], (.36, .012), 7, up=Z)    # pano de prato
     fd = tex(m, "comidas")
     q = plate(fd, t + P(-.15, -.05, .783))
@@ -86,10 +86,10 @@ def marina_inside(rnd):
     for z in (1.15, 1.6):
         fu.beam([P(RW - .14, 1.2, z), P(RW - .14, 2.4, z)], (.26, .035), 1, up=Z)
     for k in range(5):
-        p = P(RW - .14, 1.32 + k * .23, 1.168)
-        cl.tube([p, p + Z * (.14 + .04 * (k % 2))], .055, (5, 6, 0, 4, 6)[k], n=8)
-    for k in range(4):
-        cl.beam([P(RW - .14, 1.3 + k * .07, 1.62), P(RW - .14, 1.3 + k * .07, 1.84 - .03 * k)], (.2, .055), (4, 5, 6, 3)[k], up=Y)
+        jar(m, P(RW - .14, 1.32 + k * .23, 1.168), (5, 6, 0, 4, 3)[k], 1.25)
+    books(m, rnd, P(RW - .14, 1.25, 0), P(RW - .14, 1.75, 0), 1.618, .2, -X)
+    scallop(m, P(RW - .14, 1.95, 1.618), .09, math.pi)
+    conch(m, P(RW - .14, 2.22, 1.618), .15, Y)
     # varas no suporte da parede da esquerda, perto da porta
     fu.beam([P(-RW + .05, .5, 1.75), P(-RW + .05, 1.4, 1.75)], (.08, .04), 3, up=X)
     for k in range(3):

@@ -64,7 +64,7 @@ def jonah_inside(rnd):
     cl.beam([st + Z * .62, st + Z * .67], (.68, .58), 1, up=Y)
     cl.tube([st + P(-.1, .1, .67), st + P(-.1, .1, RH + .2)], .07, 2, n=8)
     cl.beam([st - Y * .262 + Z * .18, st - Y * .262 + Z * .42], (.3, .012), 4, up=Y)
-    cl.tube([st + P(.12, -.05, .67), st + P(.12, -.05, .82)], [.1, .07], 1, n=8)       # chaleira
+    kettle(m, st + P(.14, -.06, .67), ENAMEL, X * .8 - Y * .6)
     ch = P(-RW + .9, RD - 1.75, 0)
     for sx in (-1, 1):  # balanco: dois arcos no chao
         cl.tube([ch + P(sx * .22, -.32 + .64 * i / 6, .03 + .05 * ((i - 3) / 3) ** 2) for i in range(7)], .022, 2, n=5)
@@ -84,9 +84,12 @@ def jonah_inside(rnd):
     fd = tex(m, "comidas")
     stew(fd, t + P(.02, -.24, .751), .12)
     loaf(fd, t + P(.27, .1, .751), 1.2, .11)
-    bot = t + P(-.1, .05, .8)
-    cl.tube([bot + X * -.14, bot + X * .12, bot + X * .16, bot + X * .22], [.05, .05, .025, .02], 6, n=8)
-    cl.beam([bot + X * -.06 - Z * .02, bot + X * .04 - Z * .02], (.04, .02), 0, up=Z)  # o barquinho
+    bot = t + P(-.12, .14, .824)
+    gl = m.setdefault("copo", S.Mesh())
+    gl.tube([bot + X * x for x in (-.17, -.16, .10, .15, .24, .25)], [.05, .07, .07, .03, .027, .034], 0, n=10)
+    cl.tube([bot + X * .235, bot + X * .28], [.021, .025], 7, n=7)
+    toy_boat(cl, bot + P(-.05, 0, -.035), X, .5, 4)      # o barquinho dentro da garrafa
+    for x in (-.12, .06): fu.beam([bot + P(x, -.07, -.036), bot + P(x, .07, -.036)], (.03, .026), 3, up=Z)
     # roda de leme na parede do fundo, a direita da janela
     wh = P(.55, RD - .05, 1.5)
     cl.tube([wh + P(.33 * math.cos(a * math.pi / 8), 0, .33 * math.sin(a * math.pi / 8)) for a in range(17)], .025, 3, n=5)
@@ -107,9 +110,11 @@ def jonah_inside(rnd):
     # prateleira com garrafas na parede da esquerda
     for z in (1.2, 1.6):
         fu.beam([P(-RW + .14, 2.9, z), P(-RW + .14, 3.9, z)], (.26, .035), 1, up=Z)
-    for k in range(6):
-        p = P(-RW + .14, 2.98 + k * .16, 1.218 + .4 * (k % 2))
-        cl.tube([p, p + Z * .14, p + Z * .2, p + Z * .25], [.05, .05, .02, .018], (6, 5, 0, 6, 3, 5)[k], n=8)
+    for k in range(3):
+        bottle(m, P(-RW + .14, 3.05 + k * .19, 1.218), (.27, .31, .28)[k], (6, 5, 4)[k], .7)
+    jar(m, P(-RW + .14, 3.72, 1.218), 3, 1.2)
+    books(m, rnd, P(-RW + .14, 2.95, 0), P(-RW + .14, 3.4, 0), 1.618, .2, X)
+    conch(m, P(-RW + .14, 3.65, 1.618), .16, Y)
     # tapete azul no meio
     for k, row in enumerate((5, 0, 5, 0, 5)):
         cl.beam([P(-1.1, 1.0 + k * .26, .006), P(.2, 1.0 + k * .26, .006)], (.26, .012), row, up=Z)

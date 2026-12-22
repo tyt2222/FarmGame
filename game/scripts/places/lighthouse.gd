@@ -430,9 +430,6 @@ func _travel(dest: Vector3, facing: Vector3, into_room: bool) -> void:
 	await t.finished
 	inside = into_room
 	_room.visible = into_room
-	for n: Node in get_parent().get_children():
-		if n is DirectionalLight3D:
-			(n as DirectionalLight3D).visible = not into_room
 	player.global_position = dest
 	player.velocity = Vector3.ZERO
 	player.look.rotation.y = atan2(facing.x, facing.z)

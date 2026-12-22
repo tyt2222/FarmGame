@@ -82,17 +82,18 @@ def barlow_inside(rnd):
     cl.beam([st + Z * .62, st + Z * .67], (.68, .58), 1, up=Y)
     cl.tube([st + P(-.1, .1, .67), st + P(-.1, .1, RH + .2)], .07, 2, n=8)
     cl.beam([st - Y * .262 + Z * .18, st - Y * .262 + Z * .42], (.3, .012), 4, up=Y)
-    cl.tube([st + P(.12, -.05, .67), st + P(.12, -.05, .8)], [.12, .1], 1, n=10)  # panela
+    pan(m, st + P(.14, -.06, .67), .13, .12, COPPER)
     # louceiro com pratos na parede da esquerda
     lc = P(-RW + .24, .9, 0)
-    fu.beam([lc, lc + Z * .85], (.42, .82), 3, up=X)
-    fu.beam([lc + Z * .85, lc + Z * .9], (.46, .86), 1, up=X)
+    fu.beam([lc, lc + Z * .85], (.82, .42), 3, up=X)
+    fu.beam([lc + Z * .85, lc + Z * .9], (.86, .46), 1, up=X)
     for z in (1.25, 1.6, 1.9):
         fu.beam([lc + Z * z - Y * .4, lc + Z * z + Y * .4], (.28, .03), 3, up=Z)
     for z in (1.27, 1.62):
         for k in range(4):
             q = lc + P(.02, -.3 + k * .2, z + .09)
-            cl.tube([q - X * .01, q + X * .01], .085, (0, 5, 0, 4)[k], n=10)
+            if k % 2 == 0 or z < 1.5: facing(tex(m, "comidas"), q - X * .05, (X + Z * .2).normalized(), (Z - X * .2).normalized(), lambda: plate(tex(m, "comidas"), P(0, 0, 0), .092))
+            else: cup(m, q - Z * .085, (RED, GREEN)[k // 2], None, Y)
     # mesa para tres
     t = P(-.6, 2.0, 0)
     for sx in (-1, 1):
@@ -129,8 +130,10 @@ def barlow_inside(rnd):
     cl.tube([mn + Z * .95, mn + Z * 1.05, mn + Z * 1.25, mn + Z * 1.45, mn + Z * 1.55], [.17, .2, .16, .2, .06], 5, n=10)
     bk = P(RW - .4, .32, 0)
     cl.tube([bk, bk + Z * .3], [.18, .22], 7, n=10)
-    for k, row in enumerate((4, 6, 0)):
-        cl.tube([bk + P(-.08 + k * .08, 0, .25 + .02 * k), bk + P(-.08 + k * .08, 0, .38 + .02 * k)], .06, row, n=8)
+    for k, row in enumerate((4, 5, 6)):
+        ball(m, bk + P(.09 * math.cos(k * 2.1), .09 * math.sin(k * 2.1), .32 + .02 * k), .085, row)
+    cloths(m, lc + P(.0, -.16, .9), Y, X, .32, .26, (0, 2, 3))
+    jug(m, lc + P(.0, .22, .9), FLORAL, -Y)
     for k, row in enumerate((5, 0, 5, 0, 5)):  # tapete
         cl.beam([P(-.6 + k * .3, .5, .006), P(-.6 + k * .3, 1.2, .006)], (.3, .012), row, up=Z)
     # quarto: cama de casal no canto da esquerda
@@ -156,12 +159,15 @@ def barlow_inside(rnd):
     bedding(cl, tex(m, "colcha_nina"), nx0, nx1, ny0, ny1, .43, hang=.2)
     bb = P(nx0 + .3, ny1 - .62, .475)
     cl.tube([bb, bb + Z * .12, bb + Z * .16], [.07, .06, .0], 3, n=8)
-    cl.tube([bb + Z * .17, bb + Z * .24], [.05, .045], 3, n=8)
+    cl.tube([bb + Z * h for h in (.14, .18, .23, .26)], [.045, .066, .062, .03], 3, n=8)
+    for s in (-1, 1): cl.tube([bb + P(s * .045, 0, .24), bb + P(s * .052, 0, .28)], [.024, .012], 3, n=6)
+    medal(m, bb + P(0, -.069, .205), -Y, Z, .052, "urso", 10)
     for z in (1.2, 1.55):
         fu.beam([P(RW - .14, 3.75, z), P(RW - .14, 4.55, z)], (.24, .035), 1, up=Z)
         for k in range(5):
             q = P(RW - .14, 3.85 + k * .15, z + .018)
-            cl.tube([q, q + Z * .03, q + Z * .05], [.045, .03, .008], (0, 3, 4, 0, 5)[k], n=6)
+            if (k + (z > 1.4)) % 3 == 1: conch(m, q, .11, Y)
+            else: scallop(m, q, .068, math.pi)
     # escada do sotao encostada na parede do fundo
     for sx in (-1, 1):
         fu.beam([P(sx * .22, RD - .55, 0), P(sx * .22, RD - .08, RH + .2)], (.06, .08), 3, up=X)

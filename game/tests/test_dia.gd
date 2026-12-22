@@ -21,6 +21,14 @@ func run() -> void:
 	DayNight.hour = 23.99
 	await wait(1.5)
 	check(DayNight.hour < 0.1, "depois da meia-noite volta para 00:00")
+	world.houses.inside = "jo"      # dentro das casas a luz nao muda com a hora
+	var seen := []
+	for h: float in [9.0, 18.3, 1.0]:
+		DayNight.hour = h
+		await wait(0.1)
+		seen.append([world.day.sun.light_color, world.day.sun.light_energy, world.day.sun.rotation, world.day.env.ambient_light_color, world.day.env.ambient_light_energy])
+	check(seen[0] == seen[1] and seen[0] == seen[2], "dentro de casa a hora nao muda a luz")
+	world.houses.inside = ""
 	for h: float in [5.6, 7.0, 13.0, 17.4, 18.5, 21.0]:
 		DayNight.hour = h
 		await wait(0.1)

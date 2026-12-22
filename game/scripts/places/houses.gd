@@ -920,9 +920,6 @@ func _travel(dest: Vector3, facing: Vector3, into: String) -> void:
 	inside = into
 	if into != "":
 		(_rooms[into] as Node3D).visible = true
-	for n: Node in get_parent().get_children():
-		if n is DirectionalLight3D:
-			(n as DirectionalLight3D).visible = into == ""
 	player.global_position = dest
 	player.velocity = Vector3.ZERO
 	player.look.rotation.y = atan2(facing.x, facing.z)
@@ -1001,7 +998,7 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 	for from: Node in model.find_children(prefix + "*", "MeshInstance3D"):
 		var tex := str(from.name).trim_prefix(prefix)
 		var mat: Material = _weathered(tex, 0.0, Color(1, 1, 1), foot)
-		if tex == "lucio" or tex == "comidas":   # desenho miudo: precisa de todos os pixels
+		if tex in ["lucio", "comidas", "objetos", "cartazes"]:   # desenho miudo: precisa de todos os pixels
 			(mat as ShaderMaterial).set_shader_parameter("chunk", 1.0)
 		if tex == "vitral" and parent != self:   # de dentro o vitral brilha com a luz de fora
 			var glow := StandardMaterial3D.new()
@@ -1021,7 +1018,6 @@ func _drinks(model: Node3D, prefix: String, where: Transform3D, parent: Node3D) 
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/%s.gdshader" % k[1])
 		mat.set_shader_parameter("albedo_tex", load("res://assets/textures/props.png"))
-		mat.set_shader_parameter("indoors", 0.0 if parent == self else 1.0)
 		var m := _part(model, prefix + k[0], mat, where, parent)
 		if k[1] == "glass":
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
