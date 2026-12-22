@@ -112,29 +112,6 @@ def fish_counter(g, o, rnd, x0, x1, kinds):
         fish(o, m + n * .105 + X * x + down * (.02 + .03 * (k % 2)), (down + X * .12).normalized(), n, .62, row, belly)
 
 
-def cleaning_counter(g, o, rnd, x0, x1, top=.72, c=1.9):
-    """Balcao reto onde a peixeira trabalha (Fishmonger, no jogo): tabua de corte, caixote com gelo e bacia. top e c: as medidas
-    que ela espera."""
-    for k in range(3):
-        g.beam([P(x0, .0, .12 + k * .225), P(x1, .0, .12 + k * .225)], (.215, .04), (4, 1, 5)[k], up=Y)
-        for x in (x0 + .02, x1 - .02):
-            g.beam([P(x, .024, .117 + k * .225), P(x, .46, .117 + k * .225)], (.21, .04), 2, up=X)
-    for k in range(3):
-        g.beam([P(x0 - .03, .045 + k * .165, top), P(x1 + .03, .045 + k * .165, top)], (.16, .045), (5, 0, 2)[k], up=Z)
-    z = top + .022
-    g.beam([P(c - .4, .33, z), P(c + .1, .33, z)], (.24, .03), 3, up=Z)
-    q = P(c + .38, .31, z)
-    crate(g, q, .34, .26, .1)
-    for k in range(8):
-        a = q + P(rnd.uniform(-.12, .12), rnd.uniform(-.08, .08), .05 + .003 * k)
-        o.beam([a - X * .025, a + X * .025], (.05, .045), 0, up=(Z + X * rnd.uniform(-.5, .5)).normalized())
-    for k, row in enumerate((4, 1)):
-        fish(o, q + P(0, -.05 + .1 * k, .115), X, Z, .36, row, 0, .05)
-    q = P(c - .66, .31, z)
-    o.tube([q, q + Z * .09], [.13, .16], 5, n=12)
-    o.tube([q + Z * .065, q + Z * .07], .145, 0, n=12)
-
-
 def scale(o, top, drop):
     """Balanca de mostrador pendurada: o prato embaixo e o ponteiro vermelho."""
     chain(o, [top, top - Z * drop])
@@ -180,7 +157,7 @@ def lorraine_things(g, o, rnd):
     G = -.45
     awning(o)
     fish_counter(g, o, rnd, -2.5, -1.06, ((1, 0), (4, 0), (1, 0), (5, 0), (1, 0)))
-    cleaning_counter(g, o, rnd, 1.06, 2.5)
+    fish_counter(g, o, rnd, 1.06, 2.5, ((5, 0), (3, 0), (4, 0), (1, 0), (3, 0)))
     scale(o, P(-1.25, .52, FLOOR2 - .19), .3)
     for k in range(3):
         hung_fish(o, P(-2.2 + .32 * k, .62, FLOOR2 - .19), 1.0, (1, 5, 1)[k], X)
@@ -230,30 +207,35 @@ def lorraine_inside(rnd):
     fu, cl = m["moveis"], m["pano"]
     room(m, rnd, [(2.5, .36)], .62, 1.6)
     stair_up(m, rnd)
-    # balcao virado para a porta e para a sala: tabuas de pe, tampo grosso
+    # balcao virado para a porta e para a sala, baixo para ela aparecer atras dele: tabuas de pe, tampo grosso
     x, y0, y1 = -1.6, 1.05, 3.15
     n = 9
     for k in range(n):
         y = y0 + (y1 - y0) * (k + .5) / n
-        fu.beam([P(x + .3, y, 0), P(x + .3, y, .86)], ((y1 - y0) / n - .006, .05), (1, 4, 5)[k % 3], up=X)
+        fu.beam([P(x + .3, y, 0), P(x + .3, y, .67)], ((y1 - y0) / n - .006, .05), (1, 4, 5)[k % 3], up=X)
     for y in (y0 + .02, y1 - .02):
         for k in range(3):
-            fu.beam([P(x - .28 + .2 * k + .08, y, 0), P(x - .28 + .2 * k + .08, y, .855)], (.194, .05), 4, up=Y)
-    fu.beam([P(x, y0 - .06, .89), P(x, y1 + .06, .89)], (.76, .07), 3, up=Z)
-    c = P(x, 1.72, .925)     # bandeja de gelo
-    cl.beam([c - Y * .56 + Z * .03, c + Y * .56 + Z * .03], (.62, .06), 5, up=Z)
-    cl.beam([c - Y * .52 + Z * .065, c + Y * .52 + Z * .065], (.54, .05), 0, up=Z)
-    for k, row in enumerate((4, 1, 3, 5)):
-        fish(cl, c + P(0, -.39 + .26 * k, .115), (X + Y * .12).normalized(), Z, .74, row)
-    b = P(x - .05, 2.78, .925)     # balanca de dois pratos
-    cl.beam([b + X * -.12 + Z * .02, b + X * .12 + Z * .02], (.2, .04), 2, up=Z)
-    cl.tube([b + Z * .03, b + Z * .42], [.03, .018], 3, n=8)
-    cl.beam([b + P(0, -.24, .38), b + P(0, .24, .38)], (.03, .03), 3, up=Z)
+            fu.beam([P(x - .28 + .2 * k + .08, y, 0), P(x - .28 + .2 * k + .08, y, .665)], (.194, .05), 4, up=Y)
+    fu.beam([P(x, y0 - .06, .70), P(x, y1 + .06, .70)], (.76, .07), 3, up=Z)
+    c = P(x, 1.41, .735)     # bandeja de gelo
+    cl.beam([c - Y * .36 + Z * .03, c + Y * .36 + Z * .03], (.62, .06), 5, up=Z)
+    cl.beam([c - Y * .32 + Z * .065, c + Y * .32 + Z * .065], (.54, .05), 0, up=Z)
+    for k, row in enumerate((4, 1, 5)):
+        fish(cl, c + P(0, -.22 + .22 * k, .115), (X + Y * .12).normalized(), Z, .74, row)
+    w = 2.66     # onde ela trabalha: tabua de corte e bacia nas medidas do Fishmonger (world.gd poe a peixeira aqui)
+    fu.beam([P(x - .19, w - .4, .742), P(x - .19, w + .1, .742)], (.24, .03), 3, up=Z)
+    q = P(x - .17, w - .66, .735)
+    cl.tube([q, q + Z * .09], [.13, .16], 5, n=12)
+    cl.tube([q + Z * .065, q + Z * .07], .145, 0, n=12)
+    b = P(x + .08, 2.95, .735)     # balanca de dois pratos
+    cl.beam([b + X * -.12 + Z * .02, b + X * .12 + Z * .02], (.16, .04), 2, up=Z)
+    cl.tube([b + Z * .03, b + Z * .28], [.024, .015], 3, n=8)
+    cl.beam([b + P(0, -.17, .25), b + P(0, .17, .25)], (.026, .026), 3, up=Z)
     for s in (-1, 1):
-        p = b + P(0, s * .23, .12)
+        p = b + P(0, s * .16, .07)
         for a in (0, 2.09, 4.19):
-            cl.tube([b + P(0, s * .23, .37), p + P(math.cos(a) * .1, math.sin(a) * .1, .02)], .005, 2, n=4)
-        cl.tube([p, p + Z * .025], [.07, .115], 3, n=12)
+            cl.tube([b + P(0, s * .16, .245), p + P(math.cos(a) * .075, math.sin(a) * .075, .02)], .005, 2, n=4)
+        cl.tube([p, p + Z * .025], [.055, .085], 3, n=12)
     # atras do balcao: lousa e prateleiras de potes
     c = P(-RW + .03, 2.35, 1.72)
     fu.beam([c - Y * .56, c + Y * .56], (.86, .04), 3, up=X)

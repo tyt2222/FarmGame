@@ -27,12 +27,12 @@ func _at(day: int, hour: float) -> void:
 func _shops() -> void:
 	await _at(0, 9.5)
 	check(world.clock._day == 0, "o relogio mostra segunda")
-	check(world.market.fishmonger.visible and world.shipyard.carpenter.visible, "segunda de manha Lorraine e Ben trabalham")
+	check(world.market.fishmonger.on and not world.market.fishmonger.visible and world.shipyard.carpenter.visible, "segunda de manha Lorraine e Ben trabalham")
 	check(not crowd.all["Lorraine Pike"].visible, "nao ha duas Lorraines")
 	check(crowd.all["Otto Brandt"].visible and crowd.all["Otto Brandt"]._act == "martelar", "Otto na forja")
 	check(not Routines.open("Jo Marsh", 0, 15.0) and Routines.open("Jo Marsh", 1, 15.0), "a taverna fecha na segunda")
 	await _at(6, 9.5)
-	check(not world.market.fishmonger.visible and not world.shipyard.carpenter.visible, "domingo ninguem trabalha")
+	check(not world.market.fishmonger.on and not world.shipyard.carpenter.visible, "domingo ninguem trabalha")
 	await _at(2, 9.5)
 	check(crowd.all["Gaspard Vane"].visible, "Gaspard vem na quarta")
 	await _at(3, 9.5)
@@ -125,11 +125,20 @@ func _greet() -> void:
 	var v: Villager = crowd.all["Father Ignatius"]
 	check(v.visible and not v.walking, "domingo o padre fica na praca")
 	await put(v.position + Vector3(-0.9, 0.1, 0.9))
-	check(await until(func() -> bool: return str(v.look.anim.current_animation) == "acenar", 3.0), "quem esta parado acena para o jogador")
+	var yaw: float = v.look.rotation.y
+	await wait(1.5)
+	check(absf(angle_difference(yaw, v.look.rotation.y)) < 0.05 and str(v.look.anim.current_animation) != "acenar", "ninguem se vira nem acena para o jogador")
+	await _at(1, 9.6)
+	var shop: Transform3D = world.houses._rooms["lorraine"].global_transform
+	await world.houses._travel(shop * Vector3(0, 0.05, -0.8), shop.basis * Vector3.FORWARD, "lorraine")
+	await wait(0.2)
+	var fm = world.market.fishmonger
+	var q: Vector3 = shop.affine_inverse() * fm.look.global_position
+	check(fm.visible and q.distance_to(Vector3(-2.19, 0, -2.54)) < 0.1, "Lorraine atende atras do balcao, dentro da loja %s" % q)
 
 
 func _photos() -> void:
-	for f: Array in [["seg_peixaria", 0, 10.9, "Marina Cole"], ["seg_forja", 0, 10.0, "Otto Brandt"], ["seg_defumador", 1, 10.0, "Tess Smokewell"], ["seg_salinas", 0, 10.0, "Bea Salter"],
+	for f: Array in [["seg_forja", 0, 10.0, "Otto Brandt"], ["seg_defumador", 1, 10.0, "Tess Smokewell"], ["seg_salinas", 0, 10.0, "Bea Salter"],
 			["seg_pesca", 0, 8.0, "Grandpa Jonah"], ["seg_costura", 0, 10.6, "Clara Barlow"], ["seg_banco", 0, 12.3, "Grandpa Jonah"], ["qua_tenda", 2, 10.0, "Gaspard Vane"],
 			["seg_pier", 0, 10.0, "Ross Barlow"], ["seg_andando", 0, 8.1, "Jake Fenwick"], ["dom_praca", 6, 12.2, "Father Ignatius"], ["seg_varrer", 0, 8.0, "Father Ignatius"]]:
 		if args.size() > 1 and not f[0] in args:
@@ -140,7 +149,8 @@ func _photos() -> void:
 		var b := Basis(Vector3.UP, v.look.rotation.y)
 		var at := v.position + Vector3.UP * 0.75
 		await photo(f[0], at + b * (Vector3(-2.2, 1.4, -1.6) if f[0] == "seg_defumador" else Vector3(1.9, 1.0, 2.6)), at, 42.0)
-	for f: Array in [["missa", 6, 10.4, "ignatius", Vector3(2.6, 2.6, -5.2), Vector3(-0.4, 0.5, -1.6)], ["taverna", 1, 19.7, "jo", Vector3(-3.0, 2.4, -0.6), Vector3(1.6, 0.7, -2.6)],
+	for f: Array in [["missa", 6, 10.4, "ignatius", Vector3(2.6, 2.6, -5.2), Vector3(-0.4, 0.5, -1.6)], ["peixaria", 1, 11.0, "lorraine", Vector3(1.3, 1.9, -1.2), Vector3(-1.9, 0.75, -2.4)], ["peixaria_2", 0, 9.0, "lorraine", Vector3(-0.1, 1.5, -2.6), Vector3(-2.0, 0.85, -2.5)],
+			["taverna", 1, 19.7, "jo", Vector3(-3.0, 2.4, -0.6), Vector3(1.6, 0.7, -2.6)],
 			["casa_barlow", 0, 19.0, "barlow", Vector3(3.0, 2.5, -0.6), Vector3(-0.8, 0.5, -3.4)]]:
 		if args.size() > 1 and not f[0] in args:
 			continue

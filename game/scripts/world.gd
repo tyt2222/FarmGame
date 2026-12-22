@@ -376,7 +376,7 @@ func _decorate() -> void:
 	add_child(shore)
 	shipyard.build(shore)
 	add_child(shipyard)
-	market.counter = houses.at["lorraine"] * Transform3D(Basis.IDENTITY, Vector3(1.9, 0, 0.05))
+	market.counter = houses.at["lorraine"].translated(Houses.AWAY) * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-1.41, 0, -2.66))
 	market.build()
 	add_child(market)
 	village.ground = height

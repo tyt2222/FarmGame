@@ -10,7 +10,7 @@ const INSIDE := [["g_sala", Vector3(6.5, 7.5, -3.0), Vector3(0, 0.6, -3.0)], ["h
 
 func run() -> void:
 	var places := {"farol": world.lighthouse.at, "estaleiro": world.shipyard.at, "pier": world.shore._pier, "ponte": world.shore.bridge.at,
-		"peixeira": world.market.fishmonger.stall, "carpinteiro": world.shipyard.carpenter.look.global_transform}
+		"carpinteiro": world.shipyard.carpenter.look.global_transform}
 	for id: String in world.mail.at:
 		places["correio/" + id] = world.mail.at[id]
 	var where := args[0]

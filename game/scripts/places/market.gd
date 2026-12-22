@@ -1,6 +1,6 @@
 class_name Market
 extends Node3D
-## A praca no meio da vila, calcada em aneis em volta da fonte, com o casarao, a taverna e a loja da Lorraine em volta, e a peixeira (Fishmonger) que limpa peixe no balcao da loja. O modelo vem de tools/build_market.py.
+## A praca no meio da vila, calcada em aneis em volta da fonte, com o casarao, a taverna e a loja da Lorraine em volta, e a peixeira (Fishmonger) que limpa peixe no balcao, dentro da loja. O modelo vem de tools/build_market.py.
 
 const CENTER := Vector2(1.2, 0.0)    # meio da praca, onde a trilha do pier acaba
 const FLAT := Vector2(5.8, 8.0)      # o chao fica plano ate aqui e volta ao natural ate aqui
@@ -8,7 +8,7 @@ const RING := 4.62                   # do meio a beira dos aneis de pedra (terra
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
 var level := 0.0                     # altura do chao da praca
-var counter := Transform3D.IDENTITY  # frente do balcao onde a peixeira trabalha (o da loja da Lorraine)
+var counter := Transform3D.IDENTITY  # frente do balcao onde a peixeira trabalha (dentro da loja da Lorraine)
 var fishmonger: Fishmonger
 var _flat := false
 var _fish_mats := {}

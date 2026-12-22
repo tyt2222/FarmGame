@@ -1,10 +1,9 @@
 class_name Villager
 extends Node3D
-## Um morador na ilha: anda pelo caminho que o Villagers da, faz o que o lugar pede e cumprimenta quem chega perto.
+## Um morador na ilha: anda pelo caminho que o Villagers da e faz o que o lugar pede.
 
 const TOOLS := ["martelar", "mexer", "costurar", "rodo", "pescar"]     # trabalhos feitos com as maos (RowGrip), por cima da animacao parada
 const PACE := 1.25          # m/s
-const NEAR := 2.3           # cumprimenta daqui
 const FAR := 45.0           # mais longe que isto da camera, a animacao para
 const CELL := 0.25          # de um ponto do caminho ao outro
 const SIT := 0.7            # tempo para sentar ou levantar
@@ -27,8 +26,6 @@ var _tools := {}            # trabalho -> objeto na mao
 var _knock := AudioStreamPlayer3D.new()
 var _t := 0.0
 var _act := ""
-var _greeting := 0.0        # tempo que falta do aceno
-var _met := false
 var _stuck := 0.0
 var _opened := false
 
@@ -60,8 +57,6 @@ func settle(at: Dictionary) -> void:
 	from = {}
 	walking = false
 	_opened = false
-	_met = false
-	_greeting = 0.0
 	_use("")
 	sitting = 1.0 if spot.has("seat") and spot.inside else sitting if spot.has("seat") else 0.0
 	_place(spot.pos, spot.yaw, 1.0)
@@ -75,8 +70,6 @@ func go(to: Dictionary, way: PackedVector3Array, already := 0.0) -> void:
 	s = already
 	walking = true
 	_opened = false
-	_met = false
-	_greeting = 0.0
 	if already > 0.0:
 		sitting = 0.0
 		_place(_along(s), _heading(), 1.0)
@@ -121,7 +114,7 @@ func _process(delta: float) -> void:
 	if walking:
 		_walk(delta)
 	elif seen:
-		_stay(delta, away)
+		_stay(delta)
 
 
 func _walk(delta: float) -> void:
@@ -140,7 +133,6 @@ func _walk(delta: float) -> void:
 		_stuck += delta
 		if _stuck < 3.0:
 			look.play("parado")
-			look.rotation.y = lerp_angle(look.rotation.y, atan2(to.x, to.z), 1.0 - exp(-6.0 * delta))
 			return
 	elif close > 1.1:
 		_stuck = 0.0
@@ -162,7 +154,7 @@ func _walk(delta: float) -> void:
 	look.play("andar", pace / 1.12 / tall)
 
 
-func _stay(delta: float, away: float) -> void:
+func _stay(delta: float) -> void:
 	var yaw: float = spot.yaw
 	if spot.has("seat"):
 		if sitting < 1.0 and absf(angle_difference(look.rotation.y, yaw)) < 0.3:
@@ -177,17 +169,8 @@ func _stay(delta: float, away: float) -> void:
 		_use(spot.act if absf(angle_difference(look.rotation.y, yaw)) < 0.4 else "")
 		return
 	_use("")
-	_greeting -= delta
-	if away < NEAR and not _met:
-		_met = true
-		_greeting = 2.4
-	elif away > NEAR + 1.0:
-		_met = false
-	if _met:
-		var to: Vector3 = crowd.world.player.global_position - position
-		yaw = atan2(to.x, to.z)
 	look.rotation.y = lerp_angle(look.rotation.y, yaw, 1.0 - exp(-6.0 * delta))
-	look.play("acenar" if _greeting > 0.0 else "parado" if _met else str(spot.act))
+	look.play(str(spot.act))
 
 
 # ------------------------------------------------------------------ trabalho com as maos

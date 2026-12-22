@@ -1,6 +1,6 @@
 class_name Fishmonger
 extends Node3D
-## A peixeira do mercado: raspa as escamas do peixe na tabua, corta a cabeca e empurra o peixe limpo para a bacia;
+## A peixeira, no balcao de dentro da loja dela: raspa as escamas do peixe na tabua, corta a cabeca e empurra o peixe limpo para a bacia;
 ## depois descansa apoiada no balcao e recomeca. Tudo no espaco da banca (stall): balcao em -Z, freguesia em +Z.
 
 const TOP := 0.72
@@ -21,6 +21,7 @@ var knife_mat: Material
 var fish_mesh: Mesh
 var fish_mat: Material
 var look: ModularCharacter
+var on := false           # no expediente; so aparece para quem esta na loja (show_shop)
 var _knife := MeshInstance3D.new()
 var _fish := MeshInstance3D.new()
 var _grip := RowGrip.new()
@@ -57,18 +58,33 @@ func _ready() -> void:
 	_sound.unit_size = 3.0
 	_sound.max_distance = 30.0
 	add_child(_sound)
+	var body := StaticBody3D.new()
+	body.collision_layer = Villagers.LAYER
+	var c := CollisionShape3D.new()
+	c.shape = CapsuleShape3D.new()
+	(c.shape as CapsuleShape3D).radius = 0.26
+	(c.shape as CapsuleShape3D).height = 1.4
+	c.position = Vector3(look.position.x, stall.origin.y + 0.7, look.position.z)
+	body.add_child(c)
+	add_child(body)
 	_pose()
 
 
 ## Fora do expediente ela, a faca e o peixe somem: quem anda pela ilha e a moradora (Villagers).
-func set_working(on: bool) -> void:
-	visible = on
-	process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+func set_working(now: bool) -> void:
+	on = now
+	if not on:
+		show_shop(false)
+
+
+func show_shop(inside: bool) -> void:
+	visible = on and inside
+	process_mode = PROCESS_MODE_INHERIT if visible else PROCESS_MODE_DISABLED
 
 
 ## Termina o peixe antes de ir embora.
 func finish() -> bool:
-	return STEPS[_step][0] == "descanso"
+	return not visible or STEPS[_step][0] == "descanso"
 
 
 func _process(delta: float) -> void:

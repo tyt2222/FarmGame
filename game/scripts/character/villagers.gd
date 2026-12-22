@@ -114,6 +114,7 @@ func _process(_delta: float) -> void:
 	_clock = clock
 	if jumped:
 		_taken.clear()
+	world.market.fishmonger.show_shop(world.houses.inside == "lorraine")
 	var i := 0
 	for name: String in all:
 		var late := float((i * 7) % 20) / 60.0      # ninguem sai de casa no mesmo minuto
@@ -292,12 +293,13 @@ func _worker(out: Dictionary, job: String) -> void:
 		stem = [w.look.position, yard * Vector3(side * Carpenter.LANE, 0, 0.25), yard * Vector3(side * Carpenter.LANE, 0, Carpenter.LENGTH * 0.5 + 1.0)]
 		for i in stem.size():
 			stem[i].y = floor_at(stem[i].x, stem[i].z)
-	else:
-		w = world.market.fishmonger
-		var t: Transform3D = world.houses.at["lorraine"]
-		var p: Vector3 = w.look.position
-		p.y = t.origin.y
-		stem = [p, t * Vector3(1.0, 0, -0.72)] + _porch("lorraine")
+	else:       # atras do balcao, dentro da loja
+		var shop: Fishmonger = world.market.fishmonger
+		var p: Vector3 = shop.look.position
+		var f_: Vector3 = shop.look.transform.basis.z
+		out.merge({"key": "casa lorraine", "work": shop, "inside": true, "home": "lorraine", "door": "lorraine", "pos": p, "yaw": atan2(f_.x, f_.z),
+			"stem": [world.houses.at["lorraine"] * Vector3(0, 0, -Houses.HOMES["lorraine"].body.y - 0.5)] + _porch("lorraine")}, true)
+		return
 	body = w.look
 	var f := body.transform.basis.z
 	out.merge({"work": w, "pos": stem[0], "yaw": atan2(f.x, f.z), "stem": stem}, true)

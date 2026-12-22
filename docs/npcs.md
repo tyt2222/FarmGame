@@ -41,7 +41,7 @@ A agenda de cada um está em `game/scripts/character/routines.gd`: uma letra por
 | Venda | Dias de semana | Sábado | Domingo |
 |-------|----------------|--------|---------|
 | Ben (estaleiro) | 7h30–17h, almoço às 12h | até 12h | folga |
-| Lorraine (peixaria) | 7h–17h | até 13h | folga |
+| Lorraine (peixaria, dentro da loja) | 7h–17h | até 13h | folga |
 | Otto (forja) | 7h30–17h, almoço às 12h | folga | folga |
 | Tess (defumadouro) | terça a sexta, 7h30–17h, almoço às 12h | igual | folga (e segunda) |
 | Bea (salinas) | 6h30–16h, almoço às 11h30 | até 11h | folga |
