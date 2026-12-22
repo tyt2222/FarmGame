@@ -221,20 +221,21 @@ def base(g, rnd):
 
 def rocks(rnd):
     g = S.Mesh()
+    home = lambda r, a: r * math.cos(a) < -2.4 and abs(r * math.sin(a)) < 4.6   # lugar da casa do Toby
     for k in range(9):  # pedras grandes em volta da base
         a = 2 * math.pi * (k + rnd.uniform(-.25, .25)) / 9
         if abs(math.atan2(math.sin(a - DOOR[0]), math.cos(a - DOOR[0]))) < .55:
             continue   # caminho ate a porta
         r = R0 + 1.25 + rnd.uniform(0, .5)
         bm, edge = S.block((r * math.cos(a), r * math.sin(a), rnd.uniform(-.05, .15)), (rnd.uniform(.4, .6), rnd.uniform(.4, .6), rnd.uniform(.3, .55)), .6, rnd)
-        S.add(g, bm, edge)
+        if not home(r, a): S.add(g, bm, edge)
         bm.free()
     for k in range(14):  # pela beira da ilhota, meio dentro d'agua
         a = 2 * math.pi * (k + rnd.uniform(-.3, .3)) / 14
         r = rnd.uniform(6.0, 7.8)
         s = rnd.uniform(.35, .8)
         bm, edge = S.block((r * math.cos(a), r * math.sin(a), rnd.uniform(-.6, -.2)), (s, s * rnd.uniform(.7, 1.2), s * rnd.uniform(.6, 1.0)), .8, rnd)
-        S.add(g, bm, edge)
+        if not home(r, a): S.add(g, bm, edge)
         bm.free()
     S.mark(B.finish(g, "farol_rochas"))
 

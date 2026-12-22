@@ -146,6 +146,21 @@ const HOMES := {
 			[Vector3(1.35, 0.3, -1.28), Vector3(0.48, 0.6, 0.25)]],
 		"trophy": null,
 	},
+	"toby": {   # na ilhota do farol, do lado do mar aberto, virada para a ilha como a torre
+		"kind": "ground", "pos": Vector2(43.4, 25.2), "face": 218.0, "base": 0.45, "flat": Rect2(-3.9, -1.5, 6.7, 7.0), "path": false,
+		"deck": Vector2(2.3, 4.9), "body": Vector3(2.3, 1.5, 4.9), "room": Vector3(3.2, 5.4, 2.7),
+		"wood": Color(1.0, 0.96, 0.9), "roof_moss": 0.35, "walls": Color(1.02, 1.0, 0.96), "inner": ["props", Color(1.0, 0.95, 0.86)],
+		"lights": [[Vector3(-2.4, 0.8, -2.5), 1.2, 5.5], [Vector3(1.8, 2.1, -1.6), 0.8, 6.0], [Vector3(1.6, 2.0, -4.2), 0.7, 5.0],
+			[Vector3(-1.9, 1.9, -4.4), 0.6, 4.5], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.9, 1.3, -2.5), Vector3(0.65, 2.6, 1.6)], [Vector3(-1.6, 0.5, -2.35), Vector3(0.6, 1.0, 0.6)],
+			[Vector3(-2.45, 0.8, -4.7), Vector3(0.8, 1.6, 0.8)], [Vector3(2.84, 0.4, -1.57), Vector3(0.66, 0.8, 1.5)],
+			[Vector3(2.22, 0.25, -1.55), Vector3(0.36, 0.5, 0.36)], [Vector3(2.52, 0.45, -4.35), Vector3(1.26, 0.9, 2.0)],
+			[Vector3(2.52, 0.25, -3.02), Vector3(0.88, 0.5, 0.46)]],
+		"porch": [[Vector3(-2.35, 1.0, -1.5), Vector3(1.7, 4.0, 2.2)], [Vector3(-2.35, 1.0, -1.5), Vector3(2.2, 4.0, 1.7)],   # torrinha
+			[Vector3(1.45, 0.6, -0.68), Vector3(0.45, 1.2, 0.45)], [Vector3(1.4, 0.25, -1.28), Vector3(1.08, 0.5, 0.3)],
+			[Vector3(-0.98, 0.2, -0.42), Vector3(0.32, 0.4, 0.32)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -233,6 +248,8 @@ func build() -> void:
 			"_beiral": ["props", 0.0, Color(1, 1, 1)], "_janela": ["props", 0.0, Color(1, 1, 1)], "_porta": ["props", 0.0, Color(1, 1, 1)], "_objetos": ["props", 0.0, Color(1, 1, 1)],
 		}
 		for part: String in looks:
+			if not model.find_child(name + part):   # casa de pedra nao tem oitao nem estrutura de madeira
+				continue
 			var look: Array = looks[part]
 			var m := _part(model, name + part, _weathered(look[0], look[1], look[2], foot, look[3] if look.size() > 3 else 0.0), t, self)
 			if part == "_porta":  # abre para dentro, como a do farol
@@ -254,7 +271,7 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 	room.visible = false
 	add_child(room)
 	_rooms[name] = room
-	var inner := {"_int_parede": ["driftwood", wood * Color(1.02, 1.0, 0.98)], "_int_piso": ["driftwood", Color(1.0, 0.86, 0.72)],
+	var inner := {"_int_parede": h.get("inner", ["driftwood", wood * Color(1.02, 1.0, 0.98)]), "_int_piso": ["driftwood", Color(1.0, 0.86, 0.72)],
 		"_int_moveis": ["driftwood", Color(1.08, 0.96, 0.84)], "_int_pano": ["props", Color(1, 1, 1)]}
 	for part: String in inner:
 		var look: Array = inner[part]
@@ -628,7 +645,7 @@ func on_wood(p: Vector3) -> bool:
 func paths() -> Array:
 	var out := []
 	for name: String in HOMES:
-		if HOMES[name].get("kind", "") == "ground" and at.has(name):  # antes de place() ainda nao ha lugar
+		if HOMES[name].get("kind", "") == "ground" and HOMES[name].get("path", true) and at.has(name):  # antes de place() ainda nao ha lugar
 			var t: Transform3D = at[name]
 			var foot := t * Vector3(0, 0, 1.1)
 			out.append([Vector2(foot.x, foot.z), Vector2(t.basis.z.x, t.basis.z.z).normalized()])

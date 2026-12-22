@@ -18,4 +18,5 @@ func run() -> void:
 				line += "~" if h < -0.05 else "=" if world._path(x, z) > 0.5 else "," if world._grass(x, z) > 0.5 else "."
 		print("MAPA ", line)
 	print("MAPA estaleiro ", world.shipyard.at.origin, " porta ", world.shipyard.door)
+	print("MAPA farol ", world.lighthouse.at)
 	check(true, "mapa")

@@ -1,5 +1,5 @@
 """Gera game/assets/houses/<nome>.glb: as casas dos moradores (ver docs/npcs.md): as palafitas da Marina Cole, do Grandpa Jonah e do Rook,
-e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale e da Lia Hart.
+e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart e do Toby Wren.
 Uso: python tools/dev.py modelo casas (ou so uma: casas/cecily). Direto: blender -b --factory-startup -P tools/build_houses.py -- cecily
 
 Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/houses/, um arquivo por morador.
@@ -62,13 +62,18 @@ HOMES = {
                 ROOF_Y=(1.12, 6.08), WIN_FRONT=((-1.42, .32, 1.0, 1.6), (1.42, .32, 1.0, 1.6)), WIN_SIDE=(4.3, .36, 1.0, 1.6),
                 WIN_BACK=(0, .4, 1.0, 1.6), LOFT=(0, .85, 2.5, 3.5), ANNEX=(4.8, 3.4), PAINT=6, ROOF=(3, 4, .06),
                 RW=3.6, RD=6.0, RH=2.8, CURTAIN=3),
+    # Toby Wren: pedra caiada, cumeeira de lado entre duas empenas, TURRET redonda na quina (x, y, raio, alto da parede, ponta)
+    "toby": dict(KIND="toby", FW=2.3, FD=4.9, W=2.3, Y0=1.5, Y1=4.9, EAVE=2.3, RIDGE=3.9, DOOR=(-.45, .45, 2.0),
+                 WIN_FRONT=((1.4, .34, 1.0, 1.6),), WIN_RIGHT=(2.9, .36, 1.0, 1.6), WIN_LEFT=(3.95, .28, 1.0, 1.6), WIN_BACK=(.5, .36, 1.0, 1.6),
+                 TURRET=(-2.35, 1.5, 1.12, 3.45, 5.1), PAINT=4, ROOF=(1, 2, .12), INNER_ROWS=(0,),
+                 RW=3.2, RD=5.4, RH=2.7, CURTAIN=4),
 }
 
 
 def use(name):
     """Poe as medidas da casa nas variaveis do modulo (as funcoes abaixo leem delas)."""
     h = HOMES[name]
-    globals().update(SHED=False, LEAN=0.0, KIND="palafita", PLANKS=(0,))
+    globals().update(SHED=False, LEAN=0.0, KIND="palafita", PLANKS=(0,), INNER_ROWS=(2, 4, 5, 4, 2))
     globals().update(h)
     globals().update(SLOPE=(h["RIDGE"] - h["EAVE"]) / h["W"], SLOPE2=(h["RIDGE"] - h["EAVE"]) / (2 * h["W"]),
                      ROOF_Y=h.get("ROOF_Y", (-.35, h["Y1"] + .45)))
@@ -122,6 +127,15 @@ def house(name, rnd, things):
         barn_roof(m, rnd)
         terrace(m, rnd)
         things(g, m["objetos"], rnd)
+    elif KIND == "toby":
+        foundation(m["pedra"], rnd)
+        front_steps(m["pedra"], rnd)
+        porch_floor(m["piso"], rnd)
+        toby_body(m, rnd)
+        toby_turret(m, rnd)
+        toby_wall(m, rnd)
+        chimney(m["pedra"], rnd, W - .42, (Y0 + Y1) / 2)
+        things(g, m["objetos"], rnd)
     else:
         stilts(g, m["piso"], m["estacas"], rnd)
         (shed_frame if SHED else frame)(g)
@@ -138,6 +152,8 @@ def house(name, rnd, things):
         ben_dress(m["objetos"], rnd)
     elif KIND == "lia":
         lia_dress(m["objetos"], rnd)
+    elif KIND == "toby":
+        toby_dress(m["objetos"], rnd)
     else:
         dress(name, g, m["objetos"], rnd)
     potted(name)
@@ -149,6 +165,7 @@ def house(name, rnd, things):
             for v in mesh.bm.verts:
                 if v.co.z > 0:
                     v.co.x += LEAN * v.co.z
+    m = {k: mesh for k, mesh in m.items() if len(mesh.bm.verts)}   # casa de pedra nao tem oitao de tabua
     every = list(m.values())
     for k, mesh in m.items():
         ob = B.finish(mesh, name if k == "estrutura" else name + "_" + k, [o for o in every if o is not mesh])
@@ -160,7 +177,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia"):
+for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())
@@ -175,6 +192,7 @@ BUILD = {
     "cecily": (cecily_things, (cecily_inside, cecily_attic), 20133, 7842),
     "ben": (ben_things, (ben_inside,), 0, 0),
     "lia": (lia_things, (lia_inside,), 0, 0),
+    "toby": (toby_things, (toby_inside,), 0, 0),
 }
 
 

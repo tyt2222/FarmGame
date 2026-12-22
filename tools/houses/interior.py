@@ -35,7 +35,7 @@ def inner_wall(g, rnd, a, b, n, holes=()):
                 cuts = [c for p in cuts for c in ((p[0], min(p[1], t0)), (max(p[0], t1), p[1])) if c[1] - c[0] > .01]
         for c0, c1 in cuts:
             for s0, s1 in T.split(c0 * size, c1 * size, rnd, 1.8):
-                row = rnd.choice((2, 4, 5, 4, 2))  # sem a tabua clara: perto das janelas parecia um painel solto
+                row = rnd.choice(INNER_ROWS)  # sem a tabua clara: perto das janelas parecia um painel solto
                 p0, p1 = a.lerp(b, s0 / size), a.lerp(b, s1 / size)
                 u0, u1 = s0 / B.TILE + k * .37, s1 / B.TILE + k * .37
                 quad(g, [p0 + Z * z0, p1 + Z * z0, p1 + Z * z1, p0 + Z * z1],

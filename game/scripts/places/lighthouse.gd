@@ -8,6 +8,7 @@ extends Node3D
 const DIR := 38.0                  # direcao da ilhota a partir do meio da ilha (graus, 90 = sul)
 const CHANNEL := 8.0               # agua entre a ilha e a ilhota (m)
 const RADIUS := 8.5                # raio da ilhota
+const HOME := 5.0                  # quanto ela cresce no lado da casa do Toby
 const R0 := 1.75                   # raio de fora da torre no pe e no alto
 const R1 := 1.5
 const WALL := 0.25
@@ -72,6 +73,8 @@ func place(main_shore: Callable) -> void:
 	for i in 64:
 		var a := TAU * i / 64.0
 		_shape.append(RADIUS * (1.0 + 0.10 * sin(3.0 * a + p1) + 0.06 * sin(5.0 * a + p2)))
+		# do lado do mar aberto a areia avanca, para caber a casa do Toby (houses.gd)
+		_shape[i] += HOME * exp(-pow(angle_difference(a, dir.angle() - PI / 2.0) / 0.8, 2.0))
 
 
 ## Metros ate a beira da ilhota (negativo = mar), no mesmo jeito que World._shore.
