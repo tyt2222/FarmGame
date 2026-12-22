@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
 // Fumaca de chamine: um quadro em pe que olha para a camera (origem embaixo, no cano). O ruido sobe, entorta a coluna e
 // a abre com a altura; ela sai densa, vai com o vento e se desfaz.
+uniform float own_seed = -1.0;            // chamine que anda (barco): sorteio fixo, senao a fumaca muda a cada passo
 uniform vec2 wind = vec2(0.8, -0.35);   // para onde vai, em x e z do mundo
 global uniform vec3 daylight;
 varying float lean;
@@ -27,7 +28,7 @@ float billow(vec2 p) {
 void vertex() {
 	vec3 side = normalize(cross(vec3(0, 1, 0), INV_VIEW_MATRIX[2].xyz));
 	lean = dot(side.xz, wind);
-	seed = fract(MODEL_MATRIX[3].x * 0.37 + MODEL_MATRIX[3].z * 0.61) * 50.0;
+	seed = own_seed >= 0.0 ? own_seed : fract(MODEL_MATRIX[3].x * 0.37 + MODEL_MATRIX[3].z * 0.61) * 50.0;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(side * length(MODEL_MATRIX[0].xyz), 0), vec4(0, length(MODEL_MATRIX[1].xyz), 0, 0),
 			vec4(cross(side, vec3(0, 1, 0)), 0), MODEL_MATRIX[3]);
 }

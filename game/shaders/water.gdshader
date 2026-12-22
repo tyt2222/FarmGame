@@ -9,7 +9,7 @@ uniform vec3 froth : source_color = vec3(0.90, 0.95, 0.92);
 
 uniform mat4 to_boat = mat4(1.0);   // mundo -> barco (proa em +Z)
 uniform mat4 to_ship = mat4(1.0);   // o mesmo para a traineira
-uniform float wake_wide = 1.0;      // esteira mais larga atras da traineira
+uniform bool ship_wake = false;     // o rastro e o da traineira, e nao o do barco a remo
 uniform vec3 boat = vec3(0.0);      // posicao x e z do barco, e y = velocidade (m/s)
 uniform vec4 wake_path[16];              // por onde a proa passou: x, z, idade (s), forca. 0 = agora
 
@@ -51,6 +51,25 @@ float hull(float z) {
 float ship_hull(float z) {
 	float t = -z / 3.0;
 	return 1.56 * (1.0 - pow(max(0.0, (-0.1 - t) / 0.9), 3.0) - 0.17 * pow(max(0.0, (t + 0.1) / 1.1), 2.6)) * 0.93 - 0.04;
+}
+
+// rastro da traineira: agua batida que se alarga e se desfaz atras da popa, uma onda fina de cada lado e espuma no costado
+float big_wake(vec2 p, float near, float back, float age, float force, float lace) {
+	float old = clamp(age / 5.5, 0.0, 1.0);
+	float wide = mix(0.85, 1.75, sqrt(old));
+	float fine = noise(p * 1.9 + 13.0) * 0.55 + lace * 0.45;       // manchas largas, sem granulado
+	float body = 1.0 - smoothstep(wide * 0.45, wide, near + 0.35 * (noise(p * 1.4) - 0.5));
+	float churn = body * smoothstep(0.34 + 0.36 * old, 0.52 + 0.36 * old, fine) * mix(0.62, 0.25, old);
+	float veil = body * 0.12;                                    // a agua fica mais clara por onde ele passou
+	float rim = abs(near - 1.25 - 0.26 * back) / (0.10 + 0.035 * back);
+	float arm = (1.0 - smoothstep(0.5, 1.0, rim + 0.5 * (lace - 0.5))) * (1.0 - smoothstep(3.0, 9.0, back)) * 0.38;
+	float trail = max(max(churn, veil), arm) * (1.0 - smoothstep(0.55, 1.0, old)) * force * step(near, 8.0);
+	// junto do casco: grossa na proa, um fio nos lados
+	vec2 s = (to_ship * vec4(p.x, 0.0, p.y, 1.0)).xz;
+	float out_ = abs(s.x) - ship_hull(clamp(s.y, -2.9, 2.9)) + max(0.0, abs(s.y) - 2.95) * 1.5;
+	float bow = smoothstep(-0.5, 2.6, s.y);
+	float skirt = 1.0 - smoothstep(0.4, 1.0, (out_ + 0.12 * (lace - 0.5)) / mix(0.12, 0.42, bow));
+	return max(trail, skirt * mix(0.45, 0.9, bow) * smoothstep(0.22, 0.40, fine) * wake_path[0].w);
 }
 
 // uma vaga: crista mais pontuda que a cava
@@ -241,7 +260,7 @@ void fragment() {
 	}
 	// esteira: fica na agua, por onde o barco passou. Dois riscos que se abrem e um borbulhar no meio
 	float near = 9.0, back = 0.0, age = 0.0, force = 0.0, along = 0.0;
-	bool by_wake = distance(p, wake_path[0].xy) < 7.0; // mais longe que isso a esteira ja sumiu
+	bool by_wake = distance(p, wake_path[0].xy) < (ship_wake ? 26.0 : 7.0); // mais longe que isso a esteira ja sumiu
 	for (int i = 0; i < 15 && by_wake; i++) {
 		vec2 a = wake_path[i].xy;
 		vec2 ab = wake_path[i + 1].xy - a;
@@ -262,7 +281,10 @@ void fragment() {
 		}
 		along += len;
 	}
-	near /= wake_wide;
+	if (ship_wake) {
+		foam = max(foam, big_wake(p, near, back, age, force, lace));
+		force = 0.0;
+	}
 	float arm = 1.0 - smoothstep(0.03, 0.13 + 0.03 * back, abs(near - 0.16 - 0.30 * back));
 	float churn = (1.0 - smoothstep(0.1, 0.45, near)) * smoothstep(2.3, 2.8, back) * 0.8;
 	float wake = max(arm, churn) * (1.0 - smoothstep(1.5, 4.6, back)) * (1.0 - smoothstep(0.9, 2.0, age)) * force;

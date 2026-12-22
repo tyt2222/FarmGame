@@ -7,10 +7,9 @@ const ROOM_AT := Vector3(30, 60, 62)       # o quarto e outra dimensao, como as 
 const WAKE := 7.0                          # hora de acordar
 ## No formato de Houses.HOMES; as medidas sao RW, RD e RH de build_trawler.py.
 const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
-	"lights": [[Vector3(1.45, 1.35, -1.6), 1.4, 5.0], [Vector3(-0.7, 1.7, -2.2), 0.55, 3.6]],
-	"inside": [[Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(-1.13, 0.26, -0.98), Vector3(0.84, 0.52, 0.5)],
-		[Vector3(1.48, 0.4, -1.5), Vector3(0.62, 0.8, 0.84)], [Vector3(0.92, 0.25, -1.5), Vector3(0.3, 0.5, 0.56)],
-		[Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
+	"inner": ["driftwood", Color(0.86, 0.80, 0.76)],
+	"lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(-0.5, 1.6, -1.0), 0.45, 3.6]],
+	"inside": [[Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
 const LADDER := Vector3(0.55, 0.05, -2.45)
 const BED := Vector3(-0.2, 0, -2.4)        # ao lado da cama
 

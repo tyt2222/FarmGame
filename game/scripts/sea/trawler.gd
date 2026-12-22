@@ -6,21 +6,22 @@ extends AnimatableBody3D
 
 const PAINTS := {"fundo": Color("#3d4a4c"), "faixa": Color("#cfc8b8"), "borda": Color("#a39c90"), "cabine": Color("#d6cdbb"), "ferro": Color("#4a4644"),
 	"latao": Color("#b98a3c"), "boia": Color("#e6dcc8"), "listra": Color("#b8483c"),
-	"casco": Color("#5b2c2c"), "teto": Color("#7e3230"), "detalhe": Color("#8f3f38"), "chamine": Color("#4c6a68"), "porta": Color("#4c6a68")}
-const RUSTY := {"cabine": 0.62, "faixa": 0.6, "borda": 0.75, "latao": 0.25, "porta": 0.5, "boia": 0.0, "listra": 0.0}     # quanto cada tinta enferruja
+	"casco": Color("#5b2c2c"), "teto": Color("#7e3230"), "detalhe": Color("#8f3f38"), "chamine": Color("#4c6a68")}
+const RUSTY := {"cabine": 0.62, "faixa": 0.6, "borda": 0.75, "latao": 0.25, "boia": 0.0, "listra": 0.0}     # quanto cada tinta enferruja
 # medidas de tools/build_trawler.py (la a proa e -Y)
 const L := 3.0
 const W := 1.56
 const DECK := 0.48
 const DRAFT := 0.85        # agua de que precisa
 const GATE := Vector2(-1.35, -2.15)
-const CAB := Vector2(0.98, 1.05)
+const CAB := Vector2(0.98, 1.05)       # meias medidas da cabine, com o meio em CZ
+const CZ := 1.2
 const DOOR := Vector2(-0.74, -0.04)
-const HELM := Vector3(0, DECK, 0.30)      # onde fica quem dirige
-const WHEEL := Vector3(0, DECK + 0.88, 0.69)
-const HATCH := Vector3(0.43, DECK, -0.30)
-const LANTERN := Vector3(-0.38, DECK + 1.78, -1.23)
-const FUNNEL := Vector3(0.38, 3.2, -0.42)
+const HELM := Vector3(0, DECK, CZ + 0.30)      # onde fica quem dirige
+const WHEEL := Vector3(0, DECK + 0.88, CZ + 0.69)
+const HATCH := Vector3(0.43, DECK, CZ - 0.30)
+const LANTERN := Vector3(-0.38, DECK + 1.78, CZ - 1.23)
+const FUNNEL := Vector3(0.38, 3.2, CZ - 0.42)
 const OPEN_CUT := 1.35     # a cabine cortada nesta altura mostra quem esta dentro
 const WHOLE := 4.0
 const SPEED := 3.6
@@ -41,7 +42,6 @@ var _clock := 0.0
 var _heave := -0.04
 var _glide := {}
 var _wheel := 0.0
-var _ajar := 0.0           # porta da cabine: 0 fechada, 1 aberta
 var _cut := WHOLE
 var _inside := false       # mostrar a cabine por dentro
 var _mats := {}
@@ -64,7 +64,7 @@ func _ready() -> void:
 		m.material_override = _material(str(m.name).get_slice("_", 1))
 		if str(m.name).ends_with("_vidro"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if str(m.name).get_slice("_", 0) in ["leme", "alcapao", "porta"]:
+		if str(m.name).get_slice("_", 0) in ["leme", "alcapao"]:
 			_rest[m] = m.transform
 			m.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 	refresh()
@@ -80,6 +80,7 @@ func _ready() -> void:
 	_smoke.mesh = quad
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/smoke.gdshader")
+	mat.set_shader_parameter("own_seed", 7.0)
 	_smoke.material_override = mat
 	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_smoke.extra_cull_margin = 3.0
@@ -120,7 +121,7 @@ func _material(paint: String) -> Material:
 		mat = s
 	else:
 		mat = ShaderMaterial.new()
-		var tex: String = {"madeira": "driftwood", "corda": "props"}.get(paint, "")
+		var tex: String = {"madeira": "driftwood"}.get(paint, "")
 		mat.shader = load("res://shaders/%s.gdshader" % ("hull" if tex == "" else "part"))
 		if tex != "":
 			mat.set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % tex))
@@ -153,14 +154,12 @@ func _collide() -> void:
 	_box(Vector3(0, DECK + 0.55, -3.1), Vector3(W * 2.0, 1.3, 0.14))
 	# cabine: lados, frente e o fundo com o vao da porta
 	for s: float in [1.0, -1.0]:
-		_box(Vector3(s * CAB.x, DECK + 0.95, -0.13), Vector3(0.10, 1.9, CAB.y * 2.0 - 0.26))
-		_box(Vector3(s * (CAB.x - 0.13), DECK + 0.95, CAB.y - 0.13), Vector3(0.10, 1.9, 0.38), Basis(Vector3.UP, -s * PI * 0.25))
-	_box(Vector3(0, DECK + 0.95, CAB.y - 0.03), Vector3(1.5, 1.9, 0.10))
-	_box(Vector3(0, DECK + 0.45, 0.86), Vector3(0.74, 0.9, 0.30))     # painel do leme
-	_box(Vector3((DOOR.y + CAB.x) * 0.5, DECK + 0.95, -CAB.y), Vector3(CAB.x - DOOR.y, 1.9, 0.10))
-	_box(Vector3((DOOR.x - CAB.x) * 0.5, DECK + 0.95, -CAB.y), Vector3(CAB.x + DOOR.x, 1.9, 0.10))
-	_box(Vector3(0.70, DECK + 0.17, -2.30), Vector3(0.62, 0.34, 0.44))     # caixote
-	_box(Vector3(-0.80, DECK + 0.6, -1.22), Vector3(0.10, 1.2, 0.10))
+		_box(Vector3(s * CAB.x, DECK + 0.95, CZ - 0.13), Vector3(0.10, 1.9, CAB.y * 2.0 - 0.26))
+		_box(Vector3(s * (CAB.x - 0.13), DECK + 0.95, CZ + CAB.y - 0.13), Vector3(0.10, 1.9, 0.38), Basis(Vector3.UP, -s * PI * 0.25))
+	_box(Vector3(0, DECK + 0.95, CZ + CAB.y - 0.03), Vector3(1.5, 1.9, 0.10))
+	_box(Vector3(0, DECK + 0.45, CZ + 0.86), Vector3(0.74, 0.9, 0.30))     # painel do leme
+	_box(Vector3((DOOR.y + CAB.x) * 0.5, DECK + 0.95, CZ - CAB.y), Vector3(CAB.x - DOOR.y, 1.9, 0.10))
+	_box(Vector3((DOOR.x - CAB.x) * 0.5, DECK + 0.95, CZ - CAB.y), Vector3(CAB.x + DOOR.x, 1.9, 0.10))
 	# rampa por baixo do degrau de dentro e a prancha ate o pier
 	_ramp(Vector2(1.42, DECK + 0.26), Vector2(0.80, DECK - 0.02))
 	_plank = [_ramp(Vector2(1.42, DECK + 0.255), Vector2(2.55, DECK + 0.075))]
@@ -205,7 +204,7 @@ func holds(p: Vector3) -> bool:
 
 func in_cabin(p: Vector3) -> bool:
 	var q := to_local(p)
-	return absf(q.x) < CAB.x and absf(q.z) < CAB.y + 0.1 and q.y > DECK - 0.3 and q.y < DECK + 1.6
+	return absf(q.x) < CAB.x and absf(q.z - CZ) < CAB.y + 0.1 and q.y > DECK - 0.3 and q.y < DECK + 1.6
 
 
 # ------------------------------------------------------------------ comandos
@@ -346,31 +345,27 @@ func fits(p: Vector2, yaw: float) -> bool:
 func _process(delta: float) -> void:
 	for m: Node3D in pieces("leme"):
 		m.transform = (_rest[m] as Transform3D) * Transform3D(Basis(Vector3.BACK, _wheel * 1.6), Vector3.ZERO)
-	var near := false
 	var hide := false
 	if rider and not rider.boat:
 		var q := to_local(rider.global_position)
-		near = aboard(rider.global_position) and Vector2(q.x - (DOOR.x + DOOR.y) * 0.5, q.z + CAB.y).length() < 1.0
 		var eye := get_viewport().get_camera_3d()
 		if eye and not steering and q.length() < 9.0:
 			hide = in_cabin(rider.global_position)
 			# alguem atras da cabine: corta tambem
-			var box := AABB(Vector3(-1.1, OPEN_CUT, -1.3), Vector3(2.2, 1.3, 2.6))
+			var box := AABB(Vector3(-1.1, OPEN_CUT, CZ - 1.3), Vector3(2.2, 1.3, 2.6))
 			hide = hide or box.intersects_segment(q + Vector3.UP * 0.8, to_local(eye.global_position)) != null
-	_ajar = move_toward(_ajar, 1.0 if near else 0.0, delta / 0.3)
-	for m: Node3D in pieces("porta"):
-		var rest: Transform3D = _rest[m]
-		m.transform = Transform3D(rest.basis.rotated(Vector3.UP, deg_to_rad(105.0) * smoothstep(0.0, 1.0, _ajar)), rest.origin)
 	if hide != _inside:
 		_inside = hide
-		for m: Node3D in pieces("casa") + pieces("porta"):
-			if str(m.name).get_slice("_", 1) in ["vidro", "escuro", "lampada"] or m in pieces("porta"):
+		for m: Node3D in pieces("casa"):
+			if str(m.name).get_slice("_", 1) in ["vidro", "escuro", "lampada"]:
 				m.visible = not hide
 	_cut = lerpf(_cut, OPEN_CUT if hide else WHOLE, 1.0 - exp(-(12.0 if hide else 7.0) * delta))
 	for m: MeshInstance3D in pieces("casa"):
 		if m.material_override is ShaderMaterial:
 			m.set_instance_shader_parameter("cut", _cut if _cut < WHOLE - 0.1 else 1000.0)
 	_smoke.visible = steering and not hide
+	var run := global_basis.z * speed      # andando, a fumaca fica para tras
+	(_smoke.material_override as ShaderMaterial).set_shader_parameter("wind", Vector2(0.5, -0.2) - Vector2(run.x, run.z) * 0.45)
 	_glow.light_energy = 0.8 * lamps
 	_glow.visible = lamps > 0.02
 	var loud := clampf(absf(speed) / SPEED, 0.0, 1.0)

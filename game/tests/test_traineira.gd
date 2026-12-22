@@ -12,8 +12,8 @@ func run() -> void:
 	check(await walk(s.to_global(Vector3(2.2, 0.6, -1.75))) and await walk(s.to_global(gate)), "subiu a bordo pela prancha")
 	check(s.aboard(player.global_position), "esta no conves (y %.2f)" % (s.to_local(player.global_position).y - Trawler.DECK))
 	await photo("b_conves")
-	await walk(s.to_global(Vector3(-0.39, 0, -1.6)))
-	check(await walk(s.to_global(Vector3(-0.39, 0, -0.4))), "entrou na cabine")
+	await walk(s.to_global(Vector3(-0.39, 0, -0.5)))
+	check(await walk(s.to_global(Vector3(-0.39, 0, 0.8))), "entrou na cabine")
 	await wait(0.6)
 	check(world.hint.text.begins_with("F  pegar o leme"), "dica do leme: " + world.hint.text)
 	await photo("c_cabine")
@@ -21,12 +21,13 @@ func run() -> void:
 	await wait(0.6)
 	check(s.steering and not s.moored, "pegou o leme")
 	check(k._grip.reach_error < 0.02, "as maos alcancam o leme (faltou %.3f m)" % k._grip.reach_error)
-	await photo("d_leme", s.to_global(Vector3(-0.6, 2.1, -0.9)), s.to_global(Vector3(0.05, 1.2, 0.6)), 60.0)
-	await photo("d_leme_2", s.to_global(Vector3(0.75, 1.75, 0.75)), s.to_global(Vector3(0, 1.2, 0.35)), 75.0)
+	await photo("d_leme", s.to_global(Vector3(-0.6, 2.1, 0.3)), s.to_global(Vector3(0.05, 1.2, 1.8)), 60.0)
+	await photo("d_leme_2", s.to_global(Vector3(0.75, 1.75, 1.95)), s.to_global(Vector3(0, 1.2, 1.55)), 75.0)
 	var from := s.position
 	hold("cima")
 	await wait(7.0)
 	check(s.position.distance_to(from) > 10.0, "navegou %.1f m" % s.position.distance_to(from))
+	await photo("e_reto")
 	var yaw := s.rotation.y
 	hold("direita")
 	await wait(3.0)
@@ -41,7 +42,7 @@ func run() -> void:
 	await wait(0.3)
 	check(not player.busy, "largou o leme")
 	await _bed(s, k)
-	await walk(s.to_global(Vector3(-0.39, 0, -1.6)))
+	await walk(s.to_global(Vector3(-0.39, 0, -0.5)))
 	check(await walk(s.to_global(Vector3(0.2, 0, -1.8))), "anda no conves no mar")
 	await wait(3.0)
 	check(s.aboard(player.global_position), "o barco leva o jogador junto")
@@ -50,7 +51,7 @@ func run() -> void:
 	await walk(there, Callable(), 2.0)
 	check(s.aboard(player.global_position), "no mar o portalo fica fechado")
 	await walk(s.to_global(Vector3(-0.3, 0, -1.7)))
-	await walk(s.to_global(Vector3(-0.39, 0, -0.4)))
+	await walk(s.to_global(Vector3(-0.39, 0, 0.8)))
 	await press("barco")
 	# de volta, por perto da vaga
 	s.position = Vector3(k.berth.pos.x + 2.5, s.position.y, k.berth.pos.y + 3.5)
@@ -59,7 +60,7 @@ func run() -> void:
 	check(world.hint.text == "F  atracar", "dica de atracar: " + world.hint.text)
 	await press("barco")
 	check(await until(func() -> bool: return s.moored and not player.busy, 8.0), "atracou")
-	await walk(s.to_global(Vector3(-0.39, 0, -1.6)))
+	await walk(s.to_global(Vector3(-0.39, 0, -0.5)))
 	await walk(s.to_global(gate))
 	await walk(s.to_global(Vector3(2.2, 0.6, -1.75)))
 	check(await walk(pier), "voltou para o pier")
@@ -70,7 +71,7 @@ func run() -> void:
 
 
 func _bed(s: Trawler, k: Skipper) -> void:
-	await walk(s.to_global(Vector3(-0.2, 0, -0.35)))
+	await walk(s.to_global(Vector3(-0.2, 0, 0.85)))
 	check(world.hint.text.ends_with("E  descer"), "dica do alcapao: " + world.hint.text)
 	await press("acenar")
 	check(await until(func() -> bool: return k.below() and not k._busy, 5.0), "desceu para o quarto")

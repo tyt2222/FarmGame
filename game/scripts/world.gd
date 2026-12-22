@@ -49,7 +49,7 @@ var spots := FishSpots.new()
 var fishing := Fishing.new()
 var _wake: Array[Vector4] = []  # rastro do barco (ver wake_path em water.gdshader)
 var _wake_t := 0.0
-var _wake_wide := 1.0
+var _wake_big := false
 var _spot := {}                 # onde o barco encosta para descer; vazio = longe do raso
 var _spot_t := 0.0
 
@@ -136,9 +136,9 @@ func _process(delta: float) -> void:
 	var big := ship.get_global_transform_interpolated()
 	sea_material.set_shader_parameter("to_ship", big.affine_inverse())
 	if player.boat or ship.moored:
-		_leave_wake(afloat * Vector3(0, 0, 1.2), boat.speed, 1.0, delta)
+		_leave_wake(afloat * Vector3(0, 0, 1.2), boat.speed, false, delta)
 	else:
-		_leave_wake(big * Vector3(0, 0, -1.6), ship.speed, 2.6, delta)
+		_leave_wake(big * Vector3(0, 0, -2.5), ship.speed, true, delta)
 	Music.sailing = player.boat != null or not ship.moored
 	_spot_t -= delta
 	if _spot_t <= 0.0:
@@ -660,13 +660,13 @@ func _boarding_side() -> float:
 	return side
 
 
-## wide: quantas vezes mais larga que a do barco a remo; ao trocar de barco o rastro recomeca.
-func _leave_wake(bow: Vector3, speed: float, wide: float, delta: float) -> void:
+## big: o da traineira, mais comprido; ao trocar de barco o rastro recomeca.
+func _leave_wake(bow: Vector3, speed: float, big: bool, delta: float) -> void:
 	var now := Vector4(bow.x, bow.z, 0.0, smoothstep(0.3, 2.2, speed))
-	if wide != _wake_wide:
-		_wake_wide = wide
+	if big != _wake_big:
+		_wake_big = big
 		_wake.clear()
-		sea_material.set_shader_parameter("wake_wide", wide)
+		sea_material.set_shader_parameter("ship_wake", big)
 	if _wake.is_empty():
 		_wake.resize(16)
 		_wake.fill(now)
@@ -674,7 +674,7 @@ func _leave_wake(bow: Vector3, speed: float, wide: float, delta: float) -> void:
 		_wake[i].z += delta
 	_wake[0] = now
 	_wake_t += delta
-	if _wake_t >= 0.12 and speed > 0.15:
+	if _wake_t >= (0.4 if big else 0.12) and speed > 0.15:
 		_wake_t = 0.0
 		_wake.insert(1, now)
 		_wake.resize(16)

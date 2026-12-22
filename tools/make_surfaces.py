@@ -390,7 +390,7 @@ COLCHAS = {
     "otto": lambda r: plaid((70, 66, 74), (166, 78, 60), CREAM),
     "tess": lambda r: pick((Y + (np.abs(X % 16 - 7.5)).astype(int)) // 4 % 4, OCHRE, CREAM, (170, 104, 62), CREAM),
     "toby": lambda r: stamp(pick((X // 16 + Y // 16) % 2, CREAM, RED), STAR, OCHRE, only=lambda i, j: (i + j) % 2 == 0),
-    "jogador": lambda r: plaid((58, 104, 106), CREAM, CORAL),
+    "jogador": lambda r: plaid((112, 110, 98), (168, 156, 132), (126, 88, 70)),
     "abel": lambda r: pick(np.where(np.abs(diamond(16) - 7.5) < .6, 1, 0), WINE, OCHRE),
 }
 

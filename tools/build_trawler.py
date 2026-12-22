@@ -20,8 +20,8 @@ PITCH = .2                 # largura das tabuas do conves: o alcapao cai certo e
 FLARE = ((-.75, .30), (-.40, .74), (0, .93), (.48, 1.0), (1.8, 1.10))
 L, W, FULL, SHEER, RISE = 3.0, 1.56, 3.0, .94, .40       # meio comprimento, meia largura; as mesmas contas em trawler.gd
 GATE = (1.35, 2.15)
-CAB, CHAMFER, HIGH, ARCH = (.98, -1.05, 1.05), .26, 1.92, .16
-HATCH, DOOR = (.10, .76, .0, .6), (-.74, -.04)
+CAB, CHAMFER, HIGH, ARCH = (.98, -2.25, -.15), .26, 1.92, .16
+HATCH, DOOR = (.10, .76, -1.2, -.6), (-.74, -.04)
 RW, RD, RH = 1.9, 3.4, 2.3    # o quarto: meia largura, fundo e altura (outra dimensao, como nas casas)
 
 
@@ -244,7 +244,7 @@ def cabin(m):
     for a, b in zip(foot, foot[1:]):
         out = (b - a).cross(Z).normalized()
         m["ferro"].beam([a + out * .02 + Z * .05, b + out * .02 + Z * .05], (.11, .05), 0, up=out)
-    m["ferro"].beam([P(d1, y1 + .02, DECK + .05), P(hw, y1 + .02, DECK + .05)], (.11, .05), 0, up=Y)
+    m["ferro"].beam([P(d1 + .008, y1 + .02, DECK + .05), P(hw, y1 + .02, DECK + .05)], (.11, .05), 0, up=Y)
     # umbral
     for x in (d0 - .02, d1 + .02): m["detalhe"].beam([lean(P(x, y1 + .015, DECK)), lean(P(x, y1 + .015, DECK + 1.70))], (.06, .05), 0, up=Y)
     m["detalhe"].beam([lean(P(d0 - .06, y1 + .018, DECK + 1.72)), lean(P(d1 + .06, y1 + .018, DECK + 1.72))], (.07, .055), 0, up=Y)
@@ -316,16 +316,6 @@ def lid():
     return m
 
 
-def door():
-    """Porta com a origem na dobradica (o lado de fora da cabine)."""
-    m = Parts()
-    w = DOOR[1] - DOOR[0] - .02
-    for k in range(4): m["porta"].beam([P(w * (k + .5) / 4, 0, .03), P(w * (k + .5) / 4, 0, 1.64)], (w / 4 - .006, .045 - .004 * (k % 2)), 0, up=Y)
-    for z in (.3, 1.4): m["ferro"].beam([P(.02, .03, z), P(w - .06, .03, z)], (.06, .016), 0, up=Y)
-    m["latao"].tube([P(w - .07, .02, .85), P(w - .07, .075, .85)], [.018, .034], 0, n=7)
-    return m
-
-
 # ------------------------------------------------------------------ enfeites
 def funnel(m, c, r, h):
     m["ferro"].tube([c - Z * .15, c + Z * .10], r * 1.25, 0, n=10)
@@ -333,20 +323,6 @@ def funnel(m, c, r, h):
     m["detalhe"].tube([c + Z * (h * .62), c + Z * (h * .84)], r + .012, 0, n=10)
     m["ferro"].tube([c + Z * h, c + Z * (h + .06)], r + .022, 0, n=10)
     m["escuro"].tube([c + Z * (h + .058), c + Z * (h + .064)], r - .02, 0, n=10)
-
-
-def coil(m, c, r=.2):
-    for k, (q, z) in enumerate(((r, .025), (r * .72, .025), (r * .92, .07), (r * .62, .07), (r * .82, .112))):
-        m["corda"].tube([c + P(math.cos(a) * q, math.sin(a) * q, z) for a in (2 * math.pi * i / 12 for i in range(12))], .026, 7, n=6, closed=True)
-
-
-def crate(m, c, w=.62, d=.44, h=.32):
-    g = m["madeira"]
-    for k in range(3):
-        z = .055 + .11 * k
-        for s in (-1, 1): g.beam([c + P(-w / 2, s * d / 2, z), c + P(w / 2, s * d / 2, z)], (.094, .026), (1, 4, 2)[k], up=Y)
-        for s in (-1, 1): g.beam([c + P(s * (w / 2 - .03), -d / 2 + .015, z), c + P(s * (w / 2 - .03), d / 2 - .015, z)], (.094, .026), (4, 2, 1)[k], up=X)
-    g.beam([c + P(-w / 2 + .03, 0, .02), c + P(w / 2 - .03, 0, .02)], (d - .04, .03), 5, up=Z)
 
 
 def buoy_ring(m, c, n):
@@ -364,32 +340,12 @@ def lantern(m, c):
     m["latao"].tube([c + Z * .15, c + Z * .18, c + Z * .23], [.075, .06, .015], 0, n=8)
 
 
-def rope(m, a, b, sag, r=.018):
-    m["corda"].tube([a.lerp(b, k / 8) - Z * sag * math.sin(math.pi * k / 8) for k in range(9)], r, 7, n=5)
-
-
-def outfit(m, house):
+def outfit(house):
     roof(house, .42, .30, .16, .10)
-    funnel(house, P(.38, .42, roof_z(.38) + .06), .17, .62)
-    # mastro na frente da cabine, com a cruzeta e o cabo ate o pau de tras
-    f = P(0, -1.36, DECK)
-    m["detalhe"].tube([f, f + Z * .5], .075, 0, n=8)
-    m["ferro"].tube([f + Z * .5, f + Z * 3.1], [.062, .052], 0, n=8)
-    m["detalhe"].tube([f + Z * 3.1, f + Z * 3.35], .066, 0, n=8)
-    m["ferro"].tube([f + Z * 3.35, f + Z * 3.85], [.038, .026], 0, n=7)
-    m["ferro"].beam([f + Z * 3.55 - X * .32, f + Z * 3.55 + X * .32], (.05, .05), 0, up=Z)
-    b = P(-.80, 1.22, DECK)
-    m["ferro"].tube([b, b + Z * 2.35], [.055, .048], 0, n=8)
-    m["detalhe"].tube([b + Z * 2.35, b + Z * 2.52], .068, 0, n=8)
-    rope(m, f + Z * 3.2 + Y * .06, b + Z * 2.44, .28)
-    rope(m, f + Z * 3.2 - Y * .06, P(0, skin(-1, sheer(-1)).y + .1, sheer(-1) + .08), .10)
+    funnel(house, P(.38, CAB[2] - .63, roof_z(.38) + .06), .17, .62)
     lantern(house, P(-.38, CAB[2] + .18, DECK + HIGH - .22))
     house["latao"].tube([P(-.38, CAB[2] + .18, DECK + HIGH), P(-.38, CAB[2] + .18, DECK + HIGH + .10)], .010, 0, n=5)
-    buoy_ring(house, lean(P(CAB[0], -.02, DECK + .60)), X)
-    buoy_ring(house, lean(P(-CAB[0], -.02, DECK + .60)), -X)
-    crate(m, P(.70, 2.30, DECK))
-    coil(m, P(-.70, 2.38, DECK))
-    coil(m, P(.42, -1.85, DECK), .17)
+    for s in (-1, 1): buoy_ring(house, lean(P(s * CAB[0], (CAB[1] + CAB[2]) / 2 - .02, DECK + .60)), X * s)
 
 
 def boarding(m, st):
@@ -409,39 +365,54 @@ def boarding(m, st):
 
 
 def quarters():
-    """O quarto no porao, do jeito das casas: escada do alcapao no fundo, cama, bau, mesinha e escotilhas."""
-    H.__dict__.update(RW=RW, RD=RD, RH=RH, FINISH="madeira", INNER_ROWS=(2, 4, 5, 4, 2), PLANKS=(0,), LINING=2, PAINT=5)
+    """O quarto no porao, abandonado: so a cama, as escotilhas e a escada do alcapao, com tabuas faltando na parede e no piso."""
+    H.__dict__.update(RW=RW, RD=RD, RH=RH, FINISH=None, INNER_ROWS=(2, 3, 5, 2, 6), PLANKS=(0,), LINING=2, PAINT=5)
     rnd = random.Random(8)
     m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela")}
-    fu, cl = m["moveis"], m["pano"]
-    wl = H.paint_walls(m, False)
+    wl, fl, fu, cl = m["parede"], m["piso"], m["moveis"], m["pano"]
+    co = H.tex(m, "colcha_jogador")
+    x0, y1 = -RW + .12, RD - .06
+    H.bed(fu, cl, x0, x0 + 1.3, y1 - 1.99, y1, 0, co)
+    for g in (fu, cl, co):                             # um pe quebrado: a cama pende para esse canto
+        for v in g.bm.verts: v.co.z -= .034 * max(0, y1 - v.co.y) * max(0, v.co.x - x0)
+    row = lambda k, t0, t1: (t0, t1, k * .235 + .02, k * .235 + .2)     # falta a tabua k entre t0 e t1 (0 a 1 da parede)
     corners = [P(-RW, 0, 0), P(RW, 0, 0), P(RW, RD, 0), P(-RW, RD, 0)]
-    for a, b, n in zip(corners, corners[1:] + corners[:1], (Y, -X, -Y, X)): H.inner_wall(wl, rnd, a, b, n)
+    gone = ([], [row(1, .10, .34), row(2, .16, .28), row(8, .55, .82)], [row(6, .06, .30), row(7, .10, .22), row(3, .40, .50)], [row(8, .30, .62), row(7, .44, .56), row(1, .66, .90)])
+    for a, b, n, holes in zip(corners, corners[1:] + corners[:1], (Y, -X, -Y, X), gone): H.inner_wall(wl, rnd, a, b, n, holes)
+
+    def patch(c, along, n, size, turn, row):
+        """Tabua pregada torta por cima de um buraco; so tem a frente, para sumir junto com a parede."""
+        d = along * math.cos(turn) + Z * math.sin(turn)
+        e = n.cross(d)
+        q = c + n * .03
+        poly(wl, [q - d * size - e * .1, q + d * size - e * .1, q + d * size + e * .1, q - d * size + e * .1],
+             [(0, H.tv(row, 1)), (size * 2 / B.TILE, H.tv(row, 1)), (size * 2 / B.TILE, H.tv(row, 0)), (0, H.tv(row, 0))], n)
+    patch(P(RW, .74, .52), Y, -X, .52, .16, 1)
+    patch(P(1.24, RD, 1.62), X, -Y, .48, -.12, 4)
+    patch(P(-RW, 1.75, 1.88), Y, X, .56, .09, 1)
     for y in (.95, 2.45): H.inner_port(cl, m["janela"], P(-RW, y, 0), Y, X, .2, 1.45)
     for y in (.7, 2.3): H.inner_port(cl, m["janela"], P(RW, y, 0), Y, -X, .2, 1.45)
     ribs = cl.__dict__.setdefault("vao", S.Mesh())     # cavernas: somem junto com a parede
     for y in (.12, 1.65, 3.2):
         for s in (-1, 1): ribs.beam([P(s * (RW - .05), y, 0), P(s * (RW - .05), y, RH)], (.13, .10), 2, up=X)
-    H.floor_inside(m, rnd)
-    H.bed(fu, cl, -RW + .12, -RW + 1.42, RD - 2.05, RD - .06, 0, H.tex(m, "colcha_jogador"))
-    H.chest(m, P(-RW + .77, RD - 2.42, 0), X)
-    x = .55                                            # escada de mao, do piso ao alcapao
+    # piso com tabuas quebradas nos cantos; embaixo, as vigas e o escuro
+    broken = {1: (.95, RW), 2: (.62, 1.62), 3: (1.05, 1.5), 6: (-RW, -1.25), 9: (1.2, RW), 10: (.98, RW)}
+    k, y = 0, -.05
+    while y < RD + .04:
+        w = min(.232, RD + .05 - y)
+        u, v = broken.get(k, (9, 9))
+        for a, b in ((-RW - .05, u - .05 * (k % 2)), (v + .04 * (k % 3), RW + .05)) if u < 9 else ((-RW - .05, RW + .05),):
+            if b - a > .08: fl.beam([P(a, y + w / 2, -.035 - .003 * (k % 2)), P(b, y + w / 2, -.035 - .003 * (k % 2))], (w - .012, .07), rnd.choice((2, 3, 5, 6)))
+        y += w
+        k += 1
+    for x in (-1.5, -.5, .5, 1.42): fl.beam([P(x, -.04, -.16), P(x, RD + .04, -.16)], (.10, .14), 2, up=Z)
+    x = .55                                            # escada de mao, do piso ao alcapao; falta um degrau
     foot, top = P(x, RD - .62, 0), P(x, RD - .10, RH + .1)
     d = (top - foot).normalized()
-    n = d.cross(X).normalized()
     for s in (-1, 1): fu.beam([foot + X * s * .25, top + X * s * .25], (.10, .06), 3, up=X)
     for k in range(7):
         q = foot + d * (.25 + .29 * k)
-        fu.beam([q - X * .235, q + X * .235], (.10, .045), (1, 4)[k % 2], up=Z)
-    t = P(RW - .42, 1.5, 0)
-    H.table(m, t, Y, .84, .62)
-    H.bench(m, t - X * .56, Y)
-    H.oil_lamp(m, t + P(.12, .2, .772), 1.1)
-    H.cup(m, t + P(-.1, -.14, .77), H.FLORAL, d=-X)
-    fu.beam([P(RW - .13, 2.35, 1.80), P(RW - .13, 3.1, 1.80)], (.24, .035), 1, up=Z)
-    H.books(m, rnd, P(RW - .13, 2.4, 0), P(RW - .13, 2.8, 0), 1.818, .2, -X)
-    H.jar(m, P(RW - .13, 2.95, 1.818), 5, 1.2)
-    for k, row in enumerate((5, 0, 5, 0, 5)): cl.beam([P(-.28, .85 + k * .26, .006), P(.62, .85 + k * .26, .006)], (.26, .012), row, up=Z)
+        if k != 4: fu.beam([q - X * .235, q + X * .235 - Z * .05 * (k == 2)], (.10, .045), (1, 4)[k % 2], up=Z)
     H.finish_room("quarto", m)
 
 
@@ -465,10 +436,10 @@ def build(what):
     cabin(house)
     hatch(m)
     helm(m, CAB[1] + .30)
-    outfit(m, house)
+    outfit(house)
     boarding(m, plank)
     pieces = {"fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "prancha": (plank, P(0, 0, 0)), "leme": (wheel(), P(0, CAB[1] + .36, DECK + .66 + .22)),
-              "alcapao": (lid(), P(HATCH[1], (HATCH[2] + HATCH[3]) / 2, DECK + .030)), "porta": (door(), P(DOOR[0] + .01, CAB[2] - .03, DECK))}
+              "alcapao": (lid(), P(HATCH[1], (HATCH[2] + HATCH[3]) / 2, DECK + .030))}
     for piece, (parts, at) in pieces.items():
         every = list(parts.values()) + (list(m.values()) if piece == "casa" else list(house.values()) if piece == "fixo" else [])
         for paint, g in parts.items():
