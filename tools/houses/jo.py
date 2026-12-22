@@ -317,9 +317,6 @@ def pike_plaque(m, c, d, n, L=1.36):
         N = len(poly)
         fc = [tuple(range(N)), tuple(N + i for i in range(N))] + [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)]
         fs.solid(vs, fc, [[skin_uv(*poly[i % N]) for i in f] for f in fc])
-    e = at_(.135, .030, .0255)
-    cl.tube([e, e + n * .012], [.021, .017], 3, n=10)
-    cl.tube([e + n * .010, e + n * .016], .010, 2, n=8)
 
 
 def tavern_hearth(m, fy):
@@ -363,7 +360,8 @@ def jo_inside(rnd):
     for a, b, n in ((P(-RW, 0, 0), P(-.57, 0, 0), Y), (P(.57, 0, 0), P(RW, 0, 0), Y), (P(-RW, 0, 0), P(-RW, RD, 0), X), (P(RW, 0, 0), P(RW, RD, 0), -X),
                     (P(-RW, RD, 0), P(RW, RD, 0), -Y)):
         wall_face(wl, a, b, n, .8, RH)
-        wainscot(wd, a, b, n, (6, 6, 1))
+        for p, q in ([(a, P(RW, .7, 0)), (P(RW, 3.8, 0), b)] if n == -X else [(a, b)]):      # atras do balcao o azulejo vai do chao ao teto
+            wainscot(wd, p, q, n, (6, 6, 1))
     wall_face(wl, P(-.57, 0, 0), P(.57, 0, 0), Y, 1.96, RH)
     m["porta"] = S.Mesh()
     door_inside(cl, m["porta"])
@@ -388,7 +386,7 @@ def jo_inside(rnd):
         a = i * 1.256
         cl.tube([q + P(.1 * math.cos(a), .1 * math.sin(a), z) for z in (.07, .11, .16)], [.04, .07, .02], 3, n=7)      # paezinhos
     for y in (1.48, 2.12, 2.76, 3.4): stool(fu, P(1.6, y, 0), .66)
-    skin(az, P(RW - .012, 0, 0), Y, -X, lambda z: .7, lambda z: 3.8, heights(.93, 2.3))
+    skin(az, P(RW - .012, 0, 0), Y, -X, lambda z: .7, lambda z: 3.8, heights(0, RH))
     for z in (1.02, 1.42, 1.82):
         wd.beam([P(RW - .15, .72, z), P(RW - .15, 3.78, z)], (.26, .04), 1, up=Z)
         for i in range(9):
@@ -397,7 +395,7 @@ def jo_inside(rnd):
                 mug(m, q, False, -Y)
                 continue
             bottle(m, q, rnd.uniform(.27, .32), rnd.choice((6, 6, 4, 5, 3, 3)), rnd.uniform(.5, .9))
-    for y in (.7, 3.8): wd.beam([P(RW - .15, y, .93), P(RW - .15, y, 2.1)], (.05, .27), 1, up=Y)
+    for y in (.7, 3.8): wd.beam([P(RW - .15, y, .93), P(RW - .15, y, 2.1)], (.27, .05), 1, up=Y)
     # barris de cerveja no canto
     for y, z in ((4.2, .42), (4.84, .42), (4.52, .97)): keg(m, P(2.68, y, z), .31, .86)
     for x_ in (2.85, 3.35): wd.beam([P(x_, 3.92, .06), P(x_, 5.12, .06)], (.12, .12), 1, up=Z)

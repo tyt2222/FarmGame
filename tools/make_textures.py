@@ -545,6 +545,10 @@ def build_pike():
                 if (i * 5 + j * 3) % 17 == 0: c = c * .6
             out[j, i] = c * (1 + rnd.uniform(-.03, .03))
     out[48:] = (128, 146, 68)
+    for j, line in enumerate((".dddd.", "doKKod", "doKKod", "dooood", ".dddd.")):       # olho pintado, com um brilho
+        for i, k in enumerate(line):
+            if k != ".": out[18 + j, 13 + i] = {"d": (40, 56, 30), "o": (236, 178, 58), "K": (22, 20, 24)}[k]
+    out[19, 16] = (255, 250, 232)
     Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/lucio.png")
 
 

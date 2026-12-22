@@ -50,7 +50,7 @@ def inner_flat(g, c, along, n, half, z0, z1, inset, row, f0=0, f1=1):
 
 
 def inner_window(cloth, light, c, along, n, half, z0, z1):
-    """Janela de dentro: vista la fora (view.gdshader), caixilho em relevo, peitoril fundo e cortina de pano franzida num varao de latao.
+    """Janela de dentro: nevoa escura atras do vidro (view.gdshader), caixilho em relevo, peitoril fundo e cortina de pano franzida num varao de latao.
     As pecas em relevo vao para a malha "vao", que some junto com a parede (window.gdshader)."""
     g = cloth.__dict__.setdefault("vao", S.Mesh())
     q = lambda a, o, z: c + along * a + n * o + Z * z

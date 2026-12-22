@@ -781,7 +781,7 @@ void fragment() {
 	room.add_child(m)
 
 
-## Janela de dentro: a vista la fora, sem sombra.
+## Janela de dentro: nevoa escura, como atras da porta.
 func _window() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/view.gdshader")
@@ -1001,6 +1001,8 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 	for from: Node in model.find_children(prefix + "*", "MeshInstance3D"):
 		var tex := str(from.name).trim_prefix(prefix)
 		var mat: Material = _weathered(tex, 0.0, Color(1, 1, 1), foot)
+		if tex == "lucio":   # o olho e pintado: precisa de todos os pixels
+			(mat as ShaderMaterial).set_shader_parameter("chunk", 1.0)
 		if tex == "vitral" and parent != self:   # de dentro o vitral brilha com a luz de fora
 			var glow := StandardMaterial3D.new()
 			glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

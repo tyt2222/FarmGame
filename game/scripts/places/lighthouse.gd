@@ -209,19 +209,17 @@ void fragment() {
 	tower.add_child(m)
 
 
-## Janela do interior: claridade do lado de fora, sem sombra, cortada como o resto.
+## Janela do interior: nevoa escura, como atras da porta, cortada como o resto.
 func _window() -> ShaderMaterial:
 	var s := Shader.new()
 	s.code = """shader_type spatial;
 render_mode unshaded;
-global uniform vec3 daylight;
-global uniform float lamps;
 uniform float cut = 100000.0;
 varying float wy;
 void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
 void fragment() {
 	if (wy > cut) discard;
-	ALBEDO = mix(vec3(0.62, 0.80, 0.92), vec3(0.93, 0.97, 1.0), smoothstep(0.0, 1.0, fract(wy * 0.75))) * daylight * mix(vec3(1.0), vec3(0.26, 0.32, 0.46), lamps);
+	ALBEDO = mix(vec3(0.07, 0.075, 0.08), vec3(0.012, 0.016, 0.02), smoothstep(0.0, 1.0, fract(wy * 0.75)));
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = s
