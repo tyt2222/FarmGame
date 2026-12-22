@@ -26,7 +26,7 @@ const PLACES := {
 	"costura": {"casa": "barlow", "at": Vector3(1.0, 0, -0.75), "look": Vector3(1.0, 0, 3.0), "act": "costurar"},
 	"renda": {"casa": "cecily", "at": Vector3(0.9, 0, -0.75), "look": Vector3(0.9, 0, 3.0), "act": "costurar"},
 	"varrer_a_capela": {"casa": "ignatius", "at": Vector3(1.3, 0, -0.7), "look": Vector3(1.0, 0, 3.0), "act": "rodo"},
-	"consertar_o_pier": {"pier": Vector3(-0.22, 0, 5.4), "look": Vector3(-3.0, 0, 5.4), "act": "martelar"},
+	"consertar_o_pier": {"pier": Vector3(-1.62, 0, 9.2), "look": Vector3(-1.62, 0, 14.0), "act": "martelar"},
 	# praca
 	"banco": {"assentos": [0, 1, 2, 3, 4, 5]},
 	"fonte": {"list": [Vector2(3.4, 1.2), Vector2(-1.1, 0.9), Vector2(0.3, -2.4), Vector2(2.4, -2.2), Vector2(-0.2, 2.2)], "look": Vector2(1.2, 0.0), "act": "maos_na_cintura"},

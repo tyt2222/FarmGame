@@ -45,6 +45,20 @@ func run() -> void:
 	await photo("por_baixo", b.at * Vector3(4.5, 2.2, 8.0), b.at * Vector3(0, 0.8, 0), 50.0)
 	check(await until(func() -> bool: return side.call() > 2.4, 10.0), "remou por baixo da ponte (%.1f m)" % side.call())
 	hold("cima", false)
+	var tight := []
+	for q: Vector3 in world.flora.bushes_at:
+		for l: Array in world.village._lines:
+			var gap: float = Vector2(q.x, q.y).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(q.x, q.y), l[0], l[1])) - q.z
+			if gap < 0.0:
+				tight.append([q, gap])
+	check(tight.is_empty(), "nenhuma moita atravessa cerca ou mureta %s" % [tight])
+	for c: Array in world.village.PLACES:
+		if c[0] == "canteiro" and c[2] == 0.0:
+			var most := 0.0
+			for s: Vector2 in [Vector2(-0.85, -0.45), Vector2(0.85, -0.45), Vector2(-0.85, 0.45), Vector2(0.85, 0.45)]:
+				most = maxf(most, world._path(c[1].x + s.x, c[1].y + s.y))
+			check(most < 0.35, "floreira em %s fora da trilha (%.2f)" % [c[1], most])
+	await photo("portal", Vector3(-0.8, 11.0, 32.0), Vector3(-0.8, 0.5, 23.0), 45.0)
 	check(world.mail.at.size() == world.houses.HOMES.size(), "uma caixa por casa")
 	for name: String in world.mail.at:
 		var o: Vector3 = world.mail.at[name].origin

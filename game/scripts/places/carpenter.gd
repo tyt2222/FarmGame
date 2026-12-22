@@ -28,6 +28,7 @@ var _spot := 0
 var _hits := 0               # marteladas que faltam neste ponto
 var _t := 0.0
 var _rest := 0.0             # pausa entre series
+var _raised := 0.0           # 0 = martelo ao lado do corpo, 1 = pronto para bater
 var _walking := false
 var _route: Array[Vector3] = []   # pontos de passagem no espaco do barco
 var _strike := Transform3D.IDENTITY  # onde bate: origem na borda, -Z para dentro do casco
@@ -162,9 +163,17 @@ func _process(delta: float) -> void:
 	if _walking:
 		_walk(delta)
 		return
-	if _rest > 0.0:
-		_rest -= delta
-		_pose_hammer(0.99, true)
+	# depois de uma conversa, vira de novo para o barco antes de erguer o martelo
+	var stand := _stand()
+	look.transform = Transform3D(look.transform.basis.orthonormalized().slerp(stand.basis, 1.0 - exp(-7.0 * delta)), stand.origin)
+	var turned := look.transform.basis.z.dot(stand.basis.z) > 0.995
+	_rest -= delta
+	if _rest > 0.0 or not turned or not _on_duty():
+		look.play("parado")
+		_pose_hammer(0.0, false)
+		return
+	if _raised < 1.0:
+		_pose_hammer(0.0, true)
 		return
 	var before := _t
 	_t += delta / SWING
@@ -182,8 +191,14 @@ func _process(delta: float) -> void:
 				return
 			else:
 				_hits = randi_range(4, 8)
-				_rest = randf_range(1.0, 2.5)
+				_rest = randf_range(5.0, 11.0)
 	_pose_hammer(_t, true)
+
+
+## Na historia ele espera o jogador no estaleiro a qualquer hora, mas so martela no expediente.
+func _on_duty() -> bool:
+	var h := DayNight.hour
+	return h >= 7.0 and h < 12.4 or h >= 13.0 and h < 17.4
 
 
 func _walk(delta: float) -> void:
@@ -247,19 +262,26 @@ static func swing_bend(lift: float) -> Dictionary:
 
 
 func _pose_hammer(t: float, working: bool) -> void:
-	if not working:
-		var grip := look.transform * Vector3(-0.20, 0.62, 0.10)
-		var handle := (look.transform.basis * Vector3(0, -0.15, 1)).normalized()
-		_set_hammer(grip, handle, (look.transform.basis * Vector3(0, -1, 0)).slide(handle).normalized(), handle)
+	_raised = move_toward(_raised, 1.0 if working else 0.0, get_process_delta_time() * 2.5)
+	var k := smoothstep(0.0, 1.0, _raised)
+	# ao lado do corpo, por fora do quadril
+	var side := look.transform * Vector3(-0.34, 0.74, 0.10)
+	var ahead := (look.transform.basis * Vector3(0, -0.15, 1)).normalized()
+	if k <= 0.0:
+		_set_hammer(side, ahead, (look.transform.basis * Vector3.DOWN).slide(ahead).normalized(), ahead)
 		_bend = {}
 		return
 	var lift := lift_at(t)
 	var stand := _stand()
-	look.transform = stand
-	look.play("pescar_espera")      # de pe, joelhos soltos
+	if working:
+		look.transform = stand
+		look.play("pescar_espera")      # de pe, joelhos soltos
 	var p := swing_pose(lift, stand * _shoulder, stand.basis, _strike_arm(), _arm)
-	_set_hammer(p.grip, p.handle, p.down, p.fingers)
+	var handle := ahead.slerp(p.handle, k)
+	_set_hammer(side.lerp(p.grip, k), handle, (look.transform.basis * Vector3.DOWN).lerp(p.down, k).slide(handle).normalized(), ahead.lerp(p.fingers, k))
 	_bend = swing_bend(lift)
+	for part: String in _bend:
+		_bend[part] *= k
 
 
 func _set_hammer(grip: Vector3, handle: Vector3, down: Vector3, fingers: Vector3) -> void:

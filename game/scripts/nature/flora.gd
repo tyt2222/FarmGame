@@ -29,6 +29,8 @@ var ground := func(_x: float, _z: float) -> float: return 0.0
 var trail := func(_x: float, _z: float) -> float: return 0.0
 var edge := func(_x: float, _z: float) -> float: return 0.0     # trilha que leva pedrinhas na beira
 var meadow := func(_x: float, _z: float) -> float: return 0.0   # quanto o chao e gramado
+var clear_of := func(p: Vector2, _r: float) -> Vector2: return p      # afasta a moita das cercas (Village)
+var bushes_at: Array[Vector3] = []     # x, z e raio das moitas do gramado, para os testes
 var keep_out := func(_p: Vector2) -> bool: return false   # predios: nada de enfeite em cima
 var shore: Shore
 var player: Node3D
@@ -514,11 +516,19 @@ func _meadow(model: Node3D) -> void:
 				return false
 		return true
 	var put := func(part: String, p: Vector2, r: float, lean: bool, size: float) -> void:
-		used.append(Vector3(p.x, p.y, r))
 		if part.begins_with("moita") or part.begins_with("muda"):
-			var at := _settle(p, (0.7 if part.begins_with("moita") else 0.4) * size)
-			lists[part].append([Transform3D((at.basis * Basis(Vector3.UP, rng.randf() * TAU)).scaled(Vector3.ONE * size), at.origin), 0.0])
+			var wide := (0.7 if part.begins_with("moita") else 0.4) * size
+			var turn := rng.randf() * TAU
+			var q: Vector2 = clear_of.call(p, wide)
+			if q != p and (_on_trail(q) or keep_out.call(q)):
+				return
+			p = q
+			used.append(Vector3(p.x, p.y, r))
+			bushes_at.append(Vector3(p.x, p.y, wide))
+			var at := _settle(p, wide)
+			lists[part].append([Transform3D((at.basis * Basis(Vector3.UP, turn)).scaled(Vector3.ONE * size), at.origin), 0.0])
 			return
+		used.append(Vector3(p.x, p.y, r))
 		var b := (_lean(p) if lean else Basis.IDENTITY) * Basis(Vector3.UP, rng.randf() * TAU)
 		lists[part].append([Transform3D(b.scaled(Vector3.ONE * size), Vector3(p.x, _floor(p) - 0.01, p.y)), 0.0])
 	var bushes := ["moita_0", "moita_1", "moita_2"]

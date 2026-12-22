@@ -448,6 +448,7 @@ func _decorate() -> void:
 	flora.ground = height
 	flora.shore = shore
 	flora.trail = _path
+	flora.clear_of = village.clear_of
 	flora.edge = _road   # pedrinhas so na beira da trilha principal
 	flora.meadow = _grass
 	flora.keep_out = func(p: Vector2) -> bool: return shipyard.covers(p) or market.covers(p) or lighthouse.covers(p) or houses.covers(p) or mail.covers(p) or village.covers(p)

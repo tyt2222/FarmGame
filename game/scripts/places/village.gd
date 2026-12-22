@@ -26,7 +26,7 @@ const PLACES := [
 	["poste", Vector2(-6.9, -9.9), 0.0], ["poste", Vector2(-15.0, -9.0), 0.0], ["poste", Vector2(10.6, -6.4), 0.0], ["poste", Vector2(18.6, -6.9), 0.0],
 	["poste", Vector2(8.6, 20.2), 0.0], ["poste", Vector2(16.8, 21.9), 0.0], ["poste", Vector2(-13.0, 23.0), 0.0], ["poste", Vector2(-17.9, 4.0), 0.0],
 	["poste", Vector2(20.4, 4.6), 0.0],
-	["canteiro", Vector2(-4.3, 24.0), 0.0], ["canteiro", Vector2(3.4, 24.0), 0.0], ["canteiro", Vector2(-0.7, -5.6), 45.0], ["canteiro", Vector2(3.6, -5.4), -45.0],
+	["canteiro", Vector2(-3.6, 23.35), 0.0], ["canteiro", Vector2(2.0, 23.35), 0.0], ["canteiro", Vector2(-0.7, -5.6), 45.0], ["canteiro", Vector2(3.6, -5.4), -45.0],
 	["horta", Vector2(-5.2, 11.6), 0.0], ["horta", Vector2(-5.2, 13.3), 0.0], ["varal", Vector2(-5.2, 16.6), 90.0],
 	["horta", Vector2(10.4, 9.0), 0.0], ["horta", Vector2(12.9, 9.0), 0.0],
 ]
@@ -199,6 +199,20 @@ func _put(prop: String, at: Vector2, yaw: float, stretch := 1.0) -> void:
 		c.shape = box
 		c.transform = where.orthonormalized() * Transform3D(Basis.IDENTITY, b[0])
 		_body.add_child(c)
+
+
+## O lugar mais perto em que uma moita de raio r nao atravessa cerca, mureta nem floreira.
+func clear_of(p: Vector2, r: float) -> Vector2:
+	for i in 3:
+		for l: Array in _lines:
+			var q := Geometry2D.get_closest_point_to_segment(p, l[0], l[1])
+			if p.distance_to(q) < r + 0.15:
+				p = q + (p - q).normalized() * (r + 0.16)
+		for s in _spots:
+			var q := Vector2(s.x, s.y)
+			if p.distance_to(q) < s.z * 0.75 + r:
+				p = q + (p - q).normalized() * (s.z * 0.75 + r + 0.01)
+	return p
 
 
 func covers(p: Vector2, margin := 0.45) -> bool:

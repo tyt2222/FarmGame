@@ -16,6 +16,7 @@ func run() -> void:
 	if args.is_empty() or args.has("martelo"):
 		await _work("martelar", 1.0, 6)
 		await _ben()
+		await _ben_listens()
 		await _on_the_job("Ross Barlow", "consertar_o_pier")
 		await _on_the_job("Otto Brandt", "forja")
 	if args.is_empty() or args.has("rodo"):
@@ -89,10 +90,36 @@ func _ben() -> void:
 	world.villagers.plans["Ben Hale"] = "estaleiro"
 	c.set_working(true)
 	c.set_process(false)
+	c._raised = 1.0
 	for i in 6:
 		c._pose_hammer([0.0, 0.25, 0.56, 0.72, 0.78, 0.82][i], true)
 		await wait(0.05)
 		await _shoot("ben%d" % i, ["f", "l"], c.look.global_position, c.look.global_rotation.y)
+
+
+## O Ben ouvindo alguem, martelo ao lado do corpo; e de noite, parado.
+func _ben_listens() -> void:
+	var c: Carpenter = world.shipyard.carpenter
+	var trunk := _torso(c.look)
+	c.set_process(true)
+	await put(c.look.global_position + c.look.global_basis.x * 1.6 + Vector3.UP * 0.2)
+	c.listen_to = player
+	await wait(1.5)
+	var inside := 0.0
+	for i in 60:
+		await get_tree().process_frame
+		inside = maxf(inside, _depth(c._grip.fists.R, trunk))
+	check(inside <= 0.0 and c._grip.reach_error < 0.02, "conversando, o Ben nao enfia a mao no corpo (%.3f, faltou %.3f)" % [inside, c._grip.reach_error])
+	await _shoot("conversa", ["f", "l", "c"], c.look.global_position, c.look.global_rotation.y)
+	c.listen_to = null
+	await until(func() -> bool: return c._raised >= 1.0, 20.0)
+	check(c._raised >= 1.0, "e volta a martelar")
+	DayNight.hour = 22.0
+	world.villagers.held["Ben Hale"] = true
+	c.set_working(true)
+	await wait(12.0)
+	check(c._raised <= 0.0, "de noite nao martela")
+	DayNight.hour = 9.0
 
 
 ## No lugar de trabalho de verdade: o martelo bate em alguma coisa?

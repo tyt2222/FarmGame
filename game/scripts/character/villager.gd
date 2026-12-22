@@ -342,11 +342,16 @@ func _hands() -> Dictionary:
 	return {}
 
 
+## Ponto da martelada: uma serie e uma pausa para olhar a peca.
+func _beat(t: float) -> float:
+	return fposmod(t, 1.0) if fposmod(t, 15.0) < 8.0 else 0.0
+
+
 ## O tronco acompanha as maos (RowGrip.body).
 func _bend() -> Dictionary:
 	match _act:
 		"martelar":
-			return Carpenter.swing_bend(Carpenter.lift_at(fposmod(_t, 1.0)))
+			return Carpenter.swing_bend(Carpenter.lift_at(_beat(_t)))
 		"rodo":
 			var k := sin(_t * SWEEP)
 			return {"spine": Vector2(4.0 + 1.5 * k, 4.0 + 2.5 * k), "chest": Vector2(5.0 + 1.5 * k, 4.0 + 2.5 * k), "head": Vector2(3.0, -14.0 - 3.0 * k)}
@@ -355,8 +360,8 @@ func _bend() -> Dictionary:
 
 ## A martelada do carpinteiro, numa bigorna (ou tabua) na altura da cintura.
 func _swing_hammer(tool: Node3D, b: Basis) -> Dictionary:
-	var before := fposmod(_t - get_process_delta_time(), 1.0)
-	var t := fposmod(_t, 1.0)
+	var before := _beat(_t - get_process_delta_time())
+	var t := _beat(_t)
 	if before < Carpenter.HIT and t >= Carpenter.HIT and Music.sfx_level > 0.0:
 		_knock.volume_db = -8.0 + linear_to_db(Music.sfx_level)
 		_knock.play()

@@ -105,10 +105,11 @@ func _wish() -> void:
 		"manha": "Siga o Jake até o píer"}.get(step, "")
 	guide.target = _target
 	# quem a historia precisa encontrar fica no lugar, seja que hora for
-	world.villagers.plans = {"Ben Hale": "estaleiro", "Jo Marsh": "balcao_da_taverna"} if step in ["chegada", "ben", "taverna", "quarto"] else {}
+	world.villagers.plans = {"Jo Marsh": "balcao_da_taverna"} if step in ["chegada", "ben", "taverna", "quarto"] else {}
+	if step in ["chegada", "ben"]:
+		world.villagers.plans["Ben Hale"] = "estaleiro"
 	if step in ["chegada", "manha"]:      # ninguem pescando no caminho do barco
-		world.villagers.plans["Grandpa Jonah"] = "casa"
-	if step == "manha":                    # nem consertando o pier na frente da camera
+		world.villagers.plans["Grandpa Jonah"] = "casa"      # nem consertando o pier na frente da camera
 		world.villagers.plans["Ross Barlow"] = "casa"
 
 
