@@ -3,14 +3,13 @@
 Uso: python tools/make_island_music.py <pasta do VSCO-2-CE>. As caudas dao a volta para o comeco: o loop nao tem emenda.
 Forma: entrada, A (piano), A (flauta), B (clarinete), A (flauta e contracanto), C em Fa (violoncelo), B (flauta), A A (todos), saida.
 """
-import glob
 import os
 import subprocess
 import sys
 
 import numpy as np
 
-from sampler import SR, Instrument, read
+from sampler import SR, Instrument
 
 ROOT = sys.argv[1]
 BEAT = 60 / 80
@@ -67,13 +66,6 @@ violin = inst("Strings/Violin Section/susVib", ".", 2, decay=False, skip=.05)
 bass = inst("Strings/Solo Contrabass/Pizz", "_v1_", 2)
 pluck = inst("Strings/Viola Section/pizz", ".", 2)
 glock = inst("Percussion/Glock", ".", 2)
-shakes = []
-for f in sorted(glob.glob(os.path.join(ROOT, "VSCO 1 Percussion", "varWood", "Camo's Shaker", "*.wav"))):
-    x = read(f)
-    i = int(np.argmax(np.abs(x).max(1) > np.abs(x).max() * .1))
-    x = x[max(0, i - 200):i + int(.25 * SR)]
-    x = np.tanh(x / np.sqrt(np.mean(x ** 2)) * .7)       # sem as pontas, que viram estalo
-    shakes.append(x / np.sqrt(np.mean(x ** 2)) * .1 * np.linspace(1, 0, len(x))[:, None] ** .5)
 
 BUS = {k: np.zeros((N, 2)) for k in ("piano", "harp", "wind", "strings", "bass", "perc")}
 
@@ -183,10 +175,6 @@ for name, (chords, tune) in PARTS:
         if name in ("rise", "full"):                     # brilho so nas notas do alto
             for beat, m, d in line:
                 if d >= 1 and m >= 79: put("perc", glock.play(m + 12 if m < 80 else m, 1.6, release=.6), t0 + beat, .055, .45)
-        # chocalho: quase um sopro
-        if name in ("clarinet", "both", "rise", "full"):
-            for s in range(8):
-                put("perc", shakes[int(rng.integers(len(shakes)))], t0 + s * .5 + (.03 if s % 2 else 0), (.15, .07, .11, .07)[s % 4] * rng.uniform(.8, 1.15), -.3, .004)
     bar0 += count
 
 
