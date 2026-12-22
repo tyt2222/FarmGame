@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 from rig import *
 import anims
+import body
 import reference as ref
 
 OUT = os.path.join(ROOT, "..", "game", "assets")
@@ -30,7 +31,7 @@ def body_region(p, tag):
         q = V((abs(p.x), p.y, p.z)) - SHOULDER
         t = q.dot(ARM_DIR)
         return 3 if t < .115 else 4 if t < .17 else 5 if t < .30 else 0
-    if tag == "hand.*": return 6
+    if tag in ("mao", "polegar"): return 6
     if tag == "foot": return 17 if p.z < .004 else 9  # a sola some com qualquer sapato: era o z-fighting
     if tag == "orelha": return 10
     if tag == "torso" and p.z > .80 and abs(p.x) > .146: return 3  # axila: acompanha o braco
@@ -78,35 +79,40 @@ def tuck_armpit(p):
 
 
 def build_body():
-    """Corpo de referencia (Base_body.obj), com a panturrilha reta, encaixado no esqueleto."""
-    g = Geo()
+    """Corpo de uma malha so (body.py), com a forma de Base_body.obj encaixada no esqueleto."""
     parts = ref.load("Base_body")
     lo = lambda q, k: min(p[k] for p in q[0])
-    right = [q for q in parts if lo(q, 0) > 0 and len(q[1]) in (16, 60, 134, 168)]  # o esquerdo e espelhado; sem a pulseira
-    arm, leg, foot, hnd = (next(q for q in right if len(q[1]) == n) for n in (168, 134, 60, 16))
+    right = [q for q in parts if lo(q, 0) > 0 and len(q[1]) in (60, 134, 168)]  # o esquerdo e espelhado
+    arm, leg, foot = (next(q for q in right if len(q[1]) == n) for n in (168, 134, 60))
+    torso = max((q for q in parts if abs(lo(q, 0)) < .2 and len(q[1]) == 120), key=lambda q: lo(q, 2))
+    neck = next(q for q in ref.load("Head_Male_001") if len(q[1]) == 64)
+    place = lambda q, f: ([f(p) for p in q[0]], q[1])
+    vs, fs, tags, kind = body.build(place(torso, tuck_armpit), place(neck, tuck_armpit), place(arm, ref.place_limb("arm")), place(leg, ref.place_leg), place(foot, ref.place_foot))
     turn = lambda c, s=1: lambda p: math.atan2((p.x - c) * s, -p.y) / (2 * PI)
-    Z = V((0, 0, 1))
     px = lambda x, y: (x / 128, 1 - y / 96)  # telas pintadas: ver Paint em make_textures.py
     clamp = lambda a: min(.999, max(.001, a))  # nao invade o desenho vizinho na tela
-    def add(verts, faces, planes, place, s, tag, mat, group, ang, height, uv):
-        verts, faces = ref.cut([place(p) for p in verts], faces, planes)
-        uvs = ref.wrap_uv(verts, faces, ang, height, uv)
-        g.add([mirror(p, s) for p in verts], faces, uvs, mat, tag, group)
-    for q, zs in ((max((q for q in parts if abs(lo(q, 0)) < .2 and len(q[1]) == 120), key=lambda q: lo(q, 2)), (.585, .64, .805, .865, .91, .945)),
-                  (next(q for q in ref.load("Head_Male_001") if len(q[1]) == 64), (1.03,))):  # tronco e pescoco
-        add(*q, [(V((0, 0, z)), Z) for z in zs], tuck_armpit, 1, "torso", "skin.p_pele", "corpo",
-            lambda p: turn(0)(p) + .5, lambda p: p.z, lambda a, z: px(72 * clamp(a), (1.10 - z) * 80))
     u = V((-ARM_DIR.z, 0, ARM_DIR.x))
     along = lambda p: (p - SHOULDER).dot(ARM_DIR)
     round_arm = lambda p: math.atan2((p - SHOULDER).dot(u), -(p.y - SHOULDER.y)) / (2 * PI)
-    for s in (1, -1):
-        add(*arm, [(SHOULDER + ARM_DIR * t, ARM_DIR) for t in (.115, .30)], ref.place_limb("arm"), s, "arm", "skin.p_pele", "corpo",
-            lambda p: round_arm(p) + .5, along, lambda a, t: px(80 + 32 * clamp(a), min(40, max(0, t) * 80)))
-        add(*leg, [(V((0, 0, z)), Z) for z in (.43, .395, .20)], ref.place_leg, s, "leg", "skin.p_pele", "corpo",
-            lambda p: turn(LEG_X)(p) + .125, lambda p: p.z, lambda a, z: px(40 * clamp(a), 48 + (.50 - z) * 96))
-        add(*foot, [], ref.place_foot, s, "foot", "skin", "corpo", turn(LEG_X), lambda p: p.z, lambda a, z: (a, z / TILE))
-        vs, fs = [ref.place_limb("hand")(p) for p in hnd[0]], hnd[1]
-        g.add([mirror(p, s) for p in vs], fs, ref.hand_uv(vs, fs), "skin.p_mao", "hand.*")
+    f01 = lambda a, b, x: min(.98, max(.02, (x - a) / (b - a)))
+    skin_uv = {"torso": (lambda p: turn(0)(p) + .5, lambda p: p.z, lambda a, z: px(72 * clamp(a), (1.10 - z) * 80)),
+               "arm": (lambda p: round_arm(p) + .5, along, lambda a, t: px(80 + 32 * clamp(a), min(40, max(0, t) * 80))),
+               "leg": (lambda p: turn(LEG_X)(p) + .125, lambda p: p.z, lambda a, z: px(40 * clamp(a), 48 + (.50 - z) * 96)),
+               "foot": (turn(LEG_X), lambda p: p.z, lambda a, z: (a, z / TILE))}
+    uvs, mats = [], []
+    for f, k in zip(fs, kind):
+        k = "arm" if k == "pulso" else k
+        side = 1 if sum(vs[i].x for i in f) > 0 else -1
+        ps = [mirror(vs[i], side) if k != "torso" else vs[i] for i in f]
+        if k in skin_uv:
+            uvs.append(ref.wrap_uv(ps, [tuple(range(len(ps)))], *skin_uv[k])[0])
+            mats.append("skin" if k == "foot" else "skin.p_pele")
+        else:  # tela 64x32: dedos riscados nas costas, ponta e palma; lados e polegar lisos
+            mats.append("skin.p_mao")
+            uvs.append(tuple((.5 * f01(-.084, .084, p.y) if k == "mao" else .5 + .5 * f01(-.06, .06, (p - SHOULDER).dot(u)),
+                              1 - f01(.34, .52, along(p)) * (1 if k == "mao" else .5)) for p in ps))
+    g = Geo()
+    g.add(vs, fs, uvs, mats, tags)
     finish(g, "base__corpo", rig, region_fn=body_region, sharp=80)
 
 

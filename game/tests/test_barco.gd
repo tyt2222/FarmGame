@@ -17,6 +17,9 @@ func run() -> void:
 	hold("cima", false)
 	check(b.position.distance_to(from) > 3.0, "remou %.1f m" % b.position.distance_to(from))
 	await photo("barco")
+	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+	await photo("remo", t * Vector3(0.9, 1.3, 1.3), t * Vector3(0, 0.75, 0.2), 40.0)
+	await photo("remo_2", t * Vector3(-1.0, 1.2, 1.1), t * Vector3(0, 0.75, 0.2), 40.0)
 
 
 func _board() -> void:

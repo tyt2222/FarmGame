@@ -13,6 +13,9 @@ func run() -> void:
 	for id: String in world.mail.at:
 		places["correio/" + id] = world.mail.at[id]
 	var where := args[0]
+	if where == "personagem":
+		await _hero()
+		return
 	var name := where.trim_prefix("casas/")
 	var views: Array = OUTSIDE
 	var t := Transform3D.IDENTITY
@@ -53,6 +56,31 @@ func run() -> void:
 				for v: Array in (custom if not custom.is_empty() else INSIDE):
 					await photo(v[0] + ("_sotao" if r != id else ""), at * v[1], at * v[2], v[3] if v.size() > 3 else 60.0 if v[0] == "h_sala" else 45.0)
 	check(true, "fotos de " + where)
+
+
+## O personagem de frente, de lado e de costas, num canto aberto da praia.
+func _hero() -> void:
+	await put(Vector3(0, world.height(0, 27) + 0.05, 27))
+	await wait(0.4)
+	var look: ModularCharacter = world.player.look
+	var t := Transform3D(look.global_basis.orthonormalized(), look.global_position)
+	for v: Array in [["a_frente", Vector3(0, 1.0, 3.4)], ["b_lado", Vector3(2.4, 1.2, 2.4)], ["c_costas", Vector3(-1.4, 1.2, -3.1)]]:
+		await photo(v[0], t * v[1], t * Vector3(0, 0.72, 0), 28.0)
+	# cada visual pronto numa animacao, para ver se a pele fura a roupa
+	var looks: Dictionary = load("res://scripts/character/presets.gd").ALL
+	var clips := ["andar", "correr", "acenar", "maos_na_cintura", "sentado", "pescar_fisgar"]
+	world.player.set_physics_process(false)
+	world.player.set_process(false)
+	var i := 0
+	for name: String in looks:
+		look.apply_config(looks[name])
+		look.play(clips[i % clips.size()], 1.0, 0.0)
+		await wait(0.23)
+		look.anim.pause()
+		await photo("v%02d_a" % i, t * Vector3(1.7, 1.1, 2.6), t * Vector3(0, 0.68, 0), 30.0)
+		await photo("v%02d_b" % i, t * Vector3(-1.7, 1.1, -2.6), t * Vector3(0, 0.68, 0), 30.0)
+		i += 1
+	check(true, "fotos do personagem")
 
 
 func _point(s: String) -> Vector3:

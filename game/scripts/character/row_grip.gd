@@ -3,6 +3,8 @@ extends SkeletonModifier3D
 ## Leva as maos ate os cabos dos remos, qualquer que seja a altura do personagem.
 
 const PALM := 0.045  # do pulso ao centro do punho fechado
+const CLOSE := deg_to_rad(82.0)  # dedos em volta do cabo
+const CLOSE_THUMB := deg_to_rad(50.0)
 
 ## lado ("L"/"R") -> {point, axis, weight?, thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
@@ -57,10 +59,27 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var arm := sk.get_bone_global_pose(sk.get_bone_parent(hand)).basis.get_rotation_quaternion()
 		sk.set_bone_pose_rotation(hand, arm.inverse() * c.basis.get_rotation_quaternion())
 		var weight: float = all[side].get("weight", 1.0)
+		_close(sk, side, weight)
 		if weight < 1.0:
 			for i in 3:
 				var bone: int = [up, fore, hand][i]
 				sk.set_bone_pose_rotation(bone, (free[i] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), weight))
+
+
+## Fecha a mao: os dedos dobram sobre a palma e o polegar passa por cima.
+func _close(sk: Skeleton3D, side: String, weight: float) -> void:
+	var fingers := _bone(sk, "fingers", side)
+	var thumb := _bone(sk, "thumb", side)
+	if fingers < 0 or thumb < 0:
+		return
+	var out := 1.0 if side == "L" else -1.0
+	var along := sk.get_bone_global_rest(fingers).basis.y.normalized()
+	var palm := along.cross(Vector3(0, 0, 1)) * out
+	for part: Array in [[fingers, along.cross(palm), CLOSE], [thumb, Vector3(0, 0, 1).cross(palm), CLOSE_THUMB]]:
+		var rest := sk.get_bone_global_rest(part[0]).basis.orthonormalized()
+		var turn := Quaternion((rest.inverse() * (part[1] as Vector3)).normalized(), part[2])
+		var shut := sk.get_bone_rest(part[0]).basis.get_rotation_quaternion() * turn
+		sk.set_bone_pose_rotation(part[0], sk.get_bone_pose_rotation(part[0]).slerp(shut, weight))
 
 
 func _bone(sk: Skeleton3D, part: String, side: String) -> int:

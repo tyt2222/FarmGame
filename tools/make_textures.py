@@ -196,7 +196,7 @@ def build_painted():
     p.art(35, 33, [".-", "+-"], sk)  # umbigo
     p.save("p_pele")
 
-    # mao: 64x32, pulso em cima (ver hand_uv em reference.py). Tres linhas separam os quatro dedos
+    # mao: 64x32, pulso em cima (ver build_body em build_characters.py). Tres linhas separam os quatro dedos
     m = Paint.__new__(Paint)
     m.a = np.ones((32, 64, 3)) * .99
     for k, x in enumerate((8, 16, 24)):

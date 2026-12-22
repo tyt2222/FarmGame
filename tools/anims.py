@@ -5,12 +5,13 @@ from mathutils import Matrix, Vector
 from rig import ARM_DIR
 
 FPS = 30
+REST = {"fingers.L": (0, 20, 0), "fingers.R": (0, -20, 0)}  # mao solta: dedos um pouco fechados
 
 
 def set_pose(rig, rots, root=(0, 0, 0), frame=1, key=True):
     for pb in rig.pose.bones:
         pb.rotation_mode = "QUATERNION"
-        r = rots.get(pb.name, (0, 0, 0))
+        r = rots.get(pb.name, REST.get(pb.name, (0, 0, 0)))
         X, Y, Z = (Matrix.Rotation(math.radians(a), 3, ax) for a, ax in zip(r, "XYZ"))
         R = Z @ Y @ X
         if pb.name.startswith("upperarm"):

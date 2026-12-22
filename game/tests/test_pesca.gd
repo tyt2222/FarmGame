@@ -8,6 +8,10 @@ func run() -> void:
 	await put(s._pier * Vector3(0, 0.9, s.END - 0.5))
 	await press("vara")
 	check(f.state == f.S.READY, "Q tira a vara")
+	await wait(0.6)
+	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+	await photo("vara", t * Vector3(0.9, 1.3, 1.3), t * Vector3(0, 0.75, 0.2), 40.0)
+	await photo("vara_2", t * Vector3(-1.0, 1.2, 1.1), t * Vector3(0, 0.75, 0.2), 40.0)
 	# um cardume bem na frente do pier, para o teste nao depender do sorteio
 	var spot: Dictionary = world.spots.spots[0]
 	var goal: Vector3 = s._pier * Vector3(0, 0, s.END + 5.5)
