@@ -109,8 +109,7 @@ func _wish() -> void:
 	if step in ["chegada", "ben"]:
 		world.villagers.plans["Ben Hale"] = "estaleiro"
 	if step in ["chegada", "manha"]:      # ninguem pescando no caminho do barco
-		world.villagers.plans["Grandpa Jonah"] = "casa"      # nem consertando o pier na frente da camera
-		world.villagers.plans["Ross Barlow"] = "casa"
+		world.villagers.plans["Grandpa Jonah"] = "casa"
 
 
 func _target() -> Vector3:

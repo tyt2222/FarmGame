@@ -48,7 +48,7 @@ A agenda de cada um está em `game/scripts/character/routines.gd`: uma letra por
 | Jo (taverna) | terça a sexta, 11h–0h30 | igual | igual (fecha segunda) |
 | Gaspard (perto do píer) | só quarta, 8h–18h | 8h–18h | — |
 
-Quem não tem venda também tem rotina: Jonah pesca no píer, Ross o conserta, Clara costura na varanda, a Dra. Helen atende em casa, o prefeito fica na prefeitura. Domingo às 10h quase todos vão à capela; à noite, a taverna enche.
+Quem não tem venda também tem rotina: Jonah pesca no píer, Ross conserta tábuas perto da ponte, Clara costura na varanda, a Dra. Helen atende em casa, o prefeito fica na prefeitura. Domingo às 10h quase todos vão à capela; à noite, a taverna enche.
 
 ## Como amarram o jogo
 

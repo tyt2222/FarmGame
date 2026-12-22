@@ -47,6 +47,8 @@ func _host() -> void:
 	Music.open_friends(true)
 	await photo("a_painel")
 	Music.open_menu(false)
+	world.ship.moor({})      # o proprio dono parado bem onde os amigos chegam
+	world.ship.position = Vector3(Net.SEA.x, world.ship.position.y, Net.SEA.y)
 	OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--audio-driver", "Dummy",
 		"--log-file", out + "/visita.txt", "-s", "res://tests/run.gd", "--", "rede", out, "visita"])
 	check(await until(func() -> bool: return Net.friends.size() == 1, 50.0), "o amigo entra")
@@ -56,8 +58,15 @@ func _host() -> void:
 	check(Net.friends[id].name == "Visita", "com o nome dele")
 	check(await until(func() -> bool: return is_instance_valid(Net.friends[id].node) and Net.friends[id].node.sailed, 30.0), "a traineira dele aparece")
 	var f: Friend = Net.friends[id].node
+	var came: Vector2 = Net.friends[id].berth
+	check(came.distance_to(Net.SEA) >= Net.CLEAR and f.ship.position.distance_to(world.ship.position) > 6.0, "com o lugar da chegada ocupado, ele chega ao lado")
+	# e se alguem ocupar o novo lugar enquanto a ilha dele carrega
+	world.ship.position = f.ship.position + Vector3(1, 0, 0)
+	mark("tapou")
+	check(await until(func() -> bool: return f.ship.position.distance_to(world.ship.position) > 6.0, 4.0), "e se tapam depois, ele desvia")
+	var set_out: Vector3 = f.ship.position
 	await told("navegou")
-	check(f.ship.position.distance_to(Net.arrival(0)) > 3.0, "e anda (%.1f m)" % f.ship.position.distance_to(Net.arrival(0)))
+	check(f.ship.position.distance_to(set_out) > 3.0, "e anda (%.1f m)" % f.ship.position.distance_to(set_out))
 	check(f.here and f.look.global_position.distance_to(f.ship.global_transform * Trawler.HELM) < 0.15, "com ele no leme")
 	await photo("b_traineira", f.ship.position + Vector3(6, 5, 7), f.ship.position + Vector3.UP)
 	await put(f.ship.global_transform * Vector3(0, Trawler.DECK + 0.1, -2.0))
@@ -129,6 +138,9 @@ func _visit() -> void:
 	check(DayNight.day == 1 and absf(DayNight.hour - 10.0) < 1.0, "na hora dele (%s)" % DayNight.clock())
 	check(world.ship.steering and Net.friends[1].name == "Dono", "chega no leme da propria traineira")
 	check(world.ship.fits(Vector2(world.ship.position.x, world.ship.position.z), world.ship.rotation.y), "em agua livre")
+	await told("tapou")
+	Net._landing = 3.0
+	await wait(2.0)
 	hold("cima")
 	await wait(3.5)
 	mark("navegou")

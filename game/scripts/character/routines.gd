@@ -26,7 +26,7 @@ const PLACES := {
 	"costura": {"casa": "barlow", "at": Vector3(1.0, 0, -0.75), "look": Vector3(1.0, 0, 3.0), "act": "costurar"},
 	"renda": {"casa": "cecily", "at": Vector3(0.9, 0, -0.75), "look": Vector3(0.9, 0, 3.0), "act": "costurar"},
 	"varrer_a_capela": {"casa": "ignatius", "at": Vector3(1.3, 0, -0.7), "look": Vector3(1.0, 0, 3.0), "act": "rodo"},
-	"consertar_o_pier": {"pier": Vector3(-1.62, 0, 9.2), "look": Vector3(-1.62, 0, 14.0), "act": "martelar"},
+	"consertar_a_ponte": {"pos": Vector2(22.4, 22.6), "look": Vector2(26.8, 20.8), "act": "martelar"},
 	# praca
 	"banco": {"assentos": [0, 1, 2, 3, 4, 5]},
 	"fonte": {"list": [Vector2(3.4, 1.2), Vector2(-1.1, 0.9), Vector2(0.3, -2.4), Vector2(2.4, -2.2), Vector2(-0.2, 2.2)], "look": Vector2(1.2, 0.0), "act": "maos_na_cintura"},
@@ -80,7 +80,7 @@ const ALL := {
 		"S": [[9.0, "conchas:0"], [12.0, "casa"], [14.0, "brincar:1"], [18.0, "casa"]],
 		"D": [[9.4, "missa:4"], [11.2, "brincar:1"], [13.0, "casa"], [15.0, "conchas:0"], [17.5, "casa"]]},
 	"Ross Barlow": {"mora": "barlow", "acorda": 6.0, "dorme": 21.3, "dias": "UUUUUSD",
-		"U": [[7.0, "consertar_o_pier"], [12.0, "casa"], [13.5, "consertar_o_pier"], [17.0, "casa"], [18.7, "mesa:7"], [20.1, "casa"]],
+		"U": [[7.0, "consertar_a_ponte"], [12.0, "casa"], [13.5, "consertar_a_ponte"], [17.0, "casa"], [18.7, "mesa:7"], [20.1, "casa"]],
 		"S": [[8.5, "horta"], [12.0, "casa"], [14.0, "conversa:2"], [16.0, "casa"], [18.7, "mesa:7"], [20.1, "casa"]],
 		"D": [[9.4, "missa:5"], [11.2, "banco:5"], [13.0, "casa"], [15.0, "ver_o_mar"], [17.5, "casa"]]},
 	"Clara Barlow": {"mora": "barlow", "acorda": 6.0, "dorme": 21.3, "dias": "UVUVUSD",

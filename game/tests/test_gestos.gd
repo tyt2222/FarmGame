@@ -17,7 +17,7 @@ func run() -> void:
 		await _work("martelar", 1.0, 6)
 		await _ben()
 		await _ben_listens()
-		await _on_the_job("Ross Barlow", "consertar_o_pier")
+		await _on_the_job("Ross Barlow", "consertar_a_ponte")
 		await _on_the_job("Otto Brandt", "forja")
 	if args.is_empty() or args.has("rodo"):
 		await _work("rodo", TAU / 2.1, 4)

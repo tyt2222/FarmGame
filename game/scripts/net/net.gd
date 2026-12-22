@@ -9,6 +9,8 @@ const CALL_PORT := 24681       # o aviso de "mundo aberto" na rede
 const MOST := 4                # pessoas por mundo
 const RATE := 20.0
 const NAME_SIZE := 16
+const SEA := Vector2(Shore.PIER_X, 76.0)     # onde os amigos chegam
+const CLEAR := 8.0
 const LOCKED := "Termine a chegada na ilha e receba o seu barco para jogar com amigos."
 ## O que cada um conta: t relogio, at lugar (sala, farol ou "" na ilha), f em que barco pisa (0 nenhum, -1 a remo, ou o dono da
 ## traineira), p e y posicao e rumo nesse barco, a e v animacao, s traineira, k prancha, b barco a remo, r vara, h peixe, c e n assento.
@@ -22,13 +24,14 @@ signal changed                 # gente, mundos achados ou aviso
 var world                      # world.gd, ou null fora da ilha
 var mode := ""                 # "" sozinho, "entrando", "dono" ou "visita"
 var my_name := "Jogador"
-var friends := {}              # id -> {name, look, slot, node: Friend ou null}
+var friends := {}              # id -> {name, look, berth: onde chegou, node: Friend ou null}
 var found := {}                # mundos abertos na rede: numero -> {name, people, address, seen}
 var status := ""
 var panel := NetPanel.new()
 var _mine := {}                # o meu mundo, guardado enquanto visito: {data, day, hour, place}
-var _arrival := {}             # como comeca a visita: {day, hour, slot}
+var _arrival := {}             # como comeca a visita: {day, hour, at}
 var _helm := false             # acabou de chegar: ja no leme
+var _landing := 0.0             # segundos em que ainda se desvia de quem parou no lugar da chegada
 var _tell := 0.0
 var _tick := 0.0
 var _call := 0.0
@@ -199,15 +202,13 @@ func _hello(version: int, who: String, look: String, step: String) -> void:
 		get_tree().create_timer(0.5).timeout.connect(_drop.bind(id))
 		return
 	who = clean_name(who)
-	var slot := 0
-	while friends.values().any(func(f: Dictionary) -> bool: return f.slot == slot):
-		slot += 1
+	var at := arrival()
 	var all := {1: [my_name, _my_look()]}
 	for other: int in friends:
 		all[other] = [friends[other].name, friends[other].look]
 		_joined.rpc_id(other, id, who, look)
-	_welcome.rpc_id(id, DayNight.day, DayNight.hour, slot, all)
-	_meet(id, who, look, slot)
+	_welcome.rpc_id(id, DayNight.day, DayNight.hour, at, all)
+	_meet(id, who, look, at)
 	_say("%s chegou na ilha." % who)
 
 
@@ -217,7 +218,7 @@ func _refused(why: String) -> void:
 
 
 @rpc("authority", "reliable")
-func _welcome(day: int, hour: float, slot: int, all: Dictionary) -> void:
+func _welcome(day: int, hour: float, at: Vector2, all: Dictionary) -> void:
 	if mode != "entrando":
 		return
 	if _on_island():
@@ -225,17 +226,17 @@ func _welcome(day: int, hour: float, slot: int, all: Dictionary) -> void:
 		_mine = {"data": SaveGame.data.duplicate(true), "day": DayNight.day, "hour": DayNight.hour, "place": world.last_position}
 	SaveGame.away = true
 	mode = "visita"
-	_arrival = {"day": day, "hour": clampf(hour, 0.0, 23.99), "slot": clampi(slot, 0, MOST)}
+	_arrival = {"day": day, "hour": clampf(hour, 0.0, 23.99), "at": at if at.is_finite() else SEA}
 	for id: Variant in all:
 		if id is int and all[id] is Array and all[id].size() == 2:
-			_meet(id, clean_name(str(all[id][0])), str(all[id][1]), 0)
+			_meet(id, clean_name(str(all[id][0])), str(all[id][1]), Vector2.INF)
 	_say("Você está no mundo de %s." % (friends[1].name if friends.has(1) else "um amigo"))
 	_reload()
 
 
 @rpc("authority", "reliable")
 func _joined(id: int, who: String, look: String) -> void:
-	_meet(id, clean_name(who), look, 0)
+	_meet(id, clean_name(who), look, Vector2.INF)
 	_say("%s chegou na ilha." % friends[id].name)
 
 
@@ -249,8 +250,8 @@ func _dressed(look: String) -> void:
 			friends[id].node.dress(look)
 
 
-func _meet(id: int, who: String, look: String, slot: int) -> void:
-	friends[id] = {"name": who, "look": look, "slot": slot, "node": null}
+func _meet(id: int, who: String, look: String, at: Vector2) -> void:
+	friends[id] = {"name": who, "look": look, "berth": at, "node": null}
 	changed.emit()
 
 
@@ -289,8 +290,8 @@ func settle(island: Node) -> void:
 	if mode == "visita" and not _arrival.is_empty():
 		DayNight.day = _arrival.day
 		DayNight.hour = _arrival.hour
-		var at: Vector3 = arrival(_arrival.slot)
-		SaveGame.data = {"passo": Story.FREE, "lugar": [0.0, 4.0], "barco": [at.x, at.z, PI, false], "a_bordo": true}
+		var at: Vector2 = _arrival.at
+		SaveGame.data = {"passo": Story.FREE, "lugar": [0.0, 4.0], "barco": [at.x, at.y, PI, false], "a_bordo": true}
 		_arrival = {}
 		_helm = true
 	elif mode != "visita" and not _mine.is_empty():
@@ -303,9 +304,22 @@ func settle(island: Node) -> void:
 		SaveGame.away = false
 
 
-## Quem chega aparece no mar, ao sul do pier, de proa para a ilha.
-func arrival(slot: int) -> Vector3:
-	return Vector3(Shore.PIER_X + [0.0, -9.0, 9.0, -18.0][mini(slot, 3)], 0, 76.0)
+## Quem chega aparece no mar, ao sul do pier, de proa para a ilha, no primeiro lugar sem barco nenhum por perto.
+func arrival() -> Vector2:
+	var taken: Array[Vector2] = []
+	for f: Dictionary in friends.values():
+		if not is_instance_valid(f.node) or not f.node.sailed:      # ainda carregando: guarda o lugar dele
+			taken.append(f.berth)
+	if _on_island():
+		taken.append(Vector2(world.boat.position.x, world.boat.position.z))
+		for s: Trawler in ships() + ([world.ship] if mode == "dono" else []):
+			taken.append(Vector2(s.position.x, s.position.z))
+	for row in 4:
+		for x: float in [0.0, -9.0, 9.0, -18.0, 18.0, -27.0, 27.0]:
+			var p := SEA + Vector2(x, row * 9.0)
+			if not taken.any(func(q: Vector2) -> bool: return q.distance_to(p) < CLEAR) and (not _on_island() or world.ship.fits(p, PI)):
+				return p
+	return SEA
 
 
 ## Com a ilha pronta.
@@ -314,6 +328,7 @@ func ready_to_play() -> void:
 		_dressed.rpc(_my_look())
 	if _helm:
 		_helm = false
+		_landing = 4.0
 		world.skipper.take_helm()
 
 
@@ -350,9 +365,17 @@ func rower() -> int:
 	return 0
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not online() or not _on_island():
 		return
+	if _landing > 0.0:      # alguem parou ali enquanto a ilha carregava
+		_landing -= delta
+		var mine: Trawler = world.ship
+		var here := Vector2(mine.position.x, mine.position.z)
+		if ships().any(func(s: Trawler) -> bool: return here.distance_to(Vector2(s.position.x, s.position.z)) < CLEAR - 2.0):
+			var free := arrival()
+			mine.position = Vector3(free.x, mine.position.y, free.y)
+			mine.reset_physics_interpolation()
 	var p: Player = world.player
 	var by := rower()
 	if p._going and by != 0 and by < multiplayer.get_unique_id():      # os dois foram para o barco ao mesmo tempo

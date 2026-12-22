@@ -190,7 +190,7 @@ func _sit() -> void:
 func _photos() -> void:
 	for f: Array in [["seg_forja", 0, 10.0, "Otto Brandt"], ["seg_defumador", 1, 10.0, "Tess Smokewell"], ["seg_salinas", 0, 10.0, "Bea Salter"],
 			["seg_pesca", 0, 8.0, "Grandpa Jonah"], ["seg_costura", 0, 10.6, "Clara Barlow"], ["seg_banco", 0, 12.3, "Grandpa Jonah"], ["qua_tenda", 2, 10.0, "Gaspard Vane"],
-			["seg_pier", 0, 10.0, "Ross Barlow"], ["seg_andando", 0, 8.1, "Jake Fenwick"], ["dom_praca", 6, 12.2, "Father Ignatius"], ["seg_varrer", 0, 8.0, "Father Ignatius"]]:
+			["seg_ponte", 0, 10.0, "Ross Barlow"], ["seg_andando", 0, 8.1, "Jake Fenwick"], ["dom_praca", 6, 12.2, "Father Ignatius"], ["seg_varrer", 0, 8.0, "Father Ignatius"]]:
 		if args.size() > 1 and not f[0] in args:
 			continue
 		await _at(f[1], f[2])

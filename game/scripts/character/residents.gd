@@ -45,7 +45,7 @@ const ALL := {
 		"colors": {"pele": "#f2c39b", "cabelo": "#b8622f", "olhos": "#5f9a4c"},
 		"face": {"eyes": "redondo", "brows": "normal", "mouth": "aberto", "marks": "sardas"},
 		"shape": {"altura": 0.85, "cabeca": 1.12}},
-	"Ross Barlow": {"quem": "Pai da Nina, mantém o píer", "tipo": "outro",
+	"Ross Barlow": {"quem": "Pai da Nina, mantém o píer e a ponte", "tipo": "outro",
 		"parts": {"cabelo": {"id": "curto"}, "barba": {"id": "bigode"}, "cima": {"id": "explorador", "colors": ["#b04a3a", "#e6d6b4", "#4a3024"]},
 			"baixo": {"id": "macacao", "colors": ["#54606e", "#76848f", "#c9a24a"]}, "pes": {"id": "botas", "colors": ["#7a5232", "#3e2c22", "#d6d0c4"]}},
 		"colors": {"pele": "#f2c39b", "cabelo": "#8a4b2a", "olhos": "#6b4526"},
