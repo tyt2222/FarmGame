@@ -328,6 +328,38 @@ const HOMES := {
 			[Vector3(1.6, -0.1, 0.52), Vector3(0.52, 0.7, 0.52)], [Vector3(-1.45, -0.05, 0.6), Vector3(0.56, 0.8, 0.4)], [Vector3(-2.4, -0.28, 0.45), Vector3(0.34, 0.34, 0.34)]],
 		"trophy": null,
 	},
+	"abel": {   # casarao do prefeito, no gramado do leste, com a avenida entre o Ben e a Cecily. flag: bandeira [topo do mastro, tamanho]
+		"kind": "ground", "pos": Vector2(20.5, 3.2), "face": 180.0, "base": 0.45, "flat": Rect2(-5.6, -2.3, 11.2, 10.0),
+		"deck": Vector2(3.3, 7.2), "body": Vector3(3.3, 1.8, 7.2), "room": Vector3(3.6, 6.2, 2.7),
+		"wood": Color(1.0, 0.94, 0.86), "roof_moss": 0.1, "roof": "telhas", "leaf": "madeiras",
+		"smoke": [[Vector3(2.15, 8.15, -5.7), 0.7]],
+		"flag": [Vector3(0.03, 9.72, -4.5), Vector2(1.7, 1.1)],
+		"fire_in": [[Vector3(-3.32, 0.14, -3.95), 0.5]],
+		"lights": [[Vector3(0, 2.3, -2.7), 1.2, 7.0], [Vector3(-1.4, 1.6, -1.6), 0.6, 4.0], [Vector3(2.2, 2.0, -3.6), 0.6, 4.5], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.7, 1.35, -5.68), Vector3(1.82, 2.7, 1.06)], [Vector3(-1.32, 1.6, -5.17), Vector3(0.94, 3.2, 0.08)],
+			[Vector3(-0.375, 1.3, -5.17), Vector3(0.95, 2.6, 0.08)], [Vector3(0.6, 0.9, -5.17), Vector3(1.0, 1.8, 0.08)],
+			[Vector3(-2.05, 0.42, -1.62), Vector3(1.7, 0.84, 0.8)], [Vector3(-2.05, 0.6, -2.45), Vector3(0.6, 1.2, 0.6)],
+			[Vector3(-2.5, 0.4, -0.62), Vector3(0.44, 0.8, 0.44)], [Vector3(-1.6, 0.4, -0.62), Vector3(0.44, 0.8, 0.44)], [Vector3(-3.22, 1.0, -0.38), Vector3(0.36, 2.0, 0.36)],
+			[Vector3(2.35, 0.45, -2.15), Vector3(1.58, 0.9, 1.86)], [Vector3(-3.38, 0.65, -3.95), Vector3(0.46, 1.3, 1.7)],
+			[Vector3(3.42, 1.1, -4.31), Vector3(0.36, 2.2, 1.46)], [Vector3(1.06, 1.0, -0.24), Vector3(0.48, 2.0, 0.4)]],
+		"ramp": [Vector3(-1.79, 2.7, -5.67), 3.29, 1.0, 2.7],   # a mesma escada da Cecily
+		"attic": {
+			"room": Vector3(3.0, 5.4, 2.6), "hole": Rect2(-1.5, 3.3, 2.6, 1.0),
+			"ramp": [Vector3(-1.5, 0.0, -3.8), 2.6, 1.0, 2.135],
+			"arrive": [Vector3(-2.0, 0.05, -3.8), Vector3.LEFT], "leave": [Vector3(0.1, 1.2, -5.67), Vector3.RIGHT],
+			"lights": [[Vector3(0, 2.2, -1.7), 1.1, 7.0], [Vector3(1.0, 1.9, -3.0), 0.6, 4.5], [Vector3(-2.0, 1.9, -3.8), 0.7, 4.5]],
+			"inside": [[Vector3(-0.2, 0.5, -3.26), Vector3(2.7, 1.0, 0.1)], [Vector3(-0.2, 0.5, -4.34), Vector3(2.7, 1.0, 0.1)],
+				[Vector3(1.14, 0.5, -3.8), Vector3(0.1, 1.0, 1.1)], [Vector3(2.17, 0.45, -4.12), Vector3(1.56, 0.9, 2.3)],
+				[Vector3(2.3, 0.35, -1.2), Vector3(0.86, 0.7, 1.64)], [Vector3(1.5, 0.3, -1.95), Vector3(0.36, 0.6, 0.36)],
+				[Vector3(-1.35, 0.6, -0.75), Vector3(0.6, 1.2, 0.6)], [Vector3(-1.15, 0.6, -1.75), Vector3(0.6, 1.2, 0.6)],
+				[Vector3(-2.84, 0.95, -1.3), Vector3(0.32, 1.9, 1.4)], [Vector3(-2.76, 0.42, -2.65), Vector3(0.48, 0.84, 1.04)], [Vector3(-2.5, 0.95, -5.12), Vector3(0.96, 1.9, 0.54)]],
+			"trophy": null,
+		},
+		"porch": [[Vector3(4.25, 1.0, -4.55), Vector3(2.02, 4.0, 3.84)], [Vector3(-4.25, 1.0, -4.55), Vector3(2.02, 4.0, 3.84)],   # alas
+			[Vector3(1.32, 0.0, 0.42), Vector3(0.52, 0.9, 0.52)], [Vector3(-1.32, 0.0, 0.42), Vector3(0.52, 0.9, 0.52)],
+			[Vector3(1.45, 0.6, 1.85), Vector3(0.18, 2.4, 0.18)], [Vector3(-1.45, 0.6, 1.85), Vector3(0.18, 2.4, 0.18)], [Vector3(3.0, 0.4, 1.95), Vector3(1.5, 1.8, 0.2)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -436,6 +468,8 @@ func build() -> void:
 			_part(model, name + "_plantas", _foliage(), t, self)
 		for s: Array in h.get("smoke", []):
 			_smoke(t * (s[0] as Vector3), s[1])
+		if h.has("flag"):
+			_flag(t * Transform3D(Basis.IDENTITY, h.flag[0]), h.flag[1])
 		for s: Array in h.get("fire", []):
 			LampFlame.burn(self, t * (s[0] as Vector3), s[1])
 		_make_room(model, name, h, h.wood, Transform3D(t.basis, t.origin + AWAY))
@@ -458,6 +492,23 @@ func _smoke(from: Vector3, size: float) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.extra_cull_margin = 3.0
 	m.transform = Transform3D(Basis.from_scale(Vector3(3.4, 5.2, 1.0) * size), from)
+	add_child(m)
+
+
+## Bandeira presa no mastro por cima (at: a ponta de cima, no mastro), balancando no flag.gdshader.
+func _flag(at_: Transform3D, size: Vector2) -> void:
+	var m := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = size
+	quad.center_offset = Vector3(size.x * 0.5, -size.y * 0.5, 0)
+	quad.subdivide_width = 20
+	quad.subdivide_depth = 4
+	m.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/flag.gdshader")
+	m.material_override = mat
+	m.extra_cull_margin = 0.5
+	m.transform = at_
 	add_child(m)
 
 

@@ -112,6 +112,29 @@ def fish_counter(g, o, rnd, x0, x1, kinds):
         fish(o, m + n * .105 + X * x + down * (.02 + .03 * (k % 2)), (down + X * .12).normalized(), n, .62, row, belly)
 
 
+def cleaning_counter(g, o, rnd, x0, x1, top=.72, c=1.9):
+    """Balcao reto onde a peixeira trabalha (Fishmonger, no jogo): tabua de corte, caixote com gelo e bacia. top e c: as medidas
+    que ela espera."""
+    for k in range(3):
+        g.beam([P(x0, .0, .12 + k * .225), P(x1, .0, .12 + k * .225)], (.215, .04), (4, 1, 5)[k], up=Y)
+        for x in (x0 + .02, x1 - .02):
+            g.beam([P(x, .024, .117 + k * .225), P(x, .46, .117 + k * .225)], (.21, .04), 2, up=X)
+    for k in range(3):
+        g.beam([P(x0 - .03, .045 + k * .165, top), P(x1 + .03, .045 + k * .165, top)], (.16, .045), (5, 0, 2)[k], up=Z)
+    z = top + .022
+    g.beam([P(c - .4, .33, z), P(c + .1, .33, z)], (.24, .03), 3, up=Z)
+    q = P(c + .38, .31, z)
+    crate(g, q, .34, .26, .1)
+    for k in range(8):
+        a = q + P(rnd.uniform(-.12, .12), rnd.uniform(-.08, .08), .05 + .003 * k)
+        o.beam([a - X * .025, a + X * .025], (.05, .045), 0, up=(Z + X * rnd.uniform(-.5, .5)).normalized())
+    for k, row in enumerate((4, 1)):
+        fish(o, q + P(0, -.05 + .1 * k, .115), X, Z, .36, row, 0, .05)
+    q = P(c - .66, .31, z)
+    o.tube([q, q + Z * .09], [.13, .16], 5, n=12)
+    o.tube([q + Z * .065, q + Z * .07], .145, 0, n=12)
+
+
 def scale(o, top, drop):
     """Balanca de mostrador pendurada: o prato embaixo e o ponteiro vermelho."""
     chain(o, [top, top - Z * drop])
@@ -157,8 +180,8 @@ def lorraine_things(g, o, rnd):
     G = -.45
     awning(o)
     fish_counter(g, o, rnd, -2.5, -1.06, ((1, 0), (4, 0), (1, 0), (5, 0), (1, 0)))
-    fish_counter(g, o, rnd, 1.06, 2.5, ((4, 3), (4, 3), (3, 0), (3, 0), (1, 0)))
-    scale(o, P(1.5, .52, FLOOR2 - .19), .3)
+    cleaning_counter(g, o, rnd, 1.06, 2.5)
+    scale(o, P(-1.25, .52, FLOOR2 - .19), .3)
     for k in range(3):
         hung_fish(o, P(-2.2 + .32 * k, .62, FLOOR2 - .19), 1.0, (1, 5, 1)[k], X)
     lantern(o, P(0, .78, FLOOR2 - .19), .06)

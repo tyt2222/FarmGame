@@ -13,7 +13,7 @@ def hip_roof(m, rnd, over=.45):
     ang = math.atan(slope)
     c = math.cos(ang)
     rect = lambda a, b, z: [P(-a, yc - b, z), P(a, yc - b, z), P(a, yc + b, z), P(-a, yc + b, z)]
-    rf.loft([rect(hx - .03, hy - .03, EAVE - .01), rect(hx - hy + .02, .03, RIDGE - .03)], 2)
+    rf.loft([rect(hx - .03, hy - .03, EAVE - .01), rect(hx - hy + .02, .03, RIDGE - .03)], LINING)
     trim.loft([rect(hx - .02, hy - .02, EAVE - .05), rect(hx - .02, hy - .02, EAVE - .015)], 0)     # forro do beiral
     size = hy / c
     rows = math.ceil((size - .24) / .235) + 1

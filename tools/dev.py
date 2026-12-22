@@ -21,7 +21,7 @@ BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blende
 GODOT = os.environ.get("GODOT", os.path.join(ROOT, "..", "SpriteClaude", "Godot_v4.7.2-stable_win64.exe"))
 OUT = os.path.join(ROOT, "build", "testes")
 KNOWN = os.path.join(ROOT, "tools", "known_defects.json")
-HOMES = ["marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius", "jo"]
+HOMES = ["marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius", "jo", "abel"]
 # modelo: (script, glb, opcoes do check_model.py)
 MODELS = {
     "personagens": ("build_characters.py", None, []),
@@ -30,7 +30,7 @@ MODELS = {
     "praia": ("build_shore.py", "shore", []),
     "menu": ("build_menu.py", "menu", ["--apart", "letra_"]),
     "estaleiro": ("build_town.py", "town", []),
-    "mercado": ("build_market.py", "market", ["--variants", "banca_gelo,banca_peixaria,banca_seca"]),
+    "mercado": ("build_market.py", "market", []),
     "farol": ("build_lighthouse.py", "lighthouse", ["--apart", "int_"]),
     "mochila": ("build_backpack.py", "backpack", []),
     "caminho": ("build_path.py", "path", ["--apart", "correio"]),

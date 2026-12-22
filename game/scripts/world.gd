@@ -213,12 +213,12 @@ const STILT_TRAILS := [
 ## Nao mexem na divisa da grama.
 const MEADOW_TRAILS := [
 	[Vector2(0.6, -13.0), Vector2(8.0, -12.8), Vector2(16.0, -10.4), Vector2(23.0, -6.0), Vector2(29.0, -3.6), Vector2(33.5, -4.0)],
-	[Vector2(0.0, 20.6), Vector2(6.0, 21.7), Vector2(11.0, 21.9), Vector2(18.0, 19.8), Vector2(24.0, 18.6), Vector2(27.6, 19.9)],
+	[Vector2(0.0, 20.6), Vector2(6.0, 21.7), Vector2(11.0, 21.9), Vector2(18.0, 19.8), Vector2(23.6, 18.7), Vector2(26.6, 20.6)],
 	[Vector2(8.6, 22.0), Vector2(8.6, 20.7)],   # ate a loja da Lorraine
 	[Vector2(9.5, -12.4), Vector2(9.5, -13.9)],   # ate a Dra. Helen
 	[Vector2(1.1, -14.2), Vector2(-3.0, -14.8), Vector2(-5.6, -15.2), Vector2(-6.5, -16.1)],   # ate a capela
-	[Vector2(40.4, 23.6), Vector2(42.3, 24.4)],   # na ilhota: da ponte ate o Toby e ate a porta do farol
-	[Vector2(40.4, 23.6), Vector2(40.9, 25.5), Vector2(40.3, 28.2), Vector2(39.3, 30.4)],
+	[Vector2(35.8, 29.8), Vector2(37.3, 28.4), Vector2(38.8, 26.4), Vector2(40.6, 24.6), Vector2(42.3, 24.4)],   # na ilhota: da ponte ate o Toby e ate a porta do farol
+	[Vector2(35.8, 29.8), Vector2(37.6, 30.4), Vector2(39.3, 30.4)],
 ]
 var _ramals := []
 
@@ -355,6 +355,7 @@ func _decorate() -> void:
 	add_child(shore)
 	shipyard.build(shore)
 	add_child(shipyard)
+	market.counter = houses.at["lorraine"] * Transform3D(Basis.IDENTITY, Vector3(1.9, 0, 0.05))
 	market.build()
 	add_child(market)
 	lighthouse.ground = height
@@ -373,7 +374,7 @@ func _decorate() -> void:
 	add_child(mail)
 	var blots := PackedVector4Array()
 	var dirs := PackedVector2Array()
-	for b: Array in shipyard.blots() + market.blots() + lighthouse.blots() + houses.blots():
+	for b: Array in shipyard.blots() + lighthouse.blots() + houses.blots():
 		blots.append(b[0])
 		dirs.append(b[1])
 	ground_material.set_shader_parameter("blots", blots)

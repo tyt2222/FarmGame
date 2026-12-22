@@ -3,8 +3,8 @@ extends RefCounted
 ## Ponte arqueada do caminho da Tess ate a ilhota do farol: o barco passa por baixo do meio. Quem a monta e o Shore, que ja
 ## cuida da espuma e do casco nas estacas. Medidas de tools/build_path.py.
 
-const FROM := Vector2(27.6, 19.9)
-const TO := Vector2(40.6, 23.6)
+const FROM := Vector2(26.8, 20.8)
+const TO := Vector2(35.7, 29.7)
 const LONG := 13.5
 const HIGH := 1.5
 const HALF := 0.92

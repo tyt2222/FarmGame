@@ -1,5 +1,5 @@
 """Gera game/assets/houses/<nome>.glb: as casas dos moradores (ver docs/npcs.md): as palafitas da Marina Cole, do Grandpa Jonah e do Rook,
-e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell, do Otto Brandt, da Lorraine Pike, da Dra. Helen Moss, a capela do Father Ignatius e a taverna da Jo Marsh.
+e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell, do Otto Brandt, da Lorraine Pike, da Dra. Helen Moss, a capela do Father Ignatius, a taverna da Jo Marsh e o casarao do Mayor Abel Thorne.
 Uso: python tools/dev.py modelo casas (ou so uma: casas/cecily). Direto: blender -b --factory-startup -P tools/build_houses.py -- cecily
 
 Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/houses/, um arquivo por morador.
@@ -102,6 +102,11 @@ HOMES = {
     "jo": dict(KIND="jo", FW=3.1, FD=6.6, W=3.1, Y0=1.6, Y1=6.6, YU=.1, FLOOR2=2.6, EAVE=4.6, RIDGE=6.9, PITCH=2.3 / 3.25, DOOR=(-.45, .45, 2.05),
                GARDEN=((4.75, 1.5), (4.75, 5.3)), TABLES=(((-1.85, 1.25), .8, 1.1), ((-1.3, 3.35), .8, 1.1)), PAINT=6, ROOF=(4, 5, .25), LINING=4,
                RW=3.6, RD=6.2, RH=2.7, CURTAIN=4),
+    # Mayor Abel Thorne: casarao de tijolo de dois andares, telhado de quatro aguas, portico e alas (PORTICO e WINGS, em abel.py)
+    "abel": dict(KIND="abel", FW=3.3, FD=7.2, W=3.3, Y0=1.8, Y1=7.2, EAVE=5.1, RIDGE=7.0, DOOR=(-.45, .45, 2.05),
+                 WIN_FRONT=((-1.8, .4, .85, 1.75), (1.8, .4, .85, 1.75)), WIN_UP=((0, .42, 2.86, 4.1), (-1.8, .38, 3.35, 4.15), (1.8, .38, 3.35, 4.15)),
+                 WIN_SIDE=((3.3, .36, 3.35, 4.15), (5.6, .36, 3.35, 4.15)), WIN_BACK=((-1.9, .4, .85, 1.75), (1.9, .4, .85, 1.75), (-1.9, .38, 3.35, 4.15), (0, .38, 3.35, 4.15), (1.9, .38, 3.35, 4.15)),
+                 PAINT=7, ROOF=(0, 1, .14), LINING=1, RW=3.6, RD=6.2, RH=2.7, CURTAIN=4),
 }
 
 
@@ -247,6 +252,18 @@ def house(name, rnd, things):
         tavern_roof(m, rnd)
         tavern_stack(m)
         things(g, m["objetos"], rnd)
+    elif KIND == "abel":
+        foundation(m["pedra"], rnd)
+        front_steps(m["pedra"], rnd)
+        m["pedra"].beam([P(0, -.02, -.06), P(0, Y0 + .05, -.06)], (2 * W + .06, .11), 4, up=Z)
+        floor(tex(m, "xadrez"), -W - .03, W + .03, -.02, Y0 + .02, 0)
+        sill(m["pedra"])
+        abel_body(m, rnd)
+        wings(m, rnd)
+        hip_roof(m, rnd)
+        portico(m, rnd)
+        abel_stacks(m)
+        things(g, m["objetos"], rnd)
     else:
         stilts(g, m["piso"], m["estacas"], rnd)
         (shed_frame if SHED else frame)(g)
@@ -279,6 +296,8 @@ def house(name, rnd, things):
         ignatius_dress(m, rnd)
     elif KIND == "jo":
         jo_dress(m, rnd)
+    elif KIND == "abel":
+        abel_dress(m, rnd)
     else:
         dress(name, g, m["objetos"], rnd)
     potted(name)
@@ -302,7 +321,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "surfaces", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius", "jo"):
+for _part in ("stilts", "style", "interior", "surfaces", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius", "jo", "abel"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())
@@ -325,6 +344,7 @@ BUILD = {
     "helen": (helen_things, (helen_inside, helen_upstairs), 0, 0),
     "ignatius": (ignatius_things, (ignatius_inside,), 0, 0),
     "jo": (jo_things, (jo_inside, jo_upstairs), 0, 0),
+    "abel": (abel_things, (abel_inside, abel_upstairs), 0, 0),
 }
 
 
