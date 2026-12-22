@@ -311,7 +311,7 @@ def lorraine_upstairs(rnd):
     q = t + P(.5, -.12, .77)
     cl.tube([q, q + Z * .02], .07, 3, n=9)
     cl.tube([q + Z * .02, q + Z * .16], .025, 0, n=7)
-    cl.tube([q + Z * .16, q + Z * .19, q + Z * .22], [.012, .018, .003], 3, n=5)
+    flame(m, q + Z * .16, .1)
     chair(fu, t + P(0, .62, 0), -Y)
     # comoda com jarro na outra janela
     t = P(1.35, .3, 0)

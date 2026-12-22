@@ -234,6 +234,20 @@ def build(rig):
             d["foot." + n] = (-2 - thigh - shin, 2 * sd, 0)
         return d, root
 
+    def sitting_down(t, thigh=-84, shin=86):
+        """De pe a sentado, com os pes no lugar: a canela fica a prumo e o corpo vai a frente antes de descer (ver SitDown, no jogo)."""
+        u = t / (2 * math.pi)
+        k = u * u * (3 - 2 * u)
+        a, _ = idle(0)
+        b, root = chair(0, thigh, shin)
+        d = {n: tuple(x + (y - x) * k for x, y in zip(a.get(n, (0, 0, 0)), b.get(n, (0, 0, 0)))) for n in set(a) | set(b)}
+        over = math.sin(math.pi * k)
+        for n, r in (("spine", 13), ("chest", 11), ("head", -14), ("upperarm.L", -20), ("upperarm.R", -20)):
+            v = d.get(n, (0, 0, 0))
+            d[n] = (v[0] + r * over, v[1], v[2])
+        drop = (1 - math.cos(math.radians(thigh * k))) / (1 - math.cos(math.radians(thigh)))
+        return d, (0, 0, root[2] * drop)
+
     def board(t, lead, trail):
         """Passa pela borda do barco: a perna 'lead' vai primeiro. Comeca e termina em pe. Ver Boat.climb."""
         def step(lean, legs, arm, fore, root):
@@ -311,6 +325,8 @@ def build(rig):
     make(rig, "embarcar_R", 1.6, lambda t: board(t, "R", "L"), 2)
     make(rig, "sentado", 3.0, lambda t: sit(3, 1.2 * s(t)))
     make(rig, "sentado_cadeira", 3.0, chair)
+    make(rig, "sentar_cadeira", .8, sitting_down)
+    make(rig, "sentar_banqueta", .8, lambda t: sitting_down(t, -66, 112))
     make(rig, "sentado_banqueta", 3.0, lambda t: chair(t, -66, 112))      # alta: pes recolhidos debaixo dela, sem furar o balcao
     # fase 0 = remos la na frente, prontos para a puxada; metade do ciclo = tronco para tras, maos no peito
     make(rig, "remar", 1.6, lambda t: sit(6 + 21 * c(t - .12) + 3 * c(2 * t)), 2)

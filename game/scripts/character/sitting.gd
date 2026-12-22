@@ -1,20 +1,15 @@
 class_name Sitting
 extends Node
-## O jogador senta: perto de um assento livre (Seats), E senta; E ou andar levanta e volta para onde estava.
+## O jogador senta: perto de um assento livre (Seats), E senta; E ou andar levanta.
 
 const REACH := 0.95
-const TIME := 0.45
 
 var world                  # world.gd
 var hint := ""
 var seated := false
 var _place := ""           # lista de Seats e o lugar nela
 var _k := -1
-var _from := Vector3.ZERO
-var _seat := Vector3.ZERO
-var _yaw := 0.0
-var _pose := ""
-var _down := 0.0           # 0 de pe, 1 sentado
+var _sit: SitDown
 var _up := false           # levantando
 
 
@@ -73,11 +68,7 @@ func sit() -> void:
 	seated = true
 	hint = ""
 	_up = false
-	_down = 0.0
-	_from = p.global_position
-	_seat = Seats.hips(s.top, float(p.look.shape.altura))
-	_yaw = s.yaw
-	_pose = s.pose
+	_sit = SitDown.make(p.get_world_3d().direct_space_state, p.look, s, p.global_position, [p.get_rid()])
 	p.busy = true
 	p.seated = true
 	p.velocity = Vector3.ZERO
@@ -87,13 +78,12 @@ func _physics_process(delta: float) -> void:
 	if not seated:
 		return
 	var p: Player = world.player
-	if _down >= 1.0 and Input.get_vector("esquerda", "direita", "cima", "baixo").length() > 0.3:
+	if _sit.phase == SitDown.P.SEATED and Input.get_vector("esquerda", "direita", "cima", "baixo").length() > 0.3:
 		_up = true
-	_down = clampf(_down + (-delta if _up else delta) / TIME, 0.0, 1.0)
-	p.global_position = _from.lerp(_seat, smoothstep(0.0, 1.0, _down))
-	p.look.rotation.y = lerp_angle(p.look.rotation.y, _yaw, 1.0 - exp(-12.0 * delta))
-	p.look.play("parado" if _up else _pose)
-	if _up and _down <= 0.0:
+	if _up:
+		_sit.rise()
+	p.global_position = _sit.step(delta)
+	if _sit.phase == SitDown.P.DONE:
 		seated = false
 		p.busy = false
 		p.seated = false

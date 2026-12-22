@@ -157,10 +157,21 @@ def tavern_stack(m):
         tex(m, "telhas").tube([q, q + Z * .32], [.13, .11], 2, n=9)
 
 
-def mug(o, mt, c, s=1.0, foam=True, d=X):
-    mt.tube([c, c + Z * .13 * s], [.05 * s, .046 * s], 2, n=9)
-    o.tube([c + Z * .125 * s, c + Z * (.155 if foam else .127) * s], [.044 * s, .036 * s], 0 if foam else 3, n=9)
-    mt.tube([c + d * .045 * s + Z * .03 * s, c + d * .09 * s + Z * .045 * s, c + d * .09 * s + Z * .09 * s, c + d * .045 * s + Z * .105 * s], .011 * s, 2, n=5)
+def mug(m, c, full=True, d=X):
+    """Caneca de vidro grosso (glass.gdshader), com a cerveja e a espuma dentro (drink.gdshader). d: lado da alca."""
+    gl, li = (m.setdefault(k, S.Mesh()) for k in ("copo", "liquido"))
+    gl.tube([c + Z * z for z in (.002, .02, .035, .2)], [.078, .084, .078, .08], 0, n=12)
+    gl.beam([c + d * a + Z * z for a, z in ((.07, .045), (.122, .048), (.146, .07), (.146, .14), (.122, .162), (.07, .165))], (.03, .026), 0, up=d.cross(Z))
+    if full:
+        li.tube([c + Z * .04, c + Z * .172], [.068, .071], 3, n=12)
+        li.tube([c + Z * z for z in (.174, .2, .222, .24)], [.071, .084, .08, .05], 0, n=12)
+
+
+def bottle(m, c, h, row, full=.6):
+    gl, li = (m.setdefault(k, S.Mesh()) for k in ("copo", "liquido"))
+    gl.tube([c + Z * h * z for z in (.004, .03, .52, .68, .74, .96, 1)], [.06, .068, .068, .034, .027, .027, .034], row, n=10)
+    li.tube([c + Z * h * z for z in (.05, .52 * full + .1)], .056, row, n=10)
+    m["pano"].tube([c + Z * h * .985, c + Z * (h + .035)], [.021, .025], 7, n=7)
 
 
 def tavern_sign(m):
@@ -185,8 +196,8 @@ def tavern_sign(m):
 def barrel_table(g, o, m, c):
     barrel(g, c, .3, .74)
     tex(m, "madeiras").tube([c + Z * .74, c + Z * .8], [.52, .52], 2, n=14)
-    mug(o, tex(m, "metais"), c + P(.15, .12, .8), 1.2)
-    mug(o, tex(m, "metais"), c + P(-.2, -.1, .8), 1.2, d=-X)
+    mug(m, c + P(.17, .12, .8))
+    mug(m, c + P(-.2, -.1, .8), d=-X)
 
 
 def jo_things(g, o, rnd):
@@ -248,12 +259,12 @@ def oak_table(m, c, w, d):
         for t in (-1, 1):
             wd.beam([q + P(t * w * .36, .004 * t, 0), q + P(-t * w * .2, .004 * t, .71)], (.09, .07), 1, up=Y)
     wd.beam([c + P(0, -d / 2 + .16, .34), c + P(0, d / 2 - .16, .34)], (.08, .06), 1, up=Z)
-    candle(m, c + Z * .77, .12)
-    for x, y, d_ in ((.24, -.3, X), (-.26, .28, -X)):
-        mug(cl, mt, c + P(x, y, .77), 1.1, d=d_)
+    candle(m, c + Z * .77, .13, 1.35)
+    for x, y, d_ in ((.22, -.32, Y), (-.22, .32, -Y)):
+        mug(m, c + P(x, y, .77), d=d_)
         q = c + P(-x, y + .05, .77)
-        cl.tube([q, q + Z * .03, q + Z * .07], [.05, .1, .12], 0, n=10)
-        cl.tube([q + Z * .06, q + Z * .068], .1, 3, n=10)
+        cl.tube([q, q + Z * .03, q + Z * .08], [.07, .125, .15], 0, n=12)
+        cl.tube([q + Z * .07, q + Z * .088], .125, 3, n=12)
 
 
 def tavern_hearth(m, fy):
@@ -276,7 +287,7 @@ def tavern_hearth(m, fy):
     cl.tube([c + Z * .3, c + Z * .315], .19, 3, n=12)
     mt.tube([c + P(0, -.2, .29), c + P(0, -.12, .5), c + P(0, 0, .62), c + P(0, .12, .5), c + P(0, .2, .29)], .012, 0, n=5)
     fish(cl, P(x0 + d - .12, fy, 1.86), Y, X, .95, 1, 0, .05)     # o peixe do recorde em cima da lareira
-    for s in (-1, 1): candle(m, P(x0 + d - .06, fy + s * .75, 1.466), .14)
+    for s in (-1, 1): candle(m, P(x0 + d - .06, fy + s * .75, 1.466), .16, 1.35)
 
 
 def keg(m, c, r, h):
@@ -314,7 +325,7 @@ def jo_inside(rnd):
     wd.beam([P(x + .02, y0 - .07, 1.03), P(x + .02, y1 + .07, 1.03)], (.58, .07), 7, up=Z)
     mt.tube([P(x - .27, y0 + .05, .17), P(x - .27, y1 - .05, .17)], .022, 1, n=7)
     for y in (y0 + .2, (y0 + y1) / 2, y1 - .2): mt.tube([P(x - .27, y, .17), P(x - .17, y, .17)], .016, 1, n=6)
-    for y, s in ((1.2, 1.2), (1.42, 1.2), (3.3, 1.2)): mug(cl, mt, P(x - .06, y, 1.065), s, d=-Y)
+    for y in (1.18, 1.5, 3.3): mug(m, P(x - .06, y, 1.065), d=-Y)
     q = P(x + .05, 2.2, 1.065)
     tex(m, "palhinha").tube([q, q + Z * .05, q + Z * .1], [.14, .19, .21], 3, n=11)
     for i in range(5):
@@ -324,15 +335,12 @@ def jo_inside(rnd):
     skin(az, P(RW - .012, 0, 0), Y, -X, lambda z: .7, lambda z: 3.8, heights(.93, 2.3))
     for z in (1.02, 1.42, 1.82):
         wd.beam([P(RW - .15, .72, z), P(RW - .15, 3.78, z)], (.26, .04), 1, up=Z)
-        for i in range(11):
-            y = .9 + .273 * i
-            q = P(RW - .16, y, z + .02)
+        for i in range(9):
+            q = P(RW - .16, .93 + .33 * i, z + .02)
             if (i + round(z * 10)) % 4 == 3:
-                mug(cl, mt, q, 1.0, False, -Y)
+                mug(m, q, False, -Y)
                 continue
-            h, row = rnd.uniform(.2, .28), rnd.choice((6, 6, 4, 5, 3, 2))
-            cl.tube([q, q + Z * h * .55, q + Z * h * .72, q + Z * h], [.05, .05, .02, .018], row, n=8)
-            cl.tube([q + Z * h, q + Z * (h + .025)], .02, 7, n=6)
+            bottle(m, q, rnd.uniform(.27, .32), rnd.choice((6, 6, 4, 5, 3, 3)), rnd.uniform(.5, .9))
     for y in (.7, 3.8): wd.beam([P(RW - .15, y, .93), P(RW - .15, y, 2.1)], (.05, .27), 1, up=Y)
     # barris de cerveja no canto
     for y, z in ((4.2, .42), (4.84, .42), (4.52, .97)): keg(m, P(2.68, y, z), .31, .86)
@@ -359,8 +367,8 @@ def jo_inside(rnd):
     for i in range(8):
         a = i * math.pi / 4 + .39
         q = c + P(.5 * math.cos(a), .5 * math.sin(a), .03)
-        cl.tube([q, q + Z * .12], .022, 0, n=6)
-        cl.tube([q + Z * .12, q + Z * .145, q + Z * .19], [.006, .018, .003], 3, n=5)
+        cl.tube([q, q + Z * .14], .03, 0, n=7)
+        flame(m, q + Z * .14, .12)
     finish_room("jo", m)
 
 

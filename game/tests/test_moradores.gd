@@ -11,13 +11,15 @@ func run() -> void:
 	if args.has("fotos"):
 		await _photos()
 		return
-	await _shops()
-	await _nights()
-	_ways()
-	await _day()
-	await _greet()
-	await _tavern()
-	await _sit()
+	if not args.has("sentar"):      # moradores/rotina e moradores/sentar: cada metade sozinha, para rodar as duas ao mesmo tempo
+		await _shops()
+		await _nights()
+		_ways()
+		await _day()
+		await _greet()
+	if not args.has("rotina"):
+		await _tavern()
+		await _sit()
 
 
 func _at(day: int, hour: float) -> void:
@@ -171,16 +173,33 @@ func _tavern() -> void:
 
 func _sit() -> void:
 	await _at(6, 5.5)
+	var shot := false
 	var seat: Dictionary = Seats.of(world, "praca")[2]
 	await put(seat.top + Vector3(sin(seat.yaw), 0, cos(seat.yaw)) * 0.8)
 	check(world.hint.text == "E  sentar", "perto do banco da para sentar (%s)" % world.hint.text)
 	await press("acenar")
-	await wait(0.8)
+	var jump := 0.0
+	var turned := false
+	var last: Vector3 = player.position
+	for i in 260:
+		await get_tree().physics_frame
+		jump = maxf(jump, player.position.distance_to(last))
+		last = player.position
+		if world.sitting._sit.phase == SitDown.P.DOWN and not turned:
+			turned = absf(angle_difference(player.look.rotation.y, seat.yaw)) < 0.2
+		if world.sitting._sit.phase == SitDown.P.DOWN and world.sitting._sit._k > 0.5 and not shot:
+			shot = true
+			await photo("sentando", player.position + Basis(Vector3.UP, seat.yaw) * Vector3(2.6, 0.7, 0.6), player.position + Vector3.UP * 0.6)
+			last = player.position
+		if world.sitting._sit.phase == SitDown.P.SEATED:
+			break
+	check(jump < 0.08, "anda ate o banco sem saltar (%.2f m num quadro)" % jump)
+	check(turned, "so desce depois de virar de costas para o banco")
 	check(player.seated and Vector2(player.position.x - seat.top.x, player.position.z - seat.top.z).length() < 0.05, "E senta no banco")
 	check(not crowd.seat_free("praca", 2), "o lugar fica ocupado para os moradores")
 	await photo("sentado", player.position + Vector3(2.0, 1.6, -2.2), player.position + Vector3.UP * 0.6)
 	hold("baixo")
-	await wait(0.8)
+	await until(func() -> bool: return not player.seated, 3.0)
 	hold("baixo", false)
 	check(not player.seated and not player.busy and crowd.seat_free("praca", 2), "andar levanta")
 

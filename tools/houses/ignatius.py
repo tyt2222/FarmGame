@@ -201,11 +201,17 @@ def pew(wd, x0, x1, y):
         wd.beam([P(x0 + .02, y - .055 - (z - .66) * .15, z), P(x1 - .02, y - .055 - (z - .66) * .15, z)], (.17, .04), 2, up=Y)
 
 
-def candle(m, c, h=.3):
+def flame(m, q, h=.1):
+    """So marca o pavio (altura h da chama): quem desenha o fogo e o jogo (LampFlame.candles e burn)."""
+    m.setdefault("chama", S.Mesh()).tube([q, q + Z * h], .008, 3, n=4)
+
+
+def candle(m, c, h=.3, s=1.0):
     mt = tex(m, "metais")
-    mt.tube([c, c + Z * .02, c + Z * .03, c + Z * .09, c + Z * .1], [.055, .05, .015, .015, .04], 4, n=8)
-    m["pano"].tube([c + Z * .1, c + Z * (.1 + h)], .024, 0, n=7)
-    m["pano"].tube([c + Z * (.1 + h), c + Z * (.13 + h), c + Z * (.18 + h)], [.006, .018, .003], 3, n=6)
+    mt.tube([c + Z * z * s for z in (0, .02, .03, .09, .1)], [r * s for r in (.055, .05, .015, .015, .04)], 4, n=8)
+    m["pano"].tube([c + Z * .1 * s, c + Z * (.1 * s + h)], .024 * s, 0, n=7)
+    m["pano"].tube([c + Z * (.1 * s + h - .004), c + Z * (.1 * s + h + .018)], .004, 2, n=4)      # pavio
+    flame(m, c + Z * (.1 * s + h + .006), .12 * s)
 
 
 def ignatius_inside(rnd):

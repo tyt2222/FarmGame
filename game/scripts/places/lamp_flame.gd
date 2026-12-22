@@ -28,7 +28,7 @@ static func light_up(glass: MeshInstance3D, lamp_light: OmniLight3D) -> void:
 	f._add(halo, "lamp_halo", BASE + Vector3.UP * 0.08)
 
 
-## Fogo aberto (forja): varias linguas de fogo juntas, o clarao em volta e a luz que treme.
+## Fogo de lenha (forja, lareiras): o fogo, a cama de brasas, o clarao em volta e a luz que treme.
 static func burn(host: Node3D, at: Vector3, size: float) -> void:
 	var f := LampFlame.new()
 	f.position = at
@@ -38,15 +38,69 @@ static func burn(host: Node3D, at: Vector3, size: float) -> void:
 	f.light.position = Vector3(0, 0.45, 0) * size
 	f._energy = 1.5
 	f.add_child(f.light)
-	for k: Array in [[Vector3(0, 0, 0), 0.62], [Vector3(-0.24, 0, 0.06), 0.42], [Vector3(0.24, 0, -0.04), 0.46], [Vector3(-0.08, 0, 0.18), 0.34], [Vector3(0.12, 0, -0.2), 0.38]]:
-		var quad := QuadMesh.new()
-		quad.size = Vector2(0.72, 1.0) * float(k[1]) * size
-		quad.center_offset = Vector3(0, quad.size.y * 0.5, 0)
-		f._add(quad, "flame", (k[0] as Vector3) * size)
+	var bed := SphereMesh.new()
+	bed.radius = 0.36 * size
+	bed.height = 0.16 * size
+	bed.radial_segments = 14
+	bed.rings = 5
+	f._add(bed, "ember", Vector3.ZERO)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.15, 1.25) * size
+	quad.center_offset = Vector3(0, quad.size.y * 0.5, 0)
+	f._add(quad, "fire", Vector3.UP * 0.02 * size)
 	var halo := QuadMesh.new()
 	halo.size = Vector2.ONE * 1.7 * size
 	f._add(halo, "lamp_halo", Vector3.UP * 0.3 * size)
 	host.add_child(f)
+
+
+## As chamas marcadas no modelo (flame, em tools/houses/ignatius.py): uma hastezinha de quatro lados em cada pavio, da altura da
+## chama. As pequenas sao velas, todas num desenho so; as grandes, fogo de lenha.
+static func candles(host: Node3D, marks: Mesh) -> void:
+	var tips: Array = []       # [base, altura]
+	for p: Vector3 in marks.get_faces():
+		var found := false
+		for t: Array in tips:
+			if Vector2(t[0].x - p.x, t[0].z - p.z).length() < 0.03:
+				t[1] = maxf(t[1], p.y)
+				t[0].y = minf(t[0].y, p.y)
+				t[2].merge({p: true})
+				found = true
+				break
+		if not found:
+			tips.append([p, p.y, {p: true}])
+	var small: Array = []
+	for t: Array in tips:
+		var mid := Vector3.ZERO
+		for p: Vector3 in t[2]:
+			mid += p
+		mid /= (t[2] as Dictionary).size()
+		var h: float = t[1] - t[0].y
+		mid.y = t[0].y
+		if h > 0.3:
+			burn(host, mid, h)
+		else:
+			small.append(Transform3D(Basis.from_scale(Vector3.ONE * h), mid))
+	if small.is_empty():
+		return
+	for k: Array in [["flame", Vector2(0.72, 1.15), 0.5], ["lamp_halo", Vector2(3.4, 3.4), 0.0]]:
+		var quad := QuadMesh.new()
+		quad.size = k[1]
+		quad.center_offset = Vector3(0, quad.size.y * float(k[2]), 0)
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = quad
+		many.instance_count = small.size()
+		for i in small.size():
+			var at: Transform3D = small[i]
+			many.set_instance_transform(i, at if k[0] == "flame" else at.translated(Vector3.UP * at.basis.y.length() * 0.45))
+		var m := MultiMeshInstance3D.new()
+		m.multimesh = many
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/%s.gdshader" % k[0])
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		host.add_child(m)
 
 
 func _mat(shader: String) -> ShaderMaterial:

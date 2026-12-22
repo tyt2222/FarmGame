@@ -466,6 +466,7 @@ func build() -> void:
 			_part(model, name + "_vidro", _glass(), t, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for s: Array in h.get("tanks", []):
 			Aquarium.fill(self, t * Transform3D(Basis.IDENTITY, s[0]), s[1], s[2])
+		_drinks(model, name + "_", t, self)
 		if model.find_child(name + "_plantas"):  # vasos e floreiras: a vegetacao do gramado
 			_part(model, name + "_plantas", _foliage(), t, self)
 		for s: Array in h.get("smoke", []):
@@ -574,6 +575,9 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 	if model.find_child(name + "_int_porta"):  # abre para fora, para nao bater em quem sai; atras dela so ha nevoa
 		var leaf := _part(model, name + "_int_porta", _weathered(h.get("leaf", "props"), 0.0, Color(1, 1, 1), -100000.0), Transform3D.IDENTITY, room)
 		_inner[name] = [leaf, leaf.transform, Transform3D(leaf.transform.basis.rotated(Vector3.UP, deg_to_rad(-100.0)), leaf.transform.origin), _doorway(room)]
+	_drinks(model, name + "_int_", Transform3D.IDENTITY, room)
+	if model.find_child(name + "_int_chama"):
+		LampFlame.candles(room, (model.find_child(name + "_int_chama") as MeshInstance3D).mesh)
 	for s: Array in h.get("tanks_in", []):
 		Aquarium.fill(room, Transform3D(Basis.IDENTITY, s[0]), s[1], s[2])
 	for s: Array in h.get("fire_in", []):
@@ -1003,6 +1007,21 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 			mat = glow
 			_stained.append(glow)
 		_part(model, str(from.name), mat, where, parent)
+
+
+## Canecas e garrafas: o vidro e o que ha dentro dele.
+func _drinks(model: Node3D, prefix: String, where: Transform3D, parent: Node3D) -> void:
+	for k: Array in [["liquido", "drink"], ["copo", "glass"]]:
+		if not model.find_child(prefix + k[0]):
+			continue
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/%s.gdshader" % k[1])
+		mat.set_shader_parameter("albedo_tex", load("res://assets/textures/props.png"))
+		if k[1] == "glass":
+			mat.set_shader_parameter("indoors", 0.0 if parent == self else 1.0)
+		var m := _part(model, prefix + k[0], mat, where, parent)
+		if k[1] == "glass":
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Vidraca do laboratorio: quase so o brilho.

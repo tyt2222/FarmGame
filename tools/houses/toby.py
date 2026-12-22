@@ -178,9 +178,7 @@ def fireplace(m, fy):
     cl.beam([P(x0 + .18, fy, 1.17), P(x0 + .18, fy, RH - .01)], (1.1, .3), 2, up=X)
     for s in (-1, 1):
         fu.tube([P(x0 + .24, fy + s * .24, .09), P(x0 + .3, fy - s * .2, .13 + .03 * s)], .05, 3, n=6)
-    for dy, h, row in ((-.12, .32, 4), (.02, .46, 3), (.14, .26, 4)):
-        q = P(x0 + .27, fy + dy, .12)
-        cl.tube([q, q + Z * h * .35, q + Z * h * .7, q + Z * h], [.05, .075, .045, .006], row, n=6)
+    flame(m, P(x0 + .27, fy, .1), .55)
 
 
 def toy_lighthouse(o, c, s=1.0):

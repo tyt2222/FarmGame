@@ -379,7 +379,7 @@ def abel_inside(rnd):
         q = c + d_ * .48 + Z * .06
         mt.tube([q, q + Z * .02], [.03, .05], 1, n=7)
         cl.tube([q + Z * .02, q + Z * .14], .02, 0, n=6)
-        cl.tube([q + Z * .14, q + Z * .165, q + Z * .21], [.006, .018, .003], 3, n=5)
+        flame(m, q + Z * .14, .1)
     finish_room("abel", m)
 
 

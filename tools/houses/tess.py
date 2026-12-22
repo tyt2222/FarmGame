@@ -201,9 +201,7 @@ def smoke_hearth(m, rnd, fy):
         a = k * .9
         q = P(x0 + .52, fy + (k - 3) * .19, .44)
         fu.tube([q + P(-.2 * math.cos(a) - .06, -.12 * math.sin(a), 0), q + P(.2 * math.cos(a) + .06, .12 * math.sin(a), .03)], .042, 3, n=6)
-    for dy, dx, hh, row in ((-.45, .06, .2, 4), (-.22, .0, .3, 3), (.02, .07, .24, 4), (.26, .0, .32, 3), (.46, .06, .19, 4)):
-        q = P(x0 + .5 + dx, fy + dy, .45)
-        cl.tube([q, q + Z * hh * .35, q + Z * hh * .7, q + Z * hh], [.05, .07, .04, .006], row, n=6)
+    for dy in (-.3, .3): flame(m, P(x0 + .52, fy + dy, .45), .42)
 
 
 def tess_inside(rnd):

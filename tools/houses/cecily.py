@@ -388,7 +388,7 @@ def stair_up(m, rnd):
     a, b = foot - run * .5, foot - run * (n - .5)
     fu.beam([P(a, 5.2, line(a) + .95), P(b, 5.2, line(b) + .95)], (.08, .07), 3, up=Y)
     c = P(-1.45, 5.15, 0)
-    fu.beam([c + Z * .08, c + Z * 1.75], (.8, .05), 1, up=Y)
+    fu.beam([c + Z * .006, c + Z * 1.75], (.8, .05), 1, up=Y)
     for z in (.4, 1.4):
         fu.beam([c + P(-.36, -.035, z), c + P(.36, -.035, z)], (.1, .03), 3, up=Y)
     cl.tube([c + P(.3, -.02, .95), c + P(.3, -.07, .95)], [.02, .03], 3, n=6)
@@ -454,9 +454,7 @@ def cecily_inside(rnd):
     cl.beam([P(x0 + .18, fy, 1.17), P(x0 + .18, fy, RH - .01)], (1.1, .3), 2, up=X)
     for s in (-1, 1):  # lenha e fogo
         fu.tube([P(x0 + .24, fy + s * .24, .09), P(x0 + .3, fy - s * .2, .13 + .03 * s)], .05, 3, n=6)
-    for dy, h, row in ((-.12, .32, 4), (.02, .46, 3), (.14, .26, 4)):
-        q = P(x0 + .27, fy + dy, .12)
-        cl.tube([q, q + Z * h * .35, q + Z * h * .7, q + Z * h], [.05, .075, .045, .006], row, n=6)
+    flame(m, P(x0 + .27, fy, .1), .55)
     ring = P(x0 + .415, fy, 1.95)                                                               # bordado no aro
     cl.tube([ring, ring + X * .012], .27, 0, n=16)
     cl.tube([ring + X * .015 + Y * .27 * math.cos(a * math.pi / 8) + Z * .27 * math.sin(a * math.pi / 8) for a in range(16)], .02, 3, n=5, closed=True)

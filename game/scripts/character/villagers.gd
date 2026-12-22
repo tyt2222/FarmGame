@@ -242,7 +242,7 @@ func spot(who: String, plan: String, take := true) -> Dictionary:
 		var seat: Dictionary = Seats.of(world, "praca")[k]
 		var front: Vector3 = seat.top + Vector3(sin(seat.yaw), 0, cos(seat.yaw)) * 0.62
 		front.y = floor_at(front.x, front.z)
-		out.merge({"key": "praca:%d" % k, "pos": front, "yaw": seat.yaw, "stem": [front], "seat": Seats.hips(seat.top, _tall(who)), "pose": seat.pose}, true)
+		out.merge({"key": "praca:%d" % k, "pos": front, "yaw": seat.yaw, "stem": [front], "seat": seat}, true)
 		return out
 	if d.has("casa"):
 		t = world.houses.at[d.casa]
@@ -301,7 +301,7 @@ func _indoors(out: Dictionary, home: String, d: Dictionary, who: String, take: b
 		var chair := _claim(who, "sala " + home, seats, plan, take)
 		if chair >= 0:
 			var seat: Dictionary = Seats.of(world, "sala " + home)[chair]
-			out.merge({"key": "sala %s:%d" % [home, chair], "pos": room * _cell_point(home, room.affine_inverse() * (seat.top as Vector3)), "yaw": seat.yaw, "seat": Seats.hips(seat.top, _tall(who)), "pose": seat.pose}, true)
+			out.merge({"key": "sala %s:%d" % [home, chair], "pos": room * _cell_point(home, room.affine_inverse() * (seat.top as Vector3)), "yaw": seat.yaw, "seat": seat}, true)
 			return
 	var spots: Array = d.at if d.has("at") else _room(home).corners
 	var k := maxi(0, _claim(who, base if d.has("at") else "canto " + home, range(spots.size()), plan if d.has("at") else "", take))
@@ -309,10 +309,6 @@ func _indoors(out: Dictionary, home: String, d: Dictionary, who: String, take: b
 	var to: Vector3 = d.get("look", Vector3(0, 0, -float(Houses.HOMES[home].room.y) * 0.5))
 	var dir := room.basis * (to - q)
 	out.merge({"key": "%s %s:%d" % [home, base, k], "pos": room * q, "yaw": atan2(dir.x, dir.z)}, true)
-
-
-func _tall(who: String) -> float:
-	return float(Residents.ALL[who].shape.altura)
 
 
 func _worker(out: Dictionary, job: String) -> void:
