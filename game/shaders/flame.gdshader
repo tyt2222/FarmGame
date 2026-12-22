@@ -15,10 +15,12 @@ float noise(vec2 p) {
 }
 
 varying float seed;   // cada chama no seu tempo
+varying vec2 across;  // para que lado do mundo fica a direita da tela: a chama se inclina no mundo, e nao com a camera
 
 void vertex() {
 	seed = fract(dot(MODEL_MATRIX[3].xz, vec2(3.17, 5.71))) * 40.0;
-	vec3 side = normalize(cross(vec3(0, 1, 0), INV_VIEW_MATRIX[2].xyz));
+	vec3 side = normalize(cross(vec3(0, 1, 0), CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz));
+	across = side.xz;
 	float size = length(MODEL_MATRIX[1].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(side * size, 0), vec4(0, size, 0, 0), vec4(cross(side, vec3(0, 1, 0)) * size, 0), MODEL_MATRIX[3]);
 }
@@ -28,8 +30,8 @@ void fragment() {
 	float x = UV.x * 2.0 - 1.0;
 	float t = TIME + seed;
 	// a ponta balanca mais que a base
-	x += (noise(vec2(t * 1.3, 3.0)) - 0.5) * 0.9 * y * y;
-	x += (noise(vec2(UV.x * 2.0, y * 2.6 - t * 2.4)) - 0.5) * 0.85 * y;
+	x += dot(vec2(noise(vec2(t * 1.3, 3.0)), noise(vec2(t * 1.3, 23.0))) - 0.5, across) * 0.9 * y * y;
+	x += dot(vec2(noise(vec2(1.0, y * 2.6 - t * 2.4)), noise(vec2(21.0, y * 2.6 - t * 2.4))) - 0.5, across) * 0.85 * y;
 	float tall = 0.80 + 0.20 * noise(vec2(t * 2.1, 9.0));
 	float v = y / tall;
 	float wide = 0.62 * pow(clamp(v + 0.10, 0.0, 1.0), 0.45) * pow(clamp(1.0 - v, 0.0, 1.0), 0.80) * 1.5;

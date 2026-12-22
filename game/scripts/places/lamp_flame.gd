@@ -44,6 +44,8 @@ static func burn(host: Node3D, at: Vector3, size: float, coals := false) -> void
 	quad.size = Vector2(1.15, 1.25) * size
 	quad.center_offset = Vector3(0, quad.size.y * 0.5, 0)
 	f._add(quad, "fire", Vector3.UP * 0.02 * size)
+	f._mats[-1].set_shader_parameter("size", quad.size)
+	(f.get_child(-1) as MeshInstance3D).extra_cull_margin = size
 	var halo := QuadMesh.new()
 	halo.size = Vector2.ONE * 1.7 * size
 	f._add(halo, "lamp_halo", Vector3.UP * 0.3 * size)

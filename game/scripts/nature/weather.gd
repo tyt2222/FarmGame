@@ -1,7 +1,7 @@
 class_name Weather
 extends Node3D
 ## Chuva. Em que dias e horas ela cai sai so do numero do dia, entao todos os jogos no mesmo mundo veem a mesma. As gotas caem em
-## volta de onde a camera olha e param no primeiro telhado, copa ou chao (mapa de alturas); os aros no mar e nas pocas sao dos
+## volta do personagem e param no primeiro telhado, copa ou chao (mapa de alturas); os aros no mar e nas pocas sao dos
 ## shaders (rain.gdshaderinc). F5 liga e desliga a chuva (so em teste).
 
 const DRY_DAYS := 2            # a historia comeca com tempo bom
@@ -9,7 +9,7 @@ const CHANCE := 0.42
 const CLOSING := 0.6           # horas para o ceu fechar antes e abrir depois
 const WETTING := 14.0          # segundos ate ficar tudo molhado
 const DRYING := 75.0
-const BOX := 40.0              # lado do quadrado em que chove (m), como em rain_fall.gdshader
+const BOX := 44.0              # largura do circulo em que chove (m), como em rain_fall.gdshader
 const TOP := 15.0
 const GRID := 4.0              # o mapa de alturas anda aos saltos disto; navegando, menores, para acompanhar o barco
 
@@ -135,7 +135,7 @@ func step(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("wet", wet)
 
 
-## A chuva cai onde a camera olha: no chao em frente dela, ou um pouco adiante quando ela esta deitada.
+## A chuva cai em volta de quem a camera segue, e girar a camera nao mexe nela. Nas cenas, cai onde a camera olha.
 func _follow() -> void:
 	var eye := get_viewport().get_camera_3d()
 	if not eye:
@@ -143,8 +143,10 @@ func _follow() -> void:
 	var ahead := -eye.global_basis.z
 	var far := clampf(eye.global_position.y / maxf(-ahead.y, 0.01), 5.0, 16.0)
 	var mid := eye.global_position + ahead * far
+	if eye is OrbitCamera:
+		mid = (eye as OrbitCamera).target.global_position
 	var jumped := Vector2(mid.x - _drops.global_position.x, mid.z - _drops.global_position.z).length() > 12.0
-	_drops.global_position = Vector3(mid.x + 1.6, maxf(TOP, eye.global_position.y + 3.0), mid.z + 0.9)
+	_drops.global_position = Vector3(mid.x, TOP if eye is OrbitCamera else maxf(TOP, eye.global_position.y + 3.0), mid.z)
 	var grid := GRID if world.ship.moored else 1.5
 	var spot := Vector3(snappedf(mid.x, grid), 9.0, snappedf(mid.z, grid))
 	if _heights.global_position != spot:

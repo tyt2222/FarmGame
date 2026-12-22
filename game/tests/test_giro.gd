@@ -1,0 +1,56 @@
+extends "res://tests/test.gd"
+## Girar a camera nao muda a chuva, o fogo nem a fumaca: eles ficam no lugar deles no mundo. giro/fogo: so as fotos da forja.
+
+
+func run() -> void:
+	if "fogo" in args:
+		check(true, "fotos da forja")
+		await _forge()
+		return
+	DayNight.hour = 11.0
+	Weather.forced = 1.0
+	await wait(5.0)
+	var sky: Weather = world.weather
+	var at: Vector3 = sky._drops.global_position
+	var map: Vector3 = sky._heights.global_position
+	var still := true
+	for k in 24:
+		world.camera.yaw += 60.0
+		world.camera.pitch = 32.0 if k % 2 else 78.0
+		await wait(0.08)
+		still = still and sky._drops.global_position.distance_to(at) < 0.05 and sky._heights.global_position == map
+	check(still, "girar a camera nao mexe na chuva")
+	world.camera.pitch = 40.0
+	for k in 4:
+		world.camera.yaw = k * 90.0
+		await wait(0.6)
+		await photo("chuva_%d" % k)
+	Weather.forced = 0.0
+	DayNight.hour = 13.0
+	await wait(5.0)
+	var plume: MeshInstance3D
+	for m: MeshInstance3D in world.houses.find_children("*", "MeshInstance3D", true, false):
+		var mat := m.material_override as ShaderMaterial
+		if mat and mat.shader and mat.shader.resource_path.ends_with("smoke.gdshader"):
+			plume = m
+			break
+	check(plume != null, "achou uma chamine")
+	Engine.time_scale = 0.01      # tudo quase parado: so a camera muda
+	await _around("fumaca", plume.global_position + Vector3.UP * 2.0, 11.0, 4.0)
+	await _around("alto", plume.global_position + Vector3.UP * 2.0, 5.0, 12.0)
+	await _forge()
+	Engine.time_scale = 1.0
+	Weather.forced = -1.0
+
+
+func _forge() -> void:
+	var mid: Vector3 = world.houses.at["otto"] * Ambience.FORGE + Vector3.UP * 0.35
+	for k in 4:
+		var way: Vector3 = (world.houses.at["otto"] as Transform3D).basis * Vector3(sin(k * 0.45 - 0.3), 0.55, cos(k * 0.45 - 0.3))
+		await photo("forja_%d" % k, mid + way * 1.9, mid)
+
+
+func _around(what: String, mid: Vector3, far: float, up: float) -> void:
+	for k in 4:
+		var turn := k * PI * 0.25
+		await photo("%s_%d" % [what, k], mid + Vector3(sin(turn) * far, up, cos(turn) * far), mid)

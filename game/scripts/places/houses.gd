@@ -527,7 +527,7 @@ func light_up(k: float, hour: float, tint: Vector3) -> void:
 		m.albedo_color = Color(tint.x, tint.y, tint.z).linear_to_srgb().clamp()
 
 
-## Fumaca de chamine: um quadro que olha para a camera, desenhado no smoke.gdshader.
+## Fumaca de chamine: um volume desenhado no smoke.gdshader.
 func _smoke(from: Vector3, size: float) -> void:
 	var m := MeshInstance3D.new()
 	var quad := QuadMesh.new()

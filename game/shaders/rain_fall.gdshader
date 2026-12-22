@@ -1,8 +1,8 @@
 shader_type particles;
 
-// As gotas de weather.gd: nascem num quadrado la em cima e, ao tocar o mapa de alturas, somem e soltam um respingo na superficie.
-uniform vec3 box = vec3(20.0, 1.5, 20.0);
-uniform vec3 way = vec3(-2.2, -17.0, -1.2);
+// As gotas de weather.gd: nascem num circulo la em cima e, ao tocar o mapa de alturas, somem e soltam um respingo na superficie.
+uniform vec3 box = vec3(22.0, 1.5, 22.0);
+uniform vec3 way = vec3(-0.5, -17.0, -0.25);
 
 float rand(uint n) {
 	n = (n << 13U) ^ n;
@@ -13,7 +13,9 @@ float rand(uint n) {
 void start() {
 	uint s = NUMBER * 7U + RANDOM_SEED;
 	TRANSFORM = mat4(1.0);
-	TRANSFORM[3].xyz = EMISSION_TRANSFORM[3].xyz + (vec3(rand(s), rand(s + 1U), rand(s + 2U)) * 2.0 - 1.0) * box;
+	// num circulo, e nao num quadrado: a beira da chuva fica a mesma de qualquer lado que se olhe
+	float far = sqrt(rand(s)), turn = rand(s + 1U) * TAU;
+	TRANSFORM[3].xyz = EMISSION_TRANSFORM[3].xyz + vec3(cos(turn) * far, rand(s + 2U) * 2.0 - 1.0, sin(turn) * far) * box;
 	VELOCITY = way * mix(0.9, 1.15, rand(s + 3U));
 }
 
