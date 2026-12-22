@@ -1,8 +1,27 @@
 extends "res://tests/test.gd"
-## Girar a camera nao muda a chuva, o fogo nem a fumaca: eles ficam no lugar deles no mundo. giro/fogo: so as fotos da forja.
+## Girar a camera nao muda a chuva, o fogo nem a fumaca: eles ficam no lugar deles no mundo. giro/fogo: so as fotos da forja; giro/gotas: so as da chuva parada.
 
 
 func run() -> void:
+	if "gotas" in args:
+		Weather.forced = 1.0
+		DayNight.hour = 11.0
+		player.visible = true
+		await wait(5.0)
+		check(true, "fotos das gotas")
+		Engine.time_scale = 0.002
+		for steep in 2:
+			for k in 2:
+				world.camera.yaw = k * 40.0
+				world.camera.pitch = 75.0 if steep else 32.0
+				world.camera.distance = 5.0
+				world.camera._yaw_now = world.camera.yaw
+				world.camera._pitch_now = world.camera.pitch
+				world.camera._distance_now = 5.0
+				await photo("%s_%d" % ["cima" if steep else "lado", k])
+		Engine.time_scale = 1.0
+		Weather.forced = -1.0
+		return
 	if "fogo" in args:
 		check(true, "fotos da forja")
 		await _forge()

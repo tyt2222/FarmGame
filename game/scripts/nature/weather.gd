@@ -60,28 +60,45 @@ func _ready() -> void:
 
 	var burst := ParticleProcessMaterial.new()
 	burst.gravity = Vector3.ZERO
-	var patch := QuadMesh.new()
-	patch.size = Vector2(0.32, 0.32)
-	patch.center_offset = Vector3(0, 0.16, 0)
 	var ink := ShaderMaterial.new()
 	ink.shader = load("res://shaders/rain_splash.gdshader")
-	patch.material = ink
+	var patch := _droplets()
+	patch.surface_set_material(0, ink)
 	_setup(_splash, burst, patch, 2400, 0.34)
 	_splash.emitting = false
 
 	var fall := ShaderMaterial.new()
 	fall.shader = load("res://shaders/rain_fall.gdshader")
-	var streak := QuadMesh.new()
-	streak.size = Vector2(0.024, 1.05)
+	var streak := CylinderMesh.new()
+	streak.top_radius = 0.012
+	streak.bottom_radius = 0.012
+	streak.height = 1.0
+	streak.radial_segments = 5
+	streak.rings = 1
+	streak.cap_top = false
+	streak.cap_bottom = false
 	var pale := ShaderMaterial.new()
 	pale.shader = load("res://shaders/rain_drop.gdshader")
 	streak.material = pale
 	_setup(_drops, fall, streak, 5000, 1.15)
-	_drops.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	_drops.collision_base_size = 0.05
 	_drops.sub_emitter = _drops.get_path_to(_splash)
 	_drops.preprocess = 1.2      # quando recomeca, a chuva ja esta caindo
 	_drops.emitting = false
+
+
+## As cinco gotinhas de um respingo num desenho so; o rain_splash.gdshader joga cada uma para um lado.
+func _droplets() -> ArrayMesh:
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.03
+	var one := box.get_mesh_arrays()
+	var pen := SurfaceTool.new()
+	pen.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 5:
+		for i: int in one[Mesh.ARRAY_INDEX]:
+			pen.set_uv2(Vector2(k, 0))
+			pen.add_vertex(one[Mesh.ARRAY_VERTEX][i])
+	return pen.commit()
 
 
 func _setup(p: GPUParticles3D, how: Material, mesh: Mesh, count: int, life: float) -> void:

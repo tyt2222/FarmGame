@@ -12,7 +12,9 @@ float rand(uint n) {
 
 void start() {
 	uint s = NUMBER * 7U + RANDOM_SEED;
-	TRANSFORM = mat4(1.0);
+	// a haste (1 m, em y) fica deitada no rumo da queda
+	vec3 up = -normalize(way), side = normalize(cross(up, vec3(0.0, 0.0, 1.0)));
+	TRANSFORM = mat4(vec4(side, 0.0), vec4(up, 0.0), vec4(cross(side, up), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	// num circulo, e nao num quadrado: a beira da chuva fica a mesma de qualquer lado que se olhe
 	float far = sqrt(rand(s)), turn = rand(s + 1U) * TAU;
 	TRANSFORM[3].xyz = EMISSION_TRANSFORM[3].xyz + vec3(cos(turn) * far, rand(s + 2U) * 2.0 - 1.0, sin(turn) * far) * box;
