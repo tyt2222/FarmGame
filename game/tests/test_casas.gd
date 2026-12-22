@@ -21,11 +21,16 @@ func run() -> void:
 		check(await until(func() -> bool: return h.inside == name and not h._busy), name + ": entrou")
 		if h.HOMES[name].has("attic"):
 			await _stairs(h, name)
-		await wait(0.5)
+		var inner: Array = h._inner[name]
+		var shut := func() -> bool: return (inner[0].transform as Transform3D).is_equal_approx(inner[1])
+		check(await until(shut, 2.0), name + ": a porta de dentro fecha")
 		var room: Transform3D = h._rooms[name].global_transform
 		await walk(room * Vector3(0, 0, -0.6))
 		check(await until(func() -> bool: return h.hint == "E  sair", 1.0), name + ": dica de sair")
 		await press("acenar")
+		await wait(0.12)
+		check(not shut.call(), name + ": a porta de dentro abre")
+		await photo(name + "_saindo", room * Vector3(1.5, 1.9, -3.6), room * Vector3(-0.1, 0.9, 0))
 		check(await until(func() -> bool: return h.inside == "" and not h._busy), name + ": saiu")
 		check(await until(func() -> bool: return (door[0].transform as Transform3D).is_equal_approx(door[1]), 2.0), name + ": a porta fecha")
 
@@ -44,6 +49,11 @@ func _stairs(h, name: String) -> void:
 	var attic: Transform3D = h._rooms[up].global_transform
 	var start: Vector3 = h.HOMES[name].attic.ramp[0]
 	check(player.global_position.distance_to(attic * (h.HOMES[name].attic.arrive[0] as Vector3)) < 0.6, name + ": esta no piso de cima")
+	await wait(0.5)   # a tela termina de clarear
+	await photo(name + "_vao", attic * Vector3(-3.6, 4.6, -1.6), attic * Vector3(-0.2, -0.4, -3.8))
+	await photo(name + "_vao_topo", attic * Vector3(-0.4, 5.0, -3.0), attic * Vector3(-0.2, -0.4, -3.8))
+	await walk(attic * (start + Vector3(0.7, 0, 0)))
+	await photo(name + "_descendo", attic * Vector3(-3.0, 3.4, -2.0), attic * Vector3(-0.5, 0, -3.8))
 	await walk(attic * (start + Vector3(2.0, 0, 0)), func() -> bool: return h.inside == name)
 	check(await until(func() -> bool: return h.inside == name and not h._busy), name + ": desceu a escada")
 	for p: Vector3 in [Vector3(foot + 0.45, 0, top.z), Vector3(foot + 0.45, 0, top.z + 0.9), Vector3(0.6, 0, -2.5)]:

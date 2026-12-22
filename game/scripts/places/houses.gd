@@ -120,6 +120,8 @@ var inside := ""                    # em que casa o jogador esta por dentro ("" 
 var hint := ""                      # o que o E faz aqui, para a dica na tela
 var _rooms := {}                    # nome -> sala de dentro
 var _doors := {}                    # nome -> [folha da porta, fechada, aberta]
+var _inner := {}                    # nome -> a porta vista de dentro: o mesmo, e a nevoa atras dela
+var _swings := {}                   # folha -> movimento em curso
 var _level := {}                    # casas no chao: nome -> altura do chao aplainado
 var _near := ""                     # a porta perto do jogador
 var _fade: ColorRect
@@ -221,6 +223,11 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 		var look: Array = inner[part]
 		_part(model, name + part, _weathered(look[0], 0.0, look[1], -100000.0), Transform3D.IDENTITY, room)  # sem sujeira de chao
 	_part(model, name + "_int_janela", _window(), Transform3D.IDENTITY, room)
+	if model.find_child(name + "_int_porta"):  # abre para fora, para nao bater em quem sai; atras dela so ha nevoa
+		var leaf := _part(model, name + "_int_porta", _weathered("props", 0.0, Color(1, 1, 1), -100000.0), Transform3D.IDENTITY, room)
+		_inner[name] = [leaf, leaf.transform, Transform3D(leaf.transform.basis.rotated(Vector3.UP, deg_to_rad(-100.0)), leaf.transform.origin), _doorway(room)]
+	if h.has("hole"):
+		_stairwell(h.hole, room)
 	_furnish(h, room)
 
 
@@ -346,6 +353,59 @@ func _furnish(h: Dictionary, room: Node3D) -> void:
 		_box(body, Transform3D(Basis(Vector3(0, 0, 1), -a), top + Vector3(cos(a), -sin(a), 0) * length * 0.5 - Vector3(sin(a), cos(a), 0) * 0.1), Vector3(length, 0.2, h.ramp[2]))
 
 
+## Nevoa escura atras da porta de dentro, como a do farol: uma caixa vista so por dentro. Some com a porta fechada.
+func _doorway(room: Node3D) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.0, 2.0, 1.4)
+	box.flip_faces = true
+	m.mesh = box
+	var s := Shader.new()
+	s.code = """shader_type spatial;
+render_mode unshaded, shadows_disabled;
+varying vec3 local;
+void vertex() { local = VERTEX; }
+void fragment() {
+	if (local.z < -0.699) discard;   // o lado da sala fica aberto
+	float near_door = (1.0 - smoothstep(-0.7, 0.3, local.z)) * (1.0 - smoothstep(-1.0, 0.6, local.y));
+	ALBEDO = mix(vec3(0.012, 0.016, 0.02), vec3(0.07, 0.075, 0.08), near_door);
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = s
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = Vector3(0, 0.99, 0.7)
+	m.visible = false
+	room.add_child(m)
+	return m
+
+
+## Nevoa no vao da escada: uma tampa invisivel no nivel do piso que escurece o que esta embaixo dela, quanto mais fundo mais.
+func _stairwell(hole: Rect2, room: Node3D) -> void:
+	var m := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = hole.size
+	m.mesh = plane
+	var s := Shader.new()
+	s.code = """shader_type spatial;
+render_mode unshaded, shadows_disabled, depth_draw_never;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+varying float top;
+void vertex() { top = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).y; }
+void fragment() {
+	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0);
+	float down = top - (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).y;
+	ALBEDO = vec3(0.012, 0.016, 0.02);
+	ALPHA = smoothstep(0.1, 1.25, down);
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = s
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = Vector3(hole.get_center().x, -0.03, -hole.get_center().y)
+	room.add_child(m)
+
+
 ## Janela de dentro: claridade do lado de fora, sem sombra.
 func _window() -> ShaderMaterial:
 	var s := Shader.new()
@@ -415,24 +475,43 @@ func _unhandled_input(e: InputEvent) -> void:
 ## A porta abre, a tela escurece e o jogador aparece do outro lado; na volta ela fecha atras dele (como no farol).
 func _enter(name: String) -> void:
 	_hold()
-	await _swing(name, 2)
+	await _swing(_doors[name], 2)
+	var inner: Array = _inner[name]
+	_stop(inner[0])
+	(inner[0] as Node3D).transform = inner[2]
+	(inner[3] as Node3D).visible = true
 	var room: Node3D = _rooms[name]
 	await _travel(room.transform * Vector3(0, 0.05, -0.8), room.transform.basis * Vector3.FORWARD, name)
-	(_doors[name][0] as Node3D).transform = _doors[name][1]
+	if inside == name and not _busy:   # quem ja esta saindo de novo encontra a porta aberta
+		_swing(inner, 1)
 
 
 func _leave(name: String) -> void:
 	_hold()
+	await _swing(_inner[name], 2)
+	_stop(_doors[name][0])
 	(_doors[name][0] as Node3D).transform = _doors[name][2]
 	var t: Transform3D = at[name]
 	await _travel(t * Vector3(0, 0.05, -0.8), t.basis * Vector3.BACK, "")
-	await _swing(name, 1)
+	_swing(_doors[name], 1)
 
 
-func _swing(name: String, to: int) -> void:
+## door: uma entrada de _doors ou de _inner; to: 1 fecha, 2 abre.
+func _swing(door: Array, to: int) -> void:
+	_stop(door[0])
+	if door.size() > 3 and to == 2:
+		(door[3] as Node3D).visible = true
 	var t := create_tween()
-	t.tween_property(_doors[name][0], "transform", _doors[name][to], 0.35).set_trans(Tween.TRANS_SINE)
+	_swings[door[0]] = t
+	t.tween_property(door[0], "transform", door[to], 0.35).set_trans(Tween.TRANS_SINE)
+	if door.size() > 3 and to == 1:
+		t.tween_callback((door[3] as Node3D).hide)
 	await t.finished
+
+
+func _stop(leaf: Node3D) -> void:
+	if _swings.has(leaf):
+		(_swings[leaf] as Tween).kill()
 
 
 ## No meio da escada: passa para a sala de cima ou volta para a de baixo.

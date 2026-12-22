@@ -457,13 +457,18 @@ def cecily_inside(rnd):
     n, rise, run, foot = UP
     for i in range(n):
         x, tp = foot - run * (i + .5), rise * (i + 1)
-        wl.beam([P(x, 5.17 + .004 * (i % 2), (tp - .03) / 2), P(x, RD + .02, (tp - .03) / 2)], (run - .004, tp - .03), rnd.choice((2, 4, 5)), up=Z)
+        y = 5.195 + .004 * (i % 2)
+        wl.beam([P(x, y, 0), P(x, y, tp - .025)], (run - .004, .05), rnd.choice((2, 4, 5)), up=Y)     # lateral: tabua em pe
+        fu.beam([P(x + run / 2 - .015, 5.2, tp - .03 - (rise - .03) / 2), P(x + run / 2 - .015, RD - .01, tp - .03 - (rise - .03) / 2)],
+                (.02, rise - .025), 3, up=Z)                                                          # espelho do degrau
         fu.beam([P(x + .015, 5.12, tp - .015), P(x + .015, RD - .01, tp - .015)], (run + .03, .03), 1, up=Z)
     x = foot - run * n
     k = 0
     while x > -RW + .01:
         w = min(.3, x + RW)
-        wl.beam([P(x - w / 2, 5.17 + .004 * (k % 2), RH / 2), P(x - w / 2, RD + .02, RH / 2)], (w - .004, RH - .02), rnd.choice((2, 4, 5)), up=Z)
+        y, row = 5.195 + .004 * (k % 2), rnd.choice((2, 4, 5))
+        wl.beam([P(x - w / 2, y, 0), P(x - w / 2, y, RH - .01)], (w - .004, .05), row, up=Y)
+        wl.beam([P(x - w / 2, 5.225, RH - .04), P(x - w / 2, RD + .02, RH - .04)], (w - .004, .05), row, up=Z)
         x -= w
         k += 1
     slope = rise / run

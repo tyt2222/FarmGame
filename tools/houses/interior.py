@@ -93,7 +93,8 @@ def room(m, rnd, back, left_y, right_y, port=0.0):
         inner_port(cl, li, P(RW, right_y, 0), Y, -X, port, 1.45)
     else:
         room_windows(wl, cl, li, rnd, back, left_y, right_y, win)
-    door_inside(cl)
+    m["porta"] = S.Mesh()
+    door_inside(cl, m["porta"])
     floor_inside(m, rnd)
 
 
@@ -107,11 +108,15 @@ def room_windows(wl, cl, li, rnd, back, left_y, right_y, win):
     inner_window(cl, li, P(RW, right_y, 0), Y, -X, .38, win[0], win[1])
 
 
-def door_inside(cl):
-    """Porta por dentro: tabuas pintadas e moldura branca."""
+def door_inside(cl, leaf):
+    """Porta por dentro: a folha de tabuas pintadas com travessas e macaneta (peca solta, que abre no jogo) e a moldura branca.
+    A folha so tem o lado da sala, para sumir junto com a parede quando a camera olha de fora."""
     for k in range(4):
         x = -.45 + .9 * (k + .5) / 4
-        inner_flat(cl, P(x, 0, 0), X, Y, .9 / 8 - .006, .0, 1.93, .01, PAINT)
+        inner_flat(leaf, P(x, 0, 0), X, Y, .9 / 8 - .003, .0, 1.94, .002 + .003 * (k % 2), PAINT)
+    for z in (.3, 1.45):
+        inner_flat(leaf, P(0, 0, 0), X, Y, .4, z, z + .11, .011, PAINT)
+    leaf.tube([P(.33, .01, .95), P(.33, .06, .95)], .022, 1, n=6)
     for s in (-1, 1):
         inner_flat(cl, P(s * .51, 0, 0), X, Y, .06, 0, 2.03, .016, 0)
     inner_flat(cl, P(0, 0, 0), X, Y, .57, 1.95, 2.05, .02, 0)
@@ -139,6 +144,10 @@ def finish_room(name, m):
         ob = B.finish(mesh, name + "_int_" + k, [o for o in every if o is not mesh])
         for c in ob.data.color_attributes["Col"].data:  # verde = 1: o shore.gdshader pinta de craca onde ele e baixo
             c.color = (c.color[0], 1.0, c.color[2], 1.0)
+        if k == "porta":  # a origem fica na dobradica, como na porta de fora
+            hinge = P(-.45, 0, 0)
+            ob.data.transform(Matrix.Translation(-hinge))
+            ob.location = hinge
 
 
 def bed(fu, cl, x0, x1, y0, y1, z, rows, pillows=1):
