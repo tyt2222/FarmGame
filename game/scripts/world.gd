@@ -7,8 +7,6 @@ const SIZE := 140                # lado do terreno (m)
 const ISLAND := 1.4              # escala da ilha: a beira fica a 29 m x isto do centro, a faixa de areia nao muda
 const KEYS := {"cima": [KEY_W, KEY_UP], "baixo": [KEY_S, KEY_DOWN], "esquerda": [KEY_A, KEY_LEFT], "direita": [KEY_D, KEY_RIGHT],
 	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE]}
-## Moradores: visual de presets.gd e lugar na ilha, ex.: "Vovó": Vector2(7.6, -5.6). Os visuais continuam todos la.
-const NPCS := {}
 
 static var last_position := Vector3(0, 0, 4)
 static var started := false     # ja passou pelo menu principal
@@ -23,7 +21,8 @@ var village := Village.new()
 var lighthouse := Lighthouse.new()
 var houses := Houses.new()
 var mail := Mailboxes.new()
-var npcs: Array[ModularCharacter] = []
+var villagers := Villagers.new()
+var ground_mesh: Mesh
 var sea_sound := AudioStreamPlayer.new()
 var sea_material := ShaderMaterial.new()
 var ground_material := ShaderMaterial.new()
@@ -134,11 +133,6 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("rings", fishing.rings)
 	sea_material.set_shader_parameter("hooked", fishing.hooked)
 	_boat_hint()
-	for n in npcs:
-		var to := player.position - n.position
-		var near := to.length() < 2.6
-		n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z) if near else float(n.get_meta("yaw")), 1.0 - exp(-6.0 * delta))
-		n.play("acenar" if near else str(n.get_meta("anim")))
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -326,6 +320,7 @@ func _terrain() -> void:
 	st.generate_normals()
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
+	ground_mesh = m.mesh
 	ground_material.shader = load("res://shaders/terrain.gdshader")
 	m.material_override = ground_material
 	add_child(m)
@@ -727,28 +722,8 @@ func _people() -> void:
 	add_child(player)
 	add_child(camera)
 	camera.make_current()
-
-	var i := 0
-	for id: String in NPCS:
-		var p: Vector2 = NPCS[id]
-		var n := ModularCharacter.new()
-		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # viram em _process
-		n.apply_config(CharacterPresets.ALL[id])
-		n.position = Vector3(p.x, height(p.x, p.y), p.y)
-		n.set_meta("yaw", [0.4, -0.5, 0.8, 2.4][i % 4])
-		n.set_meta("anim", ["maos_na_cintura", "parado", "maos_na_cintura", "parado"][i % 4])
-		add_child(n)
-		npcs.append(n)
-		var b := StaticBody3D.new()
-		var c := CollisionShape3D.new()
-		var shape := CylinderShape3D.new()
-		shape.radius = .28
-		shape.height = 1.6
-		c.shape = shape
-		b.position = n.position + Vector3.UP * .8
-		b.add_child(c)
-		add_child(b)
-		i += 1
+	villagers.world = self
+	add_child(villagers)
 
 
 func _hud() -> void:

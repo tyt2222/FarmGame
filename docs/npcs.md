@@ -34,6 +34,22 @@
 
 O visual de cada um fica em `game/scripts/character/residents.gd` e aparece na tela de personagem (tecla C), em "Moradores".
 
+## Rotina
+
+A agenda de cada um está em `game/scripts/character/routines.gd`: uma letra por dia da semana e, em cada letra, a hora de sair e o lugar. O jogo começa numa segunda-feira.
+
+| Venda | Dias de semana | Sábado | Domingo |
+|-------|----------------|--------|---------|
+| Ben (estaleiro) | 7h30–17h, almoço às 12h | até 12h | folga |
+| Lorraine (peixaria) | 7h–17h | até 13h | folga |
+| Otto (forja) | 7h30–17h, almoço às 12h | folga | folga |
+| Tess (defumadouro) | terça a sexta, 7h30–17h, almoço às 12h | igual | folga (e segunda) |
+| Bea (salinas) | 6h30–16h, almoço às 11h30 | até 11h | folga |
+| Jo (taverna) | terça a sexta, 11h–0h30 | igual | igual (fecha segunda) |
+| Gaspard (perto do píer) | só quarta, 8h–18h | 8h–18h | — |
+
+Quem não tem venda também tem rotina: Jonah pesca no píer, Ross o conserta, Clara costura na varanda, a Dra. Helen atende em casa, o prefeito fica na prefeitura. Domingo às 10h quase todos vão à capela; à noite, a taverna enche.
+
 ## Como amarram o jogo
 
 - **Pesca:** Marina, Grandpa Jonah, Rook, Dr. Helen (rivalidade, dicas, pontos escondidos, coleção de peixes).

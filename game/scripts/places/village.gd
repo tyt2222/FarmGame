@@ -34,7 +34,7 @@ const BENCHES := [48.0, 104.0, 128.0]  # em volta da praca, olhando para a fonte
 ## Cercas brancas dos quintais e muretas: pontos no mundo; null abre um portao.
 const FENCES := [
 	[Vector2(-8.4, 21.2), Vector2(-3.4, 21.2), Vector2(-3.4, 10.2), Vector2(-12.7, 10.2), Vector2(-12.7, 21.2), Vector2(-10.6, 21.2)],   # Barlow
-	[Vector2(9.4, 16.2), Vector2(8.0, 16.2), Vector2(8.0, 7.4), Vector2(16.3, 7.4), Vector2(16.3, 12.0)],                                  # Cecily
+	[Vector2(9.4, 16.2), Vector2(8.0, 16.2)], [Vector2(8.0, 14.6), Vector2(8.0, 7.4), Vector2(16.3, 7.4), Vector2(16.3, 12.0)],                                  # Cecily
 ]
 const WALLS := [
 	[Vector2(-2.9, 22.7), Vector2(-6.9, 22.7)], [Vector2(1.3, 22.7), Vector2(4.3, 22.9)],      # dos lados do portal

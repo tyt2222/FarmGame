@@ -23,6 +23,7 @@ const LOOK := [
 ]
 
 static var hour := 9.0    # continua ao ir para a tela de personagem e voltar
+static var day := 0       # dias desde o comeco; o primeiro e uma segunda-feira
 
 var env: Environment
 var sun: DirectionalLight3D
@@ -30,6 +31,19 @@ var running := true       # parado no menu principal
 var lamps := 0.0          # 0 de dia, 1 com tudo aceso
 var village: Village
 var houses: Houses
+
+
+## 0 = segunda ... 6 = domingo
+static func weekday() -> int:
+	return posmod(day, 7)
+
+
+## Adianta as horas; passando da meia-noite, muda o dia.
+static func advance(hours: float) -> void:
+	hour += hours
+	while hour >= 24.0:
+		hour -= 24.0
+		day += 1
 
 
 static func clock() -> String:
@@ -40,7 +54,7 @@ static func clock() -> String:
 func _process(delta: float) -> void:
 	if not running:
 		return
-	hour = fposmod(hour + delta / HOUR, 24.0)
+	advance(delta / HOUR)
 	refresh()
 
 
@@ -85,4 +99,4 @@ func _sum(c: Color, e: float, ambient: Color, ae: float) -> Vector3:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if OS.is_debug_build() and running and e is InputEventKey and e.pressed and e.physical_keycode == KEY_F4:
-		hour = fposmod(hour + 1.0, 24.0)
+		advance(1.0)

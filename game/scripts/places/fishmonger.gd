@@ -60,6 +60,17 @@ func _ready() -> void:
 	_pose()
 
 
+## Fora do expediente ela, a faca e o peixe somem: quem anda pela ilha e a moradora (Villagers).
+func set_working(on: bool) -> void:
+	visible = on
+	process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+
+
+## Termina o peixe antes de ir embora.
+func finish() -> bool:
+	return STEPS[_step][0] == "descanso"
+
+
 func _process(delta: float) -> void:
 	var before := _t
 	_t += delta / float(STEPS[_step][1])

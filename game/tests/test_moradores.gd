@@ -1,0 +1,152 @@
+extends "res://tests/test.gd"
+## A semana dos moradores: vendas abertas no horario, folgas, noite em casa, todos chegam aonde vao e ninguem anda dentro de parede.
+
+var crowd
+
+
+func run() -> void:
+	crowd = world.villagers
+	check(await until(func() -> bool: return crowd.ready_to_walk, 10.0), "a grade de caminhos fica pronta")
+	check(crowd.all.size() == 20, "os 20 moradores estao na ilha")
+	if args.has("fotos"):
+		await _photos()
+		return
+	await _shops()
+	await _nights()
+	_ways()
+	await _day()
+	await _greet()
+
+
+func _at(day: int, hour: float) -> void:
+	DayNight.day = day
+	DayNight.hour = hour
+	await wait(0.1)
+
+
+func _shops() -> void:
+	await _at(0, 9.5)
+	check(world.clock._day == 0, "o relogio mostra segunda")
+	check(world.market.fishmonger.visible and world.shipyard.carpenter.visible, "segunda de manha Lorraine e Ben trabalham")
+	check(not crowd.all["Lorraine Pike"].visible, "nao ha duas Lorraines")
+	check(crowd.all["Otto Brandt"].visible and crowd.all["Otto Brandt"]._act == "martelar", "Otto na forja")
+	check(not Routines.open("Jo Marsh", 0, 15.0) and Routines.open("Jo Marsh", 1, 15.0), "a taverna fecha na segunda")
+	await _at(6, 9.5)
+	check(not world.market.fishmonger.visible and not world.shipyard.carpenter.visible, "domingo ninguem trabalha")
+	await _at(2, 9.5)
+	check(crowd.all["Gaspard Vane"].visible, "Gaspard vem na quarta")
+	await _at(3, 9.5)
+	check(not crowd.all["Gaspard Vane"].visible, "e nao vem na quinta")
+	for name: String in Routines.SHOPS:
+		var days := 0
+		for d in 7:
+			days += int(Routines.open(name, d, 14.0) or Routines.open(name, d, 10.0))
+		check(days >= 2 and days <= 6, "%s abre %d dias por semana" % [name, days])
+
+
+func _nights() -> void:
+	var late := []
+	for name: String in Routines.ALL:
+		var who: Dictionary = Routines.ALL[name]
+		if who.mora != "" and who.dorme > Houses.BEDTIME[who.mora] + 0.35:
+			late.append(name)
+	check(late.is_empty(), "ninguem fica de pe com a casa apagada %s" % [late])
+	await _at(4, 4.0)
+	var out := []
+	for name: String in crowd.all:
+		if crowd.all[name].visible or crowd.all[name].walking:
+			out.append(name)
+	check(out.is_empty(), "as 4h todos dormem %s" % [out])
+
+
+## Todos os caminhos da semana, conferidos no chao: fora das portas e varandas ninguem atravessa nada.
+func _ways() -> void:
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.18
+	cap.height = 0.9
+	ask.shape = cap
+	ask.collision_mask = 1
+	ask.exclude = [player.get_rid()]
+	var seen := {}
+	var bad := {}
+	var slow := []
+	var count := 0
+	for name: String in Routines.ALL:
+		for d in 7:
+			var before := "cama" if Routines.ALL[name].mora != "" else "barco_dele"
+			var plan: Array = Routines.ALL[name][Routines.ALL[name].dias[d]]
+			for i in plan.size():
+				var key := "%s %s %s" % [name, before, plan[i][1]]
+				if not seen.has(key):
+					seen[key] = true
+					var a: Dictionary = crowd.spot(name, before, false)
+					var b: Dictionary = crowd.spot(name, plan[i][1], false)
+					var way: PackedVector3Array = crowd.way(a, b)
+					count += 1
+					var hours: float = way.size() * Villager.CELL / crowd.all[name].pace / DayNight.HOUR
+					var stay: float = (plan[i + 1][0] if i + 1 < plan.size() else Routines.ALL[name].dorme) - plan[i][0]
+					if hours > stay - 0.2:
+						slow.append("%s: %.1f h" % [key, hours])
+					for p in way:
+						if (a.door != "" and p.distance_to(a.stem[0]) < 1.4) or (b.door != "" and p.distance_to(b.stem[0]) < 1.4):
+							continue
+						ask.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.85, 0))
+						if not space.intersect_shape(ask, 1).is_empty():
+							bad.get_or_add(Vector2(snappedf(p.x, 1.0), snappedf(p.z, 1.0)), key)
+				before = plan[i][1]
+	check(crowd.lost.is_empty(), "%d caminhos, todos chegam %s" % [count, crowd.lost])
+	check(bad.is_empty(), "nenhum caminho atravessa parede, cerca ou movel %s" % [bad])
+	check(slow.is_empty(), "da tempo de ir e ficar %s" % [slow])
+
+
+## Uma manha de verdade, sem pular a hora: saem de casa e chegam ao trabalho andando.
+func _day() -> void:
+	await _at(0, 7.2)
+	var ben: Villager = crowd.all["Ben Hale"]
+	check(not ben.visible, "antes da hora Ben esta em casa")
+	var steps := [0.0, ben.position]
+	await wait(1.0)
+	var walked := await until(func() -> bool:
+		steps[0] = maxf(steps[0], ben.position.distance_to(steps[1]) if ben.walking and ben.visible else 0.0)
+		steps[1] = ben.position
+		return world.shipyard.carpenter.visible, 75.0)
+	check(walked, "Ben sai de casa e chega ao estaleiro andando")
+	check(crowd.all["Otto Brandt"]._act == "martelar" or crowd.all["Otto Brandt"].walking, "Otto abre a forja")
+	DayNight.hour = 16.95
+	await wait(0.2)
+	check(world.shipyard.carpenter.visible, "as 17h Ben ainda trabalha")
+	check(await until(func() -> bool: return not world.shipyard.carpenter.visible and ben.visible and ben.walking, 40.0), "e depois vai embora a pe")
+
+
+func _greet() -> void:
+	await _at(6, 12.0)
+	var v: Villager = crowd.all["Father Ignatius"]
+	check(v.visible and not v.walking, "domingo o padre fica na praca")
+	await put(v.position + Vector3(-0.9, 0.1, 0.9))
+	check(await until(func() -> bool: return str(v.look.anim.current_animation) == "acenar", 3.0), "quem esta parado acena para o jogador")
+
+
+func _photos() -> void:
+	for f: Array in [["seg_peixaria", 0, 10.9, "Marina Cole"], ["seg_forja", 0, 10.0, "Otto Brandt"], ["seg_defumador", 1, 10.0, "Tess Smokewell"], ["seg_salinas", 0, 10.0, "Bea Salter"],
+			["seg_pesca", 0, 8.0, "Grandpa Jonah"], ["seg_costura", 0, 10.6, "Clara Barlow"], ["seg_banco", 0, 12.3, "Grandpa Jonah"], ["qua_tenda", 2, 10.0, "Gaspard Vane"],
+			["seg_pier", 0, 10.0, "Ross Barlow"], ["seg_andando", 0, 8.1, "Jake Fenwick"], ["dom_praca", 6, 12.2, "Father Ignatius"], ["seg_varrer", 0, 8.0, "Father Ignatius"]]:
+		if args.size() > 1 and not f[0] in args:
+			continue
+		await _at(f[1], f[2])
+		await wait(1.2)
+		var v: Villager = crowd.all[f[3]]
+		var b := Basis(Vector3.UP, v.look.rotation.y)
+		var at := v.position + Vector3.UP * 0.75
+		await photo(f[0], at + b * (Vector3(-2.2, 1.4, -1.6) if f[0] == "seg_defumador" else Vector3(1.9, 1.0, 2.6)), at, 42.0)
+	for f: Array in [["missa", 6, 10.4, "ignatius", Vector3(2.6, 2.6, -5.2), Vector3(-0.4, 0.5, -1.6)], ["taverna", 1, 19.7, "jo", Vector3(-3.0, 2.4, -0.6), Vector3(1.6, 0.7, -2.6)],
+			["casa_barlow", 0, 19.0, "barlow", Vector3(3.0, 2.5, -0.6), Vector3(-0.8, 0.5, -3.4)]]:
+		if args.size() > 1 and not f[0] in args:
+			continue
+		await _at(f[1], f[2])
+		var at: Transform3D = world.houses._rooms[f[3]].global_transform
+		await world.houses._travel(at * Vector3(0, 0.05, -0.8), at.basis * Vector3.FORWARD, f[3])
+		await wait(0.6)
+		await photo(f[0], at * f[4], at * f[5], 62.0)
+	check(true, "fotos dos moradores")

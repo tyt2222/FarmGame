@@ -66,8 +66,25 @@ func _ready() -> void:
 	c.position.y = 0.8
 	_body.add_child(c)
 	_body.sync_to_physics = false
+	_body.collision_layer = Villagers.LAYER
 	add_child(_body)
 	_go(0, true)
+
+
+## Fora do expediente ele e o martelo somem: quem anda pela ilha e o morador (Villagers).
+func set_working(on: bool) -> void:
+	if on and not visible:
+		_go(0, true)
+		look.play("parado", 1.0, 0.0)
+	visible = on
+	process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+
+
+## Na hora de ir embora volta para o primeiro ponto, de onde o morador sai andando.
+func finish() -> bool:
+	if not _walking and _spot != 0:
+		_go(0)
+	return not _walking and _spot == 0
 
 
 ## Meia boca do barco em z (proa em +Z)

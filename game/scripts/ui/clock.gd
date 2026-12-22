@@ -1,6 +1,6 @@
 class_name Clock
 extends Control
-## Relogio eletronico no canto de cima, a direita, com a moldura da barra de itens. Os numeros sao de sete tracos.
+## Relogio eletronico no canto de cima, a direita, com a moldura da barra de itens. Os numeros sao de sete tracos; em cima, o dia da semana.
 
 const DIGIT := Vector2(12, 21)
 const THICK := 3.2
@@ -11,26 +11,32 @@ const OFF := Color("#ffc46b", 0.07)
 ## Tracos acesos em cada numero: cima, cima-dir, baixo-dir, baixo, baixo-esq, cima-esq, meio
 const LIT := ["1111110", "0110000", "1101101", "1111001", "0110011", "1011011", "1011111", "1110000", "1111111", "1111011"]
 
+const DAYS := ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
+const DAY_ROW := 19.0       # altura da linha do dia
+
 var _shown := "00:00"
+var _day := 0
 
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(STEP * 4.0 + COLON + 32.0, DIGIT.y + 34.0)
+	custom_minimum_size = Vector2(STEP * 4.0 + COLON + 32.0, DIGIT.y + 34.0 + DAY_ROW)
 	set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 14)
 	grow_horizontal = GROW_DIRECTION_BEGIN
 
 
 func _process(_delta: float) -> void:
 	var now := DayNight.clock() + ("." if Time.get_ticks_msec() % 2000 < 1000 else "")
-	if now != _shown:
+	if now != _shown or _day != DayNight.weekday():
 		_shown = now
+		_day = DayNight.weekday()
 		queue_redraw()
 
 
 func _draw() -> void:
 	Hotbar.tray(self, Rect2(Vector2.ZERO, size))
-	var p := Vector2((size.x - STEP * 4.0 - COLON + (STEP - DIGIT.x)) * 0.5, (size.y - DIGIT.y) * 0.5 - 1.0)
+	var p := Vector2((size.x - STEP * 4.0 - COLON + (STEP - DIGIT.x)) * 0.5, (size.y + DAY_ROW - DIGIT.y) * 0.5 - 1.0)
+	_week(p.y - 11.5)
 	for i in 5:
 		if i == 2:
 			for y: float in [0.3, 0.7]:
@@ -39,6 +45,15 @@ func _draw() -> void:
 			continue
 		_digit(p, int(_shown[i]))
 		p.x += STEP
+
+
+## Os sete dias como pontinhos, com o nome do de hoje: o fim de semana fica depois de um espaco.
+func _week(y: float) -> void:
+	var font := get_theme_default_font()
+	draw_string(font, Vector2(17.0, y + 5.0), DAYS[_day], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ON)
+	for i in 7:
+		var x := size.x - 19.0 - (6 - i) * 5.4 - (0.0 if i > 4 else 2.5)
+		draw_circle(Vector2(x, y), 2.1 if i == _day else 1.4, ON if i == _day else Color(ON, 0.25), true, -1.0, true)
 
 
 func _digit(p: Vector2, n: int) -> void:
