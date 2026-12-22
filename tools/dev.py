@@ -31,6 +31,7 @@ MODELS = {
     "menu": ("build_menu.py", "menu", ["--apart", "letra_"]),
     "estaleiro": ("build_town.py", "town", []),
     "mercado": ("build_market.py", "market", []),
+    "vila": ("build_village.py", "village", ["--variants", "fonte,poste,banco,canteiro,cerca,mourao,mureta,pilar,portal,seta,bandeirinhas,carroca,varal,horta"]),
     "farol": ("build_lighthouse.py", "lighthouse", ["--apart", "int_"]),
     "mochila": ("build_backpack.py", "backpack", []),
     "caminho": ("build_path.py", "path", ["--apart", "correio"]),

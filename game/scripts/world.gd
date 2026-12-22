@@ -19,6 +19,7 @@ var noise := FastNoiseLite.new()
 var _south := 10.0
 var shipyard := Shipyard.new()
 var market := Market.new()
+var village := Village.new()
 var lighthouse := Lighthouse.new()
 var houses := Houses.new()
 var mail := Mailboxes.new()
@@ -242,6 +243,7 @@ func _path(x: float, z: float) -> float:  # qualquer trilha: nada de planta em c
 func _beach_trail(x: float, z: float) -> float:
 	var d := minf(_stilt_distance(x, z), _trail_distance(MEADOW_TRAILS, x, z))
 	var join := _junction(x, z)   # perto da trilha principal alarga ate quase a largura dela
+	d -= 0.25 * _town(x, z)       # rua calcada e um pouco mais larga
 	return (1.0 - smoothstep(0.6 + 0.2 * join, 1.3 + 0.2 * join, d)) * smoothstep(1.4, 2.6, _shore(x, z))
 
 
@@ -273,7 +275,15 @@ func _road(x: float, z: float) -> float:  # trilha que cruza a ilha
 	var q := Vector2(x, z)
 	for r: Array in _ramals:
 		d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, r[0], r[1])) + 0.15)
+	d = minf(d - 0.35 * _town(x, z), q.distance_to(Market.CENTER) - 3.4)   # debaixo da praca nao ha grama
 	return (1.0 - smoothstep(0.7, 1.5, d)) * smoothstep(0.0, 1.5, _shore(x, z))
+
+
+## Onde as trilhas sao ruas de pedra: do portal ate um pouco depois da praca. 1 = calcada; na borda faltam pedras.
+func _town(x: float, z: float) -> float:
+	var q := Vector2(x, z)
+	var d := q.distance_to(Geometry2D.get_closest_point_to_segment(q, Vector2(1.2, -3.0), Vector2(0.4, 20.0)))
+	return (1.0 - smoothstep(9.0, 13.0, d)) * (1.0 - smoothstep(22.5, 24.5, z))
 
 
 ## Divisa entre o gramado e a praia do sul: segue o meio do caminho das palafitas e continua ate o mercado.
@@ -303,6 +313,7 @@ func _terrain() -> void:
 				var x := float(i + k[0]) - SIZE / 2.0
 				var z := float(j + k[1]) - SIZE / 2.0
 				st.set_color(Color(_grass(x, z), _road(x, z), _beach_trail(x, z), _junction(x, z)))
+				st.set_uv(Vector2(_town(x, z), 0.0))
 				st.add_vertex(Vector3(x, height(x, z), z))
 	st.index()
 	st.generate_normals()
@@ -366,6 +377,9 @@ func _decorate() -> void:
 	market.counter = houses.at["lorraine"] * Transform3D(Basis.IDENTITY, Vector3(1.9, 0, 0.05))
 	market.build()
 	add_child(market)
+	village.ground = height
+	village.build(houses)
+	add_child(village)
 	lighthouse.ground = height
 	lighthouse.build()
 	add_child(lighthouse)
@@ -394,7 +408,7 @@ func _decorate() -> void:
 	flora.trail = _path
 	flora.edge = _road   # pedrinhas so na beira da trilha principal
 	flora.meadow = _grass
-	flora.keep_out = func(p: Vector2) -> bool: return shipyard.covers(p) or market.covers(p) or lighthouse.covers(p) or houses.covers(p) or mail.covers(p)
+	flora.keep_out = func(p: Vector2) -> bool: return shipyard.covers(p) or market.covers(p) or lighthouse.covers(p) or houses.covers(p) or mail.covers(p) or village.covers(p)
 	add_child(flora)
 	sea_material.set_shader_parameter("foam_span", Shore.FOAM_SPAN)
 
@@ -657,6 +671,8 @@ func _softness(p: Vector3) -> float:  # areia marca bem, trilha de terra marca p
 	if p.y < -0.10 or _on_deck(p) or market.paved(p) or lighthouse.paved(p):
 		return 0.0
 	if _path(p.x, p.z) > 0.5:
+		if _town(p.x, p.z) > 0.5:
+			return 0.0
 		return 0.5
 	return 1.0 if _grass(p.x, p.z) < 0.45 else 0.0
 
@@ -676,7 +692,7 @@ func _surface(p: Vector3) -> String:
 	if height(p.x, p.z) < -0.12:
 		return "agua"
 	if _path(p.x, p.z) > 0.5:
-		return "terra"
+		return "pedra" if _town(p.x, p.z) > 0.5 else "terra"
 	return "grama" if _grass(p.x, p.z) >= 0.45 else "areia"
 
 

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
-// COLOR.r = quanto ha de grama, COLOR.g = trilha
+// COLOR.r = quanto ha de grama, COLOR.g = trilha, UV.x = rua calcada
 uniform vec3 sand : source_color = vec3(0.88, 0.70, 0.46);
 uniform vec3 wet : source_color = vec3(0.62, 0.50, 0.36);
 uniform vec3 grass : source_color = vec3(0.40, 0.52, 0.20);
@@ -24,6 +24,31 @@ float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+// Calcamento: pedras de uns 45 cm, com terra nas juntas. town: perto da borda da vila faltam pedras.
+vec3 cobbles(vec2 cell, vec3 dirt, float town) {
+	vec2 p = cell / 6.6, i = floor(p);
+	float a = 9.0, b = 9.0;
+	vec2 id = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 n = i + vec2(float(x), float(y));
+			float d = length(n + 0.5 + 0.55 * (vec2(hash(n), hash(n + 47.0)) - 0.5) - p);
+			if (d < a) {
+				b = a;
+				a = d;
+				id = n;
+			} else if (d < b) {
+				b = d;
+			}
+		}
+	}
+	float tone = hash(id + 11.0);
+	vec3 stone = mix(vec3(0.46, 0.43, 0.40), vec3(0.58, 0.52, 0.45), floor(tone * 3.99) / 3.0);
+	stone *= 1.0 - 0.10 * step(b - a, 0.30);      // beira gasta
+	float there = step(0.16, b - a) * step(0.5, town + (hash(id + 83.0) - 0.5) * 0.7 - 0.06 * step(0.93, tone));
+	return mix(dirt * 0.86, stone, there);
 }
 
 void vertex() {
@@ -90,6 +115,7 @@ void fragment() {
 	float faint = mix(0.8, 1.0, COLOR.a);
 	float track = step(0.5, COLOR.b + rim) * (1.0 - trampled);
 	c = mix(c, path, faint * track * (1.0 - road));
+	c = mix(c, cobbles(cell, path, UV.x), max(road, track) * step(0.12, UV.x));
 	// a emenda com a areia e granulada e passa por um meio-tom, mas sem ilhotas soltas
 	float fray = clean * 0.6 + (fine - 0.5) * 0.10 + (noise(cell * 0.2) - 0.5) * 0.08;
 	float bare = 1.0 - max(road, track);  // nada de grama dentro da trilha
