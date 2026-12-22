@@ -50,6 +50,10 @@ A agenda de cada um está em `game/scripts/character/routines.gd`: uma letra por
 
 Quem não tem venda também tem rotina: Jonah pesca no píer, Ross conserta tábuas perto da ponte, Clara costura na varanda, a Dra. Helen atende em casa, o prefeito fica na prefeitura. Domingo às 10h quase todos vão à capela; à noite, a taverna enche.
 
+## Conversa do dia a dia
+
+E perto de alguém conversa, sem cena: o jogador e a câmera ficam livres. As falas de cada um estão em `game/scripts/story/lines.gd` (gerais, de chuva, de noite e de amizade, que aparecem depois de 5 dias de conversa). Todo dia dois moradores pedem um peixe e pagam mais que a peixaria (`Lines.ASKS`). A Lorraine compra peixe quando está no balcão. Preço e peso de cada espécie: `FISH`, em `game/scripts/sea/fishing.gd`.
+
 ## Como amarram o jogo
 
 - **Pesca:** Marina, Grandpa Jonah, Rook, Dr. Helen (rivalidade, dicas, pontos escondidos, coleção de peixes).

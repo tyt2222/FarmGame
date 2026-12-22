@@ -3,11 +3,12 @@ extends AudioStreamPlayer
 
 const CONFIG := "user://audio.cfg"
 const BASE_DB := -20.0  # volume da musica com o controle em 100%
+const SONGS := {"mar": "ocean", "noite": "night", "taverna": "tavern"}     # alem da trilha da ilha, que toca neste no
 const FPS := [0, 60, 120, 144]                       # 0 = sem limite
 const MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 const SCALES := [1.0, 0.85, 0.7, 0.5]                # resolucao do 3D em relacao a da tela
 const CONTROLS := [["WASD / setas", "correr"], ["Shift", "caminhar"], ["Botão direito", "girar a câmera"], ["Scroll", "zoom"],
-	["E", "acenar e conversar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
+	["E", "conversar e acenar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
 	["C", "personalizar"], ["F11", "tela cheia"], ["Esc", "este menu"]]
 
 var music_level := 1.0
@@ -18,9 +19,9 @@ var vsync := true
 var fps := 0              # indices/valores das listas acima
 var msaa := 1
 var scale_3d := 0
-var sailing := false  # no barco toca o tema do mar no lugar da trilha
-var ocean := AudioStreamPlayer.new()
-var _mix := 0.0       # 0 = terra, 1 = mar
+var place := "ilha"   # que musica toca: ilha (este no), mar, noite ou taverna. O world.gd diz
+var _songs := {}      # nome -> AudioStreamPlayer
+var _mix := {}        # nome -> 0 calada, 1 cheia
 var _menu := CanvasLayer.new()
 var _to_title: Button
 var _fresh: Button
@@ -42,10 +43,16 @@ func _ready() -> void:
 		fps = clampi(cfg.get_value("video", "fps", 0), 0, FPS.size() - 1)
 		msaa = clampi(cfg.get_value("video", "bordas", 1), 0, MSAA.size() - 1)
 		scale_3d = clampi(cfg.get_value("video", "escala", 0), 0, SCALES.size() - 1)
-	var sea_song: AudioStreamOggVorbis = load("res://assets/ocean.ogg")
-	sea_song.loop = true
-	ocean.stream = sea_song
-	add_child(ocean)
+	_songs.ilha = self
+	for k: String in SONGS:
+		var other: AudioStreamOggVorbis = load("res://assets/%s.ogg" % SONGS[k])
+		other.loop = true
+		var p := AudioStreamPlayer.new()
+		p.stream = other
+		add_child(p)
+		_songs[k] = p
+	for k: String in _songs:
+		_mix[k] = 1.0 if k == place else 0.0
 	_apply()
 	play()
 	_apply_video()
@@ -129,23 +136,34 @@ func _apply_video() -> void:
 	get_viewport().scaling_3d_scale = SCALES[scale_3d]
 
 
-## Troca suave entre as duas; o tema do mar recomeca a cada passeio.
+## Troca suave de uma para outra; o tema do mar recomeca a cada passeio, as outras continuam de onde pararam.
 func _process(delta: float) -> void:
-	var to := 1.0 if sailing else 0.0
-	if _mix == to:
-		return
-	if sailing and not ocean.playing:
-		ocean.play()
-	_mix = move_toward(_mix, to, delta / 2.5)
-	_apply()
-	if _mix == 0.0:
-		ocean.stop()
+	var moved := false
+	for k: String in _songs:
+		var to := 1.0 if k == place else 0.0
+		if _mix[k] == to:
+			continue
+		moved = true
+		var p: AudioStreamPlayer = _songs[k]
+		if to > 0.0:
+			if p.stream_paused:
+				p.stream_paused = false
+			elif not p.playing:
+				p.play()
+		_mix[k] = move_toward(_mix[k], to, delta / 2.5)
+		if _mix[k] == 0.0:
+			if k == "mar":
+				p.stop()
+			else:
+				p.stream_paused = true
+	if moved:
+		_apply()
 
 
 func _apply() -> void:
 	var full := db_to_linear(BASE_DB) * music_level
-	volume_linear = full * cos(_mix * PI * 0.5)
-	ocean.volume_linear = full * sin(_mix * PI * 0.5)
+	for k: String in _songs:
+		(_songs[k] as AudioStreamPlayer).volume_linear = full * sin(_mix[k] * PI * 0.5)
 
 
 func _save() -> void:

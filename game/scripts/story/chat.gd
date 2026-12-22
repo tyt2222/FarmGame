@@ -1,0 +1,219 @@
+class_name Chat
+extends Node
+## Conversa do dia a dia com os moradores: E perto de alguem. Nao e cena: a camera e o jogador ficam livres, e basta se afastar para
+## encerrar. As falas estao em Lines; a Lorraine, no balcao, compra peixe; quem fez um pedido aceita o peixe na hora.
+
+const REACH := 1.9
+const COUNTER := 2.6           # com um balcao ou uma bancada no meio
+const LEAVE := 3.8
+
+static var bonds := {}         # nome -> dias em que conversaram (mais os pedidos atendidos)
+static var met := {}           # nome -> o ultimo dia
+static var served := {}        # nome -> dia em que recebeu o que pediu
+
+var world
+var hint := ""
+var talking := false
+var who := ""
+var choices := Choices.new()
+var _said := {}
+var _turn := 0                 # muda quando a conversa acaba: a que estava esperando a tecla desiste
+var _body: ModularCharacter
+
+
+func _ready() -> void:
+	world.story.speech.add_child(choices)
+
+
+static func store() -> Dictionary:
+	return {"lacos": bonds, "dias": met, "pedidos": served}
+
+
+static func restore(from: Dictionary) -> void:
+	bonds = from.get("lacos", {})
+	met = from.get("dias", {})
+	served = from.get("pedidos", {})
+
+
+func _process(_delta: float) -> void:
+	hint = ""
+	if talking:
+		if not is_instance_valid(_body) or not _body.is_visible_in_tree() or world.story.scene or world.player.busy or world.player.global_position.distance_to(_body.global_position) > LEAVE:
+			_end()
+	elif _free():
+		who = _nearest()
+		if who != "":
+			hint = "E  conversar com " + str(Lines.ALL[who].com)
+	world.player.quiet = talking or hint != ""
+
+
+func _free() -> bool:
+	return not world.story.scene and world.story.hint == "" and world.houses.hint == "" and world.lighthouse.hint == "" and not world.skipper.hint.contains("E  ") and world.story._can_talk()
+
+
+func _nearest() -> String:
+	var p: Player = world.player
+	var front := Vector3(sin(p.look.global_rotation.y), 0, cos(p.look.global_rotation.y))
+	var best := ""
+	var least := INF
+	for name: String in world.villagers.all:
+		if world.villagers.held.has(name) or (world.villagers.all[name] as Villager).spot.is_empty():
+			continue
+		var body: ModularCharacter = world.story._body(name)
+		if not body.is_visible_in_tree():
+			continue
+		var to := body.global_position - p.global_position
+		var far := Vector2(to.x, to.z).length()
+		var reach := COUNTER if _working(name) else REACH
+		if far > reach or absf(to.y) > 1.2 or front.dot(Vector3(to.x, 0, to.z).normalized()) < 0.15:
+			continue
+		if far < least:
+			least = far
+			best = name
+	return best
+
+
+func _working(name: String) -> bool:
+	var v: Villager = world.villagers.all[name]
+	return not v.walking and (v.spot.get("work") != null or name == "Jo Marsh" and v.spot.plan == Routines.SHOPS[name])
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if hint == "" or talking or not e.is_action_pressed("acenar") or e.is_echo():
+		return
+	get_viewport().set_input_as_handled()
+	talk(who)
+
+
+func talk(name: String) -> void:
+	who = name
+	talking = true
+	hint = ""
+	_turn += 1
+	_body = world.story._body(name)
+	_listen(world.player)
+	var p: Player = world.player
+	var to := _body.global_position - p.global_position
+	p.look.create_tween().tween_property(p.look, "rotation:y", p.look.rotation.y + angle_difference(p.look.rotation.y, atan2(to.x, to.z)), 0.25)
+	var first: bool = int(met.get(name, -1)) != DayNight.day
+	if first:
+		met[name] = DayNight.day
+		bonds[name] = int(bonds.get(name, 0)) + 1
+	var turn := _turn
+	if name == "Lorraine Pike" and _working(name):
+		await _shop(turn)
+	elif Lines.asks(DayNight.day).has(name) and int(served.get(name, -1)) != DayNight.day:
+		await _asked(turn, first)
+	else:
+		await _line(turn, _next(first))
+	if turn == _turn:
+		_end()
+
+
+func _end() -> void:
+	_turn += 1
+	talking = false
+	world.player.rooted = false
+	_listen(null)
+	if choices.visible:
+		choices.picked.emit(-1)
+	var speech: Speech = world.story.speech
+	speech.close()
+	speech.done.emit()        # solta a espera da fala interrompida
+
+
+## A pessoa para o que faz e olha para quem fala; sentada ou com as maos ocupadas, continua.
+func _listen(to: Node3D) -> void:
+	var v: Villager = world.villagers.all[who]
+	v.heed = to
+	if v.spot.get("work") is Carpenter:
+		v.spot.work.listen_to = to
+	elif v.spot.get("work") is Fishmonger:
+		v.spot.work.listening = to != null
+
+
+func _next(greet := false) -> String:
+	var line := Lines.pick(who, world.weather.rain > 0.15, int(bonds.get(who, 0)), _said.get_or_add(who, []))
+	return Lines.greeting() + " " + line if greet else line
+
+
+## Uma fala; devolve se a conversa continua.
+func _line(turn: int, text: String, seconds := 0.0) -> bool:
+	if turn != _turn:
+		return false
+	var d: Dictionary = Lines.ALL[who]
+	var body := _body
+	var head := func() -> Vector3: return world.story._head(body) if is_instance_valid(body) else Vector3.ZERO
+	await world.story.speech.say(head, d.nome, text, Color(str(d.tint)), seconds, body)
+	return turn == _turn
+
+
+## Uma fala que fica na tela com as respostas embaixo.
+func _ask(turn: int, text: String, options: Array) -> int:
+	if not await _line(turn, text, 9999.0):
+		return -1
+	var p: Player = world.player
+	p.rooted = true
+	p.look.play("parado")
+	var k := await choices.ask(options)
+	if turn != _turn:
+		return -1
+	p.rooted = false
+	world.story.speech.close()
+	return k
+
+
+# ------------------------------------------------------------------ peixaria
+func _shop(turn: int) -> void:
+	var text := "Olha quem chegou! O que tem para mim hoje?" if Bag.count() > 0 else "Sem peixe hoje? Pesque uns e traga aqui, que eu *compro todos*!"
+	while turn == _turn:
+		var hand := Bag.hand
+		var held: bool = hand > 0 and not Bag.slots[hand].is_empty()
+		var n := Bag.count()
+		var mine := {"text": "Vender o que está na mão", "on": held, "note": "nada na mão"}
+		if held:
+			mine.note = "%s%s" % [Bag.kind(Bag.slots[hand].id).name, " ×%d" % Bag.slots[hand].kgs.size() if Bag.slots[hand].kgs.size() > 1 else ""]
+			mine.coins = Bag.worth(hand)
+		var all := {"text": "Vender todos", "on": n > 0, "note": "nenhum peixe"}
+		if n > 0:
+			all.note = "%d peixe%s" % [n, "s" if n > 1 else ""]
+			all.coins = Bag.worth_all()
+		match await _ask(turn, text, [mine, all, {"text": "Conversar"}, {"text": "Até logo"}]):
+			0:
+				var f := Bag.kind(Bag.slots[hand].id)
+				text = "Que beleza de %s! Aqui estão *%d moedas*." % [str(f.name).to_lower(), _pay(Bag.sell(hand))]
+			1:
+				text = "Levo tudo! São *%d moedas* para você." % _pay(Bag.sell())
+			2:
+				await _line(turn, _next())
+				return
+			_:
+				return
+		if Bag.count() == 0:
+			await _line(turn, text)
+			return
+		text += " Mais alguma coisa?"
+
+
+func _pay(sum: int) -> int:
+	Sfx.play(self, "moeda")
+	SaveGame.store(world)
+	return sum
+
+
+# ------------------------------------------------------------------ pedidos
+func _asked(turn: int, first: bool) -> void:
+	var id: String = Lines.asks(DayNight.day)[who]
+	var fish: String = str(Bag.kind(id).name).to_lower()
+	var text: String = (Lines.greeting() + " " if first else "") + str(Lines.ASKS[who]) % fish
+	if Bag.count(id) == 0:
+		if await _line(turn, text):
+			await _line(turn, _next())
+		return
+	if await _ask(turn, text, [{"text": "Entregar um %s" % fish}, {"text": "Agora não"}]) == 0:
+		var sum := ceili(Bag.give(id) * Lines.EXTRA)
+		Bag.coins += sum
+		served[who] = DayNight.day
+		bonds[who] = int(bonds.get(who, 0)) + 2
+		_pay(sum)
+		await _line(turn, "Era disso que eu precisava! Tome, *%d moedas*. Muito obrigad%s!" % [sum, "o" if str(Lines.ALL[who].com).begins_with("o ") else "a"])

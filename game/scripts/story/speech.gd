@@ -12,7 +12,9 @@ const BEAT := 0.085        # de uma silaba a outra, no minimo (s)
 const LOUD := -13.0        # dB
 const STRONG := "#b8483c"  # palavra destacada
 ## Tom de cada um: grave abaixo de 1.
-const VOICES := {"Prefeito Abel": 0.74, "Ben": 0.62, "Carteiro": 0.84, "Jo": 1.16, "Jake": 1.04}
+const VOICES := {"Prefeito Abel": 0.74, "Ben": 0.62, "Carteiro": 0.84, "Jo": 1.16, "Jake": 1.04, "Lorraine": 1.12, "Toby": 0.92, "Marina": 1.22, "Vovô Jonah": 0.66,
+	"Nina": 1.52, "Ross": 0.80, "Clara": 1.20, "Gaspard": 0.88, "Padre Ignatius": 0.72, "Tess": 1.10, "Otto": 0.58, "Dra. Helen": 1.14, "Vovó Cecily": 1.30,
+	"Rook": 0.78, "Lia": 1.26, "Bea": 1.18}
 const PAPER := Color("#fbf1dc")
 const LINE := Color("#4a2f22")
 

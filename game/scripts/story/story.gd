@@ -244,6 +244,20 @@ func _look_back(time := 1.2) -> void:
 	await _wait(time)
 
 
+## A camera de fora das cenas: aproxima de alguma coisa (o peixe pescado) e depois volta sozinha.
+func film(eye: Callable, aim: Callable) -> void:
+	_look(eye, aim, 0.75, 38.0)
+
+
+func unfilm() -> void:
+	if _shot.is_empty() or scene:
+		return
+	await _look_back(0.7)
+	if not scene and _shot.has("goal"):
+		_shot = {}
+		world.camera.make_current()
+
+
 func _move_camera(delta: float) -> void:
 	_shot.t += delta
 	var k := smoothstep(0.0, 1.0, _shot.t / _shot.time) if _shot.time > 0.0 else 1.0

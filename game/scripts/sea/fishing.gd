@@ -22,14 +22,19 @@ const RED := 0.75               # tensao em que a linha fica vermelha
 const SNAP_TIME := 0.8          # segurando no maximo por isso, arrebenta
 const LAND_AT := 1.6            # perto assim, o peixe esta na mao
 const ESCAPE := 4.0             # afastou isso alem de onde fisgou, fugiu
-## Mesma ordem de tools/fish_shapes.py. open: so em alto-mar; pull: forca na linha.
+const PRIZE := Vector3(0, 1.80, 0.16)   # o peixe erguido acima da cabeca
+const RAISE := 0.32             # segundos ate la em cima
+## Mesma ordem de tools/fish_shapes.py. open: so em alto-mar; pull: forca na linha; fat: quilos por metro cubico de comprimento;
+## price: moedas por peixe e por quilo; tint: a cor do nome.
 const FISH := [
-	{"id": "sardinha", "name": "Sardinha", "cm": [12, 24], "pull": 0.7, "weight": 5.0, "open": false},
-	{"id": "pargo", "name": "Pargo", "cm": [28, 55], "pull": 1.0, "weight": 3.0, "open": false},
-	{"id": "robalo", "name": "Robalo", "cm": [40, 90], "pull": 1.2, "weight": 2.0, "open": false},
-	{"id": "baiacu", "name": "Baiacu", "cm": [15, 32], "pull": 0.9, "weight": 2.0, "open": false},
-	{"id": "atum", "name": "Atum", "cm": [70, 160], "pull": 1.4, "weight": 3.0, "open": true},
+	{"id": "sardinha", "name": "Sardinha", "cm": [12, 24], "pull": 0.7, "weight": 5.0, "open": false, "fat": 9.5, "price": [5.0, 20.0], "tint": "#a9dcee"},
+	{"id": "pargo", "name": "Pargo", "cm": [28, 55], "pull": 1.0, "weight": 3.0, "open": false, "fat": 17.5, "price": [14.0, 12.0], "tint": "#ff9478"},
+	{"id": "robalo", "name": "Robalo", "cm": [40, 90], "pull": 1.2, "weight": 2.0, "open": false, "fat": 11.0, "price": [18.0, 10.0], "tint": "#ffd257"},
+	{"id": "baiacu", "name": "Baiacu", "cm": [15, 32], "pull": 0.9, "weight": 2.0, "open": false, "fat": 27.0, "price": [16.0, 25.0], "tint": "#ffab4a"},
+	{"id": "atum", "name": "Atum", "cm": [70, 160], "pull": 1.4, "weight": 3.0, "open": true, "fat": 16.0, "price": [45.0, 3.5], "tint": "#8db4ff"},
 ]
+
+signal landed(id: String, kg: float)   # o peixe foi para a mochila
 
 const TOLD := 15                # quantos numeros o tell() manda
 
@@ -41,6 +46,8 @@ var ui := FishingUI.new()
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
 var ground := func(_x: float, _z: float) -> float: return -2.0
 var open_sea := func(_x: float, _z: float) -> float: return 0.0
+var film := func(_eye: Callable, _aim: Callable) -> void: pass   # leva a camera para o peixe erguido (Story.film)
+var unfilm := func() -> void: pass
 var state := S.AWAY
 var rings: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]  # mira e ondinhas, para o water.gdshader
 
@@ -328,7 +335,10 @@ func _enter(next: S) -> void:
 			Boat.splash_at(self, _bob_at, true)
 		S.SHOW:
 			look.play("pescar_mostrar", 1.0, 0.2)
-			ui.show_card(_catch.name, _catch.size, _catch.id)
+			Sfx.play(self, "coleta")
+			ui.show_card(_catch, Bag.add(_catch.id, _catch.kg))
+			ui.shine = _prize_at
+			film.call(_eye, func() -> Vector3: return _seen(look.global_transform * Vector3(0, 1.30, 0)))
 		S.LOST:
 			look.play("pescar_triste", 1.0, 0.2)
 			_release_spot()
@@ -364,7 +374,9 @@ func _choose() -> Dictionary:
 		i = 0
 	var c: Dictionary = FISH[i].duplicate()
 	var skew := 0.9 if not _spot.is_empty() and _spot.deep else 1.6
-	c.size = roundi(lerpf(c.cm[0], c.cm[1], pow(randf(), skew)))
+	c.big = pow(randf(), skew)      # de 0, o menor da especie, a 1
+	c.size = roundi(lerpf(c.cm[0], c.cm[1], c.big))
+	c.kg = snappedf(c.fat * pow(c.size * 0.01, 3.0) * randf_range(0.92, 1.10), 0.01)
 	return c
 
 
@@ -407,9 +419,9 @@ func _process(delta: float) -> void:
 			if _t > 0.85:
 				_enter(S.SHOW)
 		S.SHOW:
-			_face(camera.global_position - player.look.global_position, delta, 7.0)
-			if _t > 3.4:
+			if _t > 4.2:
 				_drop_fish()
+				_shown = 0.0
 				_enter(S.READY)
 		S.LOST:
 			if _t > 1.5:
@@ -417,8 +429,6 @@ func _process(delta: float) -> void:
 		S.REEL:
 			if _t > 0.9:
 				_enter(S.READY)
-	if state == S.SHOW or camera.closeness == 0.5:  # o farol tambem mexe na distancia
-		camera.closeness = 0.5 if state == S.SHOW else 1.0
 	camera.lead = ((_bob_at if state == S.FIGHT else _to) - player.look.global_position) * Vector3(0.45, 0, 0.45) if state in [S.CAST, S.WAIT, S.BITE, S.FIGHT] else Vector3.ZERO
 	_move_rod(delta)
 	_move_bobber(delta)
@@ -428,9 +438,21 @@ func _process(delta: float) -> void:
 	_sound_reel()
 
 
-## Por enquanto o peixe nao vai para lugar nenhum: some depois de mostrado. Aqui entra o inventario.
+## De frente para quem ergue o peixe, um pouco de lado e acima do chao.
+func _eye() -> Vector3:
+	var p := _seen(player.look.global_transform * Vector3(0.75, 1.50, 3.9))
+	return Vector3(p.x, maxf(p.y, ground.call(p.x, p.z) + 0.7), p.z)
+
+
+func _prize_at() -> Vector3:
+	return _seen(player.look.global_transform * PRIZE)
+
+
+## O peixe erguido encolhe para dentro da mochila.
 func _drop_fish() -> void:
 	ui.hide_card()
+	unfilm.call()
+	landed.emit(_catch.id, _catch.kg)
 	var f := _fish_mesh
 	_fish_mesh = null
 	var tween := f.create_tween()
@@ -653,7 +675,16 @@ func _hold() -> Dictionary:
 	var sk := player.look.skeleton
 	var moved := _chest()
 	var grow := smoothstep(0.0, 1.0, _shown)
-	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch)).scaled(Vector3.ONE * maxf(grow, 0.01)), moved * _pos)
+	var up := smoothstep(0.0, RAISE, _t) if state == S.SHOW else 0.0      # erguendo o peixe com as duas maos: a vara some
+	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch)).scaled(Vector3.ONE * maxf(grow * (1.0 - up), 0.01)), moved * _pos)
+	if state == S.SHOW:
+		var sk_at := sk.global_transform
+		var both := {}
+		for hand: String in ["R", "L"]:
+			var side := -1.0 if hand == "R" else 1.0
+			var low := moved * (_pos if hand == "R" else _fish_hand())
+			both[hand] = {"point": sk_at * low.lerp(Vector3(side * 0.36, 1.42, 0.12), up), "axis": sk_at.basis.x.normalized(), "weight": grow, "fingers": sk_at.basis * Vector3(-side * 0.25, 1, 0.15)}
+		return both
 	var t := _rod.global_transform
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
@@ -737,8 +768,14 @@ func _move_fish() -> void:
 		var dir: Vector3 = (arc.call(k + 0.03) - p).normalized()
 		var turn := swim_basis(dir).get_rotation_quaternion().slerp(hung.get_rotation_quaternion(), smoothstep(0.55, 1.0, k))
 		_fish_mesh.global_transform = Transform3D(Basis(turn), p)
-	else:
-		_fish_mesh.global_transform = Transform3D(hung, hand + face * Vector3(0, -0.02, 0.05))
+	else:       # da mao para cima da cabeca, deitado de lado para a camera, passando um pouco e assentando
+		var k := clampf(_t / RAISE, 0.0, 1.0)
+		var over := 1.0 + 2.4 * pow(k - 1.0, 3.0) + 1.4 * pow(k - 1.0, 2.0)
+		var lying := face * swim_basis(Vector3(-1, 0.06 + 0.04 * sin(_t * 2.2), 0).normalized())
+		var turn := hung.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), smoothstep(0.0, 0.8, k))
+		var size := lerpf(1.0, lerpf(1.15, 1.55, _catch.get("big", 0.4)), k)
+		var middle := _fish_mesh.get_aabb().get_center()
+		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * size), hand.lerp(_prize_at() + Vector3.UP * 0.012 * sin(_t * 2.4), over)) * Transform3D(Basis.IDENTITY, -middle * k)
 	_fish_mesh.set_blend_shape_value(0, sin(_t * 24.0) * (0.9 if state == S.LAND else 0.12 + 0.6 * maxf(0.0, sin(_t * 2.6) - 0.5)))
 
 

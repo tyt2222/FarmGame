@@ -26,7 +26,7 @@ func _process(_delta: float) -> void:
 
 func _free() -> bool:
 	var p: Player = world.player
-	return world.menu == null and world.houses.hint == "" and world.lighthouse.hint == "" and not (p.busy or p.standing or p.rooted or p.boat or world.fishing.busy())
+	return world.menu == null and world.houses.hint == "" and world.lighthouse.hint == "" and world.chat.hint == "" and not world.chat.talking and not (p.busy or p.standing or p.rooted or p.boat or world.fishing.busy())
 
 
 func _find() -> void:

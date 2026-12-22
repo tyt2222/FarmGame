@@ -1,6 +1,7 @@
 class_name SaveGame
 extends RefCounted
-## O jogo salvo: em que ponto da historia esta, dia e hora, onde o jogador parou e onde ficou o barco dele.
+## O jogo salvo: em que ponto da historia esta, dia e hora, onde o jogador parou, onde ficou o barco dele, o que ele carrega (Bag) e
+## com quem conversou (Chat).
 ## Grava sozinho a cada passo da historia, de tempos em tempos e ao sair (world.gd). O visual do personagem tem o proprio arquivo.
 
 const FILE := "user://saltwick.json"
@@ -24,22 +25,32 @@ static func read() -> void:
 		Story.step = Story.STEPS[0]
 	DayNight.day = int(data.get("dia", 0))
 	DayNight.hour = float(data.get("hora", 9.0))
+	Bag.restore(data.get("mochila", {}))
+	Chat.restore(data.get("conversas", {}))
 
 
 static func store(world: Node) -> void:
 	if not on or world.menu != null:
 		return
 	var at: Vector3 = world.last_position
-	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y]}
+	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y], "mochila": Bag.store(), "conversas": Chat.store()}
 	if Story.step == Story.FREE:
 		var s: Trawler = world.ship
 		data.barco = [s.position.x, s.position.z, s.rotation.y, s.moored]
 		data.a_bordo = world.on_ship
-	if away:
+	if away:       # o que se pescou na visita vem junto para casa; o resto do mundo dele fica como estava
+		var home: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
+		if home is Dictionary:
+			home.mochila = Bag.store()
+			_write(home)
 		return
+	_write(data)
+
+
+static func _write(all: Dictionary) -> void:
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(data, "\t"))
+		f.store_string(JSON.stringify(all, "\t"))
 
 
 static func spot(otherwise: Vector3) -> Vector3:
@@ -56,6 +67,8 @@ static func ship() -> Dictionary:
 ## Jogo novo: esquece tudo, menos o visual do personagem.
 static func wipe() -> void:
 	data = {}
+	Bag.restore({})
+	Chat.restore({})
 	if on and FileAccess.file_exists(FILE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE))
 	Story.step = Story.STEPS[0]

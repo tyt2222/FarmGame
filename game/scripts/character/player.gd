@@ -20,6 +20,7 @@ var rooted := false       # pescando: nao sai do lugar
 var standing := false     # em pe no barco (pesca), incluindo levantar e sentar
 var busy := false         # indo para o barco, subindo, descendo ou sentado
 var seated := false       # num banco ou cadeira: quem o move e o Sitting
+var quiet := false        # ha com quem conversar: o E nao acena
 signal arrived             # chegou aonde a cena mandou (lead_to)
 var acting := false       # numa cena da historia: anda sozinho e ignora as teclas
 var _goal := Vector3.INF
@@ -216,7 +217,7 @@ func _physics_process(delta: float) -> void:
 	position = hold_back.call(was, position)
 
 	_waving -= delta
-	if Input.is_action_just_pressed("acenar") and not Music.busy():
+	if Input.is_action_just_pressed("acenar") and not quiet and not Music.busy():
 		_waving = 2.4
 	if want.length() > 0.1:
 		look.rotation.y = lerp_angle(look.rotation.y, atan2(want.x, want.z), 1.0 - exp(-TURN * delta))

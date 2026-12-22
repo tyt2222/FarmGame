@@ -21,6 +21,7 @@ var walking := false
 var seated := false
 var pace := PACE
 var tall := 1.0
+var heed: Node3D            # conversando com esta pessoa: para de andar e olha para ela
 var leash := 0.0           # guiando o jogador: para e espera quando ele fica mais longe que isto
 var _body := AnimatableBody3D.new()
 var _shape := CollisionShape3D.new()
@@ -153,6 +154,10 @@ func _walk(delta: float) -> void:
 	if seated:
 		seated = false
 		look.play("andar", pace / 1.12 / tall, 0.0)
+	if heed:
+		_look_at(heed, delta)
+		look.play("parado")
+		return
 	var indoors: String = legs[leg].home
 	if s <= 0.0 and visible:      # sai pela porta, ou acabou de entrar por ela
 		if indoors == "" and from.get("door", "") != "":
@@ -207,8 +212,16 @@ func _stay(delta: float) -> void:
 		_use(spot.act if absf(angle_difference(look.rotation.y, yaw)) < 0.4 else "")
 		return
 	_use("")
-	look.rotation.y = lerp_angle(look.rotation.y, yaw, 1.0 - exp(-6.0 * delta))
+	if heed:
+		_look_at(heed, delta)
+	else:
+		look.rotation.y = lerp_angle(look.rotation.y, yaw, 1.0 - exp(-6.0 * delta))
 	look.play(str(spot.act))
+
+
+func _look_at(who: Node3D, delta: float) -> void:
+	var to := who.global_position - global_position
+	look.rotation.y = lerp_angle(look.rotation.y, atan2(to.x, to.z), 1.0 - exp(-7.0 * delta))
 
 
 # ------------------------------------------------------------------ trabalho com as maos

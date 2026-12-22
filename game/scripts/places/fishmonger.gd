@@ -21,6 +21,7 @@ var knife_mat: Material
 var fish_mesh: Mesh
 var fish_mat: Material
 var look: ModularCharacter
+var listening := false    # conversando: acaba o peixe e fica apoiada no balcao
 var on := false           # no expediente; so aparece para quem esta na loja (show_shop)
 var _knife := MeshInstance3D.new()
 var _fish := MeshInstance3D.new()
@@ -95,7 +96,9 @@ func _process(delta: float) -> void:
 		_play("escama", 0.6)
 	if name == "cortar" and fmod(before * CHOPS, 1.0) < 0.55 and fmod(_t * CHOPS, 1.0) >= 0.55:
 		_play("corte", 1.0)
-	if _t >= 1.0:
+	if _t >= 1.0 and listening and name == "descanso":
+		_t = 0.99
+	elif _t >= 1.0:
 		_t = 0.0
 		_step = (_step + 1) % STEPS.size()
 	_pose()

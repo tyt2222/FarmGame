@@ -48,6 +48,10 @@ var hint := Label.new()
 var hotbar := Hotbar.new()
 var backpack := Backpack.new()
 var clock := Clock.new()
+var purse := Purse.new()
+var compass := Compass.new()
+var held := HeldFish.new()
+var chat := Chat.new()
 var day := DayNight.new()
 var weather := Weather.new()
 var lightning := Lightning.new()
@@ -108,6 +112,15 @@ func _ready() -> void:
 		add_child(arrange)
 	story.world = self
 	add_child(story)
+	chat.world = self
+	add_child(chat)
+	fishing.film = story.film
+	fishing.unfilm = story.unfilm
+	fishing.landed.connect(func(_id: String, _kg: float) -> void:
+		backpack.bump()
+		SaveGame.store(self))
+	held.look = player.look
+	add_child(held)
 	if not started:
 		_wait_for_player(true)
 		menu = MainMenu.new()
@@ -195,7 +208,9 @@ func _process(delta: float) -> void:
 		_leave_wake(afloat * Vector3(0, 0, 1.2), boat.speed, false, delta)
 	else:
 		_leave_wake(big * Vector3(0, 0, -2.5), lead.speed, true, delta)
-	Music.sailing = menu == null and (player.boat != null or not ship.moored and on_ship)
+	Music.place = _song()
+	var arms_free := not (player.busy or player.boat or player.standing or player.seated or player.acting or player.ship) and fishing.state == Fishing.S.AWAY
+	held.hold(str(Bag.slots[Bag.hand].id) if arms_free and Bag.hand > 0 and not Bag.slots[Bag.hand].is_empty() else "")
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = 0.25
@@ -207,6 +222,15 @@ func _process(delta: float) -> void:
 	_share_sea(mid, hits)
 	_show_island(houses.inside == "" and not lighthouse.inside)
 	_boat_hint()
+
+
+## A musica de agora: a do mar a bordo, a da taverna no salao, e na vila a do dia ou a da noite.
+func _song() -> String:
+	if menu == null and (player.boat != null or not ship.moored and on_ship):
+		return "mar"
+	if houses.inside == "jo" and (DayNight.hour > 10.5 or DayNight.hour < 1.0):
+		return "taverna"
+	return "noite" if day.lamps > 0.5 else "ilha"
 
 
 ## O mar calcula a propria luz (bask em water.gdshaderinc): recebe o sol, a luz ambiente e os seis lampioes mais perto.
@@ -639,7 +663,7 @@ func _hold_back(was: Vector3, now: Vector3) -> Vector3:
 
 func _exit_tree() -> void:
 	SaveGame.store(self)
-	Music.sailing = false
+	Music.place = "ilha"
 
 
 func _sea_audio() -> void:
@@ -894,6 +918,8 @@ func _boat_hint() -> void:
 		text = sitting.hint
 	elif story.hint != "":
 		text = story.hint
+	elif chat.talking or chat.hint != "":
+		text = chat.hint
 	elif skipper.hint != "" and (ship.steering or fishing.state == Fishing.S.AWAY):
 		text = skipper.hint
 	elif player.busy:
@@ -1021,8 +1047,12 @@ func _hud() -> void:
 	layer.add_child(fishing.ui)
 	hotbar.fishing = fishing
 	hotbar.player = player
+	hotbar.backpack = backpack
 	layer.add_child(hotbar)
 	layer.add_child(clock)
+	layer.add_child(purse)
+	compass.world = self
+	layer.add_child(compass)
 	layer.add_child(backpack)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH

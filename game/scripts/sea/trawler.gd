@@ -68,6 +68,8 @@ var _landing := {}         # prancha a por quando acabar de encostar
 var _smoke: MeshInstance3D
 var _glow := OmniLight3D.new()
 var _wash := AudioStreamPlayer.new()
+var _engine := AudioStreamPlayer.new()
+var _running := false
 var _bump := 0.0
 
 
@@ -99,6 +101,11 @@ func _ready() -> void:
 	_wash.stream = water
 	_wash.volume_linear = 0.0
 	add_child(_wash)
+	var strokes: AudioStreamOggVorbis = load("res://assets/sfx/motor.ogg")
+	strokes.loop = true
+	_engine.stream = strokes
+	_engine.volume_linear = 0.0
+	add_child(_engine)
 	moor({})
 
 
@@ -399,6 +406,22 @@ func _carry(was: Transform3D) -> void:
 		rider.look.rotation.y += angle_difference(was.basis.get_euler().y, rotation.y)
 
 
+## O motor: pega, fica batendo baixo e acelera junto com o barco.
+func _hum(delta: float, pace: float, near: float) -> void:
+	var on := steering or motor
+	if on != _running:
+		_running = on
+		if on:
+			Sfx.play(self, "motor_liga", near)
+	var goal := (0.13 + 0.12 * pace) * near * Music.sfx_level if on else 0.0
+	_engine.volume_linear = lerpf(_engine.volume_linear, goal, 1.0 - exp(-(1.6 if on else 3.5) * delta))
+	_engine.pitch_scale = lerpf(_engine.pitch_scale, 0.72 + 0.50 * pace if on else 0.5, 1.0 - exp(-2.0 * delta))
+	if _engine.volume_linear > 0.001 and not _engine.playing:
+		_engine.play(randf() * 3.0)
+	elif _engine.volume_linear <= 0.001 and not on and _engine.playing:
+		_engine.stop()
+
+
 func holds_at(frame: Transform3D, p: Vector3) -> bool:
 	var q := frame.affine_inverse() * p
 	return absf(q.z) < L + 0.1 and absf(q.x) < half(q.z) and q.y > DECK - 0.3 and q.y < DECK + 1.6
@@ -468,8 +491,11 @@ func _process(delta: float) -> void:
 	_glow.light_energy = 0.8 * lamps
 	_glow.visible = lamps > 0.02
 	var loud := clampf(absf(speed) / SPEED, 0.0, 1.0)
+	var near := 1.0
 	if not led.is_empty():
-		loud *= clampf(1.5 - rider.global_position.distance_to(global_position) / 16.0, 0.0, 1.0)
+		near = clampf(1.5 - rider.global_position.distance_to(global_position) / 16.0, 0.0, 1.0)
+	_hum(delta, loud, near)
+	loud *= near
 	_wash.volume_linear = lerpf(_wash.volume_linear, 0.30 * loud * Music.sfx_level, 1.0 - exp(-4.0 * delta))
 	_wash.pitch_scale = 0.7 + 0.2 * loud
 	if _wash.volume_linear > 0.0002 and not _wash.playing:

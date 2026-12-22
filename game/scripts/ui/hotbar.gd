@@ -1,7 +1,7 @@
 class_name Hotbar
 extends Control
 ## Barra de itens no pe da tela, com forma feita a mao: cantos diferentes em cima e embaixo e bordas levemente tortas.
-## Teclas 1 a 8 ou clique escolhem. O primeiro espaco e o da vara. Os icones vem depois.
+## Teclas 1 a 8 ou clique escolhem. O primeiro espaco e o da vara; peixe escolhido vai para os bracos do personagem (HeldFish).
 
 const SLOTS := 8
 const SIDE := 40.0           # lado de cada espaco
@@ -11,6 +11,7 @@ const KEYS_ORDER := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8]
 
 var fishing: Fishing
 var player: Player
+var backpack: Backpack
 var picked := -1
 var _hover := -1
 var _lift: Array[float] = []   # 0..1: quanto cada espaco esta "aceso", para a troca ser suave
@@ -34,6 +35,9 @@ func _slot(i: int) -> Rect2:
 
 
 func pick(i: int) -> void:
+	if backpack.open:          # com a mochila aberta o clique guarda nela
+		Bag.move(i)
+		return
 	if fishing.busy():
 		return
 	if fishing.state == Fishing.S.READY:
@@ -54,6 +58,7 @@ func _process(delta: float) -> void:
 		picked = -1
 	for i in SLOTS:
 		_lift[i] = move_toward(_lift[i], 1.0 if i == picked else 0.0, delta * 8.0)
+	Bag.hand = picked if picked > 0 and not Bag.slots[picked].is_empty() else -1
 	queue_redraw()
 
 
@@ -138,3 +143,34 @@ func _draw() -> void:
 		if k > 0.0:   # escolhido: so um fio azulado em volta
 			blob(self, r, radii, Color(Color("#8fb0b4"), 0.9 * k), 0.5, i * 1.7)
 			blob(self, Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 4.5)), radii - Vector4(2, 2, 2, 2), Color("#3d3a34", k), 0.4, i * 1.7)
+		if i == 0:
+			draw_texture_rect(Bag.icons["vara"], r.grow(-2.0), false)
+		else:
+			item(self, r, i)
+	if _hover > 0:
+		tip(self, _slot(_hover), Bag.label(_hover))
+
+
+## O que esta guardado neste espaco: o peixe e, se houver mais de um, quantos.
+static func item(ci: CanvasItem, r: Rect2, i: int, a := 1.0) -> void:
+	var s: Dictionary = Bag.slots[i]
+	if s.is_empty():
+		return
+	ci.draw_texture_rect(Bag.icons[s.id], r.grow(1.0), false, Color(1, 1, 1, a))
+	if s.kgs.size() > 1:
+		var font := ThemeDB.get_default_theme().default_font
+		var at := r.position + Vector2(0, r.size.y - 4.0)
+		ci.draw_string_outline(font, at, str(s.kgs.size()), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, 6, Color(Color("#241813"), a))
+		ci.draw_string(font, at, str(s.kgs.size()), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, Color(Color("#ffe08a"), a))
+
+
+## Etiqueta com o nome e o peso, em cima do espaco.
+static func tip(ci: CanvasItem, r: Rect2, text: String) -> void:
+	if text == "":
+		return
+	var font := ThemeDB.get_default_theme().default_font
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var box := Rect2(r.position + Vector2(r.size.x * 0.5 - wide * 0.5 - 11.0, -38.0), Vector2(wide + 22.0, 27.0))
+	blob(ci, box.grow(1.5), Vector4(9, 10, 12, 10), Color("#3a2416"), 0.4)
+	blob(ci, box, Vector4(8, 9, 11, 9), Speech.PAPER, 0.4)
+	ci.draw_string(font, box.position + Vector2(11, 19), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Speech.LINE)
