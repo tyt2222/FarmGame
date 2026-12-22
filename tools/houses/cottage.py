@@ -108,8 +108,9 @@ def cottage_body(m, rnd):
     window(paint, P(W, sw[0], 0), -Y, X, sw[1], sw[2], sw[3])
     window(paint, P(-W, sw[0], 0), Y, -X, sw[1], sw[2], sw[3])
     window(paint, P(bw[0], Y1, 0), -X, Y, bw[1], bw[2], bw[3])
-    window(paint, P(0, Y0, 0), X, -Y, ATTIC[0], ATTIC[1], ATTIC[2])
-    paint.beam([P(0, Y0 + .07, ATTIC[1] - .2), P(0, Y0 + .07, ATTIC[2] + .2)], (2 * ATTIC[0] + .4, .02), 2, up=Y)  # escuro do sotao
+    if ATTIC:
+        window(paint, P(0, Y0, 0), X, -Y, ATTIC[0], ATTIC[1], ATTIC[2])
+        paint.beam([P(0, Y0 + .07, ATTIC[1] - .2), P(0, Y0 + .07, ATTIC[2] + .2)], (2 * ATTIC[0] + .4, .02), 2, up=Y)  # escuro do sotao
     h = EAVE + .1
     dark_inside(paint, Y0 + .07, Y1 - .07, W - .07, h)
     door(paint)

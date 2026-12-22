@@ -12,28 +12,36 @@ def wz(y):
 
 
 def bow(g, o):
-    """Metade da frente de um barco saindo da parede em cima da porta: tabuas do casco, borda branca e a roda de proa."""
+    """Metade da frente de um barco saindo da parede em cima da porta: tabuas do casco, borda branca e a roda de proa,
+    apoiada num suporte de madeira preso na parede."""
+    reach = 1.42
     def at_(t, f, sx, out=0.0):   # t: da parede (0) a ponta (1); f: da quilha (0) a borda (1)
-        w = .74 * (1 - t ** 2.1) + .03
-        low, top = 2.24 + .42 * t ** 2.4, 2.86 + .24 * t * t
-        return P(sx * (w * math.sin(f * math.pi / 2) ** .8 + out), Y0 - .02 - 1.12 * t, low + (top - low) * f ** 1.25 - out * (1 - f) * .8)
+        w = .96 * (1 - t ** 2.1) + .03
+        low, top = 2.28 + .55 * t ** 2.4, 3.1 + .36 * t * t
+        return P(sx * (w * math.sin(f * math.pi / 2) ** .8 + out), Y0 - .02 - reach * t, low + (top - low) * f ** 1.25 - out * (1 - f) * .8)
     ts = [0, .2, .4, .6, .78, .92, 1]
-    n = 4
+    n = 5
     for sx in (-1, 1):
         for k in range(n):
             f0, f1 = k / n, (k + 1) / n + (.05 if k < n - 1 else 0)
             lift = .012 * (n - k)   # cada tabua um degrau para fora da de cima, como casco trincado
             ends = ts[:-1] + [1 - .012 * k - (.005 if sx > 0 else 0)]   # as pontas acabam dentro da roda de proa, cada uma num plano
             rings = [[at_(t, f0, sx, lift + .03), at_(t, f1, sx, lift + .03), at_(t, f1, sx, lift - .015), at_(t, f0, sx, lift - .015)] for t in ends]
-            o.loft(rings, (4, 0, 0, 5)[k])   # fundo vermelho, casco branco e faixa azul
-        o.beam([at_(t, 1, sx, .02) + Z * .02 for t in ts], (.09, .05), 0, up=Z)
-    for t0, t1 in zip(ts[:-2], ts[1:-1]):   # convés, um pouco abaixo da borda
+            o.loft(rings, (4, 4, 0, 0, 5)[k])   # fundo vermelho, casco branco e faixa azul
+        o.beam([at_(t, 1, sx, .02) + Z * .02 for t in ts], (.1, .06), 0, up=Z)
+    for t0, t1 in zip(ts[:-2], ts[1:-1]):   # conves, um pouco abaixo da borda
         a, b = at_(t0, .84, 1), at_(t1, .84, 1)
         g.loft([[P(-a.x, a.y, a.z - .03), P(a.x, a.y, a.z - .03), P(a.x, a.y, a.z), P(-a.x, a.y, a.z)],
                 [P(-b.x, b.y + .004, b.z - .03), P(b.x, b.y + .004, b.z - .03), P(b.x, b.y + .004, b.z), P(-b.x, b.y + .004, b.z)]], 1)
-    g.beam([at_(t, 0, 0) - Z * .045 for t in ts[:-1]] + [P(0, Y0 - 1.15, 2.84), P(0, Y0 - 1.2, 3.24)], (.12, .12), 3, up=X)
-    for sx in (-1, 1):   # maos-francesas
-        g.beam([P(sx * .6, Y0 - .07, 1.99), P(sx * .5, Y0 - .5, 2.44)], (.07, .07), 3, up=X)
+    g.beam([at_(t, 0, 0) - Z * .05 for t in ts[:-1]] + [P(0, Y0 - .02 - reach, 3.05), P(0, Y0 - .1 - reach, 3.62)], (.13, .13), 3, up=X)
+    # suporte: em cada lado da porta uma tabua na parede, um braco deitado e a escora; a travessa segura o casco
+    yc, zc = Y0 - .72, 2.24
+    g.beam([P(-.86, yc, zc), P(.86, yc, zc)], (.13, .13), 3, up=Y)
+    for sx in (-1, 1):
+        x = sx * .72
+        g.beam([P(x, Y0 - .085, 1.42), P(x, Y0 - .085, 2.42)], (.15, .07), 3, up=Y)
+        g.beam([P(x, Y0 - .07, zc - .006), P(x, yc - .02, zc - .006)], (.1, .1), 3, up=Z)
+        g.beam([P(x, Y0 - .09, 1.6), P(x, yc + .02, zc - .03)], (.085, .085), 3, up=X)
 
 
 def rails(g):
@@ -70,8 +78,10 @@ def workshop(m, rnd):
     for i in range(4):   # caibros
         x = W + .3 + (x2 - W - .45) * i / 3
         g.beam([P(x, y0 - .22, wz(y0 - .22) - .13), P(x, yc, wz(yc) - .13), P(x, y1 - .03, wz(y1 - .03) - .13)], (.09, .07), 3, up=X)
-    x0, x1 = W - .25, x2 + .35
+    # a beirada fica na altura da beirada da casa: os dois telhados se encontram em duas linhas retas (os rincoes)
+    hit = lambda z: (RIDGE + .14 - z) / SLOPE   # x onde o telhado da casa chega a altura z
     ridge = P(0, yc, ridge_ + .14)
+    x0, x1 = hit(ridge.z) - .1, x2 + .35
     ends = []
     for s in (-1, 1):
         e = yc + s * ((y1 - y0) / 2 + .3)
@@ -79,30 +89,31 @@ def workshop(m, rnd):
         up_slope = (ridge - eave).normalized()
         nrm = V((0, s * abs(up_slope.z), abs(up_slope.y))).normalized()
         shingles(rf, rnd, eave, up_slope, nrm, (ridge - eave).length, axis=X, span=(x0, x1), cross=s > 0)
-        trim.beam([eave - up_slope * .025 + nrm * .07 + X * x0, eave - up_slope * .025 + nrm * .07 + X * x1], (.05, .22), 0, up=nrm)
+        trim.beam([eave - up_slope * .025 + nrm * .07 + X * (hit(eave.z) + .062), eave - up_slope * .025 + nrm * .07 + X * x1], (.05, .22), 0, up=nrm)
+        rf.tube([P(hit(ridge.z), yc, ridge.z + .09), P(hit(eave.z) - .02, e + s * .02, eave.z + .08)], .065, ROOF[0], n=8)   # rincao
         ends.append((eave + nrm * .07 - up_slope * .058, abs(nrm.z)))
     (a, cos), (b, _) = ends
     xx = X * (x1 + .022)
     trim.beam([a + xx, ridge + Z * (.07 / cos) + xx, b + xx], [(.22, .05), (.22 / cos, .05), (.22, .05)], 0, up=X)
-    rf.tube([ridge + Z * .09 + X * x0, ridge + Z * .09 + X * (x1 + .03)], .095, ROOF[0], n=8)
+    rf.tube([ridge + Z * .09 + X * (x0 + .02), ridge + Z * .09 + X * (x1 + .03)], .095, ROOF[0], n=8)
 
 
 def skiff(g, c, size=1.0, planks=2):
-    """Barquinho por acabar, ao longo de X: quilha, cavernas a mostra e so as primeiras tabuas."""
+    """Barquinho por acabar, com a proa para a frente da oficina (-Y): quilha, cavernas a mostra e so as primeiras tabuas."""
     L = .95 * size
     def at_(t, f, sx):
         w = .36 * size * (1 - abs(t) ** 2.4 * (1 if t > 0 else .45))
         low = .16 * size * max(0, t) ** 3
-        return c + P(t * L, sx * w * math.sin(f * math.pi / 2), low + (.36 + .1 * t * t) * size * f ** 1.6)
+        return c + P(sx * w * math.sin(f * math.pi / 2), -t * L, low + (.36 + .1 * t * t) * size * f ** 1.6)
     ts = [-.9, -.6, -.3, 0, .3, .6, .82, .97]
-    g.beam([at_(t, 0, 0) - Z * .03 * size for t in ts] + [c + P(L * 1.06, 0, .5 * size)], (.07 * size, .06 * size), 3, up=Y)
+    g.beam([at_(t, 0, 0) - Z * .03 * size for t in ts] + [c + P(0, -L * 1.06, .5 * size)], (.07 * size, .06 * size), 3, up=X)
     for t in ts[:-1]:
         for sx in (-1, 1):
-            g.beam([at_(t, f, sx) for f in (.04, .35, .7, 1)], (.045 * size, .035 * size), 1, up=X)
+            g.beam([at_(t, f, sx) for f in (.04, .35, .7, 1)], (.045 * size, .035 * size), 1, up=Y)
     for sx in (-1, 1):
         for k in range(planks):
             f0, f1 = .08 + k * .24, .08 + (k + 1) * .24 - .015
-            out = P(0, sx * .03 * size, -.012 * size)
+            out = P(sx * .03 * size, 0, -.012 * size)
             g.loft([[at_(t, f0, sx) + out, at_(t, f1, sx) + out, at_(t, f1, sx) + out * .3, at_(t, f0, sx) + out * .3] for t in ts], (4, 2)[k % 2])
         g.beam([at_(t, 1, sx) for t in ts], (.05 * size, .04 * size), 4, up=Z)
 
@@ -147,21 +158,21 @@ def ben_things(g, o, rnd):
     o.beam([P(bx0 + 1.35, f, .86), P(bx0 + 1.35, f, 1.2)], (.045, .014), 1, up=Y)
     o.beam([P(bx0 + 1.33, f - .004, .88), P(bx0 + 1.6, f - .004, .88)], (.045, .014), 1, up=Y)
     # o barquinho nos cavaletes, na frente da bancada
-    c = P((W + x2) / 2 - .02, y0 + .62, G0)
+    c = P((W + x2) / 2 + .05, y0 + 1.2, G0)
     for s in (-1, 1):
-        x = c.x + s * .5
-        g.beam([P(x, c.y - .36, G0 + .42), P(x, c.y + .36, G0 + .42)], (.09, .08), 3, up=Z)
+        y = c.y + s * .5
+        g.beam([P(c.x - .36, y, G0 + .42), P(c.x + .36, y, G0 + .42)], (.09, .08), 3, up=Z)
         for a in (-1, 1):
-            g.beam([P(x - .13, c.y + a * .27, G0 - .04), P(x, c.y + a * .25, G0 + .41)], (.05, .05), 3, up=Y)
-            g.beam([P(x + .13, c.y + a * .27, G0 - .04), P(x + .008, c.y + a * .25, G0 + .404)], (.05, .05), 3, up=Y)
+            g.beam([P(c.x + a * .27, y - .13, G0 - .04), P(c.x + a * .25, y, G0 + .41)], (.05, .05), 3, up=X)
+            g.beam([P(c.x + a * .27, y + .13, G0 - .04), P(c.x + a * .25, y + .008, G0 + .404)], (.05, .05), 3, up=X)
     skiff(g, c + Z * .52)
     for k in range(6):   # cavacos enrolados embaixo do barco
-        a = P(c.x - .75 + k * .27, y0 + .35 + .5 * rnd.random(), G0 + .035)
+        a = P(c.x - .3 + .6 * rnd.random(), c.y - .75 + k * .27, G0 + .035)
         d = P(math.cos(k * 1.9), math.sin(k * 1.9), 0)
         side = d.cross(Z)
         o.beam([a + side * (r * math.cos(u)) + Z * (r * math.sin(u)) for u, r in ((j * .9, .04 - .003 * j) for j in range(8))], (.05, .006), 3, up=d)
     # parede da ponta, virada para o pier: dois remos cruzados e a boia
-    x, cy, cz_ = x2 + .1, (y0 + y1) / 2, .95
+    x, cy, cz_ = x2 + .1, (y0 + y1) / 2, 1.1
     for s in (-1, 1):
         d = P(0, s * .74, .67).normalized()
         paddle(o, P(x + (.045 if s > 0 else 0), cy, cz_) - d * 1.12, d, None, X, 2.2, 5 if s > 0 else 4)
@@ -194,7 +205,7 @@ def ben_dress(o, rnd):
     x2, y0, _, _, _ = WING
     climb(o, rnd, P(x2 - .03, y0, G0 + .02), P(x2 - .03, y0, wz(y0) - .4), r=.11, turns=2.0)
     pot(o, rnd, P(-1.5, .35, 0), plant="folhas")
-    lantern(o, P(0, Y0 - .86, 2.42), .06)
+    lantern(o, P(0, Y0 - 1.4, 2.76), .08)
 
 
 def plan(cl, c, along_, n, w=.36, h=.27):

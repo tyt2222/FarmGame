@@ -54,8 +54,8 @@ HOMES = {
     # Ben Hale: corpo estreito de telhado ingreme e madeira sem pintura (PLANKS), com a oficina aberta do lado +X
     # (WING: ate que x, y da frente e do fundo, beiral e cumeeira)
     "ben": dict(KIND="ben", FW=1.8, FD=5.2, W=1.8, Y0=1.4, Y1=5.2, EAVE=2.4, RIDGE=4.2, DOOR=(-.45, .45, 1.95), ROOF_Y=(1.0, 5.6),
-                WIN_FRONT=((-1.16, .27, 1.0, 1.6), (1.16, .27, 1.0, 1.6)), WIN_SIDE=(2.75, .34, 1.0, 1.6), WIN_BACK=(.6, .3, 1.0, 1.6),
-                ATTIC=(.22, 3.24, 3.62), PLANKS=(2, 4, 5, 4, 2), WING=(4.1, 1.85, 4.55, 1.8, 2.6), PAINT=5, ROOF=(5, 1, .06),
+                WIN_FRONT=(), WIN_SIDE=(2.75, .34, 1.0, 1.6), WIN_BACK=(.6, .3, 1.0, 1.6),
+                ATTIC=None, PLANKS=(2, 4, 5, 4, 2), WING=(4.7, 1.7, 4.9, 2.18, 3.14), PAINT=5, ROOF=(5, 1, .06),
                 RW=3.1, RD=5.6, RH=2.7, CURTAIN=5),
 }
 

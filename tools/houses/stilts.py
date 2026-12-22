@@ -223,7 +223,11 @@ def roof(m, rnd):
         sides.append((eave, up_slope, nrm))
         shingles(rf, rnd, eave, up_slope, nrm, (ridge - eave).length)
         # beiral de baixo: da mesma altura das testeiras, com as pontas escondidas dentro delas
-        trim.beam([eave - up_slope * .025 + nrm * .07 + Y * ROOF_Y[0], eave - up_slope * .025 + nrm * .07 + Y * ROOF_Y[1]], (.05, .22), 0, up=nrm)
+        cuts = [ROOF_Y]
+        if KIND == "ben" and s > 0:   # aberto onde o telhado da oficina se junta ao da casa
+            cuts = [(ROOF_Y[0], WING[1] - .35), (WING[2] + .35, ROOF_Y[1])]
+        for y0, y1 in cuts:
+            trim.beam([eave - up_slope * .025 + nrm * .07 + Y * y0, eave - up_slope * .025 + nrm * .07 + Y * y1], (.05, .22), 0, up=nrm)
     cos = abs(sides[0][2].z)  # na cumeeira a tabua corta em esquadria: a secao vertical fica maior
     for yy in (ROOF_Y[0] - .022, ROOF_Y[1] + .022):
         (ea, ua, na), (eb, ub, nb) = sides
