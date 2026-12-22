@@ -455,6 +455,7 @@ func build() -> void:
 			if part == "_porta":  # abre para dentro, como a do farol
 				_doors[name] = [m, m.transform, Transform3D(m.transform.basis.rotated(Vector3.UP, deg_to_rad(100.0)), m.transform.origin)]
 		_surfaces(model, name + "_t_", foot, t, self)
+		_window_light(model, name, t, ground_home)
 		if model.find_child(name + "_sal"):   # salinas: sal limpo e agua rasa parada
 			_part(model, name + "_sal", _weathered("sal", 0.0, Color(1, 1, 1), -100000.0), t, self)
 			var water := ShaderMaterial.new()
@@ -479,6 +480,45 @@ func build() -> void:
 		_collide(name)
 		model.free()
 	_overlay()
+
+
+## Janelas acesas a noite e um lampiao na varanda. Cada casa dorme na sua hora.
+const BEDTIME := {"barlow": 21.5, "cecily": 22.5, "ben": 22.0, "otto": 21.8, "ignatius": 21.2, "bea": 21.0, "lorraine": 22.2, "lia": 25.0, "helen": 23.6,
+	"abel": 23.2, "jo": 26.0, "tess": 22.4, "toby": 27.0, "marina": 22.8, "jonah": 21.4, "rook": 24.0}
+var _lamps := 0.0
+var _windows := {}      # casa -> [material das janelas, luz da varanda]
+var _stained: Array[StandardMaterial3D] = []
+
+
+func _window_light(model: Node3D, name: String, t: Transform3D, ground_home: bool) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/lit.gdshader")
+	_part(model, name + "_escuro", mat, t, self)
+	var o := OmniLight3D.new()
+	o.light_color = Color("#ffb05a")
+	o.omni_range = 5.0
+	o.position = t * Vector3(0, 1.9, -0.5 if ground_home else -0.7)
+	o.visible = false
+	add_child(o)
+	_windows[name] = [mat, o]
+
+
+## Quanto a casa esta acesa, de 0 a 1.
+func lit(name: String) -> float:
+	return _windows[name][0].get_shader_parameter("on") * _lamps
+
+
+func light_up(k: float, hour: float, tint: Vector3) -> void:
+	_lamps = k
+	var late := fposmod(hour - 12.0, 24.0) + 12.0      # 1h da manha = 25
+	for name: String in _windows:
+		var on := maxf(1.0 - smoothstep(BEDTIME[name], BEDTIME[name] + 0.1, late), smoothstep(29.2, 29.4, late))
+		_windows[name][0].set_shader_parameter("on", on)
+		var o: OmniLight3D = _windows[name][1]
+		o.light_energy = 0.9 * k * on
+		o.visible = o.light_energy > 0.01
+	for m in _stained:
+		m.albedo_color = Color(tint.x, tint.y, tint.z).linear_to_srgb().clamp()
 
 
 ## Fumaca de chamine: um quadro que olha para a camera, desenhado no smoke.gdshader.
@@ -730,10 +770,12 @@ func _window() -> ShaderMaterial:
 	var s := Shader.new()
 	s.code = """shader_type spatial;
 render_mode unshaded;
+global uniform vec3 daylight;
+global uniform float lamps;
 varying float wy;
 void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
 void fragment() {
-	ALBEDO = mix(vec3(0.62, 0.80, 0.92), vec3(0.93, 0.97, 1.0), smoothstep(0.0, 1.0, fract(wy * 0.75)));
+	ALBEDO = mix(vec3(0.62, 0.80, 0.92), vec3(0.93, 0.97, 1.0), smoothstep(0.0, 1.0, fract(wy * 0.75))) * daylight * mix(vec3(1.0), vec3(0.26, 0.32, 0.46), lamps);
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = s
@@ -948,6 +990,7 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 			glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			glow.albedo_texture = load("res://assets/textures/vitral.png")
 			mat = glow
+			_stained.append(glow)
 		_part(model, str(from.name), mat, where, parent)
 
 

@@ -13,8 +13,8 @@ def timber(wd, base, u, n, segs):
 
 
 def lit_window(m, c, along_, n, half, z0, z1):
-    """Janela com a luz do salao no vidro."""
-    inner_flat(tex(m, "metais"), c, along_, n, half + .02, z0 - .02, z1 + .02, .03, 4)
+    """Janela que acende a noite com a luz do salao."""
+    inner_flat(m["escuro"], c, along_, n, half + .02, z0 - .02, z1 + .02, .03, 2)
     window(m["janela"], c, along_, n, half, z0, z1)
 
 

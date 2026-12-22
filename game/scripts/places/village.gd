@@ -42,6 +42,8 @@ const WALLS := [
 ]
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
+var lamps: Array[OmniLight3D] = []     # um por poste e dois no portal, acesos pelo DayNight
+var _halo := ShaderMaterial.new()
 var _model: Node3D
 var _tools := {}        # material -> SurfaceTool
 var _body := StaticBody3D.new()
@@ -71,6 +73,7 @@ func _bench(angle: float) -> Vector2:
 func build(houses: Houses) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_body)
+	_halo.shader = load("res://shaders/lamp_halo.gdshader")
 	_model = load("res://assets/village.glb").instantiate()
 	for p: Array in PLACES:
 		_put(p[0], p[1], deg_to_rad(p[2]))
@@ -91,6 +94,12 @@ func build(houses: Houses) -> void:
 		m.mesh = (_tools[kind] as SurfaceTool).commit()
 		if kind == "plantas":
 			m.material_override = houses._foliage()
+		elif kind == "luz":
+			m.material_override = ShaderMaterial.new()
+			m.material_override.shader = load("res://shaders/lit.gdshader")
+			m.material_override.set_shader_parameter("off", Color("#cdbd98"))
+			m.material_override.set_shader_parameter("warm", Color("#ffe0a0"))
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif kind in ["agua", "jato"]:
 			var mat := ShaderMaterial.new()
 			mat.shader = load("res://shaders/fountain.gdshader")
@@ -107,13 +116,37 @@ func build(houses: Houses) -> void:
 	_spray(Vector3(Market.CENTER.x, ground.call(Market.CENTER.x, Market.CENTER.y) + 0.43, Market.CENTER.y))
 
 
+func _lamp(at: Vector3) -> void:
+	var o := OmniLight3D.new()
+	o.light_color = Color("#ffb760")
+	o.omni_range = 7.0
+	o.omni_attenuation = 1.1
+	o.position = at
+	o.visible = false
+	add_child(o)
+	lamps.append(o)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 1.5
+	var m := MeshInstance3D.new()
+	m.mesh = quad
+	m.material_override = _halo
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.add_child(m)      # some junto com a luz
+
+
+func light_up(k: float) -> void:
+	_halo.set_shader_parameter("flicker", k)
+	for o in lamps:
+		o.visible = k > 0.01
+		o.light_energy = 1.7 * k
+
+
 ## Gotas que pulam onde a cortina de agua bate no tanque.
 func _spray(at: Vector3) -> void:
 	var drops := CPUParticles3D.new()
 	var bead := BoxMesh.new()
 	bead.size = Vector3.ONE * 0.022
 	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(0.80, 0.93, 0.93)
 	bead.material = mat
 	drops.mesh = bead
@@ -154,6 +187,11 @@ func _put(prop: String, at: Vector2, yaw: float, stretch := 1.0) -> void:
 		if not _tools.has(kind):
 			_tools[kind] = SurfaceTool.new()
 		(_tools[kind] as SurfaceTool).append_from(part.mesh, 0, where * part.transform)
+	if prop == "poste":
+		_lamp(where * Vector3(0, 3.0, 0))
+	elif prop == "portal":
+		for s: float in [-2.19, 2.19]:
+			_lamp(where * Vector3(s, 2.85, 0))
 	for b: Array in SOLID[prop]:
 		var c := CollisionShape3D.new()
 		var box := BoxShape3D.new()

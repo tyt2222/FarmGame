@@ -156,7 +156,8 @@ def body(m, rnd):
 
 
 def dark_inside(paint, y0, y1, w, h):
-    """O escuro de dentro da casa, com um vao atras da porta para a folha abrir."""
+    """O escuro de dentro da casa, com um vao atras da porta para a folha abrir. Peca _escuro: a noite o jogo acende as janelas."""
+    paint = DARK
     d0, d1, dz = DOOR
     a, b, ym, t = d0 - .1, d1 + .06, y0 + 1.05, dz + .02
     def box(xa, xb, ya, yb, za, zb):

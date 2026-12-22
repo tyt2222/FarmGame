@@ -36,6 +36,8 @@ var boat := Boat.new()
 var hint := Label.new()
 var hotbar := Hotbar.new()
 var backpack := Backpack.new()
+var clock := Clock.new()
+var day := DayNight.new()
 var menu: MainMenu              # menu principal, enquanto aberto
 var _screen := CanvasLayer.new()
 var spots := FishSpots.new()
@@ -68,6 +70,11 @@ func _ready() -> void:
 	_start_fishing()
 	_hud()
 	_sea_audio()
+	day.village = village
+	day.houses = houses
+	day.lighthouse = lighthouse
+	add_child(day)
+	day.refresh()
 	if OS.is_debug_build():   # F3: arrastar enfeites de lugar
 		var arrange := Arrange.new()
 		arrange.world = self
@@ -82,6 +89,7 @@ func _ready() -> void:
 ## Com o menu principal aberto o mundo segue vivo, mas ninguem joga.
 func _wait_for_player(wait: bool) -> void:
 	player.set_physics_process(not wait)
+	day.running = not wait
 	for n: Node in [fishing, spots]:
 		n.process_mode = PROCESS_MODE_DISABLED if wait else PROCESS_MODE_INHERIT
 	_screen.visible = not wait
@@ -640,10 +648,7 @@ func _boat_hint() -> void:
 func _light() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#1b4c66")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#9db2e2")
-	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
@@ -654,10 +659,9 @@ func _light() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-44, 52, 0)
-	sun.light_color = Color("#ffd595")
-	sun.light_energy = 1.08
+	var sun := DirectionalLight3D.new()   # cor, forca e direcao mudam com a hora: DayNight
+	day.env = env
+	day.sun = sun
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.4
 	sun.directional_shadow_max_distance = 90.0  # longe o bastante para o farol ter sombra visto da ilha
@@ -765,6 +769,7 @@ func _hud() -> void:
 	hotbar.fishing = fishing
 	hotbar.player = player
 	layer.add_child(hotbar)
+	layer.add_child(clock)
 	layer.add_child(backpack)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH

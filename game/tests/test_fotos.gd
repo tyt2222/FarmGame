@@ -1,5 +1,5 @@
 extends "res://tests/test.gd"
-## Fotos de um lugar: tools/dev.py foto casas/cecily, farol, estaleiro, mercado, pier, ilha. Com "x,y,z>x,y,z[>fov]" as fotos
+## Fotos de um lugar: tools/dev.py foto casas/cecily, farol, estaleiro, mercado, pier, ilha. Com hora=21.5 a foto e nessa hora. Com "x,y,z>x,y,z[>fov]" as fotos
 ## saem desses pontos (no espaco do lugar) em vez dos angulos de sempre.
 
 const OUTSIDE := [["a_frente", Vector3(-4.5, 3.6, 7.5), Vector3(0, 1.0, -1)], ["b_esquerda", Vector3(-8.5, 2.8, -2.0), Vector3(-1.5, 1.6, -2.8)],
@@ -32,6 +32,9 @@ func run() -> void:
 		views = views.map(func(v: Array) -> Array: return [v[0], v[1] * 2.2, v[2] + Vector3(0, 4.5, 0)])
 	var custom := []
 	for a in args.slice(1):
+		if a.begins_with("hora="):
+			DayNight.hour = float(a.trim_prefix("hora="))
+			continue
 		var p := a.split(">")
 		custom.append(["p%d" % custom.size(), _point(p[0]), _point(p[1]), float(p[2]) if p.size() > 2 else 45.0])
 	var room := name.get_slice("/", 1) if where.begins_with("casas/") and name.contains("/") else ""

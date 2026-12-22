@@ -125,6 +125,7 @@ def house(name, rnd, things):
     m = {k: S.Mesh() for k in parts + (("pedra",) if KIND != "palafita" else ("estacas",))}
     g = m["estrutura"]
     globals()["LEAF"] = m["porta"]
+    globals()["DARK"] = m["escuro"] = S.Mesh()
     if KIND == "cottage":
         foundation(m["pedra"], rnd)
         front_steps(m["pedra"], rnd)

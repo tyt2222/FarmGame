@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 // Agua doce, nos pixels grossos das texturas. Tres jeitos: o tanque da fonte (ondas saindo de onde a cortina bate, em HIT),
 // a que cai (falling: fios que escorrem) e a parada das salinas (still).
+global uniform vec3 daylight;
 uniform bool falling = false;
 uniform bool still = false;
 uniform vec2 center = vec2(0.0);
@@ -49,7 +50,7 @@ void fragment() {
 			discard;
 		}
 		vec3 c = mix(mix(deep, pale, 0.72), pale, step(0.42, flow));
-		ALBEDO = mix(c, foam, max(step(0.66, flow) * 0.75, step(0.92, fall) * 0.6));
+		ALBEDO = mix(c, foam, max(step(0.66, flow) * 0.75, step(0.92, fall) * 0.6)) * daylight;
 		ALPHA = 0.55 + 0.25 * step(0.42, flow);
 	} else {
 		vec2 cell = floor(world.xz * 28.0);
@@ -71,7 +72,7 @@ void fragment() {
 			c = mix(c, foam, white);
 			alpha = max(alpha, white * 0.95);
 		}
-		ALBEDO = c;
+		ALBEDO = c * daylight;
 		ALPHA = alpha;
 	}
 }

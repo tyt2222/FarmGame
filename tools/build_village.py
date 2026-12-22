@@ -70,12 +70,12 @@ def sheet(g, rows, uv):
 
 def poste(m, rnd):
     """Poste de rua: fuste de ferro, dois ganchos para as bandeirinhas e o lampiao no alto."""
-    mt, o, st = H.tex(m, "metais"), m["objetos"], m["pedra"]
+    mt, st = H.tex(m, "metais"), m["pedra"]
     st.beam([P(0, 0, -.3), P(0, 0, .16)], (.34, .34), 4, up=Y)
     mt.tube([P(0, 0, z) for z in (.15, .2, .34, .4, .46, 1.4, 1.46, 1.52, LAMP - .1, LAMP)], [.13, .12, .07, .09, .055, .045, .065, .042, .036, .05], 0, n=8)
     mt.tube([P(-.2, 0, LAMP - .14), P(0, 0, LAMP - .18), P(.2, 0, LAMP - .14)], .018, 0, n=5)
     mt.tube([P(0, 0, LAMP), P(0, 0, LAMP + .05), P(0, 0, LAMP + .09)], [.05, .14, .12], 0, n=6)
-    o.tube([P(0, 0, LAMP + .09), P(0, 0, LAMP + .42)], [.1, .15], 0, n=6)
+    m["luz"].tube([P(0, 0, LAMP + .09), P(0, 0, LAMP + .42)], [.1, .15], 0, n=6)
     for k in range(6):
         d = P(math.cos(k * math.pi / 3), math.sin(k * math.pi / 3), 0)
         mt.tube([d * .108 + Z * (LAMP + .08), d * .16 + Z * (LAMP + .43)], .014, 0, n=4)

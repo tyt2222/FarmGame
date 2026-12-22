@@ -8,6 +8,7 @@ func _init() -> void:
 
 func run() -> void:
 	check(world.menu != null, "o menu principal abre")
+	check(DayNight.hour == 9.0, "no menu a hora nao anda")
 	await press("ui_down")
 	await press("ui_accept")
 	check(await until(func() -> bool: return world.started and world.menu == null, 12.0), "Jogar leva para a ilha")

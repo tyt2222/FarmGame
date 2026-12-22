@@ -49,6 +49,7 @@ var _room: Node3D                 # o interior
 var _inner_mats: Array[ShaderMaterial] = []
 var _roof: MeshInstance3D
 var _lens: MeshInstance3D
+var _beams := Node3D.new()      # fachos que giram a noite
 var _door: MeshInstance3D
 var _door_shut := Transform3D.IDENTITY
 var _door_open := Transform3D.IDENTITY
@@ -214,12 +215,14 @@ func _window() -> ShaderMaterial:
 	var s := Shader.new()
 	s.code = """shader_type spatial;
 render_mode unshaded;
+global uniform vec3 daylight;
+global uniform float lamps;
 uniform float cut = 100000.0;
 varying float wy;
 void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
 void fragment() {
 	if (wy > cut) discard;
-	ALBEDO = mix(vec3(0.62, 0.80, 0.92), vec3(0.93, 0.97, 1.0), smoothstep(0.0, 1.0, fract(wy * 0.75)));
+	ALBEDO = mix(vec3(0.62, 0.80, 0.92), vec3(0.93, 0.97, 1.0), smoothstep(0.0, 1.0, fract(wy * 0.75))) * daylight * mix(vec3(1.0), vec3(0.26, 0.32, 0.46), lamps);
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = s
@@ -251,6 +254,35 @@ func _lights(tower: Node3D) -> void:
 	l.light_energy = 1.1
 	l.omni_range = 14.0
 	tower.add_child(l)
+	_beams.position = Vector3(0, ZT + 1.1, 0)
+	_beams.visible = false
+	tower.add_child(_beams)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/beam.gdshader")
+	for yaw: float in [0.0, PI]:     # dois fachos opostos, apontando um pouco para baixo
+		var arm := Node3D.new()
+		arm.rotation = Vector3(deg_to_rad(-4.0), yaw, 0)
+		_beams.add_child(arm)
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.28
+		cone.bottom_radius = 4.6
+		cone.height = 46.0
+		cone.cap_top = false
+		cone.cap_bottom = false
+		cone.radial_segments = 24
+		var m := MeshInstance3D.new()
+		m.mesh = cone
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.rotation.x = PI * 0.5
+		m.position.z = -23.4
+		arm.add_child(m)
+		var spot := SpotLight3D.new()
+		spot.light_color = Color("#ffe2a4")
+		spot.spot_range = 85.0
+		spot.spot_angle = 7.0
+		spot.spot_attenuation = 0.6
+		arm.add_child(spot)
 	for i in 4:  # lampioes ao longo da escada
 		var a := deg_to_rad(START + 90.0 + 270.0 * i)
 		var p := Vector3((RI - 0.5) * cos(a), 1.6 + 1.5 * i, -(RI - 0.5) * sin(a))
@@ -261,6 +293,12 @@ func _lights(tower: Node3D) -> void:
 		o.omni_range = 5.0
 		o.shadow_enabled = false
 		_room.add_child(o)
+
+
+func light_up(k: float) -> void:
+	_beams.visible = k > 0.01
+	for arm in _beams.get_children():
+		(arm.get_child(1) as SpotLight3D).light_energy = 5.0 * k
 
 
 func _overlay() -> void:
@@ -338,6 +376,7 @@ func _step(i: int, r: float) -> Array:
 
 func _process(delta: float) -> void:
 	_lens.rotate_y(delta * 0.6)
+	_beams.rotate_y(delta * 0.3)
 	if not player:
 		return
 	hint = ""
