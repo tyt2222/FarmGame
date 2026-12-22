@@ -451,6 +451,7 @@ func _sea_piece(mesh: Mesh, offset: Vector2) -> void:
 	sea.extra_cull_margin = 3.0  # as vagas passam da altura da malha
 	sea.set_meta("offset", offset)
 	add_child(sea)
+	sea_material.render_priority = -1     # antes de chuva, fumaca e vidro: senao a placa de mar mais perto da camera os apaga
 	_seas.append(sea)
 
 

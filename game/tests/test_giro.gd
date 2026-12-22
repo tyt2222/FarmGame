@@ -1,9 +1,23 @@
 extends "res://tests/test.gd"
 ## Girar a camera nao muda a chuva, o fogo nem a fumaca: eles ficam no lugar deles no mundo. giro/fogo: so as fotos da forja; giro/gotas: so as da chuva parada;
-## giro/buraco: respingos em rosa, para ver se falta algum pedaco do chao.
+## giro/mar: a chuva vista do barco, em roda; giro/buraco: respingos em rosa, para ver se falta algum pedaco do chao.
 
 
 func run() -> void:
+	if "mar" in args:
+		Weather.forced = 1.0
+		DayNight.hour = 23.3
+		await put(world.ship.to_global(Vector3(0, 0.6, -1.75)))
+		world.camera.distance = 17.0
+		await wait(4.5)
+		check(world.sea_material.render_priority < 0, "o mar e desenhado antes da chuva")
+		for row in 2:
+			for k in 4:
+				world.camera.yaw = k * 45.0 + row * 180.0 + 10.0
+				await wait(0.5)
+				await photo("%s_%d" % ["costas" if row else "frente", k])
+		Weather.forced = -1.0
+		return
 	if "buraco" in args:
 		await _holes()
 		return
