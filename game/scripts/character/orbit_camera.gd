@@ -7,12 +7,12 @@ const FAR := 1100.0       # alem do fim do mar, que se desfaz na nevoa do horizo
 @export var target: Node3D
 @export var distance := 11.5
 @export var distance_min := 4.0
-@export var distance_max := 22.0
+@export var distance_max := 17.0
 @export var zoom_step := 1.12  # quanto cada passo do scroll multiplica a distancia
 @export var focus_height := 0.2
 @export var degrees_per_pixel := 0.225
 @export var pitch_min := 32.0
-@export var pitch_max := 78.0
+@export var pitch_max := 60.0
 @export var smoothing := 22.0
 
 var yaw := 0.0        # graus

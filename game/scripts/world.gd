@@ -27,6 +27,10 @@ var sitting := Sitting.new()
 var ground_mesh: Mesh
 var sea_sound := AudioStreamPlayer.new()
 var sea_material := ShaderMaterial.new()
+var _quiet_sea := ShaderMaterial.new()   # o mesmo mar sem barco, rastro nem cardume por perto, e o das placas do horizonte
+var _far_sea := ShaderMaterial.new()
+var _sea_keys: Array[StringName] = []
+var _sea_lamps: Array[OmniLight3D] = []  # os que alcancam a agua
 var ground_material := ShaderMaterial.new()
 var ground: MeshInstance3D
 var _island := true     # desenhada ou nao
@@ -199,8 +203,79 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("fish_spots", spots.for_shader())
 	sea_material.set_shader_parameter("rings", fishing.rings)
 	sea_material.set_shader_parameter("hooked", fishing.hooked)
+	_light_sea()
+	_share_sea(mid, hits)
 	_show_island(houses.inside == "" and not lighthouse.inside)
 	_boat_hint()
+
+
+## O mar calcula a propria luz (bask em water.gdshaderinc): recebe o sol, a luz ambiente e os seis lampioes mais perto.
+func _light_sea() -> void:
+	var sun := day.sun
+	var c := sun.light_color.srgb_to_linear() * (sun.light_energy if sun.visible else 0.0)
+	sea_material.set_shader_parameter("sun_dir", sun.global_basis.z)
+	sea_material.set_shader_parameter("sun_light", Vector3(c.r, c.g, c.b))
+	c = day.env.ambient_light_color.srgb_to_linear() * day.env.ambient_light_energy
+	sea_material.set_shader_parameter("sky_light", Vector3(c.r, c.g, c.b))
+	if _sea_lamps.is_empty():
+		for o: OmniLight3D in find_children("*", "OmniLight3D", true, false):
+			var at := o.global_position
+			if at.y < o.omni_range and _shore(at.x, at.z) < o.omni_range and not ship.is_ancestor_of(o) and not lightning.is_ancestor_of(o):
+				_sea_lamps.append(o)
+	var lit: Array[OmniLight3D] = []
+	for s in _hulls():
+		lit.append(s._glow)
+	for b: Dictionary in lightning.blasts:
+		lit.append(b.light)
+	lit.append_array(_sea_lamps)
+	lit = lit.filter(func(o: OmniLight3D) -> bool: return is_instance_valid(o) and o.is_visible_in_tree() and o.light_energy > 0.01)
+	var here := camera.global_position
+	lit.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
+		return a.global_position.distance_to(here) - a.omni_range < b.global_position.distance_to(here) - b.omni_range)
+	var spots_ := PackedVector4Array()
+	var glows := PackedVector4Array()
+	for o: OmniLight3D in lit.slice(0, 6):
+		var at := o.global_position
+		var hue := o.light_color.srgb_to_linear() * o.light_energy
+		spots_.append(Vector4(at.x, at.y, at.z, o.omni_range))
+		glows.append(Vector4(hue.r, hue.g, hue.b, o.omni_attenuation))
+	spots_.resize(6)
+	glows.resize(6)
+	sea_material.set_shader_parameter("lamps_at", spots_)
+	sea_material.set_shader_parameter("lamps_glow", glows)
+
+
+## So as placas de agua com algo em cima usam o shader completo; as outras, o enxuto, com os mesmos valores.
+func _share_sea(mid: Vector2, hits: PackedVector4Array) -> void:
+	for key in _sea_keys:
+		var v: Variant = sea_material.get_shader_parameter(key)
+		_quiet_sea.set_shader_parameter(key, v)
+		_far_sea.set_shader_parameter(key, v)
+	var busy := PackedVector3Array([Vector3(boat.position.x, boat.position.z, 9.0)])      # x, z e ate onde vai
+	for s in _hulls():
+		busy.append(Vector3(s.position.x, s.position.z, 8.0 if s.moored else 28.0))
+	for f: Vector4 in Array(spots.for_shader()) + Array(fishing.rings):
+		if f.w > 0.0:
+			busy.append(Vector3(f.x, f.y, f.z + 1.0))
+	if fishing.hooked.w > 0.0:
+		busy.append(Vector3(fishing.hooked.x, fishing.hooked.y, 3.0))
+	for h in hits:
+		if h.w > 0.0:
+			busy.append(Vector3(h.x, h.y, 8.0 + 6.5 * h.z))
+	for s in _seas:
+		var half: Vector2 = s.get_meta("half")
+		if half.x > 20.0:
+			continue
+		var at: Vector2 = mid + s.get_meta("offset")
+		var plain := true
+		for b in busy:
+			var gap := ((Vector2(b.x, b.y) - at).abs() - half).max(Vector2.ZERO)
+			if gap.length() < b.z:
+				plain = false
+				break
+		var want := _quiet_sea if plain else sea_material
+		if s.material_override != want:
+			s.material_override = want
 
 
 ## A minha traineira e as dos amigos.
@@ -436,6 +511,10 @@ func _terrain() -> void:
 
 	# 120 x 120 m em volta do jogador, com um vertice a cada 50 cm, em blocos: so os que aparecem na tela sao desenhados
 	sea_material.shader = load("res://shaders/water.gdshader")
+	_quiet_sea.shader = load("res://shaders/water_quiet.gdshader")
+	_far_sea.shader = load("res://shaders/water_far.gdshader")
+	for u: Dictionary in sea_material.shader.get_shader_uniform_list():
+		_sea_keys.append(StringName(u.name))
 	var cells := SIZE * 2
 	var map := Image.create_empty(cells, cells, false, Image.FORMAT_RH)  # distancia ate a beira, de 50 em 50 cm
 	for i in cells:
@@ -468,12 +547,15 @@ func _sea_piece(mesh: Mesh, offset: Vector2) -> void:
 	sea.mesh = mesh
 	sea.position.y = -0.12
 	sea.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	sea.material_override = sea_material
+	sea.material_override = _far_sea if offset.length() > 500.0 else sea_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sea.layers = Weather.AFLOAT
 	sea.extra_cull_margin = 5.0  # as vagas passam da altura da malha
 	sea.set_meta("offset", offset)
+	sea.set_meta("half", (mesh as PlaneMesh).size * 0.5)
 	add_child(sea)
+	_quiet_sea.render_priority = -1
+	_far_sea.render_priority = -1
 	sea_material.render_priority = -1     # antes de chuva, fumaca e vidro: senao a placa de mar mais perto da camera os apaga
 	_seas.append(sea)
 
@@ -852,10 +934,8 @@ func _light() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.4
 	sun.directional_shadow_max_distance = 90.0  # longe o bastante para o farol ter sombra visto da ilha
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_split_1 = 0.08
-	sun.directional_shadow_split_2 = 0.2
-	sun.directional_shadow_split_3 = 0.45
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS    # cada faixa redesenha a ilha: com 4 era quase tudo o que a placa recebia
+	sun.directional_shadow_split_1 = 0.26       # a de perto vai um pouco alem do personagem no zoom mais longe
 	add_child(sun)
 
 

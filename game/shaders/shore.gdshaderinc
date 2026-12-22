@@ -3,6 +3,7 @@ varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 // Pedras e afins na beira do mar. Musgo no que olha para cima, faixa molhada na linha d'agua.
 // COLOR: r = sombra de contato, g = 0 nas cracas
 #include "res://shaders/rain.gdshaderinc"
+#include "res://shaders/grain.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform sampler2D moss_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float moss = 1.0;
@@ -23,9 +24,7 @@ float hash(vec2 p) {
 }
 
 float noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+	return grain_at(p);
 }
 
 void vertex() {

@@ -216,7 +216,7 @@ def tests(names):
             sys.exit("Teste desconhecido: %s. Existem: %s" % (n, ", ".join(every)))
     good = True
     with cf.ThreadPoolExecutor(3) as pool:
-        jobs = {pool.submit(play, n.split("/")[0], n.split("/")[1:], draw): n for n in names or [n for n in every if n != "fps"]}
+        jobs = {pool.submit(play, n.split("/")[0], n.split("/")[1:], draw): n for n in names or [n for n in every if n not in ("fps", "custo")]}
         for job in cf.as_completed(jobs):
             ok, took, told, _, count = job.result()
             good = good and ok

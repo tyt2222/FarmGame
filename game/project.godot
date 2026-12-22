@@ -38,6 +38,10 @@ common/physics_interpolation=true
 
 [shader_globals]
 
+grain_tex={
+"type": "sampler2D",
+"value": "res://assets/textures/grain.png"
+}
 daylight={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
@@ -59,3 +63,4 @@ wet={
 
 rendering_device/driver.windows="d3d12"
 anti_aliasing/quality/msaa_3d=2
+environment/ssao/quality=1
