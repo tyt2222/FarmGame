@@ -22,6 +22,7 @@ var lighthouse := Lighthouse.new()
 var houses := Houses.new()
 var mail := Mailboxes.new()
 var villagers := Villagers.new()
+var sitting := Sitting.new()
 var ground_mesh: Mesh
 var sea_sound := AudioStreamPlayer.new()
 var sea_material := ShaderMaterial.new()
@@ -103,7 +104,7 @@ func begin() -> void:
 
 
 func _process(delta: float) -> void:
-	if not player.boat:  # quem sai do jogo no mar volta de onde embarcou
+	if not player.boat and not player.seated:  # quem sai do jogo no mar volta de onde embarcou
 		last_position = player.position
 	var beach := 1.0 - smoothstep(1.0, 14.0, _shore(player.position.x, player.position.z)) if menu == null else 1.0  # 1 na beira, 0 longe
 	sea_sound.volume_linear = 0.08 * beach * beach * Music.sea_level
@@ -623,12 +624,16 @@ func _leave_wake(bow: Vector3, delta: float) -> void:
 
 func _boat_hint() -> void:
 	var text := ""
-	if player.busy:
+	if sitting.seated:
+		text = sitting.hint
+	elif player.busy:
 		pass
 	elif lighthouse.hint != "":
 		text = lighthouse.hint
 	elif houses.hint != "":
 		text = houses.hint
+	elif sitting.hint != "":
+		text = sitting.hint
 	elif fishing.state != Fishing.S.AWAY and (fishing.busy() or player.boat or not _near_boat()):
 		text = fishing.hint_text()
 	elif player.boat:
@@ -724,6 +729,8 @@ func _people() -> void:
 	camera.make_current()
 	villagers.world = self
 	add_child(villagers)
+	sitting.world = self
+	add_child(sitting)
 
 
 func _hud() -> void:

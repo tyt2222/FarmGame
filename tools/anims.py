@@ -224,6 +224,16 @@ def build(rig):
             d["skirt." + n] = (60, 0, 0)
         return d, (0, 0, -.235)
 
+    def chair(t, thigh=-84, shin=86):
+        """Sentado em banco ou cadeira: canelas a prumo (cabem debaixo da mesa e antes do balcao) e maos no colo."""
+        d, root = sit(2, 1.2 * s(t))
+        d.update(arms((-26, 14, 0), fl=(-46, -8, 0)))
+        for n, sd in (("L", 1), ("R", -1)):
+            d["thigh." + n] = (thigh, -5 * sd, 0)
+            d["shin." + n] = (shin, 3 * sd, 0)
+            d["foot." + n] = (-2 - thigh - shin, 2 * sd, 0)
+        return d, root
+
     def board(t, lead, trail):
         """Passa pela borda do barco: a perna 'lead' vai primeiro. Comeca e termina em pe. Ver Boat.climb."""
         def step(lean, legs, arm, fore, root):
@@ -300,6 +310,8 @@ def build(rig):
     make(rig, "embarcar_L", 1.6, lambda t: board(t, "L", "R"), 2)
     make(rig, "embarcar_R", 1.6, lambda t: board(t, "R", "L"), 2)
     make(rig, "sentado", 3.0, lambda t: sit(3, 1.2 * s(t)))
+    make(rig, "sentado_cadeira", 3.0, chair)
+    make(rig, "sentado_banqueta", 3.0, lambda t: chair(t, -66, 112))      # alta: pes recolhidos debaixo dela, sem furar o balcao
     # fase 0 = remos la na frente, prontos para a puxada; metade do ciclo = tronco para tras, maos no peito
     make(rig, "remar", 1.6, lambda t: sit(6 + 21 * c(t - .12) + 3 * c(2 * t)), 2)
     make_gait(rig, "andar", .90, WALK)

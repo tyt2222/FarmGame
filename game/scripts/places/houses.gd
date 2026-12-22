@@ -858,14 +858,15 @@ func _leave(name: String) -> void:
 		_swing(_doors[name], 1)
 
 
-## Um morador passa pela porta: abre e fecha atras dele, a nao ser que o jogador esteja usando a mesma.
+## Um morador passa pela porta, vista de fora ou de dentro: abre e fecha atras dele, a nao ser que o jogador esteja usando a mesma.
 func let_through(name: String) -> void:
-	if _busy:
+	if _busy or inside != "" and inside != name:
 		return
-	await _swing(_doors[name], 2)
+	var door: Array = _doors[name] if inside == "" else _inner[name]
+	await _swing(door, 2)
 	await get_tree().create_timer(0.9).timeout
 	if not _busy:
-		_swing(_doors[name], 1)
+		_swing(door, 1)
 
 
 ## door: uma entrada de _doors ou de _inner; to: 1 fecha, 2 abre.

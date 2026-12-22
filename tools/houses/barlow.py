@@ -98,8 +98,8 @@ def barlow_inside(rnd):
     for sx in (-1, 1):
         for sy in (-1, 1):
             fu.beam([t + P(sx * .38, sy * .55, 0), t + P(sx * .38, sy * .55, .72)], (.07, .07), 3, up=X)
-    fu.beam([t + P(-.5, 0, .745), t + P(.5, 0, .745)], (1.3, .05), 0, up=Y)
-    cl.beam([t + P(-.3, 0, .776), t + P(.3, 0, .776)], (.9, .012), 4, up=Y)  # toalha
+    fu.beam([t + P(-.5, 0, .745), t + P(.5, 0, .745)], (1.3, .05), 0, up=Z)
+    cl.beam([t + P(-.3, 0, .776), t + P(.3, 0, .776)], (.9, .012), 4, up=Z)  # toalha
     for c, f in ((t + P(-.8, 0, 0), X), (t + P(.8, 0, 0), -X), (t + P(0, .9, 0), -Y)):
         for a in (-1, 1):
             for b in (-1, 1):

@@ -7,7 +7,9 @@ const LAYER := 2                    # camada de colisao dos moradores: so o joga
 const STEP := 0.5
 const AREA := Rect2i(-100, -100, 200, 214)      # celulas de STEP
 const WIDE := 0.40                  # folga em volta de quem anda
-const OFF_ROAD := 2.6               # quanto custa andar fora da trilha
+const OFF_ROAD := 9.0               # quanto custa andar fora da trilha
+const LOOSE := 1.3                  # o mesmo, para quem corta caminho ("livre" em Routines)
+const FINE := 0.2                   # celula da grade de cada sala
 const BATCH := 3000                 # celulas por quadro, para o jogo nao engasgar ao abrir
 const KEEP_RIGHT := 0.2             # quem vai passa ao lado de quem vem
 
@@ -16,12 +18,13 @@ var all := {}                       # nome -> Villager
 var ready_to_walk := false
 var lost: PackedStringArray = []    # caminhos que nao deram certo, para os testes
 var grid := AStarGrid2D.new()
+var loose := AStarGrid2D.new()      # a mesma grade para quem corta caminho
 var _heights := PackedFloat32Array()
 var _roads := PackedFloat32Array()
 var _side := 0
 var _next := 0                      # proxima celula da grade a conferir
 var _taken := {}                    # "banco" -> {lugar: nome}
-var _corners := {}                  # casa -> lugares livres na sala
+var _rooms := {}                    # casa -> {grid, cells (chega-se a elas da porta), corners (lugares livres)}
 var _ways := {}                     # "de>para" -> caminho
 var _clock := -INF
 var _ask := PhysicsShapeQueryParameters3D.new()
@@ -33,11 +36,12 @@ func _ready() -> void:
 	world.shipyard.carpenter.set_working(false)
 	world.market.fishmonger.set_working(false)
 	_read_ground()
-	grid.region = AREA
-	grid.cell_size = Vector2.ONE * STEP
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
-	grid.fill_solid_region(AREA, true)
+	for g: AStarGrid2D in [grid, loose]:
+		g.region = AREA
+		g.cell_size = Vector2.ONE * STEP
+		g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		g.update()
+		g.fill_solid_region(AREA, true)
 	var cap := CapsuleShape3D.new()
 	cap.radius = WIDE
 	cap.height = 1.3
@@ -83,6 +87,11 @@ func floor_at(x: float, z: float) -> float:
 	return maxf(_blend(_heights, x, z), maxf(world.shore.deck(x, z), world.shore.bridge.deck(x, z)))
 
 
+## Quanto o ponto e rua, trilha, pier ou ponte (0 a 1).
+func on_road(x: float, z: float) -> float:
+	return 1.0 if world.shore.deck(x, z) > -1.0 or world.shore.bridge.deck(x, z) > -1.0 else _blend(_roads, x, z)
+
+
 func _physics_process(_delta: float) -> void:
 	if ready_to_walk:
 		return
@@ -102,8 +111,11 @@ func _physics_process(_delta: float) -> void:
 			continue
 		_ask.transform = Transform3D(Basis.IDENTITY, Vector3(x, y + 0.88, z))
 		if space.intersect_shape(_ask, 1).is_empty():
+			var road := on_road(x, z)
 			grid.set_point_solid(c, false)
-			grid.set_point_weight_scale(c, 1.0 if _blend(_roads, x, z) > 0.4 or world.shore.deck(x, z) > -1.0 or world.shore.bridge.deck(x, z) > -1.0 else OFF_ROAD)
+			grid.set_point_weight_scale(c, 1.0 if road > 0.75 else 1.6 if road > 0.4 else OFF_ROAD)
+			loose.set_point_solid(c, false)
+			loose.set_point_weight_scale(c, 1.0 if road > 0.4 else LOOSE)
 
 
 func _process(_delta: float) -> void:
@@ -113,7 +125,8 @@ func _process(_delta: float) -> void:
 	var jumped := absf(clock - _clock) > 0.1
 	_clock = clock
 	if jumped:
-		_taken.clear()
+		for name: String in all:
+			_release(name)
 	world.market.fishmonger.show_shop(world.houses.inside == "lorraine")
 	var i := 0
 	for name: String in all:
@@ -136,14 +149,14 @@ func _process(_delta: float) -> void:
 func _drop(v: Villager, plan: Dictionary) -> void:
 	var goal := spot(v.id, plan.place)
 	var walked: float = plan.since * DayNight.HOUR * v.pace
-	v.sitting = 1.0 if goal.has("seat") else 0.0
 	if plan.before != plan.place:
 		var start := spot(v.id, plan.before, false)
-		var path := way(start, goal)
-		if path.size() > 1 and walked < (path.size() - 1) * Villager.CELL:
+		var legs := route(start, goal, v.id)
+		if walked < distance(legs):
 			_leave_work(v)
+			v.walking = false
 			v.spot = start
-			v.go(goal, path, maxf(walked, 0.01))
+			v.go(goal, legs, maxf(walked, 0.01))
 			return
 	_leave_work(v)
 	v.settle(goal)
@@ -154,21 +167,18 @@ func _send(v: Villager, plan: Dictionary) -> void:
 	var at := v.spot
 	if at.work and not v.walking and not at.work.finish():
 		return
-	for base: String in _taken:
-		for k: int in (_taken[base] as Dictionary).keys():
-			if _taken[base][k] == v.id:
-				_taken[base].erase(k)
+	_release(v.id)
 	var goal := spot(v.id, plan.place)
-	if v.walking:       # mudou de ideia no meio do caminho
-		at = {"key": "", "pos": v.position, "stem": [v.position], "door": "", "home": "", "inside": false, "work": null, "hidden": false}
+	at = v.here()       # pode ter mudado de ideia no meio do caminho
 	_leave_work(v)
+	v.walking = false
 	v.spot = at
-	var path := way(at, goal)
-	if path.size() < 2:
+	var legs := route(at, goal, v.id)
+	if legs.is_empty():
 		v.settle(goal)
 		start_work(v)
 	else:
-		v.go(goal, path)
+		v.go(goal, legs)
 
 
 func _leave_work(v: Villager) -> void:
@@ -180,6 +190,26 @@ func _leave_work(v: Villager) -> void:
 func start_work(v: Villager) -> void:
 	if v.spot.work:
 		v.spot.work.set_working(true)
+
+
+func _release(who: String) -> void:
+	for base: String in _taken:
+		for k: int in (_taken[base] as Dictionary).keys():
+			if _taken[base][k] == who:
+				_taken[base].erase(k)
+
+
+# ------------------------------------------------------------------ assentos do jogador (Sitting)
+func seat_free(place: String, k: int) -> bool:
+	return not (_taken.get(place, {}) as Dictionary).has(k)
+
+
+func hold_seat(place: String, k: int) -> void:
+	(_taken.get_or_add(place, {}) as Dictionary)[k] = "jogador"
+
+
+func leave_seat() -> void:
+	_release("jogador")
 
 
 # ------------------------------------------------------------------ lugares
@@ -196,12 +226,10 @@ func spot(who: String, plan: String, take := true) -> Dictionary:
 	if base == "casa" or base == "cama":
 		_indoors(out, lives, {}, who, take)
 		out.hidden = base == "cama"
-		out.key = "casa " + lives
 		return out
 	var d: Dictionary = Routines.PLACES[base]
 	if d.has("dentro"):
 		_indoors(out, d.dentro, d, who, take, base, plan)
-		out.key = "casa " + d.dentro
 		return out
 	out.act = d.get("act", "parado")
 	if d.has("oficio"):
@@ -209,13 +237,14 @@ func spot(who: String, plan: String, take := true) -> Dictionary:
 		return out
 	var t := Transform3D.IDENTITY
 	var choices: Array = []
-	if d.has("bancos"):
-		for a: float in Village.BENCHES:
-			var q: Vector2 = world.village._bench(a)
-			var yaw := atan2(-cos(deg_to_rad(a)), -sin(deg_to_rad(a)))
-			for side: float in [-0.38, 0.38]:
-				choices.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(q.x, world.market.level, q.y)) * Transform3D(Basis.IDENTITY, Vector3(side, 0, 0)))
-	elif d.has("casa"):
+	if d.has("assentos"):
+		var k := _claim(who, "praca", d.assentos, plan, take)
+		var seat: Dictionary = Seats.of(world, "praca")[k]
+		var front: Vector3 = seat.top + Vector3(sin(seat.yaw), 0, cos(seat.yaw)) * 0.62
+		front.y = floor_at(front.x, front.z)
+		out.merge({"key": "praca:%d" % k, "pos": front, "yaw": seat.yaw, "stem": [front], "seat": Seats.hips(seat.top, _tall(who)), "pose": seat.pose}, true)
+		return out
+	if d.has("casa"):
 		t = world.houses.at[d.casa]
 		choices = d.at if d.at is Array else [d.at]
 	elif d.has("pier"):
@@ -227,14 +256,8 @@ func spot(who: String, plan: String, take := true) -> Dictionary:
 	else:
 		for q: Vector2 in d.get("list", [d.get("pos")]):
 			choices.append(Vector3(q.x, 0, q.y))
-	var k := _claim(who, base, plan, choices.size(), take)
+	var k := _claim(who, base, range(choices.size()), plan, take)
 	out.key = "%s:%d" % [base, k]
-	if d.has("bancos"):
-		var bench: Transform3D = choices[k]
-		var front := bench * Vector3(0, 0, 0.62)
-		front.y = floor_at(front.x, front.z)
-		out.merge({"pos": front, "yaw": bench.basis.get_euler().y, "stem": [front], "seat": _seat(who, bench * Vector3(0, d.seat, -0.02))}, true)
-		return out
 	var here: Vector3 = choices[k]
 	var p: Vector3 = t * here
 	var to: Vector3
@@ -266,18 +289,30 @@ func _porch(home: String) -> Array:
 		return Vector3(p.x, maxf(p.y, floor_at(p.x, p.z)), p.z))
 
 
+## Dentro de uma casa: no lugar pedido, num assento ou, em casa, numa cadeira livre e senao num canto.
 func _indoors(out: Dictionary, home: String, d: Dictionary, who: String, take: bool, base := "", plan := "") -> void:
 	var room: Transform3D = (world.houses._rooms[home] as Node3D).global_transform
-	var spots: Array = d.at if d.has("at") else corners(home)
-	var k := _claim(who, base if d.has("at") else "sala " + home, plan if d.has("at") else "", spots.size(), take)
+	var behind: Vector3 = world.houses.at[home] * Vector3(0, 0, -(Houses.HOMES[home].body as Vector3).y - 0.5)
+	out.merge({"inside": true, "home": home, "door": home, "act": d.get("act", "parado"), "stem": [behind] + _porch(home)}, true)
+	var seats: Array = d.get("assentos", [])
+	if d.is_empty() and Seats.INSIDE.has(home) and not home in ["jo", "ignatius"]:
+		seats = range((Seats.INSIDE[home] as Array).size())
+	if not seats.is_empty():
+		var chair := _claim(who, "sala " + home, seats, plan, take)
+		if chair >= 0:
+			var seat: Dictionary = Seats.of(world, "sala " + home)[chair]
+			out.merge({"key": "sala %s:%d" % [home, chair], "pos": room * _cell_point(home, room.affine_inverse() * (seat.top as Vector3)), "yaw": seat.yaw, "seat": Seats.hips(seat.top, _tall(who)), "pose": seat.pose}, true)
+			return
+	var spots: Array = d.at if d.has("at") else _room(home).corners
+	var k := maxi(0, _claim(who, base if d.has("at") else "canto " + home, range(spots.size()), plan if d.has("at") else "", take))
 	var q: Vector3 = spots[k]
 	var to: Vector3 = d.get("look", Vector3(0, 0, -float(Houses.HOMES[home].room.y) * 0.5))
 	var dir := room.basis * (to - q)
-	var body: Vector3 = Houses.HOMES[home].body
-	var behind: Vector3 = world.houses.at[home] * Vector3(0, 0, -body.y - 0.5)
-	out.merge({"inside": true, "home": home, "door": home, "act": d.get("act", "parado"), "pos": room * q, "yaw": atan2(dir.x, dir.z), "stem": [behind] + _porch(home)}, true)
-	if d.has("seat"):
-		out["seat"] = _seat(who, room * (q + Vector3(0, d.seat, 0)))
+	out.merge({"key": "%s %s:%d" % [home, base, k], "pos": room * q, "yaw": atan2(dir.x, dir.z)}, true)
+
+
+func _tall(who: String) -> float:
+	return float(Residents.ALL[who].shape.altura)
 
 
 func _worker(out: Dictionary, job: String) -> void:
@@ -297,7 +332,7 @@ func _worker(out: Dictionary, job: String) -> void:
 		var shop: Fishmonger = world.market.fishmonger
 		var p: Vector3 = shop.look.position
 		var f_: Vector3 = shop.look.transform.basis.z
-		out.merge({"key": "casa lorraine", "work": shop, "inside": true, "home": "lorraine", "door": "lorraine", "pos": p, "yaw": atan2(f_.x, f_.z),
+		out.merge({"key": "balcao da lorraine", "work": shop, "inside": true, "home": "lorraine", "door": "lorraine", "pos": p, "yaw": atan2(f_.x, f_.z),
 			"stem": [world.houses.at["lorraine"] * Vector3(0, 0, -Houses.HOMES["lorraine"].body.y - 0.5)] + _porch("lorraine")}, true)
 		return
 	body = w.look
@@ -305,48 +340,49 @@ func _worker(out: Dictionary, job: String) -> void:
 	out.merge({"work": w, "pos": stem[0], "yaw": atan2(f.x, f.z), "stem": stem}, true)
 
 
-## Quadril no assento, como no banco do barco.
-func _seat(who: String, top: Vector3) -> Vector3:
-	return top + Vector3.UP * (Boat.HIP - 0.386 * float(Residents.ALL[who].shape.altura))
-
-
-func _claim(who: String, base: String, plan: String, count: int, take: bool) -> int:
+## Um lugar da lista para a pessoa: o pedido ("banco:2" e o terceiro) ou o primeiro livre dali em diante; -1 se nao ha.
+func _claim(who: String, base: String, from: Array, plan: String, take: bool) -> int:
 	var used: Dictionary = _taken.get_or_add(base, {})
-	var k := int(plan.get_slice(":", 1)) if ":" in plan else 0
-	for i in count:
-		var j := (k + i) % count
-		if not used.has(j) or used[j] == who:
-			k = j
-			break
-	if take:
-		used[k] = who
-	return k
+	var want := int(plan.get_slice(":", 1)) if ":" in plan else 0
+	for i in from.size():
+		var k: int = from[(want + i) % from.size()]
+		if not used.has(k) or used[k] == who:
+			if take:
+				used[k] = who
+			return k
+	return -1
 
 
-## Lugares livres na sala de uma casa: chega-se a eles da porta, sao longe dela e longe uns dos outros.
-func corners(home: String) -> Array:
-	if _corners.has(home):
-		return _corners[home]
-	const FINE := 0.2
+## A sala de uma casa: ate onde se chega andando da porta, em celulas de FINE, e os cantos livres, longe uns dos outros.
+func _room(home: String) -> Dictionary:
+	if _rooms.has(home):
+		return _rooms[home]
 	var size: Vector3 = Houses.HOMES[home].room
 	var room: Transform3D = (world.houses._rooms[home] as Node3D).global_transform
 	var space := get_world_3d().direct_space_state
 	var ask := PhysicsShapeQueryParameters3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.32
+	cap.radius = 0.28
 	cap.height = 1.3
 	ask.shape = cap
 	ask.collision_mask = 1
 	ask.exclude = [world.player.get_rid()]
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(-ceili(size.x / FINE), -1, ceili(size.x / FINE) * 2 + 1, ceili(size.y / FINE) + 2)
+	g.cell_size = Vector2.ONE * FINE
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.update()
+	g.fill_solid_region(g.region, true)
 	var start := Vector2i(0, 3)
 	var seen := {start: true}
 	var queue: Array[Vector2i] = [start]
 	while not queue.is_empty():
 		var c: Vector2i = queue.pop_back()
+		g.set_point_solid(c, false)
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var e := c + d
 			var q := Vector3(e.x * FINE, 0, -e.y * FINE)
-			if seen.has(e) or absf(q.x) > size.x - 0.4 or q.z > -0.4 or q.z < -size.y + 0.4:
+			if seen.has(e) or absf(q.x) > size.x - 0.3 or q.z > -0.35 or q.z < -size.y + 0.3:
 				continue
 			ask.transform = room * Transform3D(Basis.IDENTITY, q + Vector3(0, 0.95, 0))
 			if space.intersect_shape(ask, 1).is_empty():
@@ -371,22 +407,82 @@ func corners(home: String) -> Array:
 		out.append(best)
 	if out.is_empty():
 		out.append(Vector3(0, 0, -1.6))
-	_corners[home] = out
-	return out
+	_rooms[home] = {"grid": g, "cells": seen, "corners": out}
+	return _rooms[home]
+
+
+## O ponto alcancavel da sala mais perto deste (no espaco da sala).
+func _cell(home: String, p: Vector3) -> Vector2i:
+	var best := Vector2i(0, 3)
+	var far := INF
+	for c: Vector2i in _room(home).cells:
+		var d := Vector2(c.x * FINE - p.x, c.y * FINE + p.z).length_squared()
+		if d < far:
+			far = d
+			best = c
+	return best
+
+
+func _cell_point(home: String, p: Vector3) -> Vector3:
+	var c := _cell(home, p)
+	return Vector3(c.x * FINE, 0, -c.y * FINE)
 
 
 # ------------------------------------------------------------------ caminhos
-func way(a: Dictionary, b: Dictionary) -> PackedVector3Array:
-	if a.key == b.key and a.key != "":
+## O caminho inteiro em trechos: da sala ate a porta, pela rua e da porta ate o lugar. Vazio: nao ha o que andar.
+func route(a: Dictionary, b: Dictionary, who: String) -> Array:
+	var legs: Array = []
+	if a.inside and b.inside and a.home == b.home:
+		if not a.hidden and not b.hidden and (a.pos as Vector3).distance_to(b.pos) > 0.3:
+			legs.append({"way": _inner(a.home, a.pos, b.pos), "home": a.home})
+		return legs
+	var room := func(home: String) -> Vector3: return (world.houses._rooms[home] as Node3D).global_transform * Vector3(0, 0, -0.1)
+	if a.inside and not a.hidden:
+		legs.append({"way": _inner(a.home, a.pos, room.call(a.home)), "home": a.home})
+	var out := way(a, b, Routines.ALL[who].get("livre", false))
+	if out.size() > 1:
+		legs.append({"way": out, "home": ""})
+	if b.inside and not b.hidden:
+		legs.append({"way": _inner(b.home, room.call(b.home), b.pos), "home": b.home})
+	return legs
+
+
+func distance(legs: Array) -> float:
+	var d := 0.0
+	for l: Dictionary in legs:
+		d += (l.way.size() - 1) * Villager.CELL
+	return d
+
+
+func _inner(home: String, a: Vector3, b: Vector3) -> PackedVector3Array:
+	var room: Transform3D = (world.houses._rooms[home] as Node3D).global_transform
+	var inv := room.affine_inverse()
+	var cells: PackedVector2Array = (_room(home).grid as AStarGrid2D).get_point_path(_cell(home, inv * a), _cell(home, inv * b))
+	if cells.is_empty():
+		lost.append("sala %s: %s > %s" % [home, inv * a, inv * b])
+	var points: Array = [a]
+	for i in range(1, cells.size() - 1):       # a media com os vizinhos tira o ziguezague
+		var p := (cells[i - 1] + cells[i] * 2.0 + cells[i + 1]) * 0.25
+		points.append(room * Vector3(p.x, 0, -p.y))
+	points.append(b)
+	return _even(points)
+
+
+## O trecho de fora, de um lugar (ou da porta dele) ao outro.
+func way(a: Dictionary, b: Dictionary, free := false) -> PackedVector3Array:
+	var ends: Array = [a, b].map(func(e: Dictionary) -> String: return "casa " + e.home if e.inside else e.key)
+	if ends[0] == ends[1] and ends[0] != "":
 		return PackedVector3Array()
-	var key: String = a.key + ">" + b.key
-	if a.key != "" and not a.work and not b.work and _ways.has(key):
+	var key := "%s>%s%s" % [ends[0], ends[1], " livre" if free else ""]
+	var keep: bool = ends[0] != "" and (not a.work or a.inside) and (not b.work or b.inside)
+	if keep and _ways.has(key):
 		return _ways[key]
 	var points := _shortcut(a.stem, b.stem)
 	if points.is_empty():
-		points = _across(a, b)
+		points = _across(a, b, loose if free else grid)
 	var out := _even(points)
-	_ways[key] = out
+	if keep:
+		_ways[key] = out
 	return out
 
 
@@ -401,10 +497,10 @@ func _shortcut(a: Array, b: Array) -> Array:
 	return []
 
 
-func _across(a: Dictionary, b: Dictionary) -> Array:
+func _across(a: Dictionary, b: Dictionary, map: AStarGrid2D) -> Array:
 	var from := nearest(a.stem[-1])
 	var to := nearest(b.stem[-1])
-	var cells := grid.get_point_path(from, to)
+	var cells := map.get_point_path(from, to)
 	if cells.is_empty() and from != to:
 		lost.append("%s > %s" % [a.key, b.key])
 	# arredonda as quinas da grade e anda um pouco para a direita

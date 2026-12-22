@@ -13,8 +13,10 @@ var id := ""
 var look := ModularCharacter.new()
 var spot := {}              # o lugar onde esta ou para onde vai (Villagers.spot)
 var from := {}              # de onde saiu
-var path := PackedVector3Array()
-var s := 0.0                # quanto ja andou do caminho (m)
+var legs: Array = []        # trechos do caminho: {way: pontos, home: casa em que e por dentro, ou ""}
+var leg := 0
+var path := PackedVector3Array()      # o trecho de agora
+var s := 0.0                # quanto ja andou dele (m)
 var walking := false
 var sitting := 0.0          # 0 de pe na frente do assento, 1 sentado
 var pace := PACE
@@ -51,28 +53,45 @@ func _ready() -> void:
 	add_child(_body)
 
 
-## Ja esta la (o jogo comecou, a hora pulou ou chegou andando).
-func settle(at: Dictionary) -> void:
+## Ja esta la (o jogo comecou ou a hora pulou; came: chegou andando e ainda vai se sentar).
+func settle(at: Dictionary, came := false) -> void:
 	spot = at
 	from = {}
 	walking = false
 	_opened = false
 	_use("")
-	sitting = 1.0 if spot.has("seat") and spot.inside else sitting if spot.has("seat") else 0.0
-	_place(spot.pos, spot.yaw, 1.0)
+	sitting = 1.0 if spot.has("seat") and not came else 0.0
+	_place(spot.pos, spot.yaw, 0.0 if came else 1.0)
 
 
 ## Sai andando; already: quanto do caminho ja ficou para tras.
-func go(to: Dictionary, way: PackedVector3Array, already := 0.0) -> void:
+func go(to: Dictionary, route: Array, already := 0.0) -> void:
 	from = spot
 	spot = to
-	path = way
+	legs = route
+	leg = 0
 	s = already
+	path = legs[0].way
+	while s > length() and leg < legs.size() - 1:
+		s -= length()
+		leg += 1
+		path = legs[leg].way
 	walking = true
 	_opened = false
 	if already > 0.0:
 		sitting = 0.0
 		_place(_along(s), _heading(), 1.0)
+
+
+## O ponto em que esta, para mudar de rumo no meio do caminho.
+func here() -> Dictionary:
+	if not walking or leg == 0 and s <= 0.0:
+		return spot if not walking else from
+	var home: String = legs[leg].home
+	var at := {"key": "", "pos": position, "stem": [position], "door": "", "home": "", "inside": false, "work": null, "hidden": false}
+	if home != "":
+		at.merge({"stem": from.stem if from.get("home", "") == home else spot.stem, "door": home, "home": home, "inside": true}, true)
+	return at
 
 
 func length() -> float:
@@ -99,7 +118,7 @@ func _place(p: Vector3, yaw: float, turn: float) -> void:
 func shown() -> bool:
 	if spot.hidden and not walking or spot.work and not walking:
 		return false
-	return crowd.world.houses.inside == (spot.home if spot.inside and not walking else "")
+	return crowd.world.houses.inside == (legs[leg].home if walking else spot.home if spot.inside else "")
 
 
 func _process(delta: float) -> void:
@@ -124,8 +143,12 @@ func _walk(delta: float) -> void:
 		look.play("parado")
 		position = from.pos.lerp(from.seat, smoothstep(0.0, 1.0, sitting))
 		return
-	if s <= 0.0 and from.get("door", "") != "" and shown():
-		crowd.world.houses.let_through(from.door)
+	var indoors: String = legs[leg].home
+	if s <= 0.0 and visible:      # sai pela porta, ou acabou de entrar por ela
+		if indoors == "" and from.get("door", "") != "":
+			crowd.world.houses.let_through(from.door)
+		elif indoors != "" and leg > 0:
+			crowd.world.houses.let_through(indoors)
 	# o jogador no caminho: espera um pouco e depois passa por ele
 	var to: Vector3 = crowd.world.player.global_position - position
 	var close := Vector2(to.x, to.z).length()
@@ -138,16 +161,21 @@ func _walk(delta: float) -> void:
 		_stuck = 0.0
 	s += pace * delta
 	var left := length() - s
-	if left < 1.1 and spot.door != "" and not _opened:
+	var ahead: String = "" if leg == legs.size() - 1 else spot.door if indoors == "" else indoors
+	if left < 1.1 and ahead != "" and not _opened:
 		_opened = true
 		if visible:
-			crowd.world.houses.let_through(spot.door)
+			crowd.world.houses.let_through(ahead)
 	if left <= 0.0:
+		if leg < legs.size() - 1:
+			leg += 1
+			s = 0.0
+			path = legs[leg].way
+			_opened = false
+			_place(path[0], _heading(), 1.0)
+			return
 		_stuck = 0.0
-		var yaw := look.rotation.y
-		settle(spot)
-		if not spot.inside:
-			look.rotation.y = yaw
+		settle(spot, true)
 		crowd.start_work(self)
 		return
 	_place(_along(s), _heading(), 1.0 - exp(-9.0 * delta))
@@ -160,7 +188,7 @@ func _stay(delta: float) -> void:
 		if sitting < 1.0 and absf(angle_difference(look.rotation.y, yaw)) < 0.3:
 			sitting = minf(1.0, sitting + delta / SIT)
 		position = (spot.pos as Vector3).lerp(spot.seat, smoothstep(0.0, 1.0, sitting))
-		look.play("sentado" if sitting > 0.0 else "parado")
+		look.play(spot.get("pose", "sentado_cadeira") if sitting > 0.0 else "parado")
 		look.rotation.y = lerp_angle(look.rotation.y, yaw, 1.0 - exp(-6.0 * delta))
 		return
 	if spot.act in TOOLS:

@@ -17,7 +17,8 @@ var surface := func(_p: Vector3) -> String: return ""  # tipo de chao, para o so
 var boat: Boat            # barco em que esta sentado, ou null
 var rooted := false       # pescando: nao sai do lugar
 var standing := false     # em pe no barco (pesca), incluindo levantar e sentar
-var busy := false         # indo para o barco, subindo ou descendo
+var busy := false         # indo para o barco, subindo, descendo ou sentado
+var seated := false       # num banco ou cadeira: quem o move e o Sitting
 var _going: Boat          # barco para onde esta andando
 var _side := 1.0
 var _walked := 0.0
@@ -131,6 +132,8 @@ func _walk_to_boat(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	var cmd := Input.get_vector("esquerda", "direita", "cima", "baixo")
+	if seated:
+		return
 	if _going:
 		_walk_to_boat(delta)
 		return

@@ -16,6 +16,8 @@ func run() -> void:
 	_ways()
 	await _day()
 	await _greet()
+	await _tavern()
+	await _sit()
 
 
 func _at(day: int, hour: float) -> void:
@@ -73,6 +75,8 @@ func _ways() -> void:
 	var bad := {}
 	var slow := []
 	var count := 0
+	var total := 0
+	var road := 0
 	for name: String in Routines.ALL:
 		for d in 7:
 			var before := "cama" if Routines.ALL[name].mora != "" else "barco_dele"
@@ -83,13 +87,17 @@ func _ways() -> void:
 					seen[key] = true
 					var a: Dictionary = crowd.spot(name, before, false)
 					var b: Dictionary = crowd.spot(name, plan[i][1], false)
-					var way: PackedVector3Array = crowd.way(a, b)
+					var legs: Array = crowd.route(a, b, name)
+					var way: PackedVector3Array = crowd.way(a, b, Routines.ALL[name].get("livre", false))
 					count += 1
-					var hours: float = way.size() * Villager.CELL / crowd.all[name].pace / DayNight.HOUR
+					var hours: float = crowd.distance(legs) / crowd.all[name].pace / DayNight.HOUR
 					var stay: float = (plan[i + 1][0] if i + 1 < plan.size() else Routines.ALL[name].dorme) - plan[i][0]
 					if hours > stay - 0.2:
 						slow.append("%s: %.1f h" % [key, hours])
 					for p in way:
+						if not Routines.ALL[name].get("livre", false) and p.distance_to(way[0]) > 4.0 and p.distance_to(way[-1]) > 4.0:
+							total += 1
+							road += int(crowd.on_road(p.x, p.z) > 0.35)
 						if (a.door != "" and p.distance_to(a.stem[0]) < 1.4) or (b.door != "" and p.distance_to(b.stem[0]) < 1.4):
 							continue
 						ask.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.85, 0))
@@ -98,6 +106,7 @@ func _ways() -> void:
 				before = plan[i][1]
 	check(crowd.lost.is_empty(), "%d caminhos, todos chegam %s" % [count, crowd.lost])
 	check(bad.is_empty(), "nenhum caminho atravessa parede, cerca ou movel %s" % [bad])
+	check(road > total * 0.85, "quem nao corta caminho segue as ruas (%d%%)" % (100 * road / total))
 	check(slow.is_empty(), "da tempo de ir e ficar %s" % [slow])
 
 
@@ -137,6 +146,45 @@ func _greet() -> void:
 	check(fm.visible and q.distance_to(Vector3(-2.19, 0, -2.54)) < 0.1, "Lorraine atende atras do balcao, dentro da loja %s" % q)
 
 
+## Quem chega a taverna entra pela porta e anda ate a mesa; no balcao so a Marina.
+func _tavern() -> void:
+	await _at(1, 18.4)
+	var t: Transform3D = world.houses._rooms["jo"].global_transform
+	await world.houses._travel(t * Vector3(2.0, 0.05, -5.0), t.basis * Vector3.BACK, "jo")
+	var ben: Villager = crowd.all["Ben Hale"]
+	check(await until(func() -> bool: return ben.visible and ben.walking, 70.0), "Ben entra pela porta da taverna")
+	check(ben.position.distance_to(t * Vector3(0, 0, -0.1)) < 0.5, "e aparece junto dela, nao na mesa")
+	check(await until(func() -> bool: return not ben.walking and ben.sitting >= 1.0, 15.0), "anda ate a mesa e senta")
+	await _at(1, 20.0)
+	await wait(0.3)
+	var at_bar := []
+	for name: String in crowd.all:
+		var v: Villager = crowd.all[name]
+		if v.visible and (t.affine_inverse() * v.position).distance_to(Vector3(1.56, 0.4, -2.4)) < 1.2:
+			at_bar.append(name)
+	check(at_bar == ["Marina Cole"], "no balcao so a Marina %s" % [at_bar])
+	await _at(0, 20.0)
+	await wait(0.2)
+	check(crowd.all.values().all(func(v: Villager) -> bool: return not v.visible or v.id == "Jo Marsh"), "na segunda, folga da Jo, ninguem vai a taverna")
+	await world.houses._travel(Vector3(0, world.height(0, 4) + 0.1, 4), Vector3.BACK, "")
+
+
+func _sit() -> void:
+	await _at(6, 5.5)
+	var seat: Dictionary = Seats.of(world, "praca")[2]
+	await put(seat.top + Vector3(sin(seat.yaw), 0, cos(seat.yaw)) * 0.8)
+	check(world.hint.text == "E  sentar", "perto do banco da para sentar (%s)" % world.hint.text)
+	await press("acenar")
+	await wait(0.8)
+	check(player.seated and Vector2(player.position.x - seat.top.x, player.position.z - seat.top.z).length() < 0.05, "E senta no banco")
+	check(not crowd.seat_free("praca", 2), "o lugar fica ocupado para os moradores")
+	await photo("sentado", player.position + Vector3(2.0, 1.6, -2.2), player.position + Vector3.UP * 0.6)
+	hold("baixo")
+	await wait(0.8)
+	hold("baixo", false)
+	check(not player.seated and not player.busy and crowd.seat_free("praca", 2), "andar levanta")
+
+
 func _photos() -> void:
 	for f: Array in [["seg_forja", 0, 10.0, "Otto Brandt"], ["seg_defumador", 1, 10.0, "Tess Smokewell"], ["seg_salinas", 0, 10.0, "Bea Salter"],
 			["seg_pesca", 0, 8.0, "Grandpa Jonah"], ["seg_costura", 0, 10.6, "Clara Barlow"], ["seg_banco", 0, 12.3, "Grandpa Jonah"], ["qua_tenda", 2, 10.0, "Gaspard Vane"],
@@ -150,7 +198,7 @@ func _photos() -> void:
 		var at := v.position + Vector3.UP * 0.75
 		await photo(f[0], at + b * (Vector3(-2.2, 1.4, -1.6) if f[0] == "seg_defumador" else Vector3(1.9, 1.0, 2.6)), at, 42.0)
 	for f: Array in [["missa", 6, 10.4, "ignatius", Vector3(2.6, 2.6, -5.2), Vector3(-0.4, 0.5, -1.6)], ["peixaria", 1, 11.0, "lorraine", Vector3(1.3, 1.9, -1.2), Vector3(-1.9, 0.75, -2.4)], ["peixaria_2", 0, 9.0, "lorraine", Vector3(-0.1, 1.5, -2.6), Vector3(-2.0, 0.85, -2.5)],
-			["taverna", 1, 19.7, "jo", Vector3(-3.0, 2.4, -0.6), Vector3(1.6, 0.7, -2.6)],
+			["taverna", 1, 20.0, "jo", Vector3(3.2, 3.6, -0.3), Vector3(-0.6, 0.4, -2.6)], ["balcao", 1, 20.0, "jo", Vector3(3.3, 1.9, -0.5), Vector3(1.8, 0.6, -2.2)],
 			["casa_barlow", 0, 19.0, "barlow", Vector3(3.0, 2.5, -0.6), Vector3(-0.8, 0.5, -3.4)]]:
 		if args.size() > 1 and not f[0] in args:
 			continue

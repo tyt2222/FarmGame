@@ -21,7 +21,7 @@ const GATE := Vector2(-0.8, 22.6)      # portal, em cima da trilha que vem do pi
 const POSTS := [Vector2(5.9, 2.1), Vector2(-3.5, 2.1), Vector2(5.9, -2.1), Vector2(-3.5, -2.1)]   # os da praca, com as bandeirinhas
 ## [peca, lugar, giro em graus (0 = de frente para o sul)]
 const PLACES := [
-	["fonte", Vector2(1.2, 0.0), 0.0], ["portal", GATE, 0.0], ["seta", Vector2(0.2, 5.6), 0.0], ["carroca", Vector2(10.6, 4.9), 200.0],
+	["fonte", Vector2(1.2, 0.0), 0.0], ["portal", GATE, 0.0], ["seta", Vector2(4.3, 7.6), 0.0], ["carroca", Vector2(10.6, 4.9), 200.0],
 	["poste", Vector2(1.0, 8.5), 0.0], ["poste", Vector2(4.6, 11.5), 0.0], ["poste", Vector2(-1.4, 15.0), 0.0], ["poste", Vector2(1.9, 18.6), 0.0],
 	["poste", Vector2(-6.9, -9.9), 0.0], ["poste", Vector2(-15.0, -9.0), 0.0], ["poste", Vector2(10.6, -6.4), 0.0], ["poste", Vector2(18.6, -6.9), 0.0],
 	["poste", Vector2(8.6, 20.2), 0.0], ["poste", Vector2(16.8, 21.9), 0.0], ["poste", Vector2(-13.0, 23.0), 0.0], ["poste", Vector2(-17.9, 4.0), 0.0],
