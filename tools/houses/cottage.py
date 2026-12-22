@@ -87,8 +87,8 @@ def cottage_body(m, rnd):
     wl, gb, paint, g = m['paredes'], m['oitao'], m['janela'], m['estrutura']
     d0, d1, dz = DOOR
     keep = T.WALL_ROWS, ROWS
-    T.WALL_ROWS = (0,)  # tabua pintada: so a fileira creme de props
-    globals()["ROWS"] = (0,)
+    T.WALL_ROWS = PLANKS  # tabua pintada: so a fileira creme de props; sem pintura (Ben), as de madeira
+    globals()["ROWS"] = PLANKS
     t = lambda x: (x + W) / (2 * W)
     T.wall(wl, rnd, P(-W, Y0, 0), P(W, Y0, 0), -Y, lambda _: EAVE,
            [(t(d0), t(d1), -1, dz)] + [(t(x - h), t(x + h), z0, z1) for x, h, z0, z1 in WIN_FRONT])
