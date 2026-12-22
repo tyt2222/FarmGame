@@ -211,6 +211,38 @@ const HOMES := {
 			[Vector3(1.85, 0.1, 0.42), Vector3(1.1, 1.1, 0.5)], [Vector3(3.42, -0.15, -4.92), Vector3(1.05, 0.7, 1.25)]],   # ancora e carvao
 		"trophy": null,
 	},
+	"lorraine": {   # em frente ao mercado, do outro lado do caminho da Tess (MEADOW_TRAILS)
+		"kind": "ground", "pos": Vector2(8.6, 19.7), "face": 90.0, "base": 0.45, "flat": Rect2(-3.1, -1.7, 6.9, 6.7), "path": false,
+		"deck": Vector2(2.7, 4.7), "body": Vector3(2.7, 1.3, 4.7), "room": Vector3(3.6, 6.2, 2.7),
+		"wood": Color(1.0, 0.94, 0.86), "roof_moss": 0.15, "walls": Color(1.3, 1.22, 1.12),
+		"smoke": [[Vector3(-1.2, 7.4, -3.5), 0.7]],
+		"lights": [[Vector3(-1.6, 2.1, -2.1), 1.1, 6.0], [Vector3(2.3, 2.1, -1.8), 0.9, 6.0], [Vector3(-2.3, 0.9, -4.3), 0.7, 3.5],
+			[Vector3(1.9, 1.9, -4.4), 0.6, 5.0], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.7, 1.35, -5.68), Vector3(1.82, 2.7, 1.06)], [Vector3(-1.32, 1.6, -5.17), Vector3(0.94, 3.2, 0.08)],
+			[Vector3(-0.375, 1.3, -5.17), Vector3(0.95, 2.6, 0.08)], [Vector3(0.6, 0.9, -5.17), Vector3(1.0, 1.8, 0.08)],
+			[Vector3(-1.6, 0.46, -2.1), Vector3(0.76, 0.92, 2.24)], [Vector3(-3.44, 0.5, -2.35), Vector3(0.32, 1.0, 1.95)],
+			[Vector3(-3.05, 0.45, -4.3), Vector3(1.05, 0.9, 1.1)], [Vector3(-3.2, 0.28, -1.0), Vector3(0.46, 0.56, 0.46)],
+			[Vector3(2.5, 0.38, -1.65), Vector3(0.95, 0.76, 0.95)], [Vector3(2.5, 0.4, -0.83), Vector3(0.46, 0.8, 0.46)],
+			[Vector3(2.5, 0.4, -2.47), Vector3(0.46, 0.8, 0.46)], [Vector3(3.3, 0.45, -3.65), Vector3(0.62, 0.9, 1.4)]],
+		"ramp": [Vector3(-1.79, 2.7, -5.67), 3.29, 1.0, 2.7],   # a mesma escada da Cecily
+		"attic": {
+			"room": Vector3(3.0, 5.4, 2.6), "hole": Rect2(-1.5, 3.3, 2.6, 1.0),
+			"ramp": [Vector3(-1.5, 0.0, -3.8), 2.6, 1.0, 2.135],
+			"arrive": [Vector3(-2.0, 0.05, -3.8), Vector3.LEFT], "leave": [Vector3(0.1, 1.2, -5.67), Vector3.RIGHT],
+			"lights": [[Vector3(0, 2.2, -1.7), 1.1, 7.0], [Vector3(2.0, 1.9, -3.8), 0.7, 4.5], [Vector3(-2.0, 1.9, -3.8), 0.7, 4.5]],
+			"inside": [[Vector3(-0.2, 0.5, -3.26), Vector3(2.7, 1.0, 0.1)], [Vector3(-0.2, 0.5, -4.34), Vector3(2.7, 1.0, 0.1)],
+				[Vector3(1.14, 0.5, -3.8), Vector3(0.1, 1.0, 1.1)], [Vector3(-1.35, 0.4, -0.36), Vector3(1.3, 0.8, 0.62)],
+				[Vector3(-1.35, 0.4, -1.0), Vector3(0.46, 0.8, 0.46)], [Vector3(1.35, 0.42, -0.3), Vector3(1.2, 0.84, 0.55)],
+				[Vector3(2.3, 0.45, -4.1), Vector3(1.32, 0.9, 2.25)], [Vector3(2.3, 0.25, -2.68), Vector3(0.94, 0.5, 0.46)],
+				[Vector3(-0.35, 0.95, -5.1), Vector3(1.36, 1.9, 0.6)]],
+			"trophy": null,
+		},
+		"porch": [[Vector3(-1.78, 0.45, -0.2), Vector3(1.55, 0.9, 0.65)], [Vector3(1.78, 0.45, -0.2), Vector3(1.55, 0.9, 0.65)],
+			[Vector3(-2.35, 0.2, -0.98), Vector3(0.36, 0.4, 0.36)], [Vector3(2.35, 0.2, -0.98), Vector3(0.36, 0.4, 0.36)],
+			[Vector3(-1.5, 0.05, 1.05), Vector3(0.6, 1.0, 0.5)], [Vector3(3.25, -0.1, -0.76), Vector3(0.7, 0.75, 0.52)],
+			[Vector3(3.2, -0.1, -1.45), Vector3(0.52, 0.75, 0.52)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0

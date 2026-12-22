@@ -1,5 +1,5 @@
 """Gera game/assets/houses/<nome>.glb: as casas dos moradores (ver docs/npcs.md): as palafitas da Marina Cole, do Grandpa Jonah e do Rook,
-e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell e do Otto Brandt.
+e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell, do Otto Brandt e da Lorraine Pike.
 Uso: python tools/dev.py modelo casas (ou so uma: casas/cecily). Direto: blender -b --factory-startup -P tools/build_houses.py -- cecily
 
 Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/houses/, um arquivo por morador.
@@ -80,6 +80,12 @@ HOMES = {
     "otto": dict(KIND="otto", FW=2.7, FD=5.7, W=2.7, Y0=2.6, Y1=5.7, EAVE=2.5, RIDGE=4.4, DOOR=(-.45, .45, 2.05), ROOF_Y=(-.4, 6.1),
                  WIN_FRONT=((1.3, .3, 1.0, 1.6),), WIN_SIDE=(3.65, .32, 1.0, 1.6), WIN_BACK=(.6, .36, 1.0, 1.6),
                  PAINT=2, ROOF=(4, 2, .16), RW=3.4, RD=5.4, RH=2.7, CURTAIN=4),
+    # Lorraine Pike: sobrado. Loja de pedra recuada (Y0) e o andar de cima (piso em FLOOR2, frente em YU) por cima da varanda
+    "lorraine": dict(KIND="lorraine", FW=2.7, FD=4.7, W=2.7, Y0=1.3, Y1=4.7, YU=.2, FLOOR2=2.6, EAVE=4.7, RIDGE=6.5, DOOR=(-.45, .45, 2.05),
+                     ROOF_Y=(-.2, 5.1), WIN_FRONT=((-1.65, .4, 1.0, 1.6), (1.65, .4, 1.0, 1.6)), WIN_SIDE=(3.0, .34, 1.0, 1.6),
+                     WIN_BACK=(.9, .36, 1.0, 1.6), WIN_UP=((-1.45, .36, 3.45, 4.15), (1.45, .36, 3.45, 4.15)), WIN_LOFT=(0, .26, 5.1, 5.6),
+                     WIN_SIDE_UP=(2.45, .36, 3.45, 4.15), WIN_BACK_UP=(-.9, .36, 3.45, 4.15), PAINT=4, ROOF=(3, 4, .3), INNER_ROWS=(0,),
+                     RW=3.6, RD=6.2, RH=2.7, CURTAIN=4),
 }
 
 
@@ -181,6 +187,15 @@ def house(name, rnd, things):
         forge(m, rnd)
         roof(m, rnd)
         things(g, m["objetos"], rnd)
+    elif KIND == "lorraine":
+        foundation(m["pedra"], rnd)
+        front_steps(m["pedra"], rnd)
+        porch_floor(m["piso"], rnd)
+        sill(m["pedra"])
+        lorraine_body(m, rnd)
+        roof(m, rnd)
+        chimney(m["pedra"], rnd, -1.3, 3.5)
+        things(g, m["objetos"], rnd)
     else:
         stilts(g, m["piso"], m["estacas"], rnd)
         (shed_frame if SHED else frame)(g)
@@ -205,6 +220,8 @@ def house(name, rnd, things):
         tess_dress(m["objetos"], rnd)
     elif KIND == "otto":
         otto_dress(m["objetos"], rnd)
+    elif KIND == "lorraine":
+        lorraine_dress(m["objetos"], rnd)
     else:
         dress(name, g, m["objetos"], rnd)
     potted(name)
@@ -228,7 +245,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto"):
+for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())
@@ -247,6 +264,7 @@ BUILD = {
     "bea": (bea_things, (bea_inside,), 0, 0),
     "tess": (tess_things, (tess_inside,), 0, 0),
     "otto": (otto_things, (otto_inside,), 0, 0),
+    "lorraine": (lorraine_things, (lorraine_inside, lorraine_upstairs), 0, 0),
 }
 
 

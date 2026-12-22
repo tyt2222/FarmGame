@@ -351,6 +351,86 @@ def cecily_dress(paint, g, o, rnd):
 UP = (14, .193, .235, 1.5)   # escada para o quarto do Jake: degraus, espelho, pisada, x do pe (ver ramp em houses.gd)
 
 
+def stair_up(m, rnd):
+    """Escada de dentro (UP) para o andar de cima, em salas de RW 3.6 e RD 6.2."""
+    wl, fu, cl = m["parede"], m["moveis"], m["pano"]
+    # escada para cima, encostada na parede do fundo, fechada de tabuas em pe por baixo, com um armario
+    n, rise, run, foot = UP
+    for i in range(n):
+        x, tp = foot - run * (i + .5), rise * (i + 1)
+        y = 5.195 + .004 * (i % 2)
+        wl.beam([P(x, y, 0), P(x, y, tp - .025)], (run - .004, .05), rnd.choice((2, 4, 5)), up=Y)     # lateral: tabua em pe
+        wl.beam([P(x, RD - .045, 0), P(x, RD - .045, tp - .025)], (run - .004, .05), 2, up=Y)          # e a de tras, vista de fora da sala
+        fu.beam([P(x + run / 2 - .015, 5.2, tp - .03 - (rise - .03) / 2), P(x + run / 2 - .015, RD - .01, tp - .03 - (rise - .03) / 2)],
+                (.02, rise - .025), 3, up=Z)                                                          # espelho do degrau
+        fu.beam([P(x + .015, 5.12, tp - .015), P(x + .015, RD - .01, tp - .015)], (run + .03, .03), 1, up=Z)
+    x = foot - run * n
+    k = 0
+    while x > -RW + .01:
+        w = min(.3, x + RW)
+        y, row = 5.195 + .004 * (k % 2), rnd.choice((2, 4, 5))
+        wl.beam([P(x - w / 2, y, 0), P(x - w / 2, y, RH - .01)], (w - .004, .05), row, up=Y)
+        wl.beam([P(x - w / 2, RD - .045, 0), P(x - w / 2, RD - .045, RH - .07)], (w - .004, .05), 2, up=Y)
+        wl.beam([P(x - w / 2, 5.225, RH - .04), P(x - w / 2, RD + .02, RH - .04)], (w - .004, .05), row, up=Z)
+        x -= w
+        k += 1
+    slope = rise / run
+    line = lambda x: (foot - x) * slope
+    for k in range(4):
+        y = 5.24 + (RD - .08 - 5.24) * (k + .5) / 4
+        wl.beam([P(-RW + .03, y, 0), P(-RW + .03, y, RH - .07)], ((RD - .08 - 5.24) / 4 - .004, .05), 2, up=X)
+    # corrimao ate o ultimo degrau, com um poste grosso em cada ponta
+    for i in (0, 4, 9, n - 1):
+        x, end = foot - run * (i + .5), i in (0, n - 1)
+        top = line(x) + (1.03 if end else .95)
+        fu.beam([P(x, 5.2, rise * (i + 1) - .01), P(x, 5.2, top)], (.1, .1) if end else (.06, .06), 3, up=X)
+        if end: fu.tube([P(x, 5.2, top), P(x, 5.2, top + .05), P(x, 5.2, top + .1)], [.065, .055, .015], 3, n=8)
+    a, b = foot - run * .5, foot - run * (n - .5)
+    fu.beam([P(a, 5.2, line(a) + .95), P(b, 5.2, line(b) + .95)], (.08, .07), 3, up=Y)
+    c = P(-1.45, 5.15, 0)
+    fu.beam([c + Z * .08, c + Z * 1.75], (.8, .05), 1, up=Y)
+    for z in (.4, 1.4):
+        fu.beam([c + P(-.36, -.035, z), c + P(.36, -.035, z)], (.1, .03), 3, up=Y)
+    cl.tube([c + P(.3, -.02, .95), c + P(.3, -.07, .95)], [.02, .03], 3, n=6)
+
+
+def stair_hole(m, rnd, w, dep):
+    """No andar de cima: piso e rodape com o vao da escada, e o guarda-corpo em volta dele."""
+    wl, fl, fu = m["parede"], m["piso"], m["moveis"]
+    HX0, HX1, HY0, HY1 = -1.5, 1.1, 3.3, 4.3   # o vao da escada
+    # rodape e piso, com o vao da escada
+    for a, b, n in ((P(-w, dep, 0), P(w, dep, 0), -Y), (P(-w, 0, 0), P(-w, dep, 0), X), (P(w, 0, 0), P(w, dep, 0), -X), (P(-w, 0, 0), P(w, 0, 0), Y)):
+        inner_flat(wl, (a + b) / 2, (b - a).normalized(), n, (b - a).length / 2, 0, .1, .012, 2)
+    for ya, yb, runs in ((-.05, HY0, ((-w - .05, w + .05),)), (HY0, HY1, ((-w - .05, HX0), (HX1, w + .05))), (HY1, dep + .05, ((-w - .05, w + .05),))):
+        num = round((yb - ya) / .23)
+        for i in range(num):
+            y = ya + (yb - ya) * (i + .5) / num
+            for xa, xb in runs:
+                fl.beam([P(xa, y, -.035), P(xb, y, -.035)], ((yb - ya) / num - .01, .07), rnd.choice((0, 1, 2, 4)))
+    _, rise, run, _ = UP
+    for i in range(10):
+        x = HX0 + run * (i + .5)
+        fu.beam([P(x, HY0 + .01, -rise * (i + 1) - .02), P(x, HY1 - .01, -rise * (i + 1) - .02)], (run + .02, .04), 1, up=Z)
+        fu.beam([P(HX0 + run * i + .01, HY0 + .02, -rise * (i + .5) - .01), P(HX0 + run * i + .01, HY1 - .02, -rise * (i + .5) - .01)], (.02, rise - .02), 3, up=Z)
+    for k in range(9):
+        z, row = -.19 - k * .235, rnd.choice((2, 4, 5))
+        for y in (HY0 - .03, HY1 + .03):
+            wl.beam([P(HX0 - .02, y, z), P(HX1 + .02, y, z)], (.23, .05 + .008 * (k % 2)), row, up=Y)
+        wl.beam([P(HX1 + .03, HY0, z), P(HX1 + .03, HY1, z)], (.23, .05 + .008 * (k % 2)), row, up=X)
+    # guarda-corpo em volta do vao
+    pts = [P(HX0, HY0 - .04, 0), P(HX1 + .04, HY0 - .04, 0), P(HX1 + .04, HY1 + .04, 0), P(HX0, HY1 + .04, 0)]
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        o = .005 * (i == 1)
+        fu.beam([a + Z * (.8 + o), b + Z * (.8 + o)], (.09, .05), 3, up=Z)
+        num = round((b - a).length / .26)
+        for j in range(1, num):
+            q = a.lerp(b, j / num)
+            fu.beam([q, q + Z * .79], (.045, .045), 1, up=X)
+    for q in pts:
+        fu.beam([q - Z * .02, q + Z * .92], (.1, .1), 3, up=X)
+        fu.tube([q + Z * .92, q + Z * .97, q + Z * 1.02], [.065, .055, .015], 3, n=8)
+
+
 def cecily_inside(rnd):
     """Dentro: lareira de pedra com o balanco da Cecily, bastidor, novelos, mesa para dois e a cama dela com colcha de
     listras, roca e estante; no fundo, a escada para o quarto do Jake (cecily_attic)."""
@@ -439,44 +519,7 @@ def cecily_inside(rnd):
             cl.tube([q, q + Z * (.13 + .03 * (k % 2))], .06, (5, 0, 4, 6)[(k + (zz > 1.3)) % 4], n=8)
     for s in (-1, 1):
         fu.beam([h + P(s * .47, -.06, .9), h + P(s * .47, -.06, 1.75)], (.04, .28), 3, up=Y)
-    # escada para cima, encostada na parede do fundo, fechada de tabuas em pe por baixo, com um armario
-    n, rise, run, foot = UP
-    for i in range(n):
-        x, tp = foot - run * (i + .5), rise * (i + 1)
-        y = 5.195 + .004 * (i % 2)
-        wl.beam([P(x, y, 0), P(x, y, tp - .025)], (run - .004, .05), rnd.choice((2, 4, 5)), up=Y)     # lateral: tabua em pe
-        wl.beam([P(x, RD - .045, 0), P(x, RD - .045, tp - .025)], (run - .004, .05), 2, up=Y)          # e a de tras, vista de fora da sala
-        fu.beam([P(x + run / 2 - .015, 5.2, tp - .03 - (rise - .03) / 2), P(x + run / 2 - .015, RD - .01, tp - .03 - (rise - .03) / 2)],
-                (.02, rise - .025), 3, up=Z)                                                          # espelho do degrau
-        fu.beam([P(x + .015, 5.12, tp - .015), P(x + .015, RD - .01, tp - .015)], (run + .03, .03), 1, up=Z)
-    x = foot - run * n
-    k = 0
-    while x > -RW + .01:
-        w = min(.3, x + RW)
-        y, row = 5.195 + .004 * (k % 2), rnd.choice((2, 4, 5))
-        wl.beam([P(x - w / 2, y, 0), P(x - w / 2, y, RH - .01)], (w - .004, .05), row, up=Y)
-        wl.beam([P(x - w / 2, RD - .045, 0), P(x - w / 2, RD - .045, RH - .07)], (w - .004, .05), 2, up=Y)
-        wl.beam([P(x - w / 2, 5.225, RH - .04), P(x - w / 2, RD + .02, RH - .04)], (w - .004, .05), row, up=Z)
-        x -= w
-        k += 1
-    slope = rise / run
-    line = lambda x: (foot - x) * slope
-    for k in range(4):
-        y = 5.24 + (RD - .08 - 5.24) * (k + .5) / 4
-        wl.beam([P(-RW + .03, y, 0), P(-RW + .03, y, RH - .07)], ((RD - .08 - 5.24) / 4 - .004, .05), 2, up=X)
-    # corrimao ate o ultimo degrau, com um poste grosso em cada ponta
-    for i in (0, 4, 9, n - 1):
-        x, end = foot - run * (i + .5), i in (0, n - 1)
-        top = line(x) + (1.03 if end else .95)
-        fu.beam([P(x, 5.2, rise * (i + 1) - .01), P(x, 5.2, top)], (.1, .1) if end else (.06, .06), 3, up=X)
-        if end: fu.tube([P(x, 5.2, top), P(x, 5.2, top + .05), P(x, 5.2, top + .1)], [.065, .055, .015], 3, n=8)
-    a, b = foot - run * .5, foot - run * (n - .5)
-    fu.beam([P(a, 5.2, line(a) + .95), P(b, 5.2, line(b) + .95)], (.08, .07), 3, up=Y)
-    c = P(-1.45, 5.15, 0)
-    fu.beam([c + Z * .08, c + Z * 1.75], (.8, .05), 1, up=Y)
-    for z in (.4, 1.4):
-        fu.beam([c + P(-.36, -.035, z), c + P(.36, -.035, z)], (.1, .03), 3, up=Y)
-    cl.tube([c + P(.3, -.02, .95), c + P(.3, -.07, .95)], [.02, .03], 3, n=6)
+    stair_up(m, rnd)
     # estante de livros e rendas na parede da esquerda
     s = P(-RW + .17, 4.2, 0)
     for d in (-.6, .6):
@@ -516,7 +559,6 @@ def cecily_attic(rnd):
     keep = RW, RD, RH
     w, dep, knee, sl = 3.0, 5.4, .94, 1.04
     globals().update(RW=w, RD=dep, RH=knee)
-    HX0, HX1, HY0, HY1 = -1.5, 1.1, 3.3, 4.3   # o vao da escada
     mid = dep / 2
     inner_wall(wl, rnd, P(-w, 0, 0), P(w, 0, 0), Y)
     inner_wall(wl, rnd, P(w, dep, 0), P(-w, dep, 0), -Y)
@@ -565,37 +607,7 @@ def cecily_attic(rnd):
         quad(wl, [P(sx * NX, 0, NZ - .001), P(sx * NX, e0, NZ - .001), P(sx * NX, e1, knee + e1 * sl), P(sx * NX, e1 * .5, (NZ + knee + e1 * sl) / 2)],
              [(0, tv(4, 1)), (.6, tv(4, 1)), (.7, tv(4, 0)), (.3, tv(4, .5))], X * -sx)
     inner_window(cl, li, P(0, 0, 0), X, Y, .42, 1.02, 1.80)
-    # rodape e piso, com o vao da escada
-    for a, b, n in ((P(-w, dep, 0), P(w, dep, 0), -Y), (P(-w, 0, 0), P(-w, dep, 0), X), (P(w, 0, 0), P(w, dep, 0), -X), (P(-w, 0, 0), P(w, 0, 0), Y)):
-        inner_flat(wl, (a + b) / 2, (b - a).normalized(), n, (b - a).length / 2, 0, .1, .012, 2)
-    for ya, yb, runs in ((-.05, HY0, ((-w - .05, w + .05),)), (HY0, HY1, ((-w - .05, HX0), (HX1, w + .05))), (HY1, dep + .05, ((-w - .05, w + .05),))):
-        num = round((yb - ya) / .23)
-        for i in range(num):
-            y = ya + (yb - ya) * (i + .5) / num
-            for xa, xb in runs:
-                fl.beam([P(xa, y, -.035), P(xb, y, -.035)], ((yb - ya) / num - .01, .07), rnd.choice((0, 1, 2, 4)))
-    _, rise, run, _ = UP
-    for i in range(10):
-        x = HX0 + run * (i + .5)
-        fu.beam([P(x, HY0 + .01, -rise * (i + 1) - .02), P(x, HY1 - .01, -rise * (i + 1) - .02)], (run + .02, .04), 1, up=Z)
-        fu.beam([P(HX0 + run * i + .01, HY0 + .02, -rise * (i + .5) - .01), P(HX0 + run * i + .01, HY1 - .02, -rise * (i + .5) - .01)], (.02, rise - .02), 3, up=Z)
-    for k in range(9):
-        z, row = -.19 - k * .235, rnd.choice((2, 4, 5))
-        for y in (HY0 - .03, HY1 + .03):
-            wl.beam([P(HX0 - .02, y, z), P(HX1 + .02, y, z)], (.23, .05 + .008 * (k % 2)), row, up=Y)
-        wl.beam([P(HX1 + .03, HY0, z), P(HX1 + .03, HY1, z)], (.23, .05 + .008 * (k % 2)), row, up=X)
-    # guarda-corpo em volta do vao
-    pts = [P(HX0, HY0 - .04, 0), P(HX1 + .04, HY0 - .04, 0), P(HX1 + .04, HY1 + .04, 0), P(HX0, HY1 + .04, 0)]
-    for i, (a, b) in enumerate(zip(pts, pts[1:])):
-        o = .005 * (i == 1)
-        fu.beam([a + Z * (.8 + o), b + Z * (.8 + o)], (.09, .05), 3, up=Z)
-        num = round((b - a).length / .26)
-        for j in range(1, num):
-            q = a.lerp(b, j / num)
-            fu.beam([q, q + Z * .79], (.045, .045), 1, up=X)
-    for q in pts:
-        fu.beam([q - Z * .02, q + Z * .92], (.1, .1), 3, up=X)
-        fu.tube([q + Z * .92, q + Z * .97, q + Z * 1.02], [.065, .055, .015], 3, n=8)
+    stair_hole(m, rnd, w, dep)
     # bancada na janela do sotao, com o barco em construcao, e o banquinho
     for sx in (-1, 1):
         fu.beam([P(sx * .6, .3, 0), P(sx * .6, .3, .7)], (.07, .44), 3, up=X)
