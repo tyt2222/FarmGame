@@ -23,6 +23,7 @@ uniform float foam_span = 140.0;
 
 uniform float swell_time = 0.0; // relogio das vagas de alto-mar, tambem do world.gd
 uniform float sea_state = 0.4;   // 0 mar liso, 1 tempestade
+uniform vec3 haze : source_color = vec3(0.90, 0.88, 0.79); // cor do ceu no horizonte, onde o mar some (day_night.gd)
 uniform vec2 center = vec2(0.0); // meio da malha detalhada (ela segue o jogador)
 
 varying vec3 world;
@@ -338,6 +339,11 @@ void fragment() {
 	ALPHA = max(mix(0.25, 1.0, smoothstep(0.0, 1.2, d)) * smoothstep(0.0, 0.02, d), foam);
 	ALPHA = max(ALPHA, max(shade, school));
 	ROUGHNESS = 1.0;
+	// ao longe o mar clareia ate encontrar o ceu
+	float mist = smoothstep(60.0, 650.0, distance(world.xz, CAMERA_POSITION_WORLD.xz));
+	mist = 0.88 * sqrt(mist);
+	ALBEDO *= 1.0 - mist;
+	EMISSION = haze * mist;
 }
 
 #include "res://shaders/toon_light.gdshaderinc"

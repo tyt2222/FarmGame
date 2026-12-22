@@ -42,7 +42,7 @@ func _ready() -> void:
 	add_child(speech)
 	add_child(guide)
 	add_child(_cam)
-	_cam.far = 160.0
+	_cam.far = OrbitCamera.FAR
 	if step == FREE:
 		return
 	_lock_ship(true)

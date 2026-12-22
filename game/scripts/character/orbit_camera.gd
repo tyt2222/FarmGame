@@ -2,6 +2,8 @@ class_name OrbitCamera
 extends Camera3D
 ## Camera alta que segue o alvo. Segurar o botao direito e arrastar gira e inclina; o scroll aproxima.
 
+const FAR := 1100.0       # alem do fim do mar, que se desfaz na nevoa do horizonte
+
 @export var target: Node3D
 @export var distance := 11.5
 @export var distance_min := 4.0
@@ -27,7 +29,7 @@ var _press_pos := Vector2.ZERO
 func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF  # anda a cada quadro; interpolada, a imagem treme
 	fov = 50.0
-	far = 160.0
+	far = FAR
 	_yaw_now = yaw
 	_pitch_now = pitch
 	_distance_now = distance

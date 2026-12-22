@@ -83,6 +83,7 @@ func _ready() -> void:
 	day.village = village
 	day.houses = houses
 	day.lighthouse = lighthouse
+	day.sea = sea_material
 	add_child(day)
 	day.refresh()
 	ambience.world = self
@@ -167,7 +168,7 @@ func _show_island(on: bool) -> void:
 	if on == _island:
 		return
 	_island = on
-	camera.far = 160.0 if on else 45.0
+	camera.far = OrbitCamera.FAR if on else 45.0
 	for n: Node3D in ([flora, village, shore, shipyard, ground] as Array) + _seas:
 		n.visible = on
 
@@ -386,8 +387,8 @@ func _terrain() -> void:
 		_sea_piece(plane, Vector2(i % 6, i / 6) * 20.0 - Vector2(50, 50))
 
 	# mar ate o horizonte: quatro placas em volta da malha, na mesma altura e sem sobrepor
-	for side: Array in [[Vector2(0, -160), Vector2(520, 200)], [Vector2(0, 160), Vector2(520, 200)],
-			[Vector2(-160, 0), Vector2(200, 120)], [Vector2(160, 0), Vector2(200, 120)]]:
+	for side: Array in [[Vector2(0, -560), Vector2(2120, 1000)], [Vector2(0, 560), Vector2(2120, 1000)],
+			[Vector2(-560, 0), Vector2(1000, 120)], [Vector2(560, 0), Vector2(1000, 120)]]:
 		var slab := PlaneMesh.new()
 		slab.size = side[1]
 		_sea_piece(slab, side[0])

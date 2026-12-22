@@ -161,19 +161,10 @@ func _foam() -> void:
 
 func _sky() -> void:
 	_env = world.find_children("*", "WorldEnvironment", true, false)[0].environment
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/menu_sky.gdshader")
-	var sky := Sky.new()
-	sky.sky_material = mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	_env.sky = sky
-	_env.background_mode = Environment.BG_SKY
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	# a ilha recua: nevoa que comeca logo atras do logo, e um leve desfoque
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
-	_env.fog_light_color = HAZE
+	_env.fog_light_color = HAZE.lerp(world.day.horizon, 0.0 if DayNight.hour > 7.5 and DayNight.hour < 16.0 else 0.85)     # o ceu e o de sempre (DayNight)
 	_env.fog_sky_affect = 0.0
 	_env.fog_depth_begin = EYE.z + 3.0
 	_env.fog_depth_end = EYE.z + 60.0
@@ -322,9 +313,6 @@ func _fly(delta: float) -> void:
 	_env.fog_density = 0.72 * (1.0 - smoothstep(0.0, 0.6, u))
 	(_cam.attributes as CameraAttributesPractical).dof_blur_amount = 0.06 * (1.0 - smoothstep(0.0, 0.35, u))
 	if u >= 1.0:
-		_env.background_mode = Environment.BG_COLOR
-		_env.sky = null
 		_env.fog_enabled = false
-		_env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 		world.begin()
 		queue_free()

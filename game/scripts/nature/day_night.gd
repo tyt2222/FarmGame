@@ -22,6 +22,21 @@ const LOOK := [
 	[24.0, Color("#8fb2ff"), 0.34, Color("#5a74bd"), 0.46, Color("#0b1c36")],
 ]
 
+## O ceu, que so aparece com a camera deitada: hora, alto, meio e horizonte (onde o mar some).
+const SKY := [
+	[0.0, Color("#0a1530"), Color("#142a4e"), Color("#24456a")],
+	[4.6, Color("#0d1a38"), Color("#1c3358"), Color("#33527a")],
+	[5.3, Color("#24365f"), Color("#5a6c93"), Color("#d39a86")],
+	[6.4, Color("#4a7ba0"), Color("#93afbd"), Color("#f2c7a0")],
+	[8.0, Color("#3b7da8"), Color("#80b8c9"), Color("#e6e0c9")],
+	[15.5, Color("#3b7da8"), Color("#80b8c9"), Color("#e6e0c9")],
+	[17.2, Color("#4f7fa3"), Color("#b5b3ae"), Color("#f5c58c")],
+	[18.3, Color("#4a4f83"), Color("#b5778a"), Color("#f59a6a")],
+	[19.05, Color("#222f5c"), Color("#574f80"), Color("#a8687a")],
+	[20.2, Color("#0a1530"), Color("#142a4e"), Color("#24456a")],
+	[24.0, Color("#0a1530"), Color("#142a4e"), Color("#24456a")],
+]
+
 const INDOORS := 9.0      # dentro das casas a luz e sempre a desta hora
 
 static var hour := 9.0    # continua ao ir para a tela de personagem e voltar
@@ -34,6 +49,9 @@ var lamps := 0.0          # 0 de dia, 1 com tudo aceso
 var village: Village
 var houses: Houses
 var lighthouse: Lighthouse
+var sea: ShaderMaterial
+var horizon := Color.WHITE
+var _sky := ShaderMaterial.new()
 
 
 ## 0 = segunda ... 6 = domingo
@@ -54,7 +72,42 @@ static func clock() -> String:
 	return "%02d:%02d" % [m / 60, m % 60]
 
 
+func _ready() -> void:
+	_sky.shader = load("res://shaders/menu_sky.gdshader")
+	var dome := Sky.new()
+	dome.sky_material = _sky
+	dome.radiance_size = Sky.RADIANCE_SIZE_32
+	dome.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.sky = dome
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+
+
+## O ceu so e desenhado quando a borda de cima da tela passa do horizonte.
+func _show_sky() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var up := false
+	if cam and not inside():
+		up = cam.project_ray_normal(Vector2.ZERO).y > -0.03 or cam.project_ray_normal(Vector2(get_viewport().get_visible_rect().size.x, 0)).y > -0.03
+	env.background_mode = Environment.BG_SKY if up else Environment.BG_COLOR
+
+
+func _paint_sky() -> void:
+	var i := 0
+	while hour >= SKY[i + 1][0]:
+		i += 1
+	var t := smoothstep(SKY[i][0], SKY[i + 1][0], hour)
+	var c: Array = [1, 2, 3].map(func(k: int) -> Color: return (SKY[i][k] as Color).lerp(SKY[i + 1][k], t))
+	horizon = c[2]
+	_sky.set_shader_parameter("zenith", c[0])
+	_sky.set_shader_parameter("middle", c[1])
+	_sky.set_shader_parameter("horizon", c[2])
+	_sky.set_shader_parameter("cloud_lit", (c[2] as Color).lerp(Color.WHITE, 0.55 * (c[2] as Color).get_luminance()))
+	_sky.set_shader_parameter("cloud_dim", (c[1] as Color).lerp(c[2], 0.25))
+	sea.set_shader_parameter("haze", c[2])
+
+
 func _process(delta: float) -> void:
+	_show_sky()
 	if not running:
 		return
 	advance(delta / HOUR)
@@ -64,6 +117,7 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	lamps = maxf(smoothstep(17.5, 18.8, hour), 1.0 - smoothstep(5.3, 6.3, hour))
 	_shine(INDOORS if inside() else hour)
+	_paint_sky()
 	RenderingServer.global_shader_parameter_set("daylight", _daylight())
 	RenderingServer.global_shader_parameter_set("lamps", lamps)
 	village.light_up(lamps)
