@@ -1,8 +1,12 @@
 extends "res://tests/test.gd"
-## Girar a camera nao muda a chuva, o fogo nem a fumaca: eles ficam no lugar deles no mundo. giro/fogo: so as fotos da forja; giro/gotas: so as da chuva parada.
+## Girar a camera nao muda a chuva, o fogo nem a fumaca: eles ficam no lugar deles no mundo. giro/fogo: so as fotos da forja; giro/gotas: so as da chuva parada;
+## giro/buraco: respingos em rosa, para ver se falta algum pedaco do chao.
 
 
 func run() -> void:
+	if "buraco" in args:
+		await _holes()
+		return
 	if "gotas" in args:
 		Weather.forced = 1.0
 		DayNight.hour = 11.0
@@ -73,3 +77,31 @@ func _around(what: String, mid: Vector3, far: float, up: float) -> void:
 	for k in 4:
 		var turn := k * PI * 0.25
 		await photo("%s_%d" % [what, k], mid + Vector3(sin(turn) * far, up, cos(turn) * far), mid)
+
+
+func _holes() -> void:
+	Weather.forced = 1.0
+	DayNight.hour = 11.0
+	var sky: Weather = world.weather
+	var dot_ := BoxMesh.new()
+	dot_.size = Vector3.ONE * 0.22
+	var pink := StandardMaterial3D.new()
+	pink.albedo_color = Color.MAGENTA
+	pink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dot_.material = pink
+	sky._splash.draw_pass_1 = dot_
+	sky._splash.amount = 16000
+	sky._splash.lifetime = 1.6
+	sky._drops.draw_pass_1 = null
+	world.camera.distance = 22.0
+	world.camera.pitch = 32.0
+	check(true, "fotos dos respingos")
+	var spots := {"praca": Vector3(1, 1, 6), "pier": Vector3(1.2, 1, 50), "norte": Vector3(-14, 1.5, -12)}
+	await wait(3.5)
+	for name: String in spots:
+		await put(spots[name])
+		for k in 4:
+			world.camera.yaw = k * 90.0 + 20.0
+			await wait(1.8 if k == 0 else 0.7)
+			await photo("%s_%d" % [name, k])
+	Weather.forced = -1.0

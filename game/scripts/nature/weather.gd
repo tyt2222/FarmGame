@@ -9,7 +9,7 @@ const CHANCE := 0.42
 const CLOSING := 0.6           # horas para o ceu fechar antes e abrir depois
 const WETTING := 14.0          # segundos ate ficar tudo molhado
 const DRYING := 75.0
-const BOX := 44.0              # largura do circulo em que chove (m), como em rain_fall.gdshader
+const BOX := 72.0              # largura do circulo em que chove (m), como em rain_fall.gdshader
 const TOP := 15.0
 const GRID := 4.0              # o mapa de alturas anda aos saltos disto; navegando, menores, para acompanhar o barco
 
@@ -53,7 +53,7 @@ static func at(day: int, hour: float) -> Vector2:
 
 func _ready() -> void:
 	_heights.size = Vector3(BOX + 8.0, 24.0, BOX + 8.0)
-	_heights.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_512
+	_heights.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_1024
 	_heights.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
 	_heights.visible = false
 	add_child(_heights)
@@ -62,9 +62,10 @@ func _ready() -> void:
 	burst.gravity = Vector3.ZERO
 	var ink := ShaderMaterial.new()
 	ink.shader = load("res://shaders/rain_splash.gdshader")
+	ink.render_priority = 1      # sempre por cima da agua, de qualquer lado que se olhe
 	var patch := _droplets()
 	patch.surface_set_material(0, ink)
-	_setup(_splash, burst, patch, 2400, 0.34)
+	_setup(_splash, burst, patch, 4200, 0.34)
 	_splash.emitting = false
 
 	var fall := ShaderMaterial.new()
@@ -73,14 +74,14 @@ func _ready() -> void:
 	streak.top_radius = 0.012
 	streak.bottom_radius = 0.012
 	streak.height = 1.0
-	streak.radial_segments = 5
-	streak.rings = 1
+	streak.radial_segments = 4
+	streak.rings = 0
 	streak.cap_top = false
 	streak.cap_bottom = false
 	var pale := ShaderMaterial.new()
 	pale.shader = load("res://shaders/rain_drop.gdshader")
 	streak.material = pale
-	_setup(_drops, fall, streak, 5000, 1.15)
+	_setup(_drops, fall, streak, 10000, 1.15)
 	_drops.collision_base_size = 0.05
 	_drops.sub_emitter = _drops.get_path_to(_splash)
 	_drops.preprocess = 1.2      # quando recomeca, a chuva ja esta caindo
@@ -164,6 +165,7 @@ func _follow() -> void:
 		mid = (eye as OrbitCamera).target.global_position
 	var jumped := Vector2(mid.x - _drops.global_position.x, mid.z - _drops.global_position.z).length() > 12.0
 	_drops.global_position = Vector3(mid.x, TOP if eye is OrbitCamera else maxf(TOP, eye.global_position.y + 3.0), mid.z)
+	_splash.global_position = _drops.global_position      # so para a camera saber onde eles estao
 	var grid := GRID if world.ship.moored else 1.5
 	var spot := Vector3(snappedf(mid.x, grid), 9.0, snappedf(mid.z, grid))
 	if _heights.global_position != spot:
