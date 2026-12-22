@@ -217,11 +217,12 @@ func _show_resident(i: int) -> void:
 	resident_pick.select(resident)
 	resident_about.text = who.quem + {"loja": " · vende", "casavel": " · casável"}.get(who.tipo, "")
 	resident_about.show()
-	_load_config(who)
+	hero.apply_config(who)      # o morador aparece como ele e; so o corpo do jogador e fixo
+	_refresh_ui()
 
 
 func _load_config(cfg: Dictionary) -> void:
-	hero.apply_config(cfg)
+	hero.apply_config(CharacterPresets.fit(cfg))
 	_refresh_ui()
 
 
@@ -231,7 +232,7 @@ func _set_anim(a: String) -> void:
 
 
 func _save() -> void:
-	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(hero.get_config(), "\t"))
+	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(CharacterPresets.fit(hero.get_config()), "\t"))
 
 
 func _load() -> void:
@@ -312,7 +313,7 @@ func _refresh_ui() -> void:
 			for i in hero.parts[s].colors.size():
 				_swatch(Color(hero.parts[s].colors[i]), func(v: Color) -> void: hero.set_part_color(s, i, v), row)
 	_title("Corpo")
-	for k in [["feminino", "Feminino", 0.0, 1.0], ["robusto", "Robusto", 0.0, 1.0], ["altura", "Altura", 0.85, 1.12], ["cabeca", "Cabeça", 0.9, 1.15]]:
+	for k in [["feminino", "Feminino", 0.0, 1.0]]:
 		var r := HBoxContainer.new()
 		rows.add_child(r)
 		var l := Label.new()

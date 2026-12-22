@@ -801,7 +801,7 @@ func _people() -> void:
 	player = Player.new()
 	player.look = ModularCharacter.new()
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) else null
-	player.look.apply_config(saved if saved is Dictionary else CharacterPresets.ALL["Campo"])
+	player.look.apply_config(CharacterPresets.fit(saved if saved is Dictionary else CharacterPresets.ALL["Campo"]))
 	player.position = Vector3(last_position.x, height(last_position.x, last_position.z) + .05, last_position.z)
 	player.can_stand = _can_stand
 	player.hold_back = _hold_back

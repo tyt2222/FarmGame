@@ -66,3 +66,12 @@ static func random() -> Dictionary:
 	return {"parts": parts, "face": face,
 		"colors": {"pele": SKIN.pick_random(), "cabelo": HAIR.pick_random(), "olhos": EYES.pick_random()},
 		"shape": {"feminino": randf(), "robusto": randf() * randf(), "altura": randf_range(0.9, 1.08), "cabeca": randf_range(0.95, 1.08)}}
+
+
+## O corpo do jogador: altura no maximo, sem robustez e cabeca no meio. So a forma feminina ou masculina se escolhe.
+static func fit(cfg: Dictionary) -> Dictionary:
+	var out := cfg.duplicate(true)
+	var shape: Dictionary = out.get("shape", {})
+	shape.merge({"altura": 1.12, "robusto": 0.0, "cabeca": 1.025}, true)
+	out["shape"] = shape
+	return out

@@ -3,6 +3,7 @@ extends Node3D
 ## Um morador na ilha: anda pelo caminho que o Villagers da e faz o que o lugar pede.
 
 const TOOLS := ["martelar", "mexer", "costurar", "rodo", "pescar"]     # trabalhos feitos com as maos (RowGrip), por cima da animacao parada
+const SWEEP := 2.1          # ritmo do rodo (rad/s)
 const PACE := 1.25          # m/s
 const FAR := 45.0           # mais longe que isto da camera, a animacao para
 const CELL := 0.25          # de um ponto do caminho ao outro
@@ -39,6 +40,7 @@ func _ready() -> void:
 	tall = float(look.shape.altura)
 	_t = float(id.hash() % 100) * 0.1
 	_grip.grips = _hands
+	_grip.body = _bend
 	_grip.active = false
 	look.skeleton.add_child(_grip)
 	var cap := CapsuleShape3D.new()
@@ -200,7 +202,7 @@ func _stay(delta: float) -> void:
 		look.play(spot.seat.pose)
 		return
 	if spot.act in TOOLS:
-		look.play("pescar_espera" if spot.act == "pescar" else "parado")
+		look.play("pescar_espera" if spot.act in ["pescar", "martelar", "rodo"] else "parado")
 		look.rotation.y = lerp_angle(look.rotation.y, yaw, 1.0 - exp(-6.0 * delta))
 		_use(spot.act if absf(angle_difference(look.rotation.y, yaw)) < 0.4 else "")
 		return
@@ -232,6 +234,8 @@ func _make_tool(act: String) -> Node3D:
 			m.mesh = c.hammer
 			m.material_override = c.hammer_mat
 			root.add_child(m)
+			if id == "Ross Barlow":
+				_sawhorse(root)
 			var r := AudioStreamRandomizer.new()
 			for i in 3:
 				r.add_stream(-1, load("res://assets/sfx/martelo%d.ogg" % i))
@@ -244,8 +248,8 @@ func _make_tool(act: String) -> Node3D:
 		"mexer":
 			_stick(root, Vector3(0, 0, 0), Vector3(0.03, 0.56, 0.03), Color("#a9744a"))
 		"rodo":
-			_stick(root, Vector3(0, 0, 0), Vector3(0.036, 1.30, 0.036), Color("#a9744a"))
-			_stick(root, Vector3(0, -0.63, 0), Vector3(0.44, 0.07, 0.06), Color("#7a5232"))
+			_stick(root, Vector3(0, 0.5, 0), Vector3(0.036, 1.0, 0.036), Color("#a9744a"))
+			_stick(root, Vector3.ZERO, Vector3(0.40, 0.07, 0.06), Color("#7a5232"))
 		"pescar":
 			var rod := Fishing.make_part("vara")
 			rod.name = "vara"
@@ -260,6 +264,20 @@ func _make_tool(act: String) -> Node3D:
 			_stick(root, Vector3.ZERO, Vector3(0.006, 1.0, 0.006), Color("#e8e2d0"))
 			root.get_child(2).name = "linha"
 	return root
+
+
+## O cavalete com a tabua que ele conserta: vem e vai com o martelo. O tampo fica onde o martelo bate.
+func _sawhorse(root: Node3D) -> void:
+	var stand := Node3D.new()
+	stand.top_level = true
+	root.add_child(stand)
+	stand.global_transform = Transform3D(Basis(Vector3.UP, spot.yaw), position + Basis(Vector3.UP, spot.yaw) * Vector3(-0.08, 0, 0.74))
+	_stick(stand, Vector3(0, 0.765, 0), Vector3(1.10, 0.05, 0.20), Color("#c08a55"))
+	for side: float in [-0.34, 0.34]:
+		_stick(stand, Vector3(side, 0.70, 0), Vector3(0.09, 0.08, 0.26), Color("#7a5232"))
+		for lean: float in [-1.0, 1.0]:
+			_stick(stand, Vector3(side, 0.335, 0.13 * lean), Vector3(0.065, 0.70, 0.055), Color("#8a5f3a"))
+			(stand.get_child(-1) as Node3D).rotation.x = -0.20 * lean
 
 
 func _stick(root: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
@@ -297,13 +315,15 @@ func _hands() -> Dictionary:
 			return {"R": {"point": _p(Vector3(-0.05 - 0.10 * pull, 0.68 + 0.09 * pull, 0.29)), "axis": b.x, "fingers": b.z},
 				"L": {"point": _p(Vector3(0.08, 0.66, 0.29)), "axis": b.x, "fingers": b.z}}
 		"rodo":
-			var k := sin(_t * 2.1)
-			var foot := _p(Vector3(-0.02, 0.0, 0.62 + 0.17 * k)) + Vector3.UP * 0.03
-			var top := _p(Vector3(-0.10, 0.98, 0.13 + 0.05 * k))
+			# a esquerda em cima, diante do peito; a direita mais embaixo, do lado dela. Empurra rente ao chao e volta erguido
+			var k := sin(_t * SWEEP)
+			var foot := _p(Vector3(-0.38, 0.0, 0.47 + 0.15 * k)) + Vector3.UP * (0.035 + 0.05 * maxf(0.0, -cos(_t * SWEEP)))
+			var top := _p(Vector3(-0.02, 0.84, 0.265 + 0.015 * k))
 			var up := (top - foot).normalized()
 			var x := up.cross(-b.z).normalized()
-			tool.global_transform = Transform3D(Basis(x, up, x.cross(up)), foot + up * 0.66)
-			return {"R": {"point": foot + up * 1.02 * tall, "axis": up}, "L": {"point": foot + up * 0.74 * tall, "axis": up}}
+			tool.global_transform = Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * tall), foot)
+			(tool.get_child(1) as Node3D).global_basis = b.scaled_local(Vector3.ONE * tall)      # a travessa assenta no chao
+			return {"L": {"point": top, "axis": up}, "R": {"point": top - up * 0.155 * tall, "axis": up}}
 		"martelar":
 			return {"R": _swing_hammer(tool, b)}
 		"pescar":
@@ -322,20 +342,24 @@ func _hands() -> Dictionary:
 	return {}
 
 
+## O tronco acompanha as maos (RowGrip.body).
+func _bend() -> Dictionary:
+	match _act:
+		"martelar":
+			return Carpenter.swing_bend(Carpenter.lift_at(fposmod(_t, 1.0)))
+		"rodo":
+			var k := sin(_t * SWEEP)
+			return {"spine": Vector2(4.0 + 1.5 * k, 4.0 + 2.5 * k), "chest": Vector2(5.0 + 1.5 * k, 4.0 + 2.5 * k), "head": Vector2(3.0, -14.0 - 3.0 * k)}
+	return {}
+
+
 ## A martelada do carpinteiro, numa bigorna (ou tabua) na altura da cintura.
 func _swing_hammer(tool: Node3D, b: Basis) -> Dictionary:
 	var before := fposmod(_t - get_process_delta_time(), 1.0)
 	var t := fposmod(_t, 1.0)
-	if before < 0.82 and t >= 0.82 and Music.sfx_level > 0.0:
+	if before < Carpenter.HIT and t >= Carpenter.HIT and Music.sfx_level > 0.0:
 		_knock.volume_db = -8.0 + linear_to_db(Music.sfx_level)
 		_knock.play()
-	var lift := 0.08
-	if t < 0.5:
-		lift = lerpf(0.08, 1.0, smoothstep(0.0, 0.5, t))
-	elif t < 0.62:
-		lift = 1.0
-	elif t < 0.82:
-		lift = 1.0 - pow((t - 0.62) / 0.20, 2.2)
 	var sk := look.skeleton
 	var up := sk.find_bone("upperarm.R")
 	if up < 0:
@@ -344,12 +368,7 @@ func _swing_hammer(tool: Node3D, b: Basis) -> Dictionary:
 	var arm_length: float = (0.9 * (rest.call(up).distance_to(rest.call(up + 1)) + rest.call(up + 1).distance_to(rest.call(up + 2))) + RowGrip.PALM) * tall
 	var shoulder: Vector3 = _p(rest.call(up))
 	var low := asin(clampf((position.y + 0.90 - shoulder.y) / arm_length, -0.95, 0.4))
-	var a := lerpf(low, deg_to_rad(70.0), lift)
-	var h := lerpf(0.0, deg_to_rad(150.0), pow(lift, 0.8))
-	var arm := b.z * cos(a) + Vector3.UP * sin(a)
-	var handle := b.z * cos(h) + Vector3.UP * sin(h)
-	var down := b.z * sin(h) - Vector3.UP * cos(h)
-	var grip := shoulder + arm * arm_length
-	var z := -handle
-	tool.global_transform = Transform3D(Basis(down.cross(z).normalized(), down, z), grip)
-	return {"point": grip, "axis": handle, "fingers": arm}
+	var p := Carpenter.swing_pose(Carpenter.lift_at(t), shoulder, b, low, arm_length)
+	var z: Vector3 = -p.handle
+	tool.global_transform = Transform3D(Basis((p.down as Vector3).cross(z).normalized(), p.down, z), p.grip)
+	return {"point": p.grip, "axis": p.handle, "fingers": p.fingers}

@@ -79,8 +79,12 @@ RUN = dict(
 # passada masculina: quadril firme, pes um pouco afastados, bracos ao lado do corpo sem cruzar na frente
 WALK_M = dict(WALK, foot=curve((0, -15), (.09, 2), (.30, -7), (.50, 17), (.63, 22), (.78, -2), (.90, -13)), adduct=-2, roll=1, sway=.008, yaw=4, twist=6,
     open=curve((0, 14), (.50, 11)), elbow=curve((.06, -24), (.56, -8)), cross=curve((.04, 3), (.54, 0)))
-RUN_M = dict(RUN, foot=curve((0, -4), (.11, -16), (.24, -8), (.38, 30), (.54, 34), (.72, 4), (.88, -10)), adduct=-1, roll=1.5, sway=.006, yaw=6, twist=10,
-    open=curve((0, 14), (.30, 10), (.56, 8), (.80, 11)), cross=curve((0, 8), (.30, 2), (.56, -2), (.80, 3)))
+# na corrida o cotovelo fica dobrado o ciclo inteiro: o punho vai do lado do quadril ate a altura do peito
+RUN_M = dict(RUN, hip=curve((0, -40), (.12, -26), (.24, 4), (.38, 36), (.50, 30), (.66, -30), (.82, -70)),
+    knee=curve((0, 20), (.11, 40), (.24, 27), (.38, 8), (.52, 66), (.66, 112), (.82, 84), (.93, 30)),
+    foot=curve((0, 6), (.11, -14), (.24, -8), (.38, 30), (.54, 34), (.72, 6), (.88, -4)), adduct=-1, lean=24, roll=2.5, sway=.008, yaw=8, twist=16, nod=2,
+    swing=curve((0, -34), (.20, -20), (.44, 36), (.58, 46), (.80, 4)), elbow=curve((.04, -104), (.30, -92), (.58, -74), (.80, -88)),
+    open=curve((0, 12), (.30, 8), (.56, 7), (.80, 9)), cross=curve((0, 14), (.30, 4), (.56, 0), (.80, 5)))
 
 
 def gait(g):

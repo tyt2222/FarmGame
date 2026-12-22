@@ -9,7 +9,8 @@ const BEAM := 0.95           # meia boca do barco (ver YARD_* em build_town.py)
 const LENGTH := 5.4
 const DEPTH := 0.58
 const KEEL := 0.10
-const SWING := 0.78          # uma martelada (s)
+const SWING := 0.92          # uma martelada (s)
+const HIT := 0.70            # em que ponto dela o martelo bate
 const WALK := 1.0
 const LANE := 2.3           # corredor em volta do barco, por fora das escoras
 const REACH := 0.40         # do punho ao meio da cabeca do martelo
@@ -50,6 +51,7 @@ func _ready() -> void:
 	_hammer.material_override = hammer_mat
 	add_child(_hammer)
 	_grip.grips = _hands
+	_grip.body = func() -> Dictionary: return _bend
 	look.skeleton.add_child(_grip)
 	var r := AudioStreamRandomizer.new()
 	for i in 3:
@@ -166,7 +168,7 @@ func _process(delta: float) -> void:
 		return
 	var before := _t
 	_t += delta / SWING
-	if before < 0.82 and _t >= 0.82:
+	if before < HIT and _t >= HIT:
 		_sound.global_position = _strike.origin
 		_sound.volume_db = -4.0 + linear_to_db(maxf(Music.sfx_level, 0.0001))
 		if Music.sfx_level > 0.0:
@@ -213,34 +215,51 @@ func _walk(delta: float) -> void:
 	look.play("andar", WALK / 1.12)
 
 
-## t de 0 a 1: o braco gira no ombro e o cabo sai do punho; ergue acima da cabeca com o cabo para tras, segura,
-## desce num arco rapido, bate em 0,82 e quica
+## Altura do martelo (0 = na peca, 1 = armado) em t de 0 a 1: ergue, segura, desce rapido, bate em HIT e quica.
+static func lift_at(t: float) -> float:
+	if t < 0.42:
+		return lerpf(0.10, 1.0, smoothstep(0.0, 0.42, t))
+	if t < 0.52:
+		return 1.0
+	if t < HIT:
+		return 1.0 - pow((t - 0.52) / (HIT - 0.52), 2.4)
+	if t < 0.82:
+		return 0.15 * sin(PI * 0.5 * (t - HIT) / (0.82 - HIT))
+	return lerpf(0.15, 0.10, smoothstep(0.82, 1.0, t))
+
+
+## Onde ficam a mao e o martelo. Armado, ele sobe por fora da cabeca, com o cotovelo dobrado e o cabo para tras.
+## b: base do corpo, frente em +Z; low: angulo do braco na batida; reach: do ombro ao punho nela.
+static func swing_pose(lift: float, shoulder: Vector3, b: Basis, low: float, reach: float) -> Dictionary:
+	var a := lerpf(low, deg_to_rad(48.0), lift)
+	var h := lerpf(0.0, deg_to_rad(118.0), pow(lift, 0.7))
+	var arm := b.z * cos(a) + b.y * sin(a)
+	var handle := (b.z * cos(h) + b.y * sin(h) - b.x * 0.24 * lift).normalized()
+	return {"grip": shoulder + arm * reach * lerpf(1.0, 0.78, lift) - b.x * reach * 0.48 * lift, "handle": handle,
+		"down": (b.z * sin(h) - b.y * cos(h)).slide(handle).normalized(), "fingers": arm}
+
+
+## O corpo ajuda: arma girando para tras e cai para a frente com o golpe; a cabeca nao tira os olhos da peca.
+static func swing_bend(lift: float) -> Dictionary:
+	var lean := lerpf(7.0, -3.0, lift)
+	var turn := lerpf(6.0, -8.0, lift)
+	return {"spine": Vector2(lean, turn), "chest": Vector2(lean, turn), "head": Vector2(12.0 - 2.0 * lean, -2.0 * turn)}
+
+
 func _pose_hammer(t: float, working: bool) -> void:
 	if not working:
 		var grip := look.transform * Vector3(-0.20, 0.62, 0.10)
 		var handle := (look.transform.basis * Vector3(0, -0.15, 1)).normalized()
 		_set_hammer(grip, handle, (look.transform.basis * Vector3(0, -1, 0)).slide(handle).normalized(), handle)
+		_bend = {}
 		return
-	var lift := 0.0
-	if t < 0.5:
-		lift = lerpf(0.08, 1.0, smoothstep(0.0, 0.5, t))
-	elif t < 0.62:
-		lift = 1.0
-	elif t < 0.82:
-		lift = 1.0 - pow((t - 0.62) / 0.20, 2.2)
-	else:
-		lift = 0.08 * sin(PI * 0.5 * minf(1.0, (t - 0.82) / 0.12)) if t < 0.94 else 0.08
+	var lift := lift_at(t)
 	var stand := _stand()
 	look.transform = stand
-	var f := _forward()
-	var up := Vector3.UP
-	var a := lerpf(_strike_arm(), deg_to_rad(70.0), lift)    # braco
-	var h := lerpf(0.0, deg_to_rad(165.0), pow(lift, 0.8))  # cabo, armando o punho no alto
-	var arm := f * cos(a) + up * sin(a)
-	var handle := f * cos(h) + up * sin(h)
-	var down := f * sin(h) - up * cos(h)
-	var grip := stand * _shoulder + arm * _arm
-	_set_hammer(grip, handle, down, arm)
+	look.play("pescar_espera")      # de pe, joelhos soltos
+	var p := swing_pose(lift, stand * _shoulder, stand.basis, _strike_arm(), _arm)
+	_set_hammer(p.grip, p.handle, p.down, p.fingers)
+	_bend = swing_bend(lift)
 
 
 func _set_hammer(grip: Vector3, handle: Vector3, down: Vector3, fingers: Vector3) -> void:
@@ -255,6 +274,7 @@ func _set_hammer(grip: Vector3, handle: Vector3, down: Vector3, fingers: Vector3
 var _grip_point := Vector3.ZERO
 var _grip_axis := Vector3.FORWARD
 var _fingers := Vector3.FORWARD
+var _bend := {}
 
 
 func _hands() -> Dictionary:

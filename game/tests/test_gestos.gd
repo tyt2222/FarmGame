@@ -1,0 +1,147 @@
+extends "res://tests/test.gd"
+## Corrida, martelo e rodo de perto, em varios momentos do ciclo: as maos alcancam o cabo e nao entram no corpo.
+## gestos/correr, gestos/martelo e gestos/rodo fazem so um deles.
+
+const AT := Vector3(0, 0, 27)
+const PEOPLE := {"martelar": ["Ross Barlow", "Otto Brandt"], "rodo": ["Father Ignatius", "Jake Fenwick", "Bea Salter"]}
+var spot := Vector3.ZERO
+
+
+func run() -> void:
+	spot = Vector3(AT.x, world.height(AT.x, AT.z) + 0.02, AT.z)
+	await put(spot + Vector3(-6, 0, 0))
+	world.player.set_physics_process(false)
+	if args.is_empty() or args.has("correr"):
+		await _run_cycle()
+	if args.is_empty() or args.has("martelo"):
+		await _work("martelar", 1.0, 6)
+		await _ben()
+		await _on_the_job("Ross Barlow", "consertar_o_pier")
+		await _on_the_job("Otto Brandt", "forja")
+	if args.is_empty() or args.has("rodo"):
+		await _work("rodo", TAU / 2.1, 4)
+
+
+func _shoot(name: String, views := ["f", "l"], at := spot, yaw := 0.0) -> void:
+	for v: String in views:
+		var from: Vector3 = {"f": Vector3(0.9, 1.0, 3.2), "l": Vector3(-3.3, 1.0, 0.5), "c": Vector3(1.6, 1.3, -2.8), "r": Vector3(0, 0.9, 3.4)}[v]
+		await photo(name + "_" + v, at + from.rotated(Vector3.UP, yaw), at + Vector3(0, 0.72, 0), 30.0)
+
+
+func _run_cycle() -> void:
+	var look := ModularCharacter.new()
+	world.add_child(look)
+	look.position = spot
+	look.apply_config(Residents.ALL["Rook"])
+	look.play("correr", 1.0, 0.0)
+	for i in 6:
+		look.anim.play("correr_m", 0.0)
+		look.anim.seek(look.anim.current_animation_length * i / 6.0, true)
+		look.anim.pause()
+		await wait(0.05)
+		await _shoot("correr%d" % i, ["r", "l"])
+	var trunk := _torso(look)
+	var sk := look.skeleton
+	var chest := sk.find_bone("chest")
+	var inside := 0.0
+	for i in 30:
+		look.anim.seek(look.anim.current_animation_length * i / 30.0, true)
+		var to_rest := sk.get_bone_global_rest(chest) * sk.get_bone_global_pose(chest).affine_inverse()
+		for side in ["L", "R"]:
+			var hand := sk.find_bone("hand." + side) if sk.find_bone("hand." + side) >= 0 else sk.find_bone("hand_" + side)
+			var pose := sk.get_bone_global_pose(hand)
+			inside = maxf(inside, _depth(to_rest * (pose.origin + pose.basis.y.normalized() * RowGrip.PALM), trunk))
+	check(inside <= 0.0, "correndo, as maos nao entram no corpo (%.3f)" % inside)
+	look.queue_free()
+
+
+func _work(act: String, cycle: float, shots: int) -> void:
+	for n: String in PEOPLE[act]:
+		var v := Villager.new()
+		v.crowd = world.villagers
+		v.id = n
+		world.add_child(v)
+		v.settle({"key": "", "pos": spot, "yaw": 0.0, "act": act, "hidden": false, "work": null, "inside": false, "home": "", "door": ""})
+		await wait(0.3)
+		var short := n.get_slice(" ", 0) if n != "Father Ignatius" else "Ignatius"
+		var far := 0.0
+		var inside := 0.0
+		var trunk := _torso(v.look)
+		for i in 60:
+			v._t = cycle * i / 60.0
+			await get_tree().process_frame
+			far = maxf(far, v._grip.reach_error)
+			for side: String in v._grip.fists:
+				inside = maxf(inside, _depth(v._grip.fists[side], trunk))
+		check(far < 0.02, "%s: as maos alcancam o cabo (%s, faltou %.3f)" % [short, act, far])
+		check(inside <= 0.0, "%s: as maos nao entram no corpo (%s, %.3f)" % [short, act, inside])
+		for i in shots:
+			v.set_process(true)
+			v._t = cycle * i / shots
+			await get_tree().process_frame
+			v.set_process(false)
+			await _shoot("%s_%s%d" % [act, short, i])
+		v.queue_free()
+
+
+func _ben() -> void:
+	var c: Carpenter = world.shipyard.carpenter
+	world.villagers.plans["Ben Hale"] = "estaleiro"
+	c.set_working(true)
+	c.set_process(false)
+	for i in 6:
+		c._pose_hammer([0.0, 0.25, 0.56, 0.72, 0.78, 0.82][i], true)
+		await wait(0.05)
+		await _shoot("ben%d" % i, ["f", "l"], c.look.global_position, c.look.global_rotation.y)
+
+
+## No lugar de trabalho de verdade: o martelo bate em alguma coisa?
+func _on_the_job(who: String, plan: String) -> void:
+	var v: Villager = world.villagers.all[who]
+	world.villagers.held[who] = true
+	v.settle(world.villagers.spot(who, plan, false))
+	await put(v.position + Vector3(0, 0.1, 3.0))
+	await wait(0.5)
+	v._t = Carpenter.HIT
+	await get_tree().process_frame
+	v.set_process(false)
+	v.visible = true
+	v._use("martelar")
+	v.look.process_mode = Node.PROCESS_MODE_INHERIT
+	await _shoot("local_" + who.get_slice(" ", 0), ["f", "l", "c"], v.position, v.look.rotation.y)
+
+
+## Quanto o punho (raio de 4 cm) entra no tronco, em metros; 0 = livre.
+func _depth(p: Vector3, trunk: Dictionary) -> float:
+	var band: Array = trunk.get(snappedf(p.y, 0.04), [])
+	if band.is_empty():
+		return 0.0
+	var k := Vector2(p.x / (float(band[0]) + 0.04), p.z / (float(band[1]) + 0.04)).length()
+	return maxf(0.0, (1.0 - k) * (float(band[1]) + 0.04))
+
+
+## Contorno do tronco (sem bracos) em faixas de 4 cm, na pose de repouso: altura -> [meia largura, frente].
+func _torso(look: ModularCharacter) -> Dictionary:
+	var sk := look.skeleton
+	var out_by := {}
+	var node: MeshInstance3D = look._nodes["corpo"]
+	var mesh: ArrayMesh = node.mesh
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(i)
+		var per: int = a[Mesh.ARRAY_BONES].size() / a[Mesh.ARRAY_VERTEX].size()
+		var fat: Array = []
+		var k := node.find_blend_shape_by_name("robusto")
+		if k >= 0:
+			fat = mesh.surface_get_blend_shape_arrays(i)[k]
+		for v in a[Mesh.ARRAY_VERTEX].size():
+			var bone: int = a[Mesh.ARRAY_BONES][v * per]
+			var label: String = node.skin.get_bind_name(bone) if node.skin.get_bind_name(bone) != "" else sk.get_bone_name(node.skin.get_bind_bone(bone))
+			if not label in ["pelvis", "spine", "chest"]:
+				continue
+			var p: Vector3 = a[Mesh.ARRAY_VERTEX][v]
+			if fat:
+				p = p.lerp(fat[Mesh.ARRAY_VERTEX][v], float(look.shape.robusto))
+			var band: float = snappedf(p.y, 0.04)
+			var was: Array = out_by.get(band, [0.0, 0.0])
+			out_by[band] = [maxf(was[0], absf(p.x)), maxf(was[1], p.z)]
+	return out_by

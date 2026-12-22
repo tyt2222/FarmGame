@@ -6,12 +6,24 @@ const PALM := 0.045  # do pulso ao centro do punho fechado
 
 ## lado ("L"/"R") -> {point, axis, weight?, thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
+## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele), em graus. Os ossos de cima acompanham
+var body := func() -> Dictionary: return {}
+var fists := {}          # lado -> centro do punho no espaco do peito em repouso, para testes
 var reach_error := 0.0  # quanto faltou para alcancar o cabo (m), para testes
 
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
 	var inv := sk.global_transform.affine_inverse()
+	var bend: Dictionary = body.call()
+	for part: String in ["spine", "chest", "head"]:
+		if bend.has(part):
+			var i := sk.find_bone(part)
+			var p := sk.get_bone_global_pose(i)
+			p.basis = Basis(Vector3.UP, deg_to_rad(bend[part].y)) * Basis(Vector3.RIGHT, deg_to_rad(bend[part].x)) * p.basis
+			sk.set_bone_global_pose(i, p)
+	var chest := sk.find_bone("chest")
+	var to_rest := sk.get_bone_global_rest(chest) * sk.get_bone_global_pose(chest).affine_inverse()
 	var all: Dictionary = grips.call()
 	reach_error = 0.0
 	for side: String in all:
@@ -42,6 +54,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var k := (la * la - lb * lb + d * d) / (2.0 * d)
 		var elbow := a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
 		var end := a.origin + dir * d
+		fists[side] = to_rest * (end + to * PALM)
 		a.basis = _aim(a.basis, b.origin - a.origin, elbow - a.origin)
 		sk.set_bone_global_pose(up, a)
 		b = sk.get_bone_global_pose(fore)

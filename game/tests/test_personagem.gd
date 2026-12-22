@@ -23,8 +23,8 @@ func run() -> void:
 		if demo.hero.parts.size() != who.parts.size():
 			missing.append(Residents.ALL.keys()[i])
 	check(Residents.ALL.size() == 20 and missing.is_empty(), "os 20 moradores aparecem com todas as pecas %s" % [missing])
-	var last: Dictionary = demo.hero.get_config()
+	var last: Dictionary = CharacterPresets.fit(demo.hero.get_config())
 	demo._play()
 	check(await until(func() -> bool: return get_tree().current_scene and get_tree().current_scene.get_instance_id() != id and get_tree().current_scene.get("player") != null), "Jogar volta para a ilha")
 	world = get_tree().current_scene
-	check(JSON.stringify(world.player.look.get_config()) == JSON.stringify(last), "o visual salvo aparece na ilha")
+	check(JSON.stringify(world.player.look.get_config()) == JSON.stringify(last), "o visual salvo aparece na ilha, com o corpo do jogador")
