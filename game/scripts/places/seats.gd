@@ -56,6 +56,8 @@ static func all(world) -> Dictionary:
 			_all["sala " + home] = _place((world.houses._rooms[home] as Node3D).global_transform, INSIDE[home])
 		for home: String in PORCH:
 			_all["fora " + home] = _place(world.houses.at[home], PORCH[home])
+	if Refit.done.has("quarto"):      # as cadeiras que o jogador pos no quarto do barco
+		_all["sala " + Skipper.ROOM] = Furniture.seats()
 	return _all
 
 

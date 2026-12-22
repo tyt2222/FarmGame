@@ -370,6 +370,7 @@ var camera: OrbitCamera
 var at := {}                        # nome -> do modelo para o mundo
 var inside := ""                    # em que casa o jogador esta por dentro ("" = fora)
 var hint := ""                      # o que o E faz aqui, para a dica na tela
+var peek := false                  # a camera espia uma sala sem ninguem entrar nela
 var _rooms := {}                    # nome -> sala de dentro
 var _doors := {}                    # nome -> [folha da porta, fechada, aberta]
 var _inner := {}                    # nome -> a porta vista de dentro: o mesmo, e a nevoa atras dela

@@ -245,14 +245,14 @@ func _look_back(time := 1.2) -> void:
 
 
 ## A camera de fora das cenas: aproxima de alguma coisa (o peixe pescado) e depois volta sozinha.
-func film(eye: Callable, aim: Callable) -> void:
-	_look(eye, aim, 0.75, 38.0)
+func film(eye: Callable, aim: Callable, time := 0.75) -> void:
+	_look(eye, aim, time, 38.0)
 
 
-func unfilm() -> void:
+func unfilm(time := 0.7) -> void:
 	if _shot.is_empty() or scene:
 		return
-	await _look_back(0.7)
+	await _look_back(time)
 	if not scene and _shot.has("goal"):
 		_shot = {}
 		world.camera.make_current()

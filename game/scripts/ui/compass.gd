@@ -23,7 +23,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	visible = world.houses.inside == "" and not world.lighthouse.inside
+	visible = world.houses.inside == "" and not world.houses.peek and not world.lighthouse.inside
 	var eye := get_viewport().get_camera_3d()
 	if not visible or not eye:
 		return

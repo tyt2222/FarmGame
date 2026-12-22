@@ -1,0 +1,366 @@
+class_name Decorate
+extends Control
+## Modo de arrumar o quarto do barco (B, la dentro, depois da reforma). O mouse pega e solta os moveis (Furniture), o scroll gira e X guarda.
+## Na bandeja de baixo ficam os guardados. Encosta sozinho nas paredes e fica vermelho onde nao cabe.
+
+const WELL := 62.0
+const GAP := 8.0
+const HELP := [["Clique", "pega e solta"], ["Scroll / R", "gira"], ["X", "guarda"], ["B", "pronto"]]
+
+var world
+var on := false
+var held := {}                 # o movel na mao: a entrada de Furniture.placed
+var _nodes := []               # {data, node, body}
+var _back := {}                # de onde ele saiu: {pos, yaw}, ou vazio se veio da bandeja
+var _grab := Vector2.ZERO
+var _press := Vector2.ZERO
+var _over := {}
+var _tray := -1
+var _was := {}
+var _t := 0.0
+var _good := _glaze(Color(0.75, 1.0, 0.7, 0.16))
+var _bad := _glaze(Color(1.0, 0.22, 0.14, 0.5))
+var _shine := _glaze(Color(1.0, 0.95, 0.75, 0.16))
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	visible = false
+	for id: String in Furniture.SALE:
+		var tall: float = Furniture.KINDS[id].tall
+		Bag.icons[id] = world.backpack._shoot(Furniture.make(id, world.houses), maxf(tall, 1.0) * 1.22, Vector3(0, tall * 0.5, 0), Vector3(0.7, 0.55, 1.0), 128)
+
+
+static func _glaze(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = c
+	return m
+
+
+# ------------------------------------------------------------------ o quarto
+## Poe os moveis no quarto (Skipper), que acabou de ser montado.
+func build() -> void:
+	_nodes = []
+	held = {}
+	_over = {}
+	for p: Dictionary in Furniture.placed:
+		_add(p)
+
+
+func _add(p: Dictionary) -> void:
+	var kind: Dictionary = Furniture.KINDS[p.id]
+	var node := Furniture.make(p.id, world.houses)
+	var body := StaticBody3D.new()
+	world.houses._box(body, Transform3D(Basis.IDENTITY, Vector3(0, kind.tall * 0.5, 0)), Vector3(kind.size.x, kind.tall, kind.size.y))
+	node.add_child(body)
+	(world.houses._rooms[Skipper.ROOM] as Node3D).add_child(node)
+	_nodes.append({"data": p, "node": node, "body": body})
+	_settle(p)
+
+
+func _entry(p: Dictionary) -> Dictionary:
+	for e: Dictionary in _nodes:
+		if is_same(e.data, p):
+			return e
+	return {}
+
+
+func _settle(p: Dictionary) -> void:
+	(_entry(p).node as Node3D).transform = Transform3D(Basis(Vector3.UP, p.yaw), Vector3(p.pos.x, 0, p.pos.y))
+
+
+func _tint(p: Dictionary, with: Material) -> void:
+	var e := _entry(p)
+	if not e.is_empty():
+		for m: MeshInstance3D in (e.node as Node3D).find_children("*", "MeshInstance3D", true, false):
+			m.material_overlay = with
+
+
+func _solid(p: Dictionary, yes: bool) -> void:
+	((_entry(p).body as StaticBody3D).get_child(0) as CollisionShape3D).set_deferred("disabled", not yes)
+
+
+# ------------------------------------------------------------------ entrar e sair
+func start() -> void:
+	var p: Player = world.player
+	if world.fishing.state == Fishing.S.READY:
+		world.fishing.put_away()
+	on = true
+	visible = true
+	world.hotbar.visible = false
+	world.backpack.open = false
+	world.backpack.visible = false
+	p.rooted = true
+	p.quiet = true
+	p.look.play("parado")
+	var c: OrbitCamera = world.camera
+	_was = {"distance": c.distance, "pitch": c.pitch}
+	c.distance = 8.8
+	c.pitch = c.pitch_max
+	c.lead = Skipper.ROOM_AT + Vector3(0, 0, -1.6) - p.global_position
+	Sfx.play(self, "escolha", 0.6)
+
+
+func stop() -> void:
+	drop_back()
+	_mark({})
+	on = false
+	visible = false
+	world.hotbar.visible = true
+	world.backpack.visible = true
+	var p: Player = world.player
+	var c: OrbitCamera = world.camera
+	c.distance = _was.distance
+	c.pitch = _was.pitch
+	c.lead = Vector3.ZERO
+	p.rooted = false
+	var at := p.global_position - Skipper.ROOM_AT
+	if Furniture.placed.any(func(q: Dictionary) -> bool: return Furniture.distance(q, Vector2(at.x, at.z)) < 0.24):     # ficou em cima dele
+		p.global_position = Skipper.ROOM_AT + Skipper.LADDER
+		p.velocity = Vector3.ZERO
+		p.reset_physics_interpolation()
+	SaveGame.store(world)
+
+
+# ------------------------------------------------------------------ mover
+func lift(p: Dictionary, grab := Vector2.ZERO) -> void:
+	_mark({})
+	held = p
+	_back = {"pos": p.pos, "yaw": p.yaw}
+	_grab = grab
+	_solid(p, false)
+	Sfx.play(self, "madeira", 0.4)
+	_show()
+
+
+## Tira da bandeja um movel guardado.
+func bring(id: String, at: Vector2) -> void:
+	if int(Furniture.stored.get(id, 0)) < 1:
+		return
+	drop_back()
+	Furniture.stored[id] -= 1
+	var p := {"id": id, "pos": at, "yaw": 0.0}
+	Furniture.placed.append(p)
+	_add(p)
+	lift(p)
+	_back = {}
+
+
+func carry(at: Vector2) -> void:
+	held.pos = at + _grab
+	held.pos = Furniture.inside(held)
+	_settle(held)
+	_show()
+
+
+func turn(by: float) -> void:
+	held.yaw = wrapf(held.yaw + by, -PI, PI)
+	carry(held.pos - _grab)
+
+
+func _show() -> void:
+	_tint(held, _good if Furniture.fits(held) else _bad)
+
+
+func put_down() -> bool:
+	held.pos = Furniture.inside(held)
+	if not Furniture.fits(held):
+		return false
+	_settle(held)
+	_tint(held, null)
+	_solid(held, true)
+	Sfx.play(self, "madeira", 0.8)
+	held = {}
+	return true
+
+
+## Desiste: volta para onde estava, ou para a bandeja.
+func drop_back() -> void:
+	if held.is_empty():
+		return
+	if _back.is_empty():
+		stow(held)
+		return
+	held.merge(_back, true)
+	_settle(held)
+	_tint(held, null)
+	_solid(held, true)
+	held = {}
+
+
+func stow(p: Dictionary) -> void:
+	if p.id == "cama":
+		return
+	var e := _entry(p)
+	(e.node as Node3D).queue_free()
+	_nodes.erase(e)
+	for i in Furniture.placed.size():
+		if is_same(Furniture.placed[i], p):
+			Furniture.placed.remove_at(i)
+			break
+	Furniture.stored[p.id] = int(Furniture.stored.get(p.id, 0)) + 1
+	held = {}
+	_over = {}
+	Sfx.play(self, "escolha", 0.5)
+
+
+# ------------------------------------------------------------------ mouse e teclas
+## O ponto do chao do quarto debaixo do mouse.
+func _floor(mouse: Vector2) -> Vector2:
+	var c := get_viewport().get_camera_3d()
+	var from := c.project_ray_origin(mouse) - Skipper.ROOM_AT
+	var way := c.project_ray_normal(mouse)
+	var p := from + way * (-from.y / minf(way.y, -0.05))
+	return Vector2(p.x, p.z)
+
+
+func _under(mouse: Vector2) -> Dictionary:
+	var c := get_viewport().get_camera_3d()
+	var from := c.project_ray_origin(mouse)
+	var best := {}
+	var least := INF
+	for e: Dictionary in _nodes:
+		var kind: Dictionary = Furniture.KINDS[e.data.id]
+		var back := (e.node as Node3D).global_transform.affine_inverse()
+		var box := AABB(Vector3(-kind.size.x * 0.5, 0, -kind.size.y * 0.5), Vector3(kind.size.x, kind.tall, kind.size.y))
+		var hit: Variant = box.intersects_ray(back * from, back.basis * c.project_ray_normal(mouse))
+		if hit != null and (back * from).distance_to(hit) < least:
+			least = (back * from).distance_to(hit)
+			best = e.data
+	return best
+
+
+func _mark(p: Dictionary) -> void:
+	if is_same(p, _over):
+		return
+	if not _over.is_empty():
+		_tint(_over, null)
+	_over = p
+	if not p.is_empty():
+		_tint(p, _shine)
+
+
+func _input(e: InputEvent) -> void:
+	if not on or Music.busy():
+		return
+	if e is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			return
+		_tray = _well_at(e.position)
+		if not held.is_empty():
+			carry(_floor(e.position))
+		else:
+			_mark({} if _panel().has_point(e.position) else _under(e.position))
+		return
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			_click(e)
+		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and not held.is_empty():
+			if e.pressed:
+				turn(deg_to_rad(7.5 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -7.5))
+		else:
+			return        # o botao direito e o scroll de maos vazias sao da camera
+	elif e is InputEventKey and e.physical_keycode != KEY_F11:
+		if e.pressed and not e.echo:
+			match e.physical_keycode:
+				KEY_B:
+					stop()
+				KEY_ESCAPE:
+					if held.is_empty():
+						stop()
+					else:
+						drop_back()
+				KEY_R:
+					if not held.is_empty():
+						turn(PI * 0.25)
+				KEY_X, KEY_DELETE:
+					var p := held if not held.is_empty() else _over
+					if not p.is_empty():
+						stow(p)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _click(e: InputEventMouseButton) -> void:
+	if e.pressed:
+		_press = e.position
+		var k := _well_at(e.position)
+		if k >= 0:
+			bring(Furniture.SALE[k], _floor(e.position))
+		elif _panel().has_point(e.position):
+			if not held.is_empty():
+				if held.id == "cama":
+					drop_back()
+				else:
+					stow(held)
+		elif not held.is_empty():
+			put_down()
+		else:
+			var p := _under(e.position)
+			if not p.is_empty():
+				lift(p, p.pos - _floor(e.position))
+	elif not held.is_empty() and e.position.distance_to(_press) > 14.0 and not _panel().has_point(e.position):      # arrastou: soltar o botao tambem poe
+		put_down()
+
+
+# ------------------------------------------------------------------ bandeja
+func _panel() -> Rect2:
+	var s := Vector2(Furniture.SALE.size() * (WELL + GAP) - GAP + 34.0, WELL + 32.0)
+	return Rect2(Vector2((size.x - s.x) * 0.5, size.y - s.y - 16.0), s)
+
+
+func _well(i: int) -> Rect2:
+	return Rect2(_panel().position + Vector2(17.0 + i * (WELL + GAP), 14.0), Vector2(WELL, WELL))
+
+
+func _well_at(p: Vector2) -> int:
+	for i in Furniture.SALE.size():
+		if _well(i).has_point(p):
+			return i
+	return -1
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if world.houses.inside == Skipper.ROOM:
+		for e: Dictionary in _nodes:
+			if e.data.id == "relogio":
+				Furniture.tick(e.node, _t)
+	if on:
+		if world.houses.inside != Skipper.ROOM:
+			stop()
+		world.player.quiet = true
+		queue_redraw()
+
+
+func _draw() -> void:
+	var font := get_theme_default_font()
+	Hotbar.tray(self, _panel())
+	for i in Furniture.SALE.size():
+		var id: String = Furniture.SALE[i]
+		var n := int(Furniture.stored.get(id, 0))
+		var r := _well(i)
+		Hotbar.well(self, r, i, i == _tray and n > 0)
+		draw_texture_rect(Bag.icons[id], r.grow(-3.0), false, Color(1, 1, 1, 1.0 if n > 0 else 0.25))
+		if n > 0:
+			draw_string_outline(font, r.position + Vector2(0, WELL - 6), str(n), HORIZONTAL_ALIGNMENT_RIGHT, WELL - 7, 18, 6, Color("#241813"))
+			draw_string(font, r.position + Vector2(0, WELL - 6), str(n), HORIZONTAL_ALIGNMENT_RIGHT, WELL - 7, 18, Color("#ffe08a"))
+	# as teclas
+	var wide := 0.0
+	for h: Array in HELP:
+		wide += font.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + font.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 32.0
+	var x := (size.x - wide + 24.0) * 0.5
+	var y := _panel().position.y - 24.0
+	Hotbar.blob(self, Rect2(x - 16.0, y - 20.0, wide + 8.0, 30.0), Vector4(9, 10, 12, 10), Color("#241a1e", 0.8), 0.4)
+	for h: Array in HELP:
+		draw_string(font, Vector2(x, y), h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#ffc46b"))
+		x += font.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 8.0
+		draw_string(font, Vector2(x, y), h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#f6ead2"))
+		x += font.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24.0
+	if _tray >= 0:
+		var id: String = Furniture.SALE[_tray]
+		Hotbar.tip(self, _well(_tray), Furniture.KINDS[id].name if int(Furniture.stored.get(id, 0)) > 0 else "%s: o Ben vende" % Furniture.KINDS[id].name)

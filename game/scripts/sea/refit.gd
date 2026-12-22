@@ -1,6 +1,6 @@
 class_name Refit
 extends RefCounted
-## O conserto e a pintura da traineira, com o Ben no estaleiro (Chat). O casco e o quarto ele conserta de noite, com o barco atracado no
+## O conserto e a pintura da traineira, por fora e no quarto, com o Ben no estaleiro (Chat). O casco e o quarto ele conserta de noite, com o barco atracado no
 ## pier, enquanto o jogador dorme (Skipper). Com os dois prontos da para comprar pinturas, que trocam na hora; as compradas ficam.
 
 const WORKS := {"casco": 450, "quarto": 300}
@@ -16,10 +16,22 @@ const COATS := {
 	"carvao": {"name": "Carvão", "price": 200, "colors": {"casco": Color("#2d3239"), "teto": Color("#a33d31"), "detalhe": Color("#a33d31"), "chamine": Color("#d6cdbb"), "cabine": Color("#e4ddd0")}},
 }
 
+## O quarto por dentro: lambri e a cor das tabuas de cima; wood deixa a madeira a mostra.
+const ROOMS := {
+	"ceu": {"name": "Madeira e azul", "price": 0, "panel": Color("#86b4cc"), "wall": Color(1.04, 1.0, 0.94), "wood": true},
+	"menta": {"name": "Menta", "price": 80, "panel": Color("#84b397"), "wall": Color("#f6efdd")},
+	"terracota": {"name": "Terracota", "price": 80, "panel": Color("#c4745a"), "wall": Color("#f3dfc0")},
+	"mostarda": {"name": "Mostarda", "price": 100, "panel": Color("#d9a94c"), "wall": Color("#e6e6d6")},
+	"rosa": {"name": "Rosa-chá", "price": 100, "panel": Color("#cf9490"), "wall": Color("#f6e6dc")},
+	"noite": {"name": "Azul-noite", "price": 120, "panel": Color("#3f5873"), "wall": Color("#a9bccb")},
+}
+
 static var done := {}          # casco, quarto -> true
 static var orders := []        # pagos, esperando a noite
 static var owned := ["vinho"]
 static var coat := "vinho"
+static var owned_rooms := ["ceu"]
+static var room := "ceu"
 static var fresh := false      # ficou pronto e o jogador ainda nao falou com o Ben
 
 
@@ -60,6 +72,18 @@ static func paint(id: String) -> bool:
 	return true
 
 
+static func paint_room(id: String) -> bool:
+	if not finished():
+		return false
+	if not id in owned_rooms:
+		if Bag.coins < ROOMS[id].price:
+			return false
+		Bag.coins -= ROOMS[id].price
+		owned_rooms.append(id)
+	room = id
+	return true
+
+
 static func apply(ship: Trawler) -> void:
 	wear(ship, done.has("casco"), coat)
 
@@ -81,7 +105,7 @@ static func wear_code(ship: Trawler, n: int) -> void:
 
 # ------------------------------------------------------------------ save
 static func store() -> Dictionary:
-	return {"feito": done.keys(), "pedido": orders, "pinturas": owned, "pintura": coat, "novidade": fresh}
+	return {"feito": done.keys(), "pedido": orders, "pinturas": owned, "pintura": coat, "pinturas_quarto": owned_rooms, "pintura_quarto": room, "novidade": fresh}
 
 
 static func restore(from: Dictionary) -> void:
@@ -94,4 +118,8 @@ static func restore(from: Dictionary) -> void:
 	owned.push_front("vinho")
 	var worn := str(from.get("pintura", "vinho"))
 	coat = worn if worn in owned else "vinho"
+	owned_rooms = (from.get("pinturas_quarto", []) as Array).filter(func(k: Variant) -> bool: return ROOMS.has(k) and k != "ceu")
+	owned_rooms.push_front("ceu")
+	var walls := str(from.get("pintura_quarto", "ceu"))
+	room = walls if walls in owned_rooms else "ceu"
 	fresh = bool(from.get("novidade", false))

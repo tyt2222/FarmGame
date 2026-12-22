@@ -71,7 +71,9 @@ def inner_window(cloth, light, c, along, n, half, z0, z1):
 
 
 def inner_port(cloth, light, c, along, n, r, zc):
-    """Escotilha vista de dentro: chapa escura, a claridade redonda, aro de latao e parafusos (sem furo na parede)."""
+    """Escotilha vista de dentro: chapa escura, a claridade redonda, aro de latao e parafusos (sem furo na parede).
+    O aro tem relevo: vai para a malha "vao", que some junto com a parede (window.gdshader)."""
+    rim = cloth.__dict__.setdefault("vao", S.Mesh())
     inner_flat(cloth, c, along, n, r + .09, zc - r - .09, zc + r + .09, .006, 2)
     ring = [c + Z * zc + (along * math.cos(k * math.pi / 8) + Z * math.sin(k * math.pi / 8)) * r for k in range(16)]
     light.solid([q + n * .012 for q in ring], [tuple(range(16))], [[(r * math.cos(k * math.pi / 8) / B.TILE, tv(0, .5 + .5 * math.sin(k * math.pi / 8))) for k in range(16)]])
@@ -80,11 +82,11 @@ def inner_port(cloth, light, c, along, n, r, zc):
     f.normal_update()
     if f.normal.dot(n) < 0:
         f.normal_flip()
-    cloth.tube([q + n * .03 for q in ring], .03, 3, n=6, closed=True)
+    rim.tube([q + n * .03 for q in ring], .03, 3, n=6, closed=True)
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2
         b = c + Z * zc + (along * math.cos(a) + Z * math.sin(a)) * (r + .055)
-        cloth.tube([b + n * .006, b + n * .026], .016, 3, n=6)
+        rim.tube([b + n * .006, b + n * .026], .016, 3, n=6)
 
 
 def room(m, rnd, back, left_y, right_y, port=0.0):

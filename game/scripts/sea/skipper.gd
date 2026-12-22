@@ -10,10 +10,9 @@ const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
 	"inner": ["driftwood", Color(0.86, 0.80, 0.76)],
 	"lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(-0.5, 1.6, -1.0), 0.45, 3.6]],
 	"inside": [[Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
-## Depois da reforma (Refit): mais claro, com o bau, a mesa e o banco.
+## Depois da reforma (Refit): mais claro, e os moveis sao os do jogador (Furniture, Decorate).
 const HOLD_NEW := {"inner": ["driftwood", Color(1.04, 1.0, 0.94)], "lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(1.2, 1.6, -1.0), 0.8, 4.2]],
-	"inside": [[Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)],
-		[Vector3(-1.13, 0.3, -0.98), Vector3(0.88, 0.6, 0.5)], [Vector3(1.47, 0.4, -1.1), Vector3(0.74, 0.8, 1.0)], [Vector3(1.45, 0.25, -1.86), Vector3(0.56, 0.5, 0.3)]]}
+	"inside": [[Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
 const LADDER := Vector3(0.55, 0.05, -2.45)
 const BED := Vector3(-0.2, 0, -2.4)        # ao lado da cama
 
@@ -27,6 +26,8 @@ var _spot_t := 0.0
 var _grip: RowGrip
 var _busy := false
 var _view := 1.0
+var _walls: ShaderMaterial
+var _panel: ShaderMaterial
 
 
 func _ready() -> void:
@@ -46,8 +47,41 @@ func _furnish() -> void:
 	var fixed: bool = Refit.done.has("quarto")
 	var model: Node3D = load("res://assets/trawler_room%s.glb" % ("_new" if fixed else "")).instantiate()
 	houses._make_room(model, ROOM, HOLD.merged(HOLD_NEW, true) if fixed else HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
+	var room: Node3D = houses._rooms[ROOM]
+	if fixed:
+		_walls = (room.get_child(0) as MeshInstance3D).material_override      # a parede e a primeira peca de _make_room
+		_panel = houses._weathered("pintadas", 0.0, Color.WHITE, -100000.0)
+		houses._part(model, ROOM + "_int_lambri", _panel, Transform3D.IDENTITY, room)
+		wear_room(Refit.room)
+		world.decorate.build()
 	model.free()
-	(houses._rooms[ROOM] as Node3D).visible = below()
+	room.visible = below()
+
+
+func wear_room(id: String) -> void:
+	var c: Dictionary = Refit.ROOMS[id]
+	_walls.set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % ("driftwood" if c.has("wood") else "pintadas")))
+	_walls.set_shader_parameter("tint", _tint(c.wall if c.has("wood") else c.wall.srgb_to_linear()))
+	_panel.set_shader_parameter("tint", _tint(c.panel.srgb_to_linear()))
+
+
+static func _tint(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+## Mostra o quarto para a camera, com o jogador em outro lugar (o mostruario do Ben).
+func peek(on: bool) -> void:
+	world.houses.peek = on
+	(world.houses._rooms[ROOM] as Node3D).visible = on or below()
+
+
+## Ao lado da cama, onde ela estiver.
+func bedside() -> Vector3:
+	return Furniture.bedside() if Refit.done.has("quarto") else BED
+
+
+func _by_bed(q: Vector3) -> bool:
+	return Furniture.distance(Furniture.bed(), Vector2(q.x, q.z)) < 0.6 if Refit.done.has("quarto") else _flat(q, BED) < 0.75
 
 
 ## Atracada no pier da cidade?
@@ -83,10 +117,12 @@ func _process(delta: float) -> void:
 	elif _free():
 		if below():
 			var q := p.global_position - ROOM_AT
-			if _flat(q, LADDER) < 0.75:
+			if _flat(q, LADDER) < (0.6 if Refit.done.has("quarto") else 0.75):
 				hint = "E  subir"
-			elif _flat(q, BED) < 0.75:
+			elif _by_bed(q):
 				hint = "E  dormir" if not Net.visiting() else "Só quem abriu o mundo pode passar a noite"
+			if Refit.done.has("quarto"):
+				hint = "B  arrumar" + ("     " + hint if hint != "" else "")
 		elif ship.in_cabin(p.global_position):
 			var q := ship.to_local(p.global_position)
 			hint = "F  pegar o leme"
@@ -122,6 +158,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			go_up()
 		else:
 			sleep()
+	elif e.is_action_pressed("arrumar") and hint.begins_with("B  "):
+		world.decorate.start()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -236,7 +274,7 @@ func sleep() -> void:
 		Refit.apply(ship)
 		_furnish()
 		SaveGame.store(world)
-	world.player.global_position = ROOM_AT + BED + Vector3.UP * 0.05
+	world.player.global_position = ROOM_AT + bedside() + Vector3.UP * 0.05
 	world.player.look.rotation.y = PI * 0.5
 	world.player.reset_physics_interpolation()
 	await get_tree().create_timer(0.8).timeout

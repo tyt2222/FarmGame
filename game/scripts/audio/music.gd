@@ -9,7 +9,7 @@ const MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 const SCALES := [1.0, 0.85, 0.7, 0.5]                # resolucao do 3D em relacao a da tela
 const CONTROLS := [["WASD / setas", "correr"], ["Shift", "caminhar"], ["Botão direito", "girar a câmera"], ["Scroll", "zoom"],
 	["E", "conversar e acenar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
-	["C", "personalizar"], ["F11", "tela cheia"], ["Esc", "este menu"]]
+	["B", "arrumar o quarto do barco"], ["C", "personalizar"], ["F11", "tela cheia"], ["Esc", "este menu"]]
 
 var music_level := 1.0
 var sea_level := 1.0

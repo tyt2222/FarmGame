@@ -8,7 +8,7 @@ signal looked(which: int)      # a opcao marcada mudou
 const ROW := 38.0
 const SIZE := 19
 
-var options: Array = []        # {text, note, on, coins, dots: cores}
+var options: Array = []        # {text, note, on, coins, dots: cores, icon: textura}
 var aside := false             # a esquerda, para deixar ver o que se escolhe
 var _at := 0
 var _t := 0.0
@@ -45,7 +45,7 @@ func _box() -> Rect2:
 
 
 func _dots(o: Dictionary) -> float:
-	return o.dots.size() * 17.0 + 12.0 if o.has("dots") else 0.0
+	return o.dots.size() * 17.0 + 12.0 if o.has("dots") else 44.0 if o.has("icon") else 0.0
 
 
 func _row(i: int) -> Rect2:
@@ -110,6 +110,8 @@ func _draw() -> void:
 			draw_circle(r.position + Vector2(14, r.size.y * 0.5), 4.0, Color(Color("#ffc46b"), a), true, -1.0, true)
 		var ink := Color(Color("#f6ead2"), a * (1.0 if on else 0.35))
 		var base := r.position.y + r.size.y * 0.5 + 6.5
+		if options[i].has("icon"):
+			draw_texture_rect(options[i].icon, Rect2(r.position + Vector2(24, -2), Vector2(40, 40)), false, Color(1, 1, 1, a))
 		var k := 0
 		for c: Color in options[i].get("dots", []):
 			var at := Vector2(r.position.x + 36 + k * 17, r.position.y + r.size.y * 0.5)

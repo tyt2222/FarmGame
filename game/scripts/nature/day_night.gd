@@ -133,7 +133,7 @@ func refresh() -> void:
 
 
 func inside() -> bool:
-	return houses.inside != "" or (lighthouse and lighthouse.inside)
+	return houses.inside != "" or houses.peek or (lighthouse and lighthouse.inside)
 
 
 ## Poe o sol (ou a lua), a luz ambiente e o fundo de uma hora.

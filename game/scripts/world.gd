@@ -6,7 +6,7 @@ const EDITOR := "res://demo.tscn"
 const SIZE := 140                # lado do terreno (m)
 const ISLAND := 1.4              # escala da ilha: a beira fica a 29 m x isto do centro, a faixa de areia nao muda
 const KEYS := {"cima": [KEY_W, KEY_UP], "baixo": [KEY_S, KEY_DOWN], "esquerda": [KEY_A, KEY_LEFT], "direita": [KEY_D, KEY_RIGHT],
-	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE]}
+	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE], "arrumar": [KEY_B]}
 
 static var last_position := Vector3(0, 0, 4)
 static var started := false     # ja passou pelo menu principal
@@ -43,6 +43,7 @@ var boat := Boat.new()
 var ship := Trawler.new()       # onde o jogador mora
 var skipper := Skipper.new()
 var story := Story.new()
+var decorate := Decorate.new() # arrumar o quarto dela
 var on_ship := false            # a bordo da traineira, para o save
 var hint := Label.new()
 var hotbar := Hotbar.new()
@@ -775,6 +776,7 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	add_child(ship)
 	for s: Node3D in [boat, ship]:
 		Weather.afloat(s)
+	decorate.world = self
 	skipper.world = self
 	skipper.ship = ship
 	skipper.start = SaveGame.ship()
@@ -922,6 +924,8 @@ func _boat_hint() -> void:
 		text = chat.hint
 	elif skipper.hint != "" and (ship.steering or fishing.state == Fishing.S.AWAY):
 		text = skipper.hint
+		if sitting.hint != "":
+			text += "     " + sitting.hint
 	elif player.busy:
 		pass
 	elif lighthouse.hint != "":
@@ -1054,5 +1058,6 @@ func _hud() -> void:
 	compass.world = self
 	layer.add_child(compass)
 	layer.add_child(backpack)
+	layer.add_child(decorate)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
