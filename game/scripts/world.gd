@@ -27,6 +27,8 @@ var ground_mesh: Mesh
 var sea_sound := AudioStreamPlayer.new()
 var sea_material := ShaderMaterial.new()
 var ground_material := ShaderMaterial.new()
+var ground: MeshInstance3D
+var _island := true     # desenhada ou nao
 var _seas: Array[MeshInstance3D] = []  # os planos de agua, que andam junto com o jogador
 var _swell_time := 0.0
 var sea_state := 0.4            # 0 mar liso, 1 tempestade: muda a altura das ondas, o balanco e a espuma
@@ -133,7 +135,18 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("fish_spots", spots.for_shader())
 	sea_material.set_shader_parameter("rings", fishing.rings)
 	sea_material.set_shader_parameter("hooked", fishing.hooked)
+	_show_island(houses.inside == "" and not lighthouse.inside)
 	_boat_hint()
+
+
+## De dentro das casas e do farol nao se ve a ilha, 60 m abaixo: nem desenha.
+func _show_island(on: bool) -> void:
+	if on == _island:
+		return
+	_island = on
+	camera.far = 160.0 if on else 45.0
+	for n: Node3D in ([flora, village, shore, shipyard, ground] as Array) + _seas:
+		n.visible = on
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -320,6 +333,7 @@ func _terrain() -> void:
 	st.index()
 	st.generate_normals()
 	var m := MeshInstance3D.new()
+	ground = m
 	m.mesh = st.commit()
 	ground_mesh = m.mesh
 	ground_material.shader = load("res://shaders/terrain.gdshader")

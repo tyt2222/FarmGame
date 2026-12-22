@@ -111,10 +111,13 @@ void fragment() {
 		float age = lead > late ? t : t2;                      // a onda que esta por cima neste ponto
 		float fresh = 1.0 - smoothstep(0.30, 0.50, age);      // 1 subindo, 0 voltando
 		// teia: vai e volta com a agua e abre buracos ate sumir
-		vec2 uphill = vec2(to_sea(p + vec2(0.5, 0.0)) - to_sea(p - vec2(0.5, 0.0)), to_sea(p + vec2(0.0, 0.5)) - to_sea(p - vec2(0.0, 0.5)));
-		vec2 w = p + uphill / max(length(uphill), 0.01) * max(lead, late) * 7.0;
-		w += 0.35 * vec2(noise(p * 1.3 + TIME * 0.15), noise(p * 1.3 + 40.0 - TIME * 0.12));
-		float web = (1.0 - abs(2.0 * noise(w * 1.7) - 1.0)) * 0.62 + (1.0 - abs(2.0 * noise(w * 4.1 + 9.0) - 1.0)) * 0.38;
+		float web = 0.0;
+		if (so < 7.5 || d < 0.36) { // mais fora ela nao aparece
+			vec2 uphill = vec2(to_sea(p + vec2(0.5, 0.0)) - to_sea(p - vec2(0.5, 0.0)), to_sea(p + vec2(0.0, 0.5)) - to_sea(p - vec2(0.0, 0.5)));
+			vec2 w = p + uphill / max(length(uphill), 0.01) * max(lead, late) * 7.0;
+			w += 0.35 * vec2(noise(p * 1.3 + TIME * 0.15), noise(p * 1.3 + 40.0 - TIME * 0.12));
+			web = (1.0 - abs(2.0 * noise(w * 1.7) - 1.0)) * 0.62 + (1.0 - abs(2.0 * noise(w * 4.1 + 9.0) - 1.0)) * 0.38;
+		}
 		// lingua na areia: borda grossa e fofa subindo, fio fino na volta
 		float lip = mix(0.018, 0.030 + 0.065 * lace, fresh);
 		float edge = 1.0 - smoothstep(lip * 0.7, lip + 0.012, d);

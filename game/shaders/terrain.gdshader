@@ -71,50 +71,11 @@ vec3 cobbles(vec2 cell, vec3 dirt, float town, float bed) {
 	return mix(dirt * (1.0 - 0.14 * firm), stone, gap);
 }
 
-void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
+varying float close_by; // quanto falta para a construcao mais perto; longe delas o pixel nem faz a conta
 
-void fragment() {
-	sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
-	vec2 cell = floor(world.xz * 14.0); // pixels do chao, ~7 cm
-	float fine = hash(cell);
-	float soft = noise(cell * 0.09);
-	float edge = (fine - 0.5) * 0.22 + (noise(cell * 0.2) - 0.5) * 0.5;
-	float rim = (fine - 0.5) * 0.20 + (noise(cell * 0.2) - 0.5) * 0.20;  // beira das trilhas: granulado fino, sem mordidas
-	vec3 c = mix(wet, sand, step(0.10, world.y + edge * 0.25));
-	float dry = step(0.10, world.y + edge * 0.25);
-	// areia: dunas rasas em tons largos, marolas de vento em manchas e areia grossa perto da agua
-	float dune = noise(cell * 0.022) * 0.65 + noise(cell * 0.06 + 31.0) * 0.35;
-	c *= 1.0 + dry * (0.055 * (step(0.56, dune) + step(0.68, dune)) - 0.045 * (step(dune, 0.42) + step(dune, 0.31)));
-	float wind = sin((cell.x * 0.35 + cell.y * 0.94) * 0.62 + (noise(cell * 0.055) - 0.5) * 11.0);
-	float breezy = smoothstep(0.50, 0.62, noise(cell * 0.030 + 77.0)) * dry;
-	c *= 1.0 + breezy * (0.075 * step(0.55, wind) - 0.095 * step(wind, -0.62));
-	float grit = noise(cell * 0.30 + 13.0);
-	c = mix(c, c * vec3(0.84, 0.80, 0.80), step(0.80, grit) * (1.0 - smoothstep(0.20, 0.42, world.y)));
-	// linha da mare: restinhos escuros que a onda mais alta deixou
-	float line = abs(world.y - 0.19 - 0.07 * (noise(cell * 0.05 + 5.0) - 0.5));
-	c = mix(c, vec3(0.42, 0.33, 0.22), step(line, 0.022) * step(0.60, noise(cell * 0.24 + 50.0)) * 0.75);
-	if (world.y > -0.2 && world.y < 0.26) { // areia que a onda acabou de molhar
-		vec2 q = cell / 14.0;
-		float b = beat(q), t = fract(b);
-		float top = -0.12 + reach(q, floor(b)), last = -0.12 + reach(q, floor(b) - 1.0);
-		float here = world.y + (fine - 0.5) * 0.012;
-		float after = smoothstep(0.36, 0.44, t);
-		// brilho escuro que seca aos poucos, ate a proxima chegar
-		float damp = max(step(here, top) * after * (1.0 - 0.55 * smoothstep(0.5, 1.0, t)), step(here, last) * 0.45 * (1.0 - smoothstep(0.0, 0.8, t)));
-		c *= mix(vec3(1.0), vec3(0.80, 0.79, 0.84), damp);
-		// fio de espuma esquecido onde ela parou
-		float left = 1.0 - smoothstep(0.004, 0.011, abs(here - top + 0.008 + 0.012 * noise(q * 2.2)));
-		left *= after * (1.0 - smoothstep(0.55, 0.95, t)) * smoothstep(0.30 + 0.45 * t, 0.42 + 0.45 * t, noise(q * 3.3 + floor(b)));
-		c = mix(c, vec3(0.90, 0.93, 0.88), left * 0.75);
-	}
-	// bordas de grama e trilha: recortadas em curvas largas, sem chuvisco nem ilhotas soltas
-	float clean = (noise(cell * 0.09 + 60.0) - 0.5) * 0.30 + (noise(cell * 0.24 + 80.0) - 0.5) * 0.10;
-	float road = step(0.5, COLOR.g + rim);  // beira granulada
-	// chao pisado em volta das construcoes: o caminho das palafitas para onde ele comeca
-	vec2 wp = (cell + 0.5) / 14.0;
-	float near = 0.0;
+// 1 encostado numa construcao, 0 a 1,4 m dela, negativo mais longe
+float beside(vec2 wp) {
+	float near = -100.0;
 	for (int i = 0; i < 24; i++) {
 		vec4 b = blots[i];
 		if (b.z <= 0.0) continue;
@@ -128,32 +89,92 @@ void fragment() {
 		}
 		near = max(near, 1.0 - s / 1.4);
 	}
-	float k = near + (noise(cell * 0.3) - 0.5) * 0.2 + (fine - 0.5) * 0.12;
-	float trampled = step(0.55, k) * step(-0.05, world.y);
-	c = mix(c, path, road);
-	// caminho das palafitas: so um rastro; COLOR.a leva ele da cor da trilha principal ate ficar fraco
-	float faint = mix(0.8, 1.0, COLOR.a);
-	float track = step(0.5, COLOR.b + rim) * (1.0 - trampled);
-	c = mix(c, path, faint * track * (1.0 - road));
-	c = mix(c, cobbles(cell, path, UV.x, max(COLOR.g, COLOR.b)), max(road, track) * step(0.02, UV.x));
-	// a emenda com a areia e granulada e passa por um meio-tom, mas sem ilhotas soltas
-	float fray = clean * 0.6 + (fine - 0.5) * 0.10 + (noise(cell * 0.2) - 0.5) * 0.08;
-	float bare = 1.0 - max(road, track);  // nada de grama dentro da trilha
-	float g = step(0.5, COLOR.r + fray) * bare;
-	float thin = step(0.5, COLOR.r + fray + 0.07) * bare;  // grama rala, avancando na areia
-	// gramado: manchas largas, mais quentes no alto e mais frias perto da areia, e touceiras de tom em manchas medias
-	float big = noise(cell * 0.016 + 200.0) * 0.75 + noise(cell * 0.045 + 300.0) * 0.25;
-	float warmth = clamp((big - 0.5) * 3.0 + 0.5 + (world.y - 0.7) * 0.5, 0.0, 1.0);
-	vec3 gc = mix(grass * vec3(0.80, 0.95, 1.12), grass * vec3(1.20, 1.12, 0.82), floor(warmth * 3.99) / 3.0);
-	float clump = noise(cell * 0.11 + 400.0);
-	gc *= 1.0 + 0.07 * step(0.66, clump) - 0.07 * step(clump, 0.30) + 0.04 * (soft - 0.5);
-	gc *= mix(0.9, 1.0, smoothstep(0.55, 0.85, COLOR.r));  // perto da areia, mais escuro
-	c = mix(c, gc, max(g, thin * 0.45));
-	// em volta das construcoes: chao pisado e a sombra de contato, nos mesmos pixels
-	c = mix(c, mix(c, path * 0.95, 0.6), trampled);
-	c *= 1.0 - 0.10 * step(0.82, k) - 0.07 * step(0.97, k);
-	ALBEDO = c * (0.95 + 0.09 * floor(fine * 3.0) / 2.0);
+	return near;
+}
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	close_by = beside(world.xz);
+}
+
+// Cada pixel so calcula o chao que aparece nele: areia, calcada ou gramado.
+void fragment() {
+	sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
 	ROUGHNESS = 1.0;
+	if (world.y < -2.2) { // a agua ja tapa tudo
+		ALBEDO = wet;
+	} else {
+		vec2 cell = floor(world.xz * 14.0); // pixels do chao, ~7 cm
+		float fine = hash(cell);
+		float mid = noise(cell * 0.2);
+		float edge = (fine - 0.5) * 0.22 + (mid - 0.5) * 0.5;
+		float rim = (fine - 0.5) * 0.20 + (mid - 0.5) * 0.20;  // beira das trilhas: granulado fino, sem mordidas
+		// bordas de grama e trilha: recortadas em curvas largas, sem chuvisco nem ilhotas soltas
+		float clean = (noise(cell * 0.09 + 60.0) - 0.5) * 0.30 + (noise(cell * 0.24 + 80.0) - 0.5) * 0.10;
+		float road = step(0.5, COLOR.g + rim);  // beira granulada
+		// chao pisado em volta das construcoes: o caminho das palafitas para onde ele comeca
+		float k = 0.0;
+		if (close_by > -0.8) { // vertices a 1 m: a folga cobre o que muda entre eles
+			k = max(0.0, beside((cell + 0.5) / 14.0)) + (noise(cell * 0.3) - 0.5) * 0.2 + (fine - 0.5) * 0.12;
+		}
+		float trampled = step(0.55, k) * step(-0.05, world.y);
+		// caminho das palafitas: so um rastro; COLOR.a leva ele da cor da trilha principal ate ficar fraco
+		float faint = mix(0.8, 1.0, COLOR.a);
+		float track = step(0.5, COLOR.b + rim) * (1.0 - trampled);
+		// a emenda com a areia e granulada e passa por um meio-tom, mas sem ilhotas soltas
+		float fray = clean * 0.6 + (fine - 0.5) * 0.10 + (mid - 0.5) * 0.08;
+		float bare = 1.0 - max(road, track);  // nada de grama dentro da trilha
+		float g = step(0.5, COLOR.r + fray) * bare;
+		float thin = step(0.5, COLOR.r + fray + 0.07) * bare;  // grama rala, avancando na areia
+		vec3 c = path;
+		if (g < 0.5 && road < 0.5) {
+			c = mix(wet, sand, step(0.10, world.y + edge * 0.25));
+			float dry = step(0.10, world.y + edge * 0.25);
+			// areia: dunas rasas em tons largos, marolas de vento em manchas e areia grossa perto da agua
+			float dune = noise(cell * 0.022) * 0.65 + noise(cell * 0.06 + 31.0) * 0.35;
+			c *= 1.0 + dry * (0.055 * (step(0.56, dune) + step(0.68, dune)) - 0.045 * (step(dune, 0.42) + step(dune, 0.31)));
+			float wind = sin((cell.x * 0.35 + cell.y * 0.94) * 0.62 + (noise(cell * 0.055) - 0.5) * 11.0);
+			float breezy = smoothstep(0.50, 0.62, noise(cell * 0.030 + 77.0)) * dry;
+			c *= 1.0 + breezy * (0.075 * step(0.55, wind) - 0.095 * step(wind, -0.62));
+			float grit = noise(cell * 0.30 + 13.0);
+			c = mix(c, c * vec3(0.84, 0.80, 0.80), step(0.80, grit) * (1.0 - smoothstep(0.20, 0.42, world.y)));
+			// linha da mare: restinhos escuros que a onda mais alta deixou
+			float line = abs(world.y - 0.19 - 0.07 * (noise(cell * 0.05 + 5.0) - 0.5));
+			c = mix(c, vec3(0.42, 0.33, 0.22), step(line, 0.022) * step(0.60, noise(cell * 0.24 + 50.0)) * 0.75);
+			if (world.y > -0.2 && world.y < 0.26) { // areia que a onda acabou de molhar
+				vec2 q = cell / 14.0;
+				float b = beat(q), t = fract(b);
+				float top = -0.12 + reach(q, floor(b)), last = -0.12 + reach(q, floor(b) - 1.0);
+				float here = world.y + (fine - 0.5) * 0.012;
+				float after = smoothstep(0.36, 0.44, t);
+				// brilho escuro que seca aos poucos, ate a proxima chegar
+				float damp = max(step(here, top) * after * (1.0 - 0.55 * smoothstep(0.5, 1.0, t)), step(here, last) * 0.45 * (1.0 - smoothstep(0.0, 0.8, t)));
+				c *= mix(vec3(1.0), vec3(0.80, 0.79, 0.84), damp);
+				// fio de espuma esquecido onde ela parou
+				float left = 1.0 - smoothstep(0.004, 0.011, abs(here - top + 0.008 + 0.012 * noise(q * 2.2)));
+				left *= after * (1.0 - smoothstep(0.55, 0.95, t)) * smoothstep(0.30 + 0.45 * t, 0.42 + 0.45 * t, noise(q * 3.3 + floor(b)));
+				c = mix(c, vec3(0.90, 0.93, 0.88), left * 0.75);
+			}
+		}
+		c = mix(c, path, faint * track * (1.0 - road));
+		if (UV.x >= 0.02 && bare < 0.5) {
+			c = cobbles(cell, path, UV.x, max(COLOR.g, COLOR.b));
+		}
+		if (thin > 0.5) {
+			// gramado: manchas largas, mais quentes no alto e mais frias perto da areia, e touceiras de tom em manchas medias
+			float big = noise(cell * 0.016 + 200.0) * 0.75 + noise(cell * 0.045 + 300.0) * 0.25;
+			float warmth = clamp((big - 0.5) * 3.0 + 0.5 + (world.y - 0.7) * 0.5, 0.0, 1.0);
+			vec3 gc = mix(grass * vec3(0.80, 0.95, 1.12), grass * vec3(1.20, 1.12, 0.82), floor(warmth * 3.99) / 3.0);
+			float clump = noise(cell * 0.11 + 400.0);
+			gc *= 1.0 + 0.07 * step(0.66, clump) - 0.07 * step(clump, 0.30) + 0.04 * (noise(cell * 0.09) - 0.5);
+			gc *= mix(0.9, 1.0, smoothstep(0.55, 0.85, COLOR.r));  // perto da areia, mais escuro
+			c = mix(c, gc, max(g, thin * 0.45));
+		}
+		// em volta das construcoes: chao pisado e a sombra de contato, nos mesmos pixels
+		c = mix(c, mix(c, path * 0.95, 0.6), trampled);
+		c *= 1.0 - 0.10 * step(0.82, k) - 0.07 * step(0.97, k);
+		ALBEDO = c * (0.95 + 0.09 * floor(fine * 3.0) / 2.0);
+	}
 }
 
 #include "res://shaders/toon_light.gdshaderinc"

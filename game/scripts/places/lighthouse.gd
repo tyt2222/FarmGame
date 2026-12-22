@@ -122,6 +122,7 @@ func build() -> void:
 	for part: String in INNER:
 		var look: Array = INNER[part]
 		var m := _weathered(look[0], look[1], look[2])
+		m.shader = load("res://shaders/shore_cut.gdshader")
 		_inner_mats.append(m)
 		_part(model, part, _room, m)
 	_part(model, "int_janela", _room, _window())

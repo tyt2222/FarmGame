@@ -50,7 +50,7 @@ var _leaves: Array[Dictionary] = []
 func _ready() -> void:
 	var model: Node3D = load("res://assets/shore.glb").instantiate()
 	_palm_mat = _material("plants", 0.16, 1.0)
-	_palm_mat.set_shader_parameter("see_through", true)
+	_palm_mat.shader = load("res://shaders/plant_see_through.gdshader")
 	for p: Array in PALMS:
 		_palm(model, p)
 	_reef(model)
@@ -332,10 +332,21 @@ func _reef(model: Node3D) -> void:
 		_spread(model, part, spots[part], plants if soft else corals, false)
 
 
+## As copias vao em blocos de 24 m, para a placa so receber as que estao perto da tela.
+const BLOCK := 24.0
+
+
 func _spread(model: Node3D, part: String, list: Array, mat: Material, shadow: bool) -> void:
 	counts[part] = list.size()
-	if list.is_empty():
-		return
+	var blocks := {}
+	for one: Array in list:
+		var at := ((one[0] as Transform3D).origin / BLOCK).round()
+		blocks.get_or_add(Vector2i(int(at.x), int(at.z)), []).append(one)
+	for some: Array in blocks.values():
+		_spread_block(model, part, some, mat, shadow)
+
+
+func _spread_block(model: Node3D, part: String, list: Array, mat: Material, shadow: bool) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

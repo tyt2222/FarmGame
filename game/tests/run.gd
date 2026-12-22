@@ -5,7 +5,11 @@ extends SceneTree
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var t: Node = load("res://tests/test_%s.gd" % args[0]).new()
+	var script: GDScript = load("res://tests/test_%s.gd" % args[0])
+	if not script or not script.can_instantiate():   # erro de escrita: nao espera o tempo acabar
+		quit(1)
+		return
+	var t: Node = script.new()
 	t.out = args[1]
 	t.args = args.slice(2)
 	root.add_child(t)
