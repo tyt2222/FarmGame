@@ -75,7 +75,7 @@ def bridge():
 
 
 def mailbox():
-    """Poste de madeira com mao-francesa e a caixa de teto redondo, em quatro cores."""
+    """Poste de madeira com mao-francesa e a caixa de teto redondo, em cinco cores."""
     g = S.Mesh()
     g.beam([P(0, .06, -.4), P(0, .06, .94)], (.11, .11), 3, up=X)
     g.beam([P(0, -.21, .965), P(0, .25, .965)], (.3, .05), 1, up=Z)
@@ -84,7 +84,7 @@ def mailbox():
     def arch(y, r, wall, z=.992, lift=0.0):
         pts = [P(-r, y, z - lift)] + [P(-r * math.cos(math.pi * k / 8), y, z + wall + r * math.sin(math.pi * k / 8)) for k in range(9)] + [P(r, y, z - lift)]
         return pts[::-1]
-    for row in (3, 4, 5, 6):
+    for row in (2, 3, 4, 5, 6):
         c = S.Mesh()
         c.loft([arch(-.25, .155, .16), arch(.02, .155, .16), arch(.29, .155, .16)], row)
         c.loft([arch(-.285, .17, .155, lift=-.006), arch(-.247, .17, .155, lift=-.006)], 0)      # portinhola

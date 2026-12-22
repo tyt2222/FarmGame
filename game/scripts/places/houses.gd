@@ -193,6 +193,24 @@ const HOMES := {
 			[Vector3(1.3, 0.25, -1.14), Vector3(0.96, 0.5, 0.3)], [Vector3(1.68, 0.2, -0.36), Vector3(0.32, 0.4, 0.32)]],
 		"trophy": null,
 	},
+	"otto": {   # a oeste da trilha, quase em frente a Lia. fire: [onde queima, tamanho]
+		"kind": "ground", "pos": Vector2(-8.0, -3.0), "face": 0.0, "base": 0.45, "flat": Rect2(-3.5, -1.7, 7.8, 8.1),
+		"deck": Vector2(2.7, 5.7), "body": Vector3(2.7, 2.6, 5.7), "room": Vector3(3.4, 5.4, 2.7),
+		"wood": Color(0.96, 0.9, 0.84), "roof_moss": 0.2,
+		"smoke": [[Vector3(-1.8, 5.45, -1.82), 0.9]], "fire": [[Vector3(-1.8, 0.8, -1.82), 1.0]],
+		"lights": [[Vector3(-2.2, 0.9, -3.35), 1.1, 5.0], [Vector3(0.5, 2.1, -2.3), 1.0, 6.5], [Vector3(2.0, 2.0, -4.2), 0.7, 5.0],
+			[Vector3(-1.5, 2.0, -4.2), 0.6, 4.0], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.85, 0.45, -3.35), Vector3(1.05, 0.9, 1.1)], [Vector3(-3.08, 0.3, -4.5), Vector3(0.55, 0.6, 0.95)],
+			[Vector3(-3.04, 0.42, -1.45), Vector3(0.7, 0.85, 1.85)], [Vector3(0.5, 0.38, -2.3), Vector3(0.9, 0.76, 0.9)],
+			[Vector3(-0.27, 0.4, -2.4), Vector3(0.46, 0.8, 0.46)], [Vector3(1.28, 0.4, -2.25), Vector3(0.46, 0.8, 0.46)],
+			[Vector3(2.72, 0.45, -4.35), Vector3(1.26, 0.9, 2.0)], [Vector3(2.72, 0.25, -3.02), Vector3(0.88, 0.5, 0.46)]],
+		"porch": [[Vector3(-1.8, 1.0, -1.85), Vector3(1.5, 2.0, 1.3)], [Vector3(-1.42, 0.4, -0.72), Vector3(0.6, 0.8, 0.4)],
+			[Vector3(-2.32, 0.31, -0.62), Vector3(0.46, 0.62, 0.46)], [Vector3(2.0, 0.45, -0.85), Vector3(0.5, 0.9, 0.8)],
+			[Vector3(-1.0, 1.2, -0.1), Vector3(0.18, 2.4, 0.18)], [Vector3(1.0, 1.2, -0.1), Vector3(0.18, 2.4, 0.18)],
+			[Vector3(-2.62, 1.2, -0.16), Vector3(0.5, 2.4, 0.5)], [Vector3(2.62, 1.2, -0.16), Vector3(0.5, 2.4, 0.5)],
+			[Vector3(1.85, 0.1, 0.42), Vector3(1.1, 1.1, 0.5)], [Vector3(3.42, -0.15, -4.92), Vector3(1.05, 0.7, 1.25)]],   # ancora e carvao
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -296,6 +314,8 @@ func build() -> void:
 			_part(model, name + "_plantas", _foliage(), t, self)
 		for s: Array in h.get("smoke", []):
 			_smoke(t * (s[0] as Vector3), s[1])
+		for s: Array in h.get("fire", []):
+			LampFlame.burn(self, t * (s[0] as Vector3), s[1])
 		_make_room(model, name, h, h.wood, Transform3D(t.basis, t.origin + AWAY))
 		if h.has("attic"):
 			_make_room(model, name + UPSTAIRS, h.attic, h.wood, Transform3D(t.basis, t.origin + AWAY + Vector3(0, 45, 0)))

@@ -102,7 +102,8 @@ def toby_wall(m, rnd):
         stones(st, rnd, a, b, out, z0=-.06, z1=.78, course=.21)
         d = (b - a).normalized()
         lift = Z * (.83 + (.005 if out.y == 0 else 0))
-        st.beam([a - d * .05 + lift, b + d * .05 + lift], (.34, .09), 0, up=Z)
+        e = .05 if out.y == 0 else .056     # a ponta passa 6 mm da laje do lado
+        st.beam([a - d * e + lift, b + d * e + lift], (.34, .09), 0, up=Z)
 
 
 def spyglass(g, o, c, d, legs=1.05, size=1.0):
