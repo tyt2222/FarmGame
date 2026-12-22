@@ -1,7 +1,7 @@
 class_name Chat
 extends Node
 ## Conversa do dia a dia com os moradores: E perto de alguem. Nao e cena: a camera e o jogador ficam livres, e basta se afastar para
-## encerrar. As falas estao em Lines; a Lorraine, no balcao, compra peixe; quem fez um pedido aceita o peixe na hora.
+## encerrar. As falas estao em Lines; a Lorraine, no balcao, compra peixe; o Ben, no estaleiro, conserta e pinta o barco (Refit); quem fez um pedido aceita o peixe na hora.
 
 const REACH := 1.9
 const COUNTER := 2.6           # com um balcao ou uma bancada no meio
@@ -102,6 +102,8 @@ func talk(name: String) -> void:
 	var turn := _turn
 	if name == "Lorraine Pike" and _working(name):
 		await _shop(turn)
+	elif name == "Ben Hale" and _working(name) and Story.step == Story.FREE:
+		await _yard(turn)
 	elif Lines.asks(DayNight.day).has(name) and int(served.get(name, -1)) != DayNight.day:
 		await _asked(turn, first)
 	else:
@@ -199,6 +201,91 @@ func _pay(sum: int) -> int:
 	Sfx.play(self, "moeda")
 	SaveGame.store(world)
 	return sum
+
+
+# ------------------------------------------------------------------ estaleiro
+func _yard(turn: int) -> void:
+	var text := "Seu barco ainda está sofrendo, hein? Deixe *no píer* e vá dormir, que eu conserto de noite."
+	if Refit.fresh:
+		text = "Trabalhei a noite toda. *Novo em folha*! Gostou?" if Refit.finished() else "Trabalhei a noite toda, mas ainda falta uma parte. Vamos terminar?"
+		Refit.fresh = false
+	elif not Refit.orders.is_empty():
+		text = "Já separei as ferramentas. Deixe o barco *no píer da cidade* e durma, que de manhã está pronto."
+	elif Refit.finished():
+		text = "Barco bom merece *cor bonita*. O que vai ser hoje?"
+	while turn == _turn:
+		var works := []
+		var options := []
+		for k: String in Refit.WORKS:
+			if Refit.done.has(k):
+				continue
+			works.append(k)
+			var o := {"text": {"casco": "Consertar o casco", "quarto": "Reformar o quarto"}[k], "on": false, "note": "pago, falta dormir"}
+			if not k in Refit.orders:
+				var short: int = Refit.WORKS[k] - Bag.coins
+				o.on = short <= 0
+				o.coins = Refit.WORKS[k]
+				o.note = "faltam %d" % short if short > 0 else "de um dia para o outro"
+			options.append(o)
+		options.append_array([{"text": "Pinturas", "on": Refit.finished(), "note": "" if Refit.finished() else "só com o barco consertado"}, {"text": "Conversar"}, {"text": "Até logo"}])
+		var pick := await _ask(turn, text, options)
+		if pick >= 0 and pick < works.size():
+			if Refit.order(works[pick]):
+				_pay(0)
+			text = "Fechado! Deixe o barco *no píer da cidade* e vá dormir. De manhã está pronto."
+		elif pick == works.size():
+			text = "Ficou uma beleza! Mais alguma coisa?" if await _paints(turn) else "Sem pressa. Tinta não estraga. Mais alguma coisa?"
+		elif pick == works.size() + 1:
+			await _line(turn, _next())
+			return
+		else:
+			return
+
+
+## O mostruario: a camera vai ate o barco e ele ja veste a cor marcada. Devolve se trocou.
+func _paints(turn: int) -> bool:
+	var ship: Trawler = world.ship
+	var p: Player = world.player
+	var ids := Refit.COATS.keys()
+	var changed := false
+	var side: float = -float(ship.tied.get("side", 1.0))       # do lado do mar
+	var eye: Vector3 = ship.position + Vector3(side * 8.6, 4.0, 7.4).rotated(Vector3.UP, ship.rotation.y)
+	var aim := ship.position + Vector3.UP * 0.9
+	aim -= (aim - eye).cross(Vector3.UP).normalized() * 2.0       # o barco a direita do menu
+	var show := func(i: int) -> void: Refit.wear(ship, true, ids[i] if i < ids.size() else Refit.coat)
+	p.rooted = true
+	p.look.play("parado")
+	choices.looked.connect(show)
+	choices.aside = true
+	world.story.film(func() -> Vector3: return eye, func() -> Vector3: return aim)
+	var from := ids.find(Refit.coat)
+	while turn == _turn:
+		var options := []
+		for id: String in ids:
+			var c: Dictionary = Refit.COATS[id]
+			var all: Dictionary = Trawler.PAINTS.merged(c.colors, true)
+			var o := {"text": c.name, "dots": [all.casco, all.teto, all.cabine], "note": "usando" if id == Refit.coat else "sua"}
+			if not id in Refit.owned:
+				o.coins = c.price
+				o.note = "faltam %d" % (c.price - Bag.coins) if c.price > Bag.coins else "comprar"
+			options.append(o)
+		options.append({"text": "Voltar"})
+		var k := await choices.ask(options, from)
+		if turn != _turn or k < 0 or k >= ids.size():
+			break
+		from = k
+		var had := Bag.coins
+		if ids[k] != Refit.coat and Refit.paint(ids[k]):
+			changed = true
+			if Bag.coins != had:
+				Sfx.play(self, "moeda")
+			SaveGame.store(world)
+	choices.looked.disconnect(show)
+	choices.aside = false
+	Refit.apply(ship)
+	world.story.unfilm()
+	p.rooted = false
+	return changed
 
 
 # ------------------------------------------------------------------ pedidos

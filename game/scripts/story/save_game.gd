@@ -1,7 +1,7 @@
 class_name SaveGame
 extends RefCounted
 ## O jogo salvo: em que ponto da historia esta, dia e hora, onde o jogador parou, onde ficou o barco dele, o que ele carrega (Bag) e
-## com quem conversou (Chat).
+## com quem conversou (Chat) e o conserto do barco (Refit).
 ## Grava sozinho a cada passo da historia, de tempos em tempos e ao sair (world.gd). O visual do personagem tem o proprio arquivo.
 
 const FILE := "user://saltwick.json"
@@ -27,13 +27,14 @@ static func read() -> void:
 	DayNight.hour = float(data.get("hora", 9.0))
 	Bag.restore(data.get("mochila", {}))
 	Chat.restore(data.get("conversas", {}))
+	Refit.restore(data.get("reforma", {}))
 
 
 static func store(world: Node) -> void:
 	if not on or world.menu != null:
 		return
 	var at: Vector3 = world.last_position
-	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y], "mochila": Bag.store(), "conversas": Chat.store()}
+	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y], "mochila": Bag.store(), "conversas": Chat.store(), "reforma": Refit.store()}
 	if Story.step == Story.FREE:
 		var s: Trawler = world.ship
 		data.barco = [s.position.x, s.position.z, s.rotation.y, s.moored]
@@ -42,6 +43,7 @@ static func store(world: Node) -> void:
 		var home: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
 		if home is Dictionary:
 			home.mochila = Bag.store()
+			home.reforma = Refit.store()
 			_write(home)
 		return
 	_write(data)
@@ -69,6 +71,7 @@ static func wipe() -> void:
 	data = {}
 	Bag.restore({})
 	Chat.restore({})
+	Refit.restore({})
 	if on and FileAccess.file_exists(FILE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE))
 	Story.step = Story.STEPS[0]

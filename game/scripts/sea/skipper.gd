@@ -10,6 +10,10 @@ const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
 	"inner": ["driftwood", Color(0.86, 0.80, 0.76)],
 	"lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(-0.5, 1.6, -1.0), 0.45, 3.6]],
 	"inside": [[Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
+## Depois da reforma (Refit): mais claro, com o bau, a mesa e o banco.
+const HOLD_NEW := {"inner": ["driftwood", Color(1.04, 1.0, 0.94)], "lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(1.2, 1.6, -1.0), 0.8, 4.2]],
+	"inside": [[Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)],
+		[Vector3(-1.13, 0.3, -0.98), Vector3(0.88, 0.6, 0.5)], [Vector3(1.47, 0.4, -1.1), Vector3(0.74, 0.8, 1.0)], [Vector3(1.45, 0.25, -1.86), Vector3(0.56, 0.5, 0.3)]]}
 const LADDER := Vector3(0.55, 0.05, -2.45)
 const BED := Vector3(-0.2, 0, -2.4)        # ao lado da cama
 
@@ -26,13 +30,29 @@ var _view := 1.0
 
 
 func _ready() -> void:
-	var model: Node3D = load("res://assets/trawler_room.glb").instantiate()
-	world.houses._make_room(model, ROOM, HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
-	model.free()
+	_furnish()
+	Refit.apply(ship)
 	var at := start if not start.is_empty() else {"pos": berth.pos, "yaw": berth.yaw, "moored": true}
 	ship.position = Vector3(at.pos.x, 0, at.pos.y)
 	ship.rotation.y = at.yaw
 	ship.moor(ship.plank_from(at.pos, at.yaw, false) if at.moored else {})
+
+
+## Monta o quarto como ele esta: abandonado ou reformado.
+func _furnish() -> void:
+	var houses: Houses = world.houses
+	if houses._rooms.has(ROOM):
+		(houses._rooms[ROOM] as Node3D).free()
+	var fixed: bool = Refit.done.has("quarto")
+	var model: Node3D = load("res://assets/trawler_room%s.glb" % ("_new" if fixed else "")).instantiate()
+	houses._make_room(model, ROOM, HOLD.merged(HOLD_NEW, true) if fixed else HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
+	model.free()
+	(houses._rooms[ROOM] as Node3D).visible = below()
+
+
+## Atracada no pier da cidade?
+func in_town() -> bool:
+	return ship.moored and Vector2(ship.position.x, ship.position.z).distance_to(berth.pos) < Refit.TOWN
 
 
 func aboard() -> bool:
@@ -202,7 +222,7 @@ func go_up() -> void:
 	_busy = false
 
 
-## Escurece, as horas passam e acorda de manha ao lado da cama.
+## Escurece, as horas passam e acorda de manha ao lado da cama. Se o barco esta no pier, o Ben fez de noite o que foi pago.
 func sleep() -> void:
 	_busy = true
 	var houses: Houses = world.houses
@@ -210,6 +230,12 @@ func sleep() -> void:
 	await create_tween().tween_property(houses._fade, "color:a", 1.0, 0.8).finished
 	var hours := fposmod(WAKE - DayNight.hour, 24.0)
 	DayNight.advance(hours if hours > 1.0 else hours + 24.0)
+	var waiting := not Refit.orders.is_empty()
+	var ready := Refit.overnight(in_town())
+	if not ready.is_empty():
+		Refit.apply(ship)
+		_furnish()
+		SaveGame.store(world)
 	world.player.global_position = ROOM_AT + BED + Vector3.UP * 0.05
 	world.player.look.rotation.y = PI * 0.5
 	world.player.reset_physics_interpolation()
@@ -218,3 +244,12 @@ func sleep() -> void:
 	world.player.rooted = false
 	houses._busy = false
 	_busy = false
+	if waiting:
+		_wonder("O Ben não veio... O barco precisa passar a noite *no píer da cidade*." if ready.is_empty()
+			else "Nossa, o *quarto* ficou outro! E o *casco* deve estar brilhando lá fora." if ready.size() > 1
+			else "Nossa, o *quarto* ficou outro!" if "quarto" in ready else "O Ben passou por aqui! O *casco* deve estar brilhando lá fora.")
+
+
+func _wonder(text: String) -> void:
+	var look: ModularCharacter = world.player.look
+	world.story.speech.say(func() -> Vector3: return world.story._head(look), "Você", text, Story.TINTS["Você"], 6.0, look)

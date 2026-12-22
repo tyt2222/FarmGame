@@ -28,6 +28,7 @@ MODELS = {
     "barco": ("build_boat.py", "boat", []),
     "traineira/barco": ("build_trawler.py", "trawler", []),
     "traineira/quarto": ("build_trawler.py", "trawler_room", []),
+    "traineira/quarto_novo": ("build_trawler.py", "trawler_room_new", []),
     "traineira/correio": ("build_trawler.py", "mailboat", []),
     "pesca": ("build_fishing.py", "fishing", ["--variants", "peixe_"]),
     "praia": ("build_shore.py", "shore", []),

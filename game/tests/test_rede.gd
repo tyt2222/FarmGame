@@ -67,6 +67,7 @@ func _host() -> void:
 	var set_out: Vector3 = f.ship.position
 	await told("navegou")
 	check(f.ship.position.distance_to(set_out) > 3.0, "e anda (%.1f m)" % f.ship.position.distance_to(set_out))
+	check(await until(func() -> bool: return f.ship.rust == 0.0 and f.ship.paints.casco == Refit.COATS.coral.colors.casco, 3.0) and world.ship.rust == 1.0, "com a pintura dele")
 	check(f.here and f.look.global_position.distance_to(f.ship.global_transform * Trawler.HELM) < 0.15, "com ele no leme")
 	await photo("b_traineira", f.ship.position + Vector3(6, 5, 7), f.ship.position + Vector3.UP)
 	await put(f.ship.global_transform * Vector3(0, Trawler.DECK + 0.1, -2.0))
@@ -143,6 +144,8 @@ func _visit() -> void:
 	await wait(2.0)
 	hold("cima")
 	await wait(3.5)
+	Refit.done = {"casco": true, "quarto": true}      # consertou e pintou: o dono ve
+	Refit.coat = "coral"
 	mark("navegou")
 	await told("carona")
 	await wait(1.5)

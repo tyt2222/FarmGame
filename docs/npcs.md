@@ -52,7 +52,7 @@ Quem não tem venda também tem rotina: Jonah pesca no píer, Ross conserta táb
 
 ## Conversa do dia a dia
 
-E perto de alguém conversa, sem cena: o jogador e a câmera ficam livres. As falas de cada um estão em `game/scripts/story/lines.gd` (gerais, de chuva, de noite e de amizade, que aparecem depois de 5 dias de conversa). Todo dia dois moradores pedem um peixe e pagam mais que a peixaria (`Lines.ASKS`). A Lorraine compra peixe quando está no balcão. Preço e peso de cada espécie: `FISH`, em `game/scripts/sea/fishing.gd`.
+E perto de alguém conversa, sem cena: o jogador e a câmera ficam livres. As falas de cada um estão em `game/scripts/story/lines.gd` (gerais, de chuva, de noite e de amizade, que aparecem depois de 5 dias de conversa). Todo dia dois moradores pedem um peixe e pagam mais que a peixaria (`Lines.ASKS`). A Lorraine compra peixe quando está no balcão. O Ben, no estaleiro, conserta o casco e o quarto da traineira (ficam prontos quando o jogador dorme com ela no píer) e depois vende pinturas: preços e cores em `game/scripts/sea/refit.gd`. Preço e peso de cada espécie: `FISH`, em `game/scripts/sea/fishing.gd`.
 
 ## Como amarram o jogo
 

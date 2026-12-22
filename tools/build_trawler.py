@@ -1,5 +1,5 @@
-"""Gera game/assets/trawler.glb e trawler_room.glb: a traineira em que o jogador mora e o quarto dela.
-Uso: python tools/dev.py modelo traineira   (ou traineira/barco, traineira/quarto)
+"""Gera game/assets/trawler.glb e trawler_room.glb: a traineira em que o jogador mora e o quarto dela (trawler_room_new.glb: reformado).
+Uso: python tools/dev.py modelo traineira   (ou traineira/barco, traineira/quarto, traineira/quarto_novo)
 
 Altura 0 = linha d'agua, proa em -Y (+Z no Godot). Cada objeto se chama <peca>_<tinta>: a tinta vira cor no trawler.gd, e as
 pecas que se mexem (leme, alcapao, porta) tem a origem no eixo. Pintar ou consertar nao muda o modelo.
@@ -389,8 +389,8 @@ def boarding():
     return out
 
 
-def quarters():
-    """O quarto no porao, abandonado: so a cama, as escotilhas e a escada do alcapao, com remendos tortos na parede e o piso gasto. Nada de buraco: e o fundo do barco."""
+def quarters(new=False):
+    """O quarto no porao. new: reformado, com lambri azul, bau, mesa e tapete. Senao abandonado: so a cama, as escotilhas e a escada do alcapao, com remendos tortos na parede e o piso gasto. Nada de buraco: e o fundo do barco."""
     H.__dict__.update(RW=RW, RD=RD, RH=RH, FINISH=None, INNER_ROWS=(2, 3, 5, 2, 6), PLANKS=(0,), LINING=2, PAINT=5)
     rnd = random.Random(8)
     m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela")}
@@ -398,7 +398,7 @@ def quarters():
     co = H.tex(m, "colcha_jogador")
     x0, y1 = -RW + .12, RD - .06
     H.bed(fu, cl, x0, x0 + 1.3, y1 - 1.99, y1, 0, co)
-    for g in (fu, cl, co):                             # um pe quebrado: a cama pende para esse canto
+    for g in () if new else (fu, cl, co):                             # um pe quebrado: a cama pende para esse canto
         for v in g.bm.verts: v.co.z -= .034 * max(0, y1 - v.co.y) * max(0, v.co.x - x0)
     corners = [P(-RW, 0, 0), P(RW, 0, 0), P(RW, RD, 0), P(-RW, RD, 0)]
     for a, b, n in zip(corners, corners[1:] + corners[:1], (Y, -X, -Y, X)): H.inner_wall(wl, rnd, a, b, n)
@@ -410,9 +410,11 @@ def quarters():
         q = c + n * .03
         poly(wl, [q - d * size - e * .1, q + d * size - e * .1, q + d * size + e * .1, q - d * size + e * .1],
              [(0, H.tv(row, 1)), (size * 2 / B.TILE, H.tv(row, 1)), (size * 2 / B.TILE, H.tv(row, 0)), (0, H.tv(row, 0))], n)
-    patch(P(RW, .74, .52), Y, -X, .52, .16, 1)
-    patch(P(1.24, RD, 1.62), X, -Y, .48, -.12, 4)
-    patch(P(-RW, 1.75, 1.88), Y, X, .56, .09, 1)
+    if new: H.finish_walls(m, "azul", door=False)
+    else:
+        patch(P(RW, .74, .52), Y, -X, .52, .16, 1)
+        patch(P(1.24, RD, 1.62), X, -Y, .48, -.12, 4)
+        patch(P(-RW, 1.75, 1.88), Y, X, .56, .09, 1)
     for y in (.95, 2.45): H.inner_port(cl, m["janela"], P(-RW, y, 0), Y, X, .2, 1.45)
     for y in (.7, 2.3): H.inner_port(cl, m["janela"], P(RW, y, 0), Y, -X, .2, 1.45)
     ribs = cl.__dict__.setdefault("vao", S.Mesh())     # cavernas: somem junto com a parede
@@ -424,7 +426,7 @@ def quarters():
         fl.beam([P(-RW - .05, y + w / 2, -.035 - .003 * (k % 2)), P(RW + .05, y + w / 2, -.035 - .003 * (k % 2))], (w - .008, .07), rnd.choice((2, 3, 5, 6)))
         y += w
         k += 1
-    for c, turn, size in ((P(1.25, .75, 0), .10, .5), (P(.1, 1.15, 0), -.07, .42)):     # remendos no piso
+    for c, turn, size in () if new else ((P(1.25, .75, 0), .10, .5), (P(.1, 1.15, 0), -.07, .42)):     # remendos no piso
         d = P(math.cos(turn), math.sin(turn), 0)
         fl.beam([c - d * size + Z * .012, c + d * size + Z * .012], (.21, .024), 1, up=Z)
     x = .55                                            # escada de mao, do piso ao alcapao; falta um degrau
@@ -433,7 +435,16 @@ def quarters():
     for s in (-1, 1): fu.beam([foot + X * s * .25, top + X * s * .25], (.10, .06), 3, up=X)
     for k in range(7):
         q = foot + d * (.25 + .29 * k)
-        if k != 4: fu.beam([q - X * .235, q + X * .235 - Z * .05 * (k == 2)], (.10, .045), (1, 4)[k % 2], up=Z)
+        if new or k != 4: fu.beam([q - X * .235, q + X * .235 - Z * .05 * (k == 2 and not new)], (.10, .045), (1, 4)[k % 2], up=Z)
+    if new:
+        H.chest(m, P(-1.13, .98, 0), X)
+        t = P(1.47, 1.1, 0)
+        H.table(m, t, Y, .96, .7)
+        H.bench(m, P(1.45, 1.86, 0), X)
+        H.oil_lamp(m, t + P(.1, -.24, .772), 1.1)
+        H.cup(m, t + P(-.16, .02, .77), H.RED, d=Y)
+        H.books(m, rnd, t + P(.2, .1, 0), t + P(.2, .42, 0), .772, .2, -X)
+        for k, row in enumerate((5, 0, 5, 0, 5)): cl.beam([P(-.42, .62 + k * .26, .006), P(.78, .62 + k * .26, .006)], (.26, .012), row, up=Z)
     H.finish_room("quarto", m)
 
 
@@ -448,9 +459,9 @@ def build(what):
     rnd = random.Random(8)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     B.MAT = bpy.data.materials.new("traineira")
-    if what == "quarto":
-        quarters()
-        return save("trawler_room")
+    if what.startswith("quarto"):
+        quarters(what == "quarto_novo")
+        return save("trawler_room" + "_new" * (what == "quarto_novo"))
     m, house = Parts(), Parts()        # house: a cabine, que o jogo corta para ver quem esta dentro
     hull(m)
     deck(m, rnd)

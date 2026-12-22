@@ -12,6 +12,7 @@ var id := 0
 var who := ""
 var look := ModularCharacter.new()
 var ship := Trawler.new()
+var _coat := -1               # Refit.code() que o barco dele mostra
 var rowing := false            # o barco a remo esta com ele
 var sailed := false            # ja disse onde esta a traineira
 var here := false              # no mesmo lugar que eu, a vista
@@ -128,6 +129,9 @@ func _sail(a: Dictionary, b: Dictionary, k: float) -> void:
 	ship.led = {"pos": pos, "yaw": b.s[2] if far else lerp_angle(a.s[2], b.s[2], k), "speed": b.s[3]}
 	ship.steer(Vector2(clampf(b.s[5], -1.0, 1.0), 0))
 	ship.lamps = world.day.lamps
+	if b.w != _coat:
+		_coat = b.w
+		Refit.wear_code(ship, _coat)
 	if jump:
 		sailed = true
 		ship.visible = true

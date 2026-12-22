@@ -2,7 +2,7 @@ class_name Trawler
 extends AnimatableBody3D
 ## A traineira em que o jogador mora (tools/build_trawler.py). Proa em +Z, altura 0 na linha d'agua. Anda-se a pe no conves:
 ## a cada tique o barco leva junto quem esta em cima. Quem cuida das teclas e o Skipper.
-## Comeca abandonada: `rust` diminui com o conserto e `paints` troca com as pinturas compradas.
+## Comeca abandonada: o conserto zera `rust` e as pinturas compradas trocam `paints` (Refit).
 
 const PAINTS := {"fundo": Color("#3d4a4c"), "faixa": Color("#cfc8b8"), "borda": Color("#a39c90"), "cabine": Color("#d6cdbb"), "ferro": Color("#4a4644"),
 	"latao": Color("#b98a3c"), "boia": Color("#e6dcc8"), "listra": Color("#b8483c"),
@@ -146,6 +146,8 @@ func refresh() -> void:
 		if paints.has(paint):
 			_mats[paint].set_shader_parameter("paint", paints[paint])
 			_mats[paint].set_shader_parameter("rust", rust * RUSTY.get(paint, 0.9))
+	if _mats.has("madeira"):
+		_mats.madeira.set_shader_parameter("tint", Color("#f4e3c9").lerp(Color("#cfc6bb"), rust))
 
 
 func _material(paint: String) -> Material:
@@ -165,7 +167,6 @@ func _material(paint: String) -> Material:
 		mat.shader = load("res://shaders/%s.gdshader" % ("hull" if tex == "" else "part"))
 		if tex != "":
 			mat.set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % tex))
-			mat.set_shader_parameter("tint", Color("#cfc6bb") if paint == "madeira" else Color.WHITE)
 	_mats[paint] = mat
 	return mat
 
