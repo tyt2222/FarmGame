@@ -21,7 +21,7 @@ static var _faces := {}       # eyes/brows/mouth/marks -> Array de nomes
 static var _meshes := {}      # "slot__id" -> {mesh, skin}
 
 const SLEEVELESS := ["regata", "regata_lisa", "faixa"]  # sem manga, a alca de mochila e macacao desce ate a pele
-const ONCE := ["levantar", "sentar_cadeira", "sentar_banqueta", "pescar_lancar", "pescar_fisgar", "pescar_triste"]  # tocam uma vez e param no fim
+const ONCE := ["levantar", "pescar_lancar", "pescar_fisgar", "pescar_triste"]  # tocam uma vez e param no fim
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
 var parts := {}               # slot -> {"id": String, "colors": Array}

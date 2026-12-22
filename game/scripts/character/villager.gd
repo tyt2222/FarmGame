@@ -17,10 +17,7 @@ var leg := 0
 var path := PackedVector3Array()      # o trecho de agora
 var s := 0.0                # quanto ja andou dele (m)
 var walking := false
-var sit: SitDown            # sentando, sentado ou levantando
-var sitting: float:         # 0 de pe, 1 sentado
-	get:
-		return sit.amount() if sit else 0.0
+var seated := false
 var pace := PACE
 var tall := 1.0
 var _body := AnimatableBody3D.new()
@@ -55,7 +52,7 @@ func _ready() -> void:
 	add_child(_body)
 
 
-## Ja esta la (o jogo comecou ou a hora pulou; came: chegou andando e ainda vai se sentar).
+## Ja esta la (o jogo comecou ou a hora pulou; came: chegou andando).
 func settle(at: Dictionary, came := false) -> void:
 	spot = at
 	from = {}
@@ -63,9 +60,9 @@ func settle(at: Dictionary, came := false) -> void:
 	_opened = false
 	_use("")
 	_place(spot.pos, spot.yaw, 0.0 if came else 1.0)
-	sit = null
-	if spot.has("seat") and not came:
-		_sit_at(true)
+	seated = false
+	if spot.has("seat"):
+		_sit()
 
 
 ## Sai andando; already: quanto do caminho ja ficou para tras.
@@ -83,7 +80,7 @@ func go(to: Dictionary, route: Array, already := 0.0) -> void:
 	walking = true
 	_opened = false
 	if already > 0.0:
-		sit = null
+		seated = false
 		_place(_along(s), _heading(), 1.0)
 
 
@@ -125,9 +122,12 @@ func shown() -> bool:
 	return crowd.world.houses.inside == (legs[leg].home if walking else spot.home if spot.inside else "")
 
 
-func _sit_at(there := false) -> void:
-	sit = SitDown.make(get_world_3d().direct_space_state, look, spot.seat, spot.pos, [crowd.world.player.get_rid()], there)
-	position = sit.pos
+## Direto no assento, sem deslizar ate ele.
+func _sit() -> void:
+	seated = true
+	position = Seats.hips(spot.seat.top, tall)
+	look.rotation.y = spot.seat.yaw
+	look.play(spot.seat.pose, 1.0, 0.0)
 
 
 func _process(delta: float) -> void:
@@ -143,18 +143,13 @@ func _process(delta: float) -> void:
 		_walk(delta)
 	elif seen:
 		_stay(delta)
-	elif spot.has("seat") and sitting < 1.0:     # sem ninguem ver, ja esta sentado
-		_sit_at(true)
 
 
 func _walk(delta: float) -> void:
 	_use("")
-	if sit:      # levanta antes de sair
-		sit.rise(true)
-		position = sit.step(delta)
-		if sit.phase == SitDown.P.DONE:
-			sit = null
-		return
+	if seated:
+		seated = false
+		look.play("andar", pace / 1.12 / tall, 0.0)
 	var indoors: String = legs[leg].home
 	if s <= 0.0 and visible:      # sai pela porta, ou acabou de entrar por ela
 		if indoors == "" and from.get("door", "") != "":
@@ -197,9 +192,7 @@ func _walk(delta: float) -> void:
 func _stay(delta: float) -> void:
 	var yaw: float = spot.yaw
 	if spot.has("seat"):
-		if not sit:
-			_sit_at()
-		position = sit.step(delta)
+		look.play(spot.seat.pose)
 		return
 	if spot.act in TOOLS:
 		look.play("pescar_espera" if spot.act == "pescar" else "parado")

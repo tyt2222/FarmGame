@@ -1094,6 +1094,7 @@
   "ZFIGHT bea.glb [bea_int_*]: bea_int_pano / bea_int_pano em (-3.42, 2.79, 1.78), 9 cm2",
   "ZFIGHT bea.glb [bea_int_*]: bea_int_pano / bea_int_pano em (-3.43, 2.83, 1.78), 9 cm2",
   "ZFIGHT bea.glb [bea_int_*]: bea_int_pano / bea_int_pano em (-3.46, 2.85, 1.78), 9 cm2",
+  "FRESTA bea.glb [bea_int_*]: entre bea_int_vao e bea_int_vao em (0.61, 4.97, 0.97), ~3 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
   "FRESTA bea.glb [bea_int_*]: entre bea_int_pano e bea_int_pano em (-3.02, 4.55, 2.51), ~1 cm de largura, vista 4 vezes, olhando para (-0.0, -1.0)"
  ],
  "casas/ben": [
@@ -2165,7 +2166,8 @@
   "FRESTA marina.glb: entre marina_objetos e marina em (-0.90, 0.01, 1.88), ~1 cm de largura, vista 3 vezes, olhando para (0.0, 1.0)",
   "FRESTA marina.glb: entre marina e marina_piso em (-2.02, 4.38, -0.08), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
   "FRESTA marina.glb: entre marina e marina_piso em (0.06, 4.37, -0.08), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
-  "FRESTA marina.glb: entre marina e marina_piso em (2.14, 4.41, -0.08), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)"
+  "FRESTA marina.glb: entre marina e marina_piso em (2.14, 4.41, -0.08), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
+  "FRESTA marina.glb [marina_int_*]: entre marina_int_vao e marina_int_vao em (-0.06, 4.97, 0.97), ~3 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)"
  ],
  "casas/otto": [
   "ZFIGHT otto.glb: otto / otto em (-2.63, 1.70, 2.30), 12 cm2",
@@ -2315,7 +2317,8 @@
   "FRESTA otto.glb: entre otto_telhado e otto_beiral em (1.69, 6.10, 3.30), ~1 cm de largura, vista 4 vezes, olhando para (0.7, -0.7)",
   "FRESTA otto.glb: entre otto_telhado e otto_beiral em (1.52, 6.10, 3.42), ~1 cm de largura, vista 3 vezes, olhando para (0.7, -0.7)",
   "FRESTA otto.glb: entre otto_pedra e otto_pedra em (-2.85, 0.57, 0.56), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)",
-  "FRESTA otto.glb: entre otto_pedra e otto_pedra em (-0.51, 5.86, -0.54), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)"
+  "FRESTA otto.glb: entre otto_pedra e otto_pedra em (-0.51, 5.86, -0.54), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)",
+  "FRESTA otto.glb [otto_int_*]: entre otto_int_vao e otto_int_vao em (-0.03, 5.37, 0.97), ~3 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)"
  ],
  "casas/rook": [
   "ZFIGHT rook.glb: rook_escuro / rook_escuro em (1.63, 2.96, 1.36), 206 cm2",
@@ -2502,7 +2505,8 @@
   "FRESTA tess.glb: entre tess_pedra e tess_pedra em (-0.17, 5.17, -0.31), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)",
   "ZFIGHT tess.glb [tess_int_*]: tess_int_pano / tess_int_pano em (-0.90, 2.93, 0.00), 50 cm2",
   "ZFIGHT tess.glb [tess_int_*]: tess_int_pano / tess_int_pano em (-1.71, 3.36, 0.00), 13 cm2",
-  "ZFIGHT tess.glb [tess_int_*]: tess_int_pano / tess_int_pano em (-1.20, 3.18, 0.00), 11 cm2"
+  "ZFIGHT tess.glb [tess_int_*]: tess_int_pano / tess_int_pano em (-1.20, 3.18, 0.00), 11 cm2",
+  "FRESTA tess.glb [tess_int_*]: entre tess_int_vao e tess_int_vao em (-0.03, 5.37, 0.97), ~3 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)"
  ],
  "casas/toby": [
   "ZFIGHT toby.glb: toby_paredes / toby_paredes em (-1.68, 1.51, 0.00), 12 cm2",

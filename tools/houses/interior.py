@@ -50,20 +50,49 @@ def inner_flat(g, c, along, n, half, z0, z1, inset, row, f0=0, f1=1):
 
 
 def inner_window(cloth, light, c, along, n, half, z0, z1):
-    inner_flat(cloth, c, along, n, half + .08, z0 - .08, z1 + .08, .006, 0)          # moldura branca
-    inner_flat(light, c, along, n, half, z0, z1, .012, 0)                            # claridade de fora
-    inner_flat(cloth, c, along, n, .025, z0, z1, .018, 0)                            # cruz
-    inner_flat(cloth, c, along, n, half, (z0 + z1) / 2 - .025, (z0 + z1) / 2 + .025, .022, 0)
-    for s in (-1, 1):  # cortinas presas dos lados, na cor da casa
-        inner_flat(cloth, c + along * s * (half - .06), along, n, .13, z0 - .02, z1 + .06, .03, CURTAIN)
-    inner_flat(cloth, c, along, n, half + .12, z0 - .14, z0 - .07, .04, 0)           # peitoril
+    """Janela de dentro: vista la fora (view.gdshader), caixilho em relevo, peitoril fundo e cortina de pano franzida num varao de latao.
+    As pecas em relevo vao para a malha "vao", que some junto com a parede (window.gdshader)."""
+    g = cloth.__dict__.setdefault("vao", S.Mesh())
+    q = lambda a, o, z: c + along * a + n * o + Z * z
+    zc = (z0 + z1) / 2
+    inner_flat(light, c, along, n, half + .02, z0 - .02, z1 + .02, .008, 0)
+    for s in (-1, 1):                                                                # batentes, travessa de cima e a de baixo
+        g.beam([q(s * (half + .035), .022, z0 - .03), q(s * (half + .035), .022, z1 + .03)], (.09, .044), 0, up=n)
+        g.beam([q(s * half * .5, .017, zc - .016), q(s * half * .5, .017, zc + .016)], (half - .012, .026), 0, up=n)
+        g.beam([q(s * (half - .022), .015, z0 + .002), q(s * (half - .022), .015, z1 - .002)], (.04, .022), 0, up=n)
+    g.beam([q(-half - .1, .03, z1 + .05), q(half + .1, .03, z1 + .05)], (.09, .06), 0, up=n)
+    g.beam([q(0, .019, z0 + .002), q(0, .019, z1 - .002)], (.034, .03), 0, up=n)
+    g.beam([q(-half - .115, .065, z0 - .045), q(half + .115, .065, z0 - .045)], (.13, .04), 0, up=Z)
+    g.beam([q(-half - .07, .016, z0 - .105), q(half + .07, .016, z0 - .105)], (.075, .032), 0, up=n)
+    # varao e cortinas: pregas de verdade, presas por uma faixa
+    zr, end = z1 + .115, half + .09
+    g.tube([q(-end, .1, zr), q(end, .1, zr)], .013, 3, n=6)
+    for s in (-1, 1):
+        g.tube([q(s * end, .1, zr), q(s * (end + .015), .1, zr), q(s * (end + .03), .1, zr)], [.014, .027, .012], 3, n=7)
+        g.tube([q(s * (half + .07), .058, zr), q(s * (half + .07), .1, zr)], .009, 3, n=5)
+        tie, low = z0 + (z1 - z0) * .36, z0 - .015
+        rows = [(zr - .018, .23, 1.0), (zr - .05, .225, 1.0), (zc + .12, .19, 1.0), (tie + .06, .115, .75), (tie, .085, .55), (tie - .07, .115, .75), (low, .15, 1.0)]
+        cols = 10
+        grid = []
+        for z, w, deep in rows:
+            grid.append([q(s * (half + .11 - w * k / cols), .1 + .019 * deep * (1 if k % 2 else -1), z) for k in range(cols + 1)])
+        for a, b, ra, rb in zip(grid, grid[1:], rows, rows[1:]):
+            for k in range(cols):
+                v = lambda z: z / B.TILE
+                u0, u1 = tv(CURTAIN, .12 + .76 * k / cols), tv(CURTAIN, .12 + .76 * (k + 1) / cols)
+                quad(g, [a[k], a[k + 1], b[k + 1], b[k]], [(v(ra[0]), u0), (v(ra[0]), u1), (v(rb[0]), u1), (v(rb[0]), u0)], n)
+        g.beam([q(s * (half + .118), .1, tie), q(s * (half + .013), .1, tie)], (.045, .062), 0 if CURTAIN != 0 else 5, up=n)
+    # costas encostadas na parede: ninguem ve
+    g.bm.normal_update()
+    back = [f for f in g.bm.faces if f.normal.dot(n) < -.95 and abs((f.calc_center_median() - c).dot(n)) < .006]
+    bmesh.ops.delete(g.bm, geom=back, context="FACES_ONLY")
 
 
 def inner_port(cloth, light, c, along, n, r, zc):
     """Escotilha vista de dentro: chapa escura, a claridade redonda, aro de latao e parafusos (sem furo na parede)."""
     inner_flat(cloth, c, along, n, r + .09, zc - r - .09, zc + r + .09, .006, 2)
     ring = [c + Z * zc + (along * math.cos(k * math.pi / 8) + Z * math.sin(k * math.pi / 8)) * r for k in range(16)]
-    light.solid([q + n * .012 for q in ring], [tuple(range(16))], [[(0, 0)] * 16])
+    light.solid([q + n * .012 for q in ring], [tuple(range(16))], [[(r * math.cos(k * math.pi / 8) / B.TILE, tv(0, .5 + .5 * math.sin(k * math.pi / 8))) for k in range(16)]])
     light.bm.faces.ensure_lookup_table()
     f = light.bm.faces[-1]
     f.normal_update()
@@ -139,6 +168,8 @@ def floor_inside(m, rnd):
 
 
 def finish_room(name, m):
+    for mesh in list(m.values()):
+        if "vao" in mesh.__dict__: m["vao"] = mesh.vao
     every = list(m.values())
     for k, mesh in m.items():
         ob = B.finish(mesh, name + "_int_" + k, [o for o in every if o is not mesh])

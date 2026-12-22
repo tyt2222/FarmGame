@@ -11,10 +11,11 @@ sala em +Y. As medidas de cada casa estao em HOMES; use() as poe nas variaveis d
 """
 import math, os, random, sys
 import bmesh
-import bpy
+import bpy, bmesh
 from mathutils import Matrix, Vector as V
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fish_shapes import PIKE, PIKE_FINS
 import build_boat as B
 import build_shore as S
 import build_town as T

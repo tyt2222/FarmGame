@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
 
-// Cama de brasas debaixo do fogo: carvao escuro com rachas acesas que respiram.
+// Um pedaco de carvao em brasa: cinza e escuro em cima, aceso por baixo e nas quinas, cada um respirando no seu tempo.
 varying vec3 at;
+varying float seed;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -10,19 +11,17 @@ float hash(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
-float noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	seed = hash(MODEL_MATRIX[3].xz * 37.0);
 }
 
 void fragment() {
-	float coal = noise(at.xz * 22.0) * 0.6 + noise(at.xz * 47.0) * 0.4;
-	float glow = smoothstep(0.30, 0.68, coal + 0.12 * sin(TIME * 1.3 + noise(at.xz * 6.0) * 9.0));
-	vec3 c = mix(vec3(0.16, 0.05, 0.04), vec3(0.62, 0.09, 0.01), glow);
-	ALBEDO = mix(c, vec3(0.95, 0.34, 0.05), smoothstep(0.80, 1.0, glow));
+	vec3 n = normalize(cross(dFdy(at), dFdx(at)));       // faces retas, como no resto
+	n *= sign(dot(n, CAMERA_POSITION_WORLD - at));
+	float breath = 0.5 + 0.5 * sin(TIME * (0.9 + seed) + seed * 20.0);
+	float heat = 0.72 - 0.55 * n.y + 0.42 * seed + 0.24 * breath;
+	vec3 c = mix(vec3(0.17, 0.12, 0.12), vec3(0.34, 0.09, 0.05), smoothstep(0.05, 0.25, heat));
+	c = mix(c, vec3(0.80, 0.20, 0.03), smoothstep(0.25, 0.60, heat));
+	ALBEDO = mix(c, vec3(1.0, 0.52, 0.12), smoothstep(0.70, 1.05, heat));
 }

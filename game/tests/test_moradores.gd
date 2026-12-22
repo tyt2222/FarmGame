@@ -156,7 +156,7 @@ func _tavern() -> void:
 	var ben: Villager = crowd.all["Ben Hale"]
 	check(await until(func() -> bool: return ben.visible and ben.walking, 70.0), "Ben entra pela porta da taverna")
 	check(ben.position.distance_to(t * Vector3(0, 0, -0.1)) < 0.5, "e aparece junto dela, nao na mesa")
-	check(await until(func() -> bool: return not ben.walking and ben.sitting >= 1.0, 15.0), "anda ate a mesa e senta")
+	check(await until(func() -> bool: return not ben.walking and ben.seated, 15.0), "anda ate a mesa e senta")
 	await _at(1, 20.0)
 	await wait(0.3)
 	var at_bar := []
@@ -173,28 +173,11 @@ func _tavern() -> void:
 
 func _sit() -> void:
 	await _at(6, 5.5)
-	var shot := false
 	var seat: Dictionary = Seats.of(world, "praca")[2]
 	await put(seat.top + Vector3(sin(seat.yaw), 0, cos(seat.yaw)) * 0.8)
 	check(world.hint.text == "E  sentar", "perto do banco da para sentar (%s)" % world.hint.text)
 	await press("acenar")
-	var jump := 0.0
-	var turned := false
-	var last: Vector3 = player.position
-	for i in 260:
-		await get_tree().physics_frame
-		jump = maxf(jump, player.position.distance_to(last))
-		last = player.position
-		if world.sitting._sit.phase == SitDown.P.DOWN and not turned:
-			turned = absf(angle_difference(player.look.rotation.y, seat.yaw)) < 0.2
-		if world.sitting._sit.phase == SitDown.P.DOWN and world.sitting._sit._k > 0.5 and not shot:
-			shot = true
-			await photo("sentando", player.position + Basis(Vector3.UP, seat.yaw) * Vector3(2.6, 0.7, 0.6), player.position + Vector3.UP * 0.6)
-			last = player.position
-		if world.sitting._sit.phase == SitDown.P.SEATED:
-			break
-	check(jump < 0.08, "anda ate o banco sem saltar (%.2f m num quadro)" % jump)
-	check(turned, "so desce depois de virar de costas para o banco")
+	await wait(0.1)
 	check(player.seated and Vector2(player.position.x - seat.top.x, player.position.z - seat.top.z).length() < 0.05, "E senta no banco")
 	check(not crowd.seat_free("praca", 2), "o lugar fica ocupado para os moradores")
 	await photo("sentado", player.position + Vector3(2.0, 1.6, -2.2), player.position + Vector3.UP * 0.6)

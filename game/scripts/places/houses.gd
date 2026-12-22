@@ -474,7 +474,7 @@ func build() -> void:
 		if h.has("flag"):
 			_flag(t * Transform3D(Basis.IDENTITY, h.flag[0]), h.flag[1])
 		for s: Array in h.get("fire", []):
-			LampFlame.burn(self, t * (s[0] as Vector3), s[1])
+			LampFlame.burn(self, t * (s[0] as Vector3), s[1], true)
 		_make_room(model, name, h, h.wood, Transform3D(t.basis, t.origin + AWAY))
 		if h.has("attic"):
 			_make_room(model, name + UPSTAIRS, h.attic, h.wood, Transform3D(t.basis, t.origin + AWAY + Vector3(0, 45, 0)))
@@ -570,6 +570,18 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 		_part(model, name + part, _weathered(look[0], 0.0, look[1], -100000.0), Transform3D.IDENTITY, room)  # sem sujeira de chao
 	_surfaces(model, name + "_int_t_", -100000.0, Transform3D.IDENTITY, room)
 	_part(model, name + "_int_janela", _window(), Transform3D.IDENTITY, room)
+	if model.find_child(name + "_int_vao"):
+		var frame := ShaderMaterial.new()
+		frame.shader = load("res://shaders/window.gdshader")
+		frame.set_shader_parameter("albedo_tex", load("res://assets/textures/props.png"))
+		frame.set_shader_parameter("room", h.room)
+		_part(model, name + "_int_vao", frame, Transform3D.IDENTITY, room)
+	if model.find_child(name + "_int_caldo"):
+		var stew := ShaderMaterial.new()
+		stew.shader = load("res://shaders/stew.gdshader")
+		var pot := _part(model, name + "_int_caldo", stew, Transform3D.IDENTITY, room)
+		var mid := pot.mesh.get_aabb().get_center()
+		stew.set_shader_parameter("middle", Vector2(mid.x, mid.z))
 	if model.find_child(name + "_int_pedra"):
 		_part(model, name + "_int_pedra", _weathered("stone", 0.0, Color(1.0, 0.96, 0.9), -100000.0), Transform3D.IDENTITY, room)
 	if model.find_child(name + "_int_porta"):  # abre para fora, para nao bater em quem sai; atras dela so ha nevoa
@@ -769,20 +781,10 @@ void fragment() {
 	room.add_child(m)
 
 
-## Janela de dentro: claridade do lado de fora, sem sombra.
+## Janela de dentro: a vista la fora, sem sombra.
 func _window() -> ShaderMaterial:
-	var s := Shader.new()
-	s.code = """shader_type spatial;
-render_mode unshaded;
-global uniform vec3 daylight;
-global uniform float lamps;
-varying float wy;
-void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
-void fragment() {
-	ALBEDO = mix(vec3(0.62, 0.80, 0.92), vec3(0.93, 0.97, 1.0), smoothstep(0.0, 1.0, fract(wy * 0.75))) * daylight * mix(vec3(1.0), vec3(0.26, 0.32, 0.46), lamps);
-}"""
 	var m := ShaderMaterial.new()
-	m.shader = s
+	m.shader = load("res://shaders/view.gdshader")
 	return m
 
 
@@ -1017,8 +1019,7 @@ func _drinks(model: Node3D, prefix: String, where: Transform3D, parent: Node3D) 
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/%s.gdshader" % k[1])
 		mat.set_shader_parameter("albedo_tex", load("res://assets/textures/props.png"))
-		if k[1] == "glass":
-			mat.set_shader_parameter("indoors", 0.0 if parent == self else 1.0)
+		mat.set_shader_parameter("indoors", 0.0 if parent == self else 1.0)
 		var m := _part(model, prefix + k[0], mat, where, parent)
 		if k[1] == "glass":
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

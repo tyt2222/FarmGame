@@ -520,6 +520,34 @@ def build_fish():
     Image.fromarray(sheet[..., :3]).save(f"{OUT}/fish.png")
 
 
+def build_pike():
+    """O lucio empalhado da taverna, de lado: 126 px da boca a cauda, meio do corpo na linha 24. Dorso verde-escuro, flanco oliva com
+    fileiras de manchas claras, barriga creme e nadadeiras ruivas de raios escuros."""
+    from fish_shapes import PIKE, PIKE_FINS, inside
+    rnd = np.random.default_rng(7)
+    out = np.zeros((128, 128, 3), float)
+    ts = [p[0] for p in PIKE]
+    for j in range(48):
+        for i in range(128):
+            t, y = (i - .5) / 126, (24 - j - .5) / 126
+            top, bot = np.interp(t, ts, [p[1] for p in PIKE]), np.interp(t, ts, [p[2] for p in PIKE])
+            h = y / (top if y > 0 else bot)
+            c = np.array((60, 88, 42) if h > .60 else (92, 120, 52) if h > .18 else (128, 146, 68) if h > -.42 else (226, 214, 166), float)
+            if t > .21 and -.40 < h < .62:       # manchas em fileiras desencontradas
+                r = int(np.floor(h * 5))
+                if (i + r * 3) % 7 < 3 and (j % 2 == 0 or r % 2 == 0): c = np.array((198, 196, 112), float)
+            if t > .21 and h > -.4 and (i + 2 * (j % 2)) % 4 == 0: c = c * .90
+            if h > .85: c = c * .85
+            if abs(t - (.215 - .02 * h * h)) < .006 and h > -.85: c = c * .55      # guelra
+            if t < .20 and -.35 < h < .3 and (i + j) % 5 == 0: c = c * .86
+            if (abs(h) > 1.06 and t > .2 or t > .905) or any(inside(p, t, y) for p, o, _ in PIKE_FINS[3:]):
+                c = np.array((190, 98, 46), float) * (.72 if (i + (j // 3 if y > 0 else -j // 3)) % 3 == 0 else 1.0)
+                if (i * 5 + j * 3) % 17 == 0: c = c * .6
+            out[j, i] = c * (1 + rnd.uniform(-.03, .03))
+    out[48:] = (128, 146, 68)
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/lucio.png")
+
+
 def build_stone():
     """Pedra da praia, musgo e madeira gasta do mar. Quem mistura e o shore.gdshader."""
     r = np.random.default_rng(21)
@@ -628,6 +656,7 @@ build_painted()
 build_boat()
 build_fishing()
 build_fish()
+build_pike()
 build_stone()
 build_foliage()
 build_clothes()

@@ -164,7 +164,7 @@ def mug(m, c, full=True, d=X):
     gl.beam([c + d * a + Z * z for a, z in ((.07, .045), (.122, .048), (.146, .07), (.146, .14), (.122, .162), (.07, .165))], (.03, .026), 0, up=d.cross(Z))
     if full:
         li.tube([c + Z * .04, c + Z * .172], [.068, .071], 3, n=12)
-        li.tube([c + Z * z for z in (.174, .2, .222, .24)], [.071, .084, .08, .05], 0, n=12)
+        li.tube([c + Z * z for z in (.173, .203, .213, .219)], [.0715, .0715, .06, .03], 0, n=12)      # espuma: um domo baixo, por dentro da borda
 
 
 def bottle(m, c, h, row, full=.6):
@@ -267,6 +267,61 @@ def oak_table(m, c, w, d):
         cl.tube([q + Z * .07, q + Z * .088], .125, 3, n=12)
 
 
+def pike_plaque(m, c, d, n, L=1.36):
+    """Lucio empalhado numa placa de madeira com plaqueta de latao. d: para onde a cabeca aponta; n: para a sala.
+    Medidas em fracoes do comprimento, como em PIKE (tools/fish_shapes.py); a textura lucio.png e o peixe visto de lado."""
+    wd, mt, fs, cl = tex(m, "madeiras"), tex(m, "metais"), tex(m, "lucio"), m["pano"]
+    for w, h, r, a, b, row in ((.60, .315, .12, .0, .035, 7), (.555, .27, .11, .036, .062, 1)):      # placa em dois degraus, cantos concavos
+        out = []
+        for sx, sz in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            arc = [(sx * (w - r * math.cos(k * math.pi / 8)), sz * (h - r * math.sin(k * math.pi / 8))) for k in range(5)]
+            out += arc if sx * sz < 0 else arc[::-1]
+        pts = [c + d * x + Z * z for x, z in out]
+        N = len(pts)
+        faces = [tuple(N + i for i in range(N))] + [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)]
+        uv = lambda x, z: (x / B.TILE + .3, tv(row, .5 - z / (2.3 * h)))
+        uvs = [[uv(*q) for q in out]] + [[uv(*out[i]), uv(*out[(i + 1) % N]), uv(*out[(i + 1) % N]), uv(*out[i])] for i in range(N)]
+        wd.solid([p + n * a for p in pts] + [p + n * b for p in pts], faces, uvs)
+    q = c - Z * .215 + n * .066
+    mt.beam([q - d * .15, q + d * .15], (.075, .012), 4, up=n)
+    for s in (-1, 1): cl.tube([q + d * s * .13 + n * .006, q + d * s * .13 + n * .014], .009, 2, n=6)
+    # peixe: aneis de cima a baixo, da cauda para a boca. t = 0 na boca
+    mid = c + n * .13 + Z * .015
+    at_ = lambda t, y, o=0: mid + d * (.5 - t) * L + Z * y * L + n * o * L
+    skin_uv = lambda t, y: ((1 + t * 126) / 128, 1 - (24 - y * 126) / 128)
+
+    def loft(rings, k=10):
+        vs, st = [], []
+        for t, top, bot, th in rings:
+            for i in range(k):
+                a = 2 * math.pi * (i + .5) / k
+                y = (top + bot) / 2 + (top - bot) / 2 * math.sin(a)
+                vs.append(at_(t, y, th * math.cos(a)))
+                st.append(skin_uv(t, y))
+        fc = [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i) for j in range(len(rings) - 1) for i in range(k)]
+        fc += [tuple(range(k)), tuple((len(rings) - 1) * k + i for i in range(k))]
+        fs.solid(vs, fc, [[st[i] for i in f] for f in fc])
+
+    loft([(t, top, -bot, th) for t, top, bot, th in PIKE])
+    loft([(.150, .050, -.004, .030), (.09, .043, .006, .025), (.045, .037, .013, .021), (.012, .036, .020, .019), (0, .033, .024, .013)])      # mandibula de cima
+    loft([(.150, .000, -.052, .029), (.09, -.024, -.055, .024), (.035, -.043, -.062, .020), (-.012, -.055, -.066, .012)])          # e a de baixo, aberta
+    cl.beam([at_(.155, -.005), at_(.10, -.012)], (.04 * L, .03 * L), 4, up=n)
+    for i in range(6):      # dentes
+        t = .012 + .018 * i
+        a, b = .021 - .0135 * t / .09, -.052 + .27 * t
+        for o in (-1, 1):
+            cl.tube([at_(t, a + .001, .014 * o), at_(t, a - .013, .015 * o)], [.0045 * L, .0008 * L], 0, n=4)
+            cl.tube([at_(t, b - .004, .014 * o), at_(t, b + .012, .015 * o)], [.0045 * L, .0008 * L], 0, n=4)
+    for poly, o, tilt in PIKE_FINS:      # nadadeiras: laminas finas
+        vs = [at_(t, y, o + tilt * (1 if i in (1, 2) else 0) + e) for e in (-.004, .004) for i, (t, y) in enumerate(poly)]
+        N = len(poly)
+        fc = [tuple(range(N)), tuple(N + i for i in range(N))] + [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)]
+        fs.solid(vs, fc, [[skin_uv(*poly[i % N]) for i in f] for f in fc])
+    e = at_(.135, .030, .0255)
+    cl.tube([e, e + n * .012], [.021, .017], 3, n=10)
+    cl.tube([e + n * .010, e + n * .016], .010, 2, n=8)
+
+
 def tavern_hearth(m, fy):
     """Lareira larga de tijolo com o caldeirao de ensopado. O fogo e do jogo (fire_in)."""
     br, wd, mt, cl, st = tex(m, "tijolo"), tex(m, "madeiras"), tex(m, "metais"), m["pano"], m["pedra"]
@@ -284,9 +339,10 @@ def tavern_hearth(m, fy):
     c = P(x0 + .34, fy, .56)
     mt.tube([P(x0 + .34, fy - w + .3, 1.18), P(x0 + .34, fy + w - .3, 1.18)], .02, 0, n=6)
     mt.tube([c + Z * h for h in (0, .05, .16, .27, .31)], [.1, .2, .25, .2, .22], 0, n=12)
-    cl.tube([c + Z * .3, c + Z * .315], .19, 3, n=12)
+    m.setdefault("caldo", S.Mesh()).tube([c + Z * .305, c + Z * .322], .205, 3, n=16)      # stew.gdshader: borbulha
+    mt.tube([c + P(.216 * math.cos(k * math.pi / 8), .216 * math.sin(k * math.pi / 8), .32) for k in range(16)], .02, 0, n=6, closed=True)
     mt.tube([c + P(0, -.2, .29), c + P(0, -.12, .5), c + P(0, 0, .62), c + P(0, .12, .5), c + P(0, .2, .29)], .012, 0, n=5)
-    fish(cl, P(x0 + d - .12, fy, 1.86), Y, X, .95, 1, 0, .05)     # o peixe do recorde em cima da lareira
+    pike_plaque(m, P(x0 + d - .135, fy, 2.1), Y, X)     # o lucio do recorde em cima da lareira
     for s in (-1, 1): candle(m, P(x0 + d - .06, fy + s * .75, 1.466), .16, 1.35)
 
 

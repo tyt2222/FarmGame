@@ -28,8 +28,8 @@ static func light_up(glass: MeshInstance3D, lamp_light: OmniLight3D) -> void:
 	f._add(halo, "lamp_halo", BASE + Vector3.UP * 0.08)
 
 
-## Fogo de lenha (forja, lareiras): o fogo, a cama de brasas, o clarao em volta e a luz que treme.
-static func burn(host: Node3D, at: Vector3, size: float) -> void:
+## Fogo de lenha (forja, lareiras): o fogo, as brasas (so na forja), o clarao em volta e a luz que treme.
+static func burn(host: Node3D, at: Vector3, size: float, coals := false) -> void:
 	var f := LampFlame.new()
 	f.position = at
 	f.light = OmniLight3D.new()
@@ -38,12 +38,8 @@ static func burn(host: Node3D, at: Vector3, size: float) -> void:
 	f.light.position = Vector3(0, 0.45, 0) * size
 	f._energy = 1.5
 	f.add_child(f.light)
-	var bed := SphereMesh.new()
-	bed.radius = 0.36 * size
-	bed.height = 0.16 * size
-	bed.radial_segments = 14
-	bed.rings = 5
-	f._add(bed, "ember", Vector3.ZERO)
+	if coals:
+		f._coals(size)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.15, 1.25) * size
 	quad.center_offset = Vector3(0, quad.size.y * 0.5, 0)
@@ -101,6 +97,32 @@ static func candles(host: Node3D, marks: Mesh) -> void:
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		host.add_child(m)
+
+
+## Brasas: pedacos de carvao amontoados debaixo da lenha, menores para fora.
+func _coals(size: float) -> void:
+	var lump := SphereMesh.new()
+	lump.radius = 0.5
+	lump.height = 0.8
+	lump.radial_segments = 6
+	lump.rings = 2
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = lump
+	many.instance_count = 26
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = 5
+	for i in many.instance_count:
+		var far := sqrt((i + 0.5) / many.instance_count)
+		var turn := i * 2.4
+		var big := lerpf(0.20, 0.10, far) * rnd.randf_range(0.8, 1.25) * size
+		var b := Basis.from_euler(Vector3(rnd.randf_range(-0.4, 0.4), rnd.randf() * TAU, rnd.randf_range(-0.4, 0.4))).scaled(Vector3(big, big * 0.8, big))
+		many.set_instance_transform(i, Transform3D(b, Vector3(cos(turn) * 0.25 * far, -0.09 + 0.05 * (1.0 - far), sin(turn) * 0.25 * far) * size))
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = many
+	m.material_override = _mat("ember")
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
 
 
 func _mat(shader: String) -> ShaderMaterial:

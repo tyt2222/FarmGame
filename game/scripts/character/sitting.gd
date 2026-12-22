@@ -9,7 +9,7 @@ var hint := ""
 var seated := false
 var _place := ""           # lista de Seats e o lugar nela
 var _k := -1
-var _sit: SitDown
+var _from := Vector3.ZERO    # onde estava de pe
 var _up := false           # levantando
 
 
@@ -68,23 +68,29 @@ func sit() -> void:
 	seated = true
 	hint = ""
 	_up = false
-	_sit = SitDown.make(p.get_world_3d().direct_space_state, p.look, s, p.global_position, [p.get_rid()])
+	_from = p.global_position
 	p.busy = true
 	p.seated = true
 	p.velocity = Vector3.ZERO
+	p.look.rotation.y = s.yaw
+	p.look.play(s.pose, 1.0, 0.0)
+	_put(Seats.hips(s.top, float(p.look.shape.altura)))
 
 
-func _physics_process(delta: float) -> void:
+## Direto no lugar, sem deslizar ate ele.
+func _put(at: Vector3) -> void:
+	world.player.global_position = at
+	world.player.reset_physics_interpolation()
+
+
+func _physics_process(_delta: float) -> void:
 	if not seated:
 		return
 	var p: Player = world.player
-	if _sit.phase == SitDown.P.SEATED and Input.get_vector("esquerda", "direita", "cima", "baixo").length() > 0.3:
-		_up = true
-	if _up:
-		_sit.rise()
-	p.global_position = _sit.step(delta)
-	if _sit.phase == SitDown.P.DONE:
+	if _up or Input.get_vector("esquerda", "direita", "cima", "baixo").length() > 0.3:
 		seated = false
 		p.busy = false
 		p.seated = false
+		p.look.play("parado", 1.0, 0.0)
+		_put(_from)
 		world.villagers.leave_seat()
