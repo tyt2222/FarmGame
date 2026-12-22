@@ -91,6 +91,10 @@ def room(m, rnd, back, left_y, right_y, port=0.0):
     """Paredes, janelas, porta, rodape e piso da sala. back: janelas do fundo (meio, meia largura); left_y, right_y:
     meio da janela de cada lado. port: escotilhas desse raio no lugar das janelas."""
     wl, fl, cl, li = m["parede"], m["piso"], m["pano"], m["janela"]
+    if FINISH:      # tabuas pintadas em cima e lambri embaixo (furniture.py)
+        wl = tex(m, "pintadas")
+        globals().update(INNER_ROWS=FINISHES[FINISH][0])
+        finish_walls(m, FINISH)
     door_t = ((RW - .45) / (2 * RW), (RW + .45) / (2 * RW))
     win = (1.02, 1.80)  # janelas: de z a z; com a moldura (8 cm) fecha certinho o vao das fileiras (.94 a 1.88)
     inner_wall(wl, rnd, P(-RW, 0, 0), P(RW, 0, 0), Y, [(door_t[0], door_t[1], 0, 1.86)])  # vao ate 1.88, a moldura cobre ate 2.05
@@ -140,7 +144,7 @@ def floor_inside(m, rnd):
     for a, b, n in ((P(-RW, RD, 0), P(RW, RD, 0), -Y), (P(-RW, 0, 0), P(-RW, RD, 0), X), (P(RW, 0, 0), P(RW, RD, 0), -X),
                     (P(-RW, 0, 0), P(-.57, 0, 0), Y), (P(.57, 0, 0), P(RW, 0, 0), Y)):
         mid, half = (a + b) / 2, (b - a).length / 2
-        inner_flat(wl, mid, (b - a).normalized(), n, half, 0, .1, .012, 2)
+        if not FINISH: inner_flat(wl, mid, (b - a).normalized(), n, half, 0, .1, .012, 2)
     # piso de tabuas, um pouco alem das paredes
     y = -.05
     while y < RD + .04:
@@ -152,6 +156,7 @@ def floor_inside(m, rnd):
 def finish_room(name, m):
     for mesh in list(m.values()):
         if "vao" in mesh.__dict__: m["vao"] = mesh.vao
+    m = {k: mesh for k, mesh in m.items() if len(mesh.bm.verts)}
     every = list(m.values())
     for k, mesh in m.items():
         ob = B.finish(mesh, name + "_int_" + k, [o for o in every if o is not mesh])

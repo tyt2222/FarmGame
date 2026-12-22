@@ -88,6 +88,9 @@ func _shine(hour: float) -> void:
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], t)
 	env.ambient_light_energy = lerpf(a[4], b[4], t)
 	env.background_color = (a[5] as Color).lerp(b[5], t)
+	if houses.cozy():      # salas com a luz junto dos lampioes: o resto fica mais na penumbra
+		sun.light_energy *= 0.45
+		env.ambient_light_energy *= 0.8
 	if hour > SUN.x - 0.3 and hour < SUN.y + 0.35:
 		var f := clampf(inverse_lerp(SUN.x, SUN.y, hour), 0.0, 1.0)
 		sun.rotation_degrees = Vector3(-6.0 - 52.0 * sin(PI * f), lerpf(110.0, -110.0, f), 0)

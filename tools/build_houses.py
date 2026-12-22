@@ -32,7 +32,7 @@ HOMES = {
     # cores (fileiras de props.png) da porta, venezianas e telhado; LEAN: a casa entorta para o lado (m por m de altura).
     "marina": dict(FW=2.2, FD=4.4, W=1.85, Y0=1.45, Y1=4.3, EAVE=2.05, RIDGE=3.0, DOOR=(-.45, .45, 1.9),
                    WIN_FRONT=(1.05, .32, 1.0, 1.6), WIN_SIDE=(2.85, .34, 1.0, 1.6), WIN_BACK=(-.6, .26, 1.0, 1.6),
-                   PAINT=5, ROOF=(4, 1, .07), LEAN=0.0, RW=2.8, RD=5.0, RH=2.6),
+                   PAINT=5, ROOF=(4, 1, .07), LEAN=0.0, RW=2.8, RD=5.0, RH=2.6, FINISH="azul"),
     "jonah": dict(FW=1.95, FD=3.9, W=1.6, Y0=1.25, Y1=3.8, EAVE=1.95, RIDGE=2.75, DOOR=(-.42, .42, 1.85),
                   WIN_FRONT=(.98, .26, 1.0, 1.55), WIN_SIDE=(2.55, .3, 1.0, 1.55), WIN_BACK=(.5, .24, 1.0, 1.55),
                   PAINT=6, ROOF=(1, 4, .12), LEAN=.03, RW=2.6, RD=4.6, RH=2.5),
@@ -113,7 +113,7 @@ HOMES = {
 def use(name):
     """Poe as medidas da casa nas variaveis do modulo (as funcoes abaixo leem delas)."""
     h = HOMES[name]
-    globals().update(SHED=False, LEAN=0.0, KIND="palafita", PLANKS=(0,), LINING=2, INNER_ROWS=(2, 4, 5, 4, 2))
+    globals().update(SHED=False, LEAN=0.0, KIND="palafita", PLANKS=(0,), LINING=2, INNER_ROWS=(2, 4, 5, 4, 2), FINISH=None)
     globals().update(h)
     globals().update(SLOPE=(h["RIDGE"] - h["EAVE"]) / h["W"], SLOPE2=(h["RIDGE"] - h["EAVE"]) / (2 * h["W"]),
                      ROOF_Y=h.get("ROOF_Y", (-.35, h["Y1"] + .45)))
@@ -322,7 +322,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "food", "objects", "surfaces", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius", "jo", "abel"):
+for _part in ("stilts", "style", "interior", "food", "objects", "furniture", "surfaces", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius", "jo", "abel"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())

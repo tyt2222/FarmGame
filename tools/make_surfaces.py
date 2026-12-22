@@ -204,6 +204,13 @@ def madeiras(r):
     return np.concatenate(out)
 
 
+def pintadas(r):
+    out = []       # tinta lisa: tres brancos quase iguais, azul, verde, ocre, e dois tons de madeira encerada
+    for tone in ((226, 216, 198), (218, 208, 190), (230, 222, 206), (104, 138, 152), (128, 148, 112), (204, 168, 104), (142, 92, 64), (118, 76, 58)):
+        out.append(rich(tone, edges(brush(r, 8, N, 3, 6, .42), 1.06, .86)))
+    return np.concatenate(out)
+
+
 def tecidos(r):
     v = lambda f=.35: brush(r, 8, N, 2, 7, f)
     tartan = lambda: .5 * ((x % 8) < 4) + .5 * (y < 4)
@@ -778,7 +785,7 @@ def cartazes():
 
 
 FULL = [reboco, tijolo, lajota, xadrez, taco, terracota, azulejo, papel_flor, papel_listra, terra, sal, palhinha]
-ROWS = [madeiras, tecidos, metais, telhas]
+ROWS = [madeiras, pintadas, tecidos, metais, telhas]
 
 if __name__ == "__main__":
     for f in FULL + ROWS + [vitral]:

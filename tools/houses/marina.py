@@ -54,34 +54,19 @@ def marina_inside(rnd):
     fu.beam([P(bx0 + .02, by1 - .05, .66), P(bx1 - .02, by1 - .05, .66)], (.5, .05), 1, up=Y)    # cabeceira
     cl.beam([P(bx0 + .1, (by0 + by1) / 2, .44), P(bx1 - .1, (by0 + by1) / 2, .44)], (by1 - by0 - .12, .16), 0, up=Z)
     bedding(cl, tex(m, "colcha_marina"), bx0, bx1, by0, by1, .52)
-    # bau no pe da cama
-    c = P((bx0 + bx1) / 2, by0 - .35, 0)
-    fu.beam([c + Z * .0, c + Z * .44], [(.8, .45), (.8, .45)], 3, up=Y)
-    fu.beam([c + Z * .44, c + Z * .52], (.84, .49), 4, up=Y)
-    for s in (-1, 1):
-        cl.beam([c + X * s * .28 - Y * .232, c + X * s * .28 - Y * .232 + Z * .5], (.05, .012), 2, up=Y)
+    chest(m, P((bx0 + bx1) / 2, by0 - .35, 0), X)      # bau no pe da cama
     # mesa e dois bancos, a direita
     t = P(1.2, 2.3, 0)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            fu.beam([t + P(sx * .4, sy * .32, 0), t + P(sx * .4, sy * .32, .72)], (.07, .07), 3, up=X)
-    fu.beam([t + P(-.52, 0, .745), t + P(.52, 0, .745)], (.84, .05), 0, up=Z)
-    for d in (-1, 1):
-        s = t + P(0, d * .72, 0)
-        for sx in (-1, 1):
-            fu.beam([s + P(sx * .18, 0, 0), s + P(sx * .18, 0, .43)], (.06, .2), 3, up=Y)
-        fu.beam([s + P(-.25, 0, .455), s + P(.25, 0, .455)], (.26, .05), 1, up=Z)
+    table(m, t, X)
+    for d in (-1, 1): bench(m, t + P(0, d * .72, 0), X)
+    oil_lamp(m, t + P(.05, .24, .772), 1.1)
     cup(m, t + P(.24, .06, .77), RED, d=Y)
     cl.beam([t + P(-.3, -.05, .776), t + P(.0, -.05, .776)], (.36, .012), 7, up=Z)    # pano de prato
     fd = tex(m, "comidas")
     q = plate(fd, t + P(-.15, -.05, .783))
     for s in (-1, 1): taco(fd, q + P(.02 + s * .048, s * .012, .012 * (s < 0)), -math.pi / 2 + .12 * s, .105)
     # fogao de ferro no canto do fundo, a direita, com o cano subindo
-    st = P(RW - .5, RD - .5, 0)
-    cl.beam([st, st + Z * .62], (.62, .52), 2, up=Y)
-    cl.beam([st + Z * .62, st + Z * .67], (.68, .58), 1, up=Y)
-    cl.tube([st + P(.1, .1, .67), st + P(.1, .1, RH + .2)], .07, 2, n=8)
-    cl.beam([st - Y * .262 + Z * .18, st - Y * .262 + Z * .42], (.3, .012), 4, up=Y)  # portinha com brasa
+    stove(m, P(RW - .5, RD - .48, 0), -Y, -1)
     # prateleira na parede da direita, com potes e livros
     for z in (1.15, 1.6):
         fu.beam([P(RW - .14, 1.2, z), P(RW - .14, 2.4, z)], (.26, .035), 1, up=Z)
@@ -101,14 +86,14 @@ def marina_inside(rnd):
     # boias e rede no canto da frente, a direita
     for k, (x, y) in enumerate(((RW - .35, .4), (RW - .7, .32), (RW - .45, .72))):
         c = P(x, y, .11)
-        cl.tube([c - Z * .1, c - Z * .07, c, c + Z * .07, c + Z * .1], [.03, .09, .11, .09, .03], (4, 0, 4)[k], n=9)
+        lathe(tex(m, "objetos"), c, [(.03, -.1), (.09, -.07), (.115, 0), (.09, .07), (.03, .1), (.002, .102)], tira(GLAZE, (RED, FLORAL, RED)[k]), 9, per=9)
     for k in range(7):
         y = .25 + k * .1
         cl.tube([P(RW - .04, y, 1.9), P(RW - .08, y + .02, 1.2), P(RW - .12, y, .5)], .008, 7, n=4)
     for z in (.7, 1.0, 1.3, 1.6):
         cl.tube([P(RW - .06 - .1 * (1.9 - z) / 1.4, .25 + .1 * k, z) for k in range(7)], .008, 7, n=4)
     # tapete listrado no meio
-    for k, row in enumerate((4, 0, 4, 0, 4)):
+    for k, row in enumerate((5, 0, 5, 0, 5)):
         cl.beam([P(-.9, 1.4 + k * .28, .006), P(.6, 1.4 + k * .28, .006)], (.28, .012), row, up=Z)
     # quadro do trofeu na parede do fundo (o peixe e posto no jogo)
     fu.beam([P(.6, RD - .03, 1.22), P(.6, RD - .03, 1.78)], (1.15, .03), 3, up=-Y)

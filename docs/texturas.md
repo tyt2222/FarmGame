@@ -40,6 +40,8 @@ Exemplo de uso: a capela, em `tools/houses/ignatius.py`.
 | 6 | verde gasta | veludo vinho | prata | chapa verde |
 | 7 | mogno | renda | chapa rebitada | sapé |
 
+`pintadas` (tinta lisa, paredes de dentro): 0 a 2 brancos, 3 azul, 4 verde, 5 ocre, 6 e 7 madeira encerada.
+
 ## Desenho único
 
 `vitral`: metade esquerda, janela em arco (`glass_arch`); no alto à direita, rosácea (`rosette`). Por dentro ele brilha.

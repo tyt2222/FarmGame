@@ -19,7 +19,7 @@ const HOMES := {
 	"marina": {
 		"dir": 140.0, "deck": Vector2(2.2, 4.4), "body": Vector3(1.85, 1.45, 4.3), "room": Vector3(2.8, 5.0, 2.6),
 		"wood": Color(1.10, 1.04, 0.96), "roof_moss": 0.40,
-		"lights": [[Vector3(1.2, 2.0, -2.3), 1.3, 7.0], [Vector3(-1.6, 1.9, -3.6), 0.7, 5.0], [Vector3(0, 1.9, -0.8), 0.5, 4.0]],
+		"cozy": true, "lights": [[Vector3(1.2, 1.9, -2.5), 1.5, 5.5], [Vector3(2.2, 0.6, -3.9), 0.8, 2.6], [Vector3(-1.6, 1.9, -3.8), 0.55, 4.0]],
 		"inside": [[Vector3(-2.04, 0.4, -3.945), Vector3(1.4, 0.8, 2.0)], [Vector3(-2.04, 0.26, -2.6), Vector3(0.84, 0.52, 0.5)],
 			[Vector3(1.2, 0.4, -2.3), Vector3(0.9, 0.8, 0.75)], [Vector3(1.2, 0.25, -1.58), Vector3(0.5, 0.5, 0.3)],
 			[Vector3(1.2, 0.25, -3.02), Vector3(0.5, 0.5, 0.3)], [Vector3(2.3, 0.4, -4.5), Vector3(0.7, 0.8, 0.6)],
@@ -507,6 +507,11 @@ func _window_light(model: Node3D, name: String, t: Transform3D, ground_home: boo
 ## Quanto a casa esta acesa, de 0 a 1.
 func lit(name: String) -> float:
 	return _windows[name][0].get_shader_parameter("on") * _lamps
+
+
+## Sala com luz concentrada nos lampioes e no fogao (DayNight escurece o sol e a luz ambiente nela).
+func cozy() -> bool:
+	return inside != "" and HOMES[inside.trim_suffix(UPSTAIRS)].get("cozy", false)
 
 
 func light_up(k: float, hour: float, tint: Vector3) -> void:
