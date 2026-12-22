@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 	# rajadas: o vento sobe e desce devagar, mais forte no mar
 	var gust := 0.65 + 0.35 * sin(_t * 0.23) * sin(_t * 0.071 + 1.0)
 	var sailing: bool = world.player.boat or not world.ship.moored
-	goal.vento = gust * (1.0 if sailing else 0.7)
+	goal.vento = gust * (1.0 if sailing else 0.7) + 2.6 * world.weather.gale
 	goal.grilos = 0.0 if sailing else smoothstep(0.5, 1.0, world.day.lamps) * (1.0 - world.weather.cover)
 	goal.chuva = world.weather.rain
 	goal.chuva_perto = world.weather.rain

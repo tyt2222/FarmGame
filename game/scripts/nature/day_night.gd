@@ -102,6 +102,7 @@ func _paint_sky() -> void:
 		var gray := [Color("#5d6c78"), Color("#7f8e97"), Color("#a9b4b6")]
 		for k in 3:
 			c[k] = (c[k] as Color).lerp((gray[k] as Color) * clampf((c[1] as Color).get_luminance() / 0.68, 0.12, 1.0), 0.88 * weather.cover)
+			c[k] = (c[k] as Color).darkened(0.38 * weather.gale).lerp(Color("#aab6e6"), 0.45 * weather.world.lightning.flash)
 			c[k].a = 1.0
 	_sky.set_shader_parameter("cover", weather.cover if weather else 0.0)
 	horizon = c[2]
@@ -156,6 +157,12 @@ func _shine(hour: float) -> void:
 		env.ambient_light_color = env.ambient_light_color.lerp(Color("#a3b4c4"), 0.6 * gray)
 		env.ambient_light_energy *= 1.0 + 0.22 * gray
 		env.background_color = env.background_color.lerp(horizon, 0.3 * gray)
+		sun.light_energy *= 1.0 - 0.45 * weather.gale
+		env.ambient_light_energy *= 1.0 - 0.30 * weather.gale
+		var flash: float = weather.world.lightning.flash
+		if flash > 0.0:      # o clarao do raio
+			env.ambient_light_color = env.ambient_light_color.lerp(Color("#c4ceff"), flash)
+			env.ambient_light_energy += 0.42 * flash
 	if running:      # no menu a nevoa e do MainMenu
 		var veil := weather.rain if weather and not inside() else 0.0
 		env.fog_enabled = veil > 0.01
@@ -163,9 +170,9 @@ func _shine(hour: float) -> void:
 		env.fog_light_color = horizon
 		env.fog_sky_affect = 0.0
 		env.fog_depth_begin = 16.0
-		env.fog_depth_end = 130.0
+		env.fog_depth_end = lerpf(130.0, 80.0, weather.gale if weather else 0.0)
 		env.fog_depth_curve = 0.8
-		env.fog_density = 0.55 * veil
+		env.fog_density = lerpf(0.55, 0.85, weather.gale if weather else 0.0) * veil
 	if houses.cozy():      # salas com a luz junto dos lampioes: o resto fica mais na penumbra
 		sun.light_energy *= 0.45
 		env.ambient_light_energy *= 0.8

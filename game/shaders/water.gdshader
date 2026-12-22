@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, shadows_disabled;
+render_mode specular_disabled, shadows_disabled, depth_draw_always; // marca a profundidade: a chuva acaba na superficie
 varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
 #include "res://shaders/rain.gdshaderinc"
@@ -11,6 +11,8 @@ uniform vec3 froth : source_color = vec3(0.90, 0.95, 0.92);
 uniform mat4 to_boat = mat4(1.0);   // mundo -> barco (proa em +Z)
 uniform mat4 to_ship = mat4(1.0);   // o mesmo para a traineira
 uniform vec4 other_ships[3];        // as outras traineiras (amigos): x, z, seno e cosseno do rumo; 0 = nenhuma
+uniform vec4 hug_at[5];             // cascos em que a agua se encosta: x, z, seno e cosseno do rumo
+uniform vec4 hug_lay[5];            // a linha d'agua de cada um: altura no meio, quanto cai por metro em x e em z, e 1 = barco a remo, 2 = traineira
 uniform bool ship_wake = false;     // o rastro e o da traineira, e nao o do barco a remo
 uniform vec3 boat = vec3(0.0);      // posicao x e z do barco, e y = velocidade (m/s)
 uniform vec4 wake_path[16];              // por onde a proa passou: x, z, idade (s), forca. 0 = agora
@@ -25,6 +27,8 @@ uniform float foam_span = 140.0;
 
 uniform float swell_time = 0.0; // relogio das vagas de alto-mar, tambem do world.gd
 uniform float sea_state = 0.4;   // 0 mar liso, 1 tempestade
+uniform float storm = 0.0;       // tempestade de alto-mar (weather.gd)
+uniform vec4 blasts[3];          // onde caiu raio: x, z, idade (s), forca (lightning.gd)
 uniform vec3 haze : source_color = vec3(0.90, 0.88, 0.79); // cor do ceu no horizonte, onde o mar some (day_night.gd)
 uniform vec2 center = vec2(0.0); // meio da malha detalhada (ela segue o jogador)
 
@@ -80,6 +84,24 @@ float wave(vec2 q, vec2 dir, float len, float speed, float phase) {
 	return 2.0 * pow(0.5 + 0.5 * sin(dot(q, dir) * 2.0 * PI / len - swell_time * speed + phase), 1.6) - 0.78;
 }
 
+// quanto da tempestade chega aqui: nada perto da ilha
+float gale(float off) {
+	return storm * smoothstep(0.25, 0.62, off);
+}
+
+// a onda redonda que sai de onde o raio caiu, e o buraco que ele abre
+float blast_wave(vec2 q) {
+	float h = 0.0;
+	for (int i = 0; i < 3; i++) {
+		if (blasts[i].w > 0.0) {
+			float r = distance(q, blasts[i].xy), a = blasts[i].z;
+			float ring = (r - 1.5 - 6.5 * a) / 1.6;
+			h += blasts[i].w * (1.1 * exp(-ring * ring - a * 0.75) - 1.3 * exp(-r * r * 0.25 - a * 4.0));
+		}
+	}
+	return h;
+}
+
 // altura das vagas de alto-mar (m). A mesma conta esta em world.gd, para o barco boiar nelas
 // off: quanto ja e alto-mar. As vagas longas chegam primeiro perto da ilha; as curtas, so la fora
 float swell(vec2 q, float off) {
@@ -90,7 +112,15 @@ float swell(vec2 q, float off) {
 		+ 0.055 * smoothstep(0.15, 0.7, off) * wave(q, vec2(0.45, 0.893), 5.7, 2.15, 4.1)
 		+ 0.032 * smoothstep(0.3, 0.9, off) * wave(q, vec2(0.98, -0.199), 3.9, 2.60, 2.3);
 	float group = 0.75 + 0.25 * sin(q.x * 0.11 + q.y * 0.047 - swell_time * 0.3); // vem em series
-	return h * group * off * mix(0.4, 4.0, sea_state);
+	h *= group * off * mix(0.4, 4.0, sea_state);
+	float k = gale(off);
+	if (k > 0.0) { // as montanhas de agua da tempestade, de tres rumos
+		h += k * (0.85 + 0.15 * sin(q.x * 0.05 - q.y * 0.03 + swell_time * 0.21)) * (1.15 * wave(q, vec2(0.80, 0.60), 38.0, 1.25, 0.4)
+			+ 0.62 * wave(q, vec2(0.35, 0.937), 23.0, 1.62, 2.1)
+			+ 0.32 * wave(q, vec2(0.98, 0.199), 12.5, 2.15, 5.0)
+			+ 0.14 * wave(q, vec2(0.60, -0.80), 7.5, 2.75, 1.0));
+	}
+	return h;
 }
 
 // 0 no mar calmo em volta da ilha, 1 no alto-mar. A borda e torta para nao desenhar um circulo
@@ -99,15 +129,35 @@ float open_sea(vec2 q) {
 	return smoothstep(42.0, 155.0, r);
 }
 
+// Junto do casco a agua acompanha a linha d'agua dele, que se inclina com o barco: assim o recorte do fundo fica sempre
+// debaixo do costado e nenhuma vaga passa por dentro. Mais longe ela volta aos poucos a ser a vaga.
+float hug(vec3 p) {
+	float y = p.y;
+	for (int i = 0; i < 5; i++) {
+		float kind = hug_lay[i].w;
+		if (kind < 0.5) {
+			continue;
+		}
+		vec2 far = p.xz - hug_at[i].xy;
+		vec2 q = vec2(far.x * hug_at[i].w - far.y * hug_at[i].z, far.x * hug_at[i].z + far.y * hug_at[i].w);
+		vec2 half_ = kind > 1.5 ? vec2(1.2, 2.5) : vec2(0.3, 1.1);
+		float gap = length(max(abs(q) - half_, vec2(0.0)));
+		float near = kind > 1.5 ? 1.0 - smoothstep(1.3, 4.2, gap) : 1.0 - smoothstep(0.9, 2.2, gap);
+		y = mix(y, hug_lay[i].x + dot(far, hug_lay[i].yz), near);
+	}
+	return y;
+}
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	surge = surge_at(fract(beat(world.xz)));
 	// longe da ilha o vai e vem da praia da lugar as vagas
 	float off = open_sea(world.xz);
-	float lift = (off < 1.0 ? beach_level(world.xz, to_sea(world.xz)) * (1.0 - off) : 0.0) + swell(world.xz, off);
+	float lift = (off < 1.0 ? beach_level(world.xz, to_sea(world.xz)) * (1.0 - off) : 0.0) + swell(world.xz, off) + blast_wave(world.xz);
 	// na borda da malha a agua fica plana, para emendar sem fresta com a agua distante
 	vec2 away = abs(world.xz - center);
 	lift *= 1.0 - smoothstep(52.0, 59.5, max(away.x, away.y));
+	lift = hug(world + vec3(0.0, lift, 0.0)) - world.y;
 	VERTEX.y += lift;
 	world.y += lift;
 }
@@ -310,6 +360,7 @@ void fragment() {
 	float relief = open;
 	vec2 slope = vec2(0.0);
 	float crest_foam = 0.0, breaking = 0.0;
+	vec3 deep_now = deep;
 	if (off > 0.0 && open > 0.0) { // no raso e no mar calmo nada disto aparece
 		// relevo: a cor sai da propria altura e inclinacao da vaga, em tons chapados
 		float size = mix(0.4, 4.0, sea_state);
@@ -317,25 +368,37 @@ void fragment() {
 		slope = vec2(swell(p + vec2(0.25, 0.0), off) - swell(p - vec2(0.25, 0.0), off),
 			swell(p + vec2(0.0, 0.25), off) - swell(p - vec2(0.0, 0.25), off)) / 0.5;
 		// o desenho aparece ja nas vagas baixinhas, mas suave; ganha contraste e borda dura para fora
-		float hn = height_m / (0.28 * size * pow(max(off, 0.001), 0.7));
+		float rough = gale(off);
+		float hn = height_m / mix(0.28 * size * pow(max(off, 0.001), 0.7), 1.7, rough);
+		float state = max(sea_state, rough);
+		water = mix(water, vec3(0.035, 0.125, 0.165), 0.62 * rough);      // verde-chumbo
+		deep_now = mix(deep, vec3(0.03, 0.105, 0.145), 0.75 * rough);
 		float ink = relief * smoothstep(0.0, 0.75, off);
 		float soft = mix(0.26, 0.03, smoothstep(0.0, 0.7, off));
 		float grain = (noise(p * 4.0 + swell_time * 0.35) - 0.5) * detail * off;
 		float tone = hn * 0.5 + grain * 0.25;
-		water = mix(water, deep * 0.72, ink * (1.0 - smoothstep(-0.26 - soft, -0.26 + soft, tone)));
-		water = mix(water, mix(deep, vec3(0.13, 0.40, 0.57), 0.40), ink * smoothstep(0.15 - soft, 0.15 + soft, tone));
-		water = mix(water, mix(deep, vec3(0.13, 0.40, 0.57), 0.80), ink * smoothstep(0.45 - soft, 0.45 + soft, tone));
+		water = mix(water, deep_now * 0.72, ink * (1.0 - smoothstep(-0.26 - soft, -0.26 + soft, tone)));
+		water = mix(water, mix(deep_now, vec3(0.13, 0.40, 0.57), 0.40), ink * smoothstep(0.15 - soft, 0.15 + soft, tone));
+		water = mix(water, mix(deep_now, vec3(0.13, 0.40, 0.57), mix(0.80, 0.55, rough)), ink * smoothstep(0.45 - soft, 0.45 + soft, tone));
 		// a face virada para o sol clareia, a outra escurece
 		vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 		float lit = dot(n, vec3(0.567, 0.695, 0.443)) - 0.695 + grain * 0.08;
-		water = mix(water, deep * 0.66, ink * smoothstep(0.05, 0.07 + soft * 0.3, -lit) * 0.55);
+		water = mix(water, deep_now * 0.66, ink * smoothstep(0.05, 0.07 + soft * 0.3, -lit) * 0.55);
 		water = mix(water, shallow, ink * smoothstep(0.12, 0.14 + soft * 0.3, lit) * 0.10);
 		float run = dot(p, vec2(0.8, 0.6)), across = dot(p, vec2(-0.6, 0.8));
 		// carneirinhos: riscos curtos de espuma no alto das cristas, atravessados ao vento
-		breaking = smoothstep(0.78 - 0.34 * sea_state, 0.92 - 0.34 * sea_state,
+		breaking = smoothstep(0.78 - 0.34 * state, 0.92 - 0.34 * state,
 			noise(p * 0.19 + vec2(swell_time * 0.11, -swell_time * 0.07))) * relief;
 		float streak = noise(vec2(run * 2.4 - swell_time * 1.6, across * 0.7));
-		crest_foam = smoothstep(0.75 - 0.35 * sea_state, 0.95 - 0.35 * sea_state, hn) * smoothstep(0.58, 0.70, streak);
+		crest_foam = smoothstep(0.75 - 0.35 * state, 0.95 - 0.35 * state, hn) * smoothstep(0.58, 0.70, streak);
+		if (rough > 0.0) {
+			// a crista arrebenta em manchas brancas e deixa veus de espuma compridos, no rumo do vento
+			float torn = noise(p * vec2(0.55, 0.8) + vec2(-swell_time * 0.5, swell_time * 0.2)) * 0.6 + lace * 0.4;
+			crest_foam = max(crest_foam, rough * smoothstep(0.42, 0.62, hn) * smoothstep(0.46, 0.56, torn));
+			breaking = max(breaking, rough);
+			float veil = noise(vec2(across * 0.9 + 1.5 * noise(p * 0.35), run * 0.16 - swell_time * 0.25));
+			foam = max(foam, rough * smoothstep(0.62, 0.80, veil) * smoothstep(0.36, 0.56, lace) * 0.30);
+		}
 	}
 	// os mesmos reflexos no mar todo, curtos e esparsos, que acendem e apagam
 	float spot = noise(p * vec2(0.9, 2.6) + vec2(TIME * 0.12, TIME * 0.2)) * noise(p * vec2(0.7, 1.9) - TIME * 0.15);
@@ -344,13 +407,20 @@ void fragment() {
 	if (rain > 0.0) {
 		water = mix(water, vec3(dot(water, vec3(0.3, 0.5, 0.2))) * vec3(0.92, 1.02, 1.08), 0.28 * rain);     // sem sol o mar perde a cor
 		float eye = distance(world, CAMERA_POSITION_WORLD);
-		if (eye < 45.0) {
-			float ring = drop_rings(fp, TIME) * (1.0 - smoothstep(26.0, 45.0, eye));
+		if (eye < 32.0) {
+			float ring = drop_rings(fp, TIME) * (1.0 - smoothstep(16.0, 32.0, eye));
 			water = mix(water, froth, min(ring, 1.0) * 0.36);
 		}
-		// de longe os pingos viram uma agua picada, em manchas que o vento leva
-		float prick = step(0.80, hash(floor(world.xz * 7.0) + floor(TIME * 9.0) * 3.0)) * smoothstep(0.40, 0.62, noise(p * 0.22 + TIME * 0.5));
-		water = mix(water, froth, prick * 0.16 * rain * smoothstep(18.0, 40.0, eye) * (1.0 - smoothstep(90.0, 160.0, eye)));
+	}
+	for (int i = 0; i < 3; i++) { // o raio: um caldo branco que se abre e se desfaz, e a espuma na onda que sai dele
+		if (blasts[i].w > 0.0) {
+			float r = distance(p, blasts[i].xy), a = blasts[i].z;
+			float left = 1.0 - smoothstep(2.0, 7.0, a);
+			float disc = 1.0 - smoothstep(0.7, 1.0, r / (1.8 + 2.4 * sqrt(a)) + 0.5 * (lace - 0.5));
+			foam = max(foam, disc * smoothstep(0.18 + 0.10 * a, 0.30 + 0.10 * a, lace) * left * 0.95);
+			float ring = abs(r - 1.7 - 6.5 * a) / (0.35 + 0.25 * a);
+			foam = max(foam, (1.0 - smoothstep(0.6, 1.0, ring)) * smoothstep(0.35, 0.50, lace) * exp(-a * 0.9) * 0.8);
+		}
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope.x * relief * 0.5, 1.0, -slope.y * relief * 0.5)), 0.0)).xyz);
 	water = mix(water, deep * 0.35, shade);

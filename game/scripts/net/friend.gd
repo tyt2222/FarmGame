@@ -38,6 +38,7 @@ func _ready() -> void:
 	ship.position = Vector3(0, 0, 500)
 	ship.rider = world.player
 	ship.sea_level = world._sea_level
+	ship.rough = world.ship.rough
 	ship.visible = false
 	add_child(ship)
 	_tag.text = who

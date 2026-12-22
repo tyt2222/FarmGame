@@ -46,6 +46,7 @@ var backpack := Backpack.new()
 var clock := Clock.new()
 var day := DayNight.new()
 var weather := Weather.new()
+var lightning := Lightning.new()
 var _lead := 0                  # a traineira cujo rastro aparece
 var menu: MainMenu              # menu principal, enquanto aberto
 var _screen := CanvasLayer.new()
@@ -90,6 +91,8 @@ func _ready() -> void:
 	weather.world = self
 	add_child(weather)
 	day.weather = weather
+	lightning.world = self
+	add_child(lightning)
 	weather.step(0.0)
 	add_child(day)
 	day.refresh()
@@ -145,6 +148,12 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("swell_time", _swell_time)
 	sea_state = lerpf(0.4, 0.55, weather.cover)
 	sea_material.set_shader_parameter("sea_state", sea_state)
+	sea_material.set_shader_parameter("storm", weather.storm)
+	var hits := PackedVector4Array()
+	for b: Dictionary in lightning.blasts:
+		hits.append(Vector4(b.at.x, b.at.y, b.age, 1.0))
+	hits.resize(3)
+	sea_material.set_shader_parameter("blasts", hits)
 	# o mar nao tem fim: a malha segue o jogador, de vertice em vertice para as ondas nao tremerem
 	var mid := Vector2(player.position.x, player.position.z).snappedf(0.5)
 	sea_material.set_shader_parameter("center", mid)
@@ -165,6 +174,19 @@ func _process(delta: float) -> void:
 			others.append(Vector4(at.x, at.z, sin(s.rotation.y), cos(s.rotation.y)))
 	others.resize(3)
 	sea_material.set_shader_parameter("other_ships", others)
+	var spots_ := PackedVector4Array()
+	var lays := PackedVector4Array()
+	for s: Node3D in ([boat] as Array[Node3D]) + _hulls():
+		var t := s.get_global_transform_interpolated()
+		var up := t.basis.y.normalized()
+		var on := t.origin + up * (Boat.DRAFT if s == boat else 0.0)      # um ponto da linha d'agua
+		var fall := Vector2(-up.x, -up.z) / maxf(up.y, 0.3)
+		spots_.append(Vector4(on.x, on.z, sin(s.rotation.y), cos(s.rotation.y)))
+		lays.append(Vector4(on.y, fall.x, fall.y, 1.0 if s == boat else 2.0))
+	spots_.resize(5)
+	lays.resize(5)
+	sea_material.set_shader_parameter("hug_at", spots_)
+	sea_material.set_shader_parameter("hug_lay", lays)
 	if player.boat or lead.moored:
 		_leave_wake(afloat * Vector3(0, 0, 1.2), boat.speed, false, delta)
 	else:
@@ -448,7 +470,8 @@ func _sea_piece(mesh: Mesh, offset: Vector2) -> void:
 	sea.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sea.material_override = sea_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sea.extra_cull_margin = 3.0  # as vagas passam da altura da malha
+	sea.layers = Weather.AFLOAT
+	sea.extra_cull_margin = 5.0  # as vagas passam da altura da malha
 	sea.set_meta("offset", offset)
 	add_child(sea)
 	sea_material.render_priority = -1     # antes de chuva, fumaca e vidro: senao a placa de mar mais perto da camera os apaga
@@ -554,7 +577,7 @@ func _sea_clock() -> float:
 ## Altura da agua num ponto: a mesma conta do water.gdshader.
 func _sea_level(x: float, z: float) -> float:
 	var off := _open_sea(x, z)
-	return -0.12 + (_beach(Vector2(x, z)) * (1.0 - off) if off < 1.0 else 0.0) + _swell(x, z, off)
+	return -0.12 + (_beach(Vector2(x, z)) * (1.0 - off) if off < 1.0 else 0.0) + _swell(x, z, off) + _blast_wave(x, z)
 
 
 ## Ondas da praia: a conta de beach.gdshaderinc, linha por linha.
@@ -597,7 +620,25 @@ func _swell(x: float, z: float, off: float) -> float:
 		+ 0.055 * smoothstep(0.15, 0.7, off) * _wave(q, Vector2(0.45, 0.893), 5.7, 2.15, 4.1) \
 		+ 0.032 * smoothstep(0.3, 0.9, off) * _wave(q, Vector2(0.98, -0.199), 3.9, 2.60, 2.3)
 	var group := 0.75 + 0.25 * sin(q.x * 0.11 + q.y * 0.047 - _swell_time * 0.3)
-	return h * group * off * lerpf(0.4, 4.0, sea_state)
+	h *= group * off * lerpf(0.4, 4.0, sea_state)
+	var k := weather.gale_from(off)
+	if k > 0.0:
+		h += k * (0.85 + 0.15 * sin(q.x * 0.05 - q.y * 0.03 + _swell_time * 0.21)) * (1.15 * _wave(q, Vector2(0.80, 0.60), 38.0, 1.25, 0.4) \
+			+ 0.62 * _wave(q, Vector2(0.35, 0.937), 23.0, 1.62, 2.1) \
+			+ 0.32 * _wave(q, Vector2(0.98, 0.199), 12.5, 2.15, 5.0) \
+			+ 0.14 * _wave(q, Vector2(0.60, -0.80), 7.5, 2.75, 1.0))
+	return h
+
+
+## A onda redonda de cada raio.
+func _blast_wave(x: float, z: float) -> float:
+	var h := 0.0
+	for b: Dictionary in lightning.blasts:
+		var r := Vector2(x, z).distance_to(b.at)
+		var a: float = b.age
+		var ring := (r - 1.5 - 6.5 * a) / 1.6
+		h += 1.1 * exp(-ring * ring - a * 0.75) - 1.3 * exp(-r * r * 0.25 - a * 4.0)
+	return h
 
 
 func _wave(q: Vector2, dir: Vector2, length: float, speed: float, phase: float) -> float:
@@ -618,6 +659,7 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	var home := shore._pier * Vector3(1.75, 0, Shore.END + 1.95)
 	ship.rider = player
 	ship.sea_level = _sea_level
+	ship.rough = func(p: Vector3) -> float: return weather.gale_at(p.x, p.z)
 	ship.free_water = func(p: Vector2, depth: float) -> bool:
 		return height(p.x, p.y) < -depth and not (shore.covers(p, 0.1) or houses.covers(p, 0.0) or shipyard.covers(p)) and _boat_gap(p) > 0.0 and not Net.ships().any(func(s: Trawler) -> bool: return s.hit(p) > 0.0)
 	ship.footing = func(p: Vector2) -> float: return _footing(p.x, p.y)
@@ -625,6 +667,8 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	ship.position = Vector3(home.x, 0, home.z)
 	ship.rotation.y = PI * 0.5
 	add_child(ship)
+	for s: Node3D in [boat, ship]:
+		Weather.afloat(s)
 	skipper.world = self
 	skipper.ship = ship
 	skipper.start = SaveGame.ship()

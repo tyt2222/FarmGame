@@ -6,7 +6,8 @@ extends RefCounted
 const KINDS := {"areia": [6, -15.0], "grama": [2, -13.0], "terra": [2, -14.0], "folha": [3, -13.0], "agua": [4, -15.0], "madeira": [3, -10.0], "pedra": [4, -12.0],
 	"lancamento": [3, -8.0], "boia": [2, -11.0], "beliscada": [1, -16.0], "fisgada": [2, -7.0], "puxada": [2, -10.0],
 	"remo": [4, -9.0], "remo_sai": [3, -16.0], "rangido": [4, -17.0], "batida": [2, -6.0], "placa": [1, -14.0], "escolha": [1, -8.0],
-	"gaivota": [5, -20.0], "porta_abre": [2, -15.0], "porta_fecha": [3, -14.0], "caneca": [4, -23.0], "martelo": [3, -12.0]}
+	"gaivota": [5, -20.0], "porta_abre": [2, -15.0], "porta_fecha": [3, -14.0], "caneca": [4, -23.0], "martelo": [3, -12.0],
+	"trovao": [3, -5.0], "estouro_agua": [2, -8.0]}
 
 static var _streams := {}
 

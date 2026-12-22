@@ -31,6 +31,7 @@ const SPEED := 3.6
 const TURN := 0.62         # rad/s
 
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
+var rough := func(_p: Vector3) -> float: return 0.0      # quanto de tempestade ha neste ponto
 var free_water := func(_p: Vector2, _depth: float) -> bool: return true     # ha essa agua, e nada no caminho?
 var footing := func(_p: Vector2) -> float: return -2.0       # altura do chao ou do pier
 var clear_land := func(_p: Vector3) -> bool: return true     # cabe alguem de pe neste ponto?
@@ -373,13 +374,15 @@ func _physics_process(delta: float) -> void:
 	_wheel = lerpf(_wheel, _want.x if steering else 0.0, 1.0 - exp(-3.0 * delta))
 	# casco pesado: sobe devagar com a vaga e balanca pouco; atracado, quase nada
 	var calm := 0.25 if moored else 1.0
-	_heave = lerpf(_heave, lerpf(-0.04, _level(at), calm), 1.0 - exp(-2.5 * delta))
+	var wild := clampf(rough.call(at), 0.0, 1.0)      # na tempestade ele sobe e desce com cada vaga
+	_heave = lerpf(_heave, lerpf(-0.04, _level(at), calm), 1.0 - exp(-lerpf(2.5, 7.0, wild) * delta))
 	at.y = _heave + 0.008 * sin(_clock * 1.1)
 	var fore := Vector3(sin(yaw), 0, cos(yaw)) * 2.4
 	var port := Vector3(cos(yaw), 0, -sin(yaw)) * 1.2
-	var pitch := (0.006 * sin(_clock * 0.9) - 0.5 * atan((_level(at + fore) - _level(at - fore)) / 4.8)) * calm - 0.008 * speed
-	var roll := (0.010 * sin(_clock * 0.7 + 1.0) + 0.35 * atan((_level(at + port) - _level(at - port)) / 2.4)) * calm + 0.05 * _spin * speed / SPEED
-	rotation = Vector3(lerpf(rotation.x, pitch, 1.0 - exp(-3.0 * delta)), yaw, lerpf(rotation.z, roll, 1.0 - exp(-3.0 * delta)))
+	var pitch := (0.006 * sin(_clock * 0.9) - lerpf(0.5, 0.85, wild) * atan((_level(at + fore) - _level(at - fore)) / 4.8)) * calm - 0.008 * speed
+	var roll := (0.010 * sin(_clock * 0.7 + 1.0) + lerpf(0.35, 0.75, wild) * atan((_level(at + port) - _level(at - port)) / 2.4)) * calm + 0.05 * _spin * speed / SPEED
+	var give := 1.0 - exp(-lerpf(3.0, 6.0, wild) * delta)
+	rotation = Vector3(lerpf(rotation.x, pitch, give), yaw, lerpf(rotation.z, roll, give))
 	position = at
 	_carry(was)
 
