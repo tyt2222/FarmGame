@@ -9,6 +9,7 @@ var args: PackedStringArray
 var passed := 0
 var failed := 0
 var skip_menu := true
+var step := "livre"            # em que ponto da historia comeca (Story.STEPS)
 var _cam: Camera3D
 
 
@@ -18,6 +19,8 @@ func run() -> void:
 
 func start() -> void:
 	seed(7)
+	load("res://scripts/story/save_game.gd").on = false
+	load("res://scripts/story/story.gd").step = step
 	load("res://scripts/world.gd").started = skip_menu
 	get_tree().change_scene_to_file("res://world.tscn")
 	while not get_tree().current_scene or not get_tree().current_scene.get("player"):

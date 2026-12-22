@@ -20,6 +20,7 @@ var walking := false
 var seated := false
 var pace := PACE
 var tall := 1.0
+var leash := 0.0           # guiando o jogador: para e espera quando ele fica mais longe que isto
 var _body := AnimatableBody3D.new()
 var _shape := CollisionShape3D.new()
 var _grip := RowGrip.new()
@@ -166,6 +167,10 @@ func _walk(delta: float) -> void:
 			return
 	elif close > 1.1:
 		_stuck = 0.0
+	if leash > 0.0 and close > leash:
+		look.rotation.y = lerp_angle(look.rotation.y, atan2(to.x, to.z), 1.0 - exp(-6.0 * delta))
+		look.play("parado")
+		return
 	s += pace * delta
 	var left := length() - s
 	var ahead: String = "" if leg == legs.size() - 1 else spot.door if indoors == "" else indoors

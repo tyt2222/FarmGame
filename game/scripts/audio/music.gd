@@ -7,7 +7,7 @@ const FPS := [0, 60, 120, 144]                       # 0 = sem limite
 const MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 const SCALES := [1.0, 0.85, 0.7, 0.5]                # resolucao do 3D em relacao a da tela
 const CONTROLS := [["WASD / setas", "correr"], ["Shift", "caminhar"], ["Botão direito", "girar a câmera"], ["Scroll", "zoom"],
-	["E", "acenar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
+	["E", "acenar e conversar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
 	["C", "personalizar"], ["F11", "tela cheia"], ["Esc", "este menu"]]
 
 var music_level := 1.0
@@ -23,6 +23,7 @@ var ocean := AudioStreamPlayer.new()
 var _mix := 0.0       # 0 = terra, 1 = mar
 var _menu := CanvasLayer.new()
 var _to_title: Button
+var _fresh: Button
 
 
 func _ready() -> void:
@@ -61,10 +62,23 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func open_menu(open: bool) -> void:
 	_menu.visible = open
+	_fresh.text = "Começar de novo"
 	_to_title.visible = load("res://scripts/world.gd").started
 	get_tree().paused = open
 	if not open:
 		_save()
+
+
+## Pede um segundo clique antes de apagar o jogo salvo.
+func _new_game() -> void:
+	if _fresh.text == "Começar de novo":
+		_fresh.text = "Apagar o jogo salvo?"
+		return
+	open_menu(false)
+	SaveGame.wipe()
+	load("res://scripts/world.gd").last_position = Vector3(0, 0, 4)
+	load("res://scripts/world.gd").started = false
+	get_tree().change_scene_to_file("res://world.tscn")
 
 
 func _toggle_fullscreen() -> void:
@@ -159,6 +173,7 @@ func _build_menu() -> void:
 	_slider(box, "Mar e natureza", sea_level, func(v: float) -> void: sea_level = v)
 	_slider(box, "Efeitos", sfx_level, func(v: float) -> void: sfx_level = v)
 	_button(box, "Voltar (Esc)", func() -> void: open_menu(false))
+	_fresh = _button(box, "", _new_game)
 	_to_title = _button(box, "Menu principal", func() -> void:
 		open_menu(false)
 		load("res://scripts/world.gd").started = false

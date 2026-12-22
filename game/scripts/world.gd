@@ -38,6 +38,8 @@ var flora := Flora.new()
 var boat := Boat.new()
 var ship := Trawler.new()       # onde o jogador mora
 var skipper := Skipper.new()
+var story := Story.new()
+var on_ship := false            # a bordo da traineira, para o save
 var hint := Label.new()
 var hotbar := Hotbar.new()
 var backpack := Backpack.new()
@@ -55,6 +57,8 @@ var _spot_t := 0.0
 
 
 func _ready() -> void:
+	SaveGame.read()
+	last_position = SaveGame.spot(last_position)
 	noise.seed = 4
 	noise.frequency = 0.05
 	lighthouse.place(_main_shore)
@@ -87,11 +91,16 @@ func _ready() -> void:
 		var arrange := Arrange.new()
 		arrange.world = self
 		add_child(arrange)
+	story.world = self
+	add_child(story)
 	if not started:
 		_wait_for_player(true)
 		menu = MainMenu.new()
 		menu.world = self
 		add_child(menu)
+	else:
+		story.begin.call_deferred()
+
 
 
 ## Com o menu principal aberto o mundo segue vivo, mas ninguem joga.
@@ -110,10 +119,12 @@ func begin() -> void:
 	sea_material.set_shader_parameter("foam_map", shore.foam_map)
 	_wait_for_player(false)
 	camera.make_current()
+	story.begin()
 
 
 func _process(delta: float) -> void:
-	if not player.boat and not player.seated and not skipper.aboard():  # quem sai do jogo no mar volta de onde embarcou
+	on_ship = skipper.aboard()
+	if not player.boat and not player.seated and not on_ship and houses.inside == "" and not lighthouse.inside:  # quem sai do jogo no mar volta de onde embarcou
 		last_position = player.position
 	var beach := 1.0 - smoothstep(1.0, 14.0, _shore(player.position.x, player.position.z)) if menu == null else 1.0  # 1 na beira, 0 longe
 	sea_sound.volume_linear = 0.08 * beach * beach * Music.sea_level
@@ -139,7 +150,7 @@ func _process(delta: float) -> void:
 		_leave_wake(afloat * Vector3(0, 0, 1.2), boat.speed, false, delta)
 	else:
 		_leave_wake(big * Vector3(0, 0, -2.5), ship.speed, true, delta)
-	Music.sailing = player.boat != null or not ship.moored
+	Music.sailing = menu == null and (player.boat != null or not ship.moored and on_ship)
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = 0.25
@@ -472,6 +483,7 @@ func _hold_back(was: Vector3, now: Vector3) -> Vector3:
 
 
 func _exit_tree() -> void:
+	SaveGame.store(self)
 	Music.sailing = false
 
 
@@ -565,8 +577,11 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	add_child(ship)
 	skipper.world = self
 	skipper.ship = ship
+	skipper.start = SaveGame.ship()
 	skipper.berth = {"pos": Vector2(home.x, home.z), "yaw": PI * 0.5}
 	add_child(skipper)
+	if SaveGame.data.get("a_bordo", false):
+		player.position = ship.transform * Vector3(0, Trawler.DECK + 0.1, -0.9)
 
 
 ## Cabe alguem de pe aqui, sem pedra, parede ou mourao?
@@ -700,6 +715,8 @@ func _boat_hint() -> void:
 	var text := ""
 	if sitting.seated:
 		text = sitting.hint
+	elif story.hint != "":
+		text = story.hint
 	elif skipper.hint != "" and (ship.steering or fishing.state == Fishing.S.AWAY):
 		text = skipper.hint
 	elif player.busy:

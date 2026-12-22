@@ -19,6 +19,8 @@ var ready_to_walk := false
 var lost: PackedStringArray = []    # caminhos que nao deram certo, para os testes
 var grid := AStarGrid2D.new()
 var loose := AStarGrid2D.new()      # a mesma grade para quem corta caminho
+var held := {}                      # nome -> true: numa cena da historia (Story), a agenda nao manda
+var plans := {}                     # nome -> lugar que vale no lugar da agenda, a qualquer hora
 var _heights := PackedFloat32Array()
 var _roads := PackedFloat32Array()
 var _side := 0
@@ -137,12 +139,21 @@ func _process(_delta: float) -> void:
 		if hour < 0.0:
 			hour += 24.0
 			day -= 1
+		if held.has(name):
+			continue
 		var plan := Routines.now(name, day, hour)
+		if plans.has(name):
+			plan = {"place": plans[name], "before": plans[name], "since": 0.0}
 		var v: Villager = all[name]
 		if jumped:
 			_drop(v, plan)
 		elif v.spot.get("plan", "") != plan.place:
 			_send(v, plan)
+
+
+## A cena acabou: volta para a agenda, andando de onde esta.
+func free_again(name: String) -> void:
+	held.erase(name)
 
 
 ## A hora pulou: poe cada um onde ja teria chegado, no caminho se ainda estivesse andando.

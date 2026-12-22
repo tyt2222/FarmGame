@@ -20,6 +20,10 @@ var rooted := false       # pescando: nao sai do lugar
 var standing := false     # em pe no barco (pesca), incluindo levantar e sentar
 var busy := false         # indo para o barco, subindo, descendo ou sentado
 var seated := false       # num banco ou cadeira: quem o move e o Sitting
+signal arrived             # chegou aonde a cena mandou (lead_to)
+var acting := false       # numa cena da historia: anda sozinho e ignora as teclas
+var _goal := Vector3.INF
+var _facing := INF
 var _going: Boat          # barco para onde esta andando
 var _side := 1.0
 var _walked := 0.0
@@ -132,9 +136,48 @@ func _walk_to_boat(delta: float) -> void:
 	look.play("andar", WALK / 1.12)
 
 
+## Numa cena: anda ate o ponto. Se algo barrar, aparece la.
+func lead_to(goal: Vector3) -> void:
+	_goal = goal
+	_facing = INF
+	_walked = 0.0
+	await arrived
+
+
+func face(p: Vector3) -> void:
+	_facing = atan2(p.x - global_position.x, p.z - global_position.z)
+
+
+func _act(delta: float) -> void:
+	var flat := Vector3.ZERO
+	if _goal != Vector3.INF:
+		var to := Vector3(_goal.x - global_position.x, 0, _goal.z - global_position.z)
+		_walked += delta
+		if to.length() < 0.08 or _walked > 7.0:
+			if to.length() >= 0.08:
+				global_position = _goal + Vector3.UP * 0.05
+				reset_physics_interpolation()
+			_goal = Vector3.INF
+			arrived.emit()
+		else:
+			flat = to.normalized() * minf(WALK, to.length() / delta)
+	velocity = Vector3(flat.x, velocity.y - 18.0 * delta, flat.z)
+	move_and_slide()
+	if flat != Vector3.ZERO:
+		look.rotation.y = lerp_angle(look.rotation.y, atan2(flat.x, flat.z), 1.0 - exp(-TURN * delta))
+		look.play("andar", WALK / 1.12)
+		return
+	if _facing != INF:
+		look.rotation.y = lerp_angle(look.rotation.y, _facing, 1.0 - exp(-7.0 * delta))
+	look.play("parado")
+
+
 func _physics_process(delta: float) -> void:
 	var cmd := Input.get_vector("esquerda", "direita", "cima", "baixo")
 	if seated:
+		return
+	if acting:
+		_act(delta)
 		return
 	if ship:
 		ship.steer(cmd)

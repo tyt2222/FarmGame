@@ -35,6 +35,9 @@ var free_water := func(_p: Vector2, _depth: float) -> bool: return true     # ha
 var footing := func(_p: Vector2) -> float: return -2.0       # altura do chao ou do pier
 var clear_land := func(_p: Vector3) -> bool: return true     # cabe alguem de pe neste ponto?
 var rider: Player
+var model := "trawler"
+var motor := false         # navegando sozinho: solta fumaca sem ninguem no leme
+var open_up := false       # mostrar a cabine por dentro numa cena
 var rust := 1.0
 var paints := PAINTS.duplicate()
 var moored := true
@@ -68,16 +71,7 @@ var _bump := 0.0
 func _ready() -> void:
 	sync_to_physics = false
 	process_physics_priority = -10     # antes de quem esta a bordo
-	_model = load("res://assets/trawler.glb").instantiate()
-	add_child(_model)
-	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		m.material_override = _material(str(m.name).split("_")[-1])
-		if str(m.name).ends_with("_vidro"):
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if str(m.name).get_slice("_", 0) in ["leme", "alcapao"]:
-			_rest[m] = m.transform
-			m.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
-	refresh()
+	_load_model()
 	_collide()
 	_glow.light_color = Color("#ffc069")
 	_glow.omni_range = 4.5
@@ -103,6 +97,32 @@ func _ready() -> void:
 	_wash.volume_linear = 0.0
 	add_child(_wash)
 	moor({})
+
+
+func _load_model() -> void:
+	_model = load("res://assets/%s.glb" % model).instantiate()
+	add_child(_model)
+	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = _material(str(m.name).split("_")[-1])
+		if str(m.name).ends_with("_vidro"):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if str(m.name).get_slice("_", 0) in ["leme", "alcapao"]:
+			_rest[m] = m.transform
+			m.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
+	refresh()
+
+
+## Troca o barco inteiro: o do correio (mailboat) usa o mesmo casco, com outra cabine e outras cores.
+func dress(file: String, colors: Dictionary, worn: float) -> void:
+	_model.free()
+	_mats.clear()
+	_rest.clear()
+	model = file
+	paints = PAINTS.merged(colors, true)
+	rust = worn
+	_inside = false
+	_cut = WHOLE
+	_load_model()
 
 
 # ------------------------------------------------------------------ pintura
@@ -272,11 +292,12 @@ func plank_from(at: Vector2, yaw: float, look := true) -> Dictionary:
 	return best
 
 
-## Desliza ate a vaga e atraca.
-func dock(to: Vector2, yaw: float, plank: Dictionary) -> void:
+## Desliza ate a vaga e atraca. voyage: segundos de uma viagem mais longa, com rastro e som de quem navega.
+func dock(to: Vector2, yaw: float, plank: Dictionary, voyage := 0.0) -> void:
 	_landing = plank
 	var from := Vector2(position.x, position.z)
-	_glide = {"from": from, "yaw": rotation.y, "to": to, "end": yaw, "t": 0.0, "time": clampf(from.distance_to(to) * 0.6 + absf(angle_difference(rotation.y, yaw)) * 1.1, 0.6, 5.0)}
+	_glide = {"from": from, "yaw": rotation.y, "to": to, "end": yaw, "t": 0.0, "voyage": voyage > 0.0,
+		"time": voyage if voyage > 0.0 else clampf(from.distance_to(to) * 0.6 + absf(angle_difference(rotation.y, yaw)) * 1.1, 0.6, 5.0)}
 
 
 func gliding() -> bool:
@@ -314,7 +335,7 @@ func _physics_process(delta: float) -> void:
 		var p: Vector2 = (_glide.from as Vector2).lerp(_glide.to, k)
 		at = Vector3(p.x, at.y, p.y)
 		yaw = lerp_angle(_glide.yaw, _glide.end, k)
-		speed = 0.0
+		speed = 6.0 * _glide.t * (1.0 - _glide.t) * (_glide.from as Vector2).distance_to(_glide.to) / float(_glide.time) if _glide.voyage else 0.0
 		_spin = 0.0
 		if _glide.t >= 1.0:
 			_glide = {}
@@ -410,6 +431,7 @@ func _process(delta: float) -> void:
 			# alguem atras da cabine: corta tambem
 			var box := AABB(Vector3(-1.1, OPEN_CUT, CZ - 1.3), Vector3(2.2, 1.3, 2.6))
 			hide = hide or box.intersects_segment(q + Vector3.UP * 0.8, to_local(eye.global_position)) != null
+	hide = hide or open_up
 	if hide != _inside:
 		_inside = hide
 		for m: Node3D in pieces("casa"):
@@ -420,7 +442,7 @@ func _process(delta: float) -> void:
 		if m.material_override is ShaderMaterial:
 			m.set_instance_shader_parameter("cut", _cut if _cut < WHOLE - 0.1 else 1000.0)
 	# acesa, a fumaca sobe aos poucos; apagada, a ultima termina de subir e se desfaz
-	if steering:
+	if steering or motor:
 		_front = minf(_front + delta * 0.22, 1.0)
 		_tail = 0.0
 	else:

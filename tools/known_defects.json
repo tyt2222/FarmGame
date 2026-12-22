@@ -2840,6 +2840,13 @@
  "traineira/barco": [
   "FRESTA trawler.glb: entre fixo_borda e prancha_madeira em (1.51, 2.10, 0.72), ~1 cm de largura, vista 2 vezes, olhando para (-1.0, 0.0)"
  ],
+ "traineira/correio": [
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (-0.02, -1.89, 1.44), ~2 cm de largura, vista 4 vezes, olhando para (0.7, 0.7)",
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.13, -1.89, 1.52), ~2 cm de largura, vista 4 vezes, olhando para (0.7, 0.7)",
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (-0.20, -1.88, 1.18), ~1 cm de largura, vista 3 vezes, olhando para (-0.7, -0.7)",
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.14, -1.87, 1.19), ~2 cm de largura, vista 3 vezes, olhando para (-0.7, -0.7)",
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.22, -1.90, 1.34), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)"
+ ],
  "traineira/quarto": [
   "FRESTA trawler_room.glb: entre quarto_int_piso e quarto_int_piso em (1.37, -0.02, -0.08), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)"
  ],

@@ -17,6 +17,7 @@ var world
 var ship: Trawler
 var hint := ""
 var berth := {}                            # a vaga do pier: {pos, yaw}
+var start := {}                            # do save: {pos, yaw, moored}
 var _spot := {}                            # onde da para atracar agora: {pos, yaw, plank}; vazio = nenhum lugar
 var _spot_t := 0.0
 var _grip: RowGrip
@@ -28,7 +29,10 @@ func _ready() -> void:
 	var model: Node3D = load("res://assets/trawler_room.glb").instantiate()
 	world.houses._make_room(model, ROOM, HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
 	model.free()
-	ship.moor(ship.plank_from(berth.pos, berth.yaw, false))
+	var at := start if not start.is_empty() else {"pos": berth.pos, "yaw": berth.yaw, "moored": true}
+	ship.position = Vector3(at.pos.x, 0, at.pos.y)
+	ship.rotation.y = at.yaw
+	ship.moor(ship.plank_from(at.pos, at.yaw, false) if at.moored else {})
 
 
 func aboard() -> bool:

@@ -348,6 +348,35 @@ def outfit(house):
     for s in (-1, 1): buoy_ring(house, lean(P(s * CAB[0], (CAB[1] + CAB[2]) / 2 - .02, DECK + .60)), X * s)
 
 
+def mail_cover(m, house):
+    """O barco do correio: leme ao ar livre debaixo de um toldo listrado, bancos na popa e sacos de carta."""
+    hw, y0, y1 = CAB
+    for x in (-hw + .06, hw - .06):
+        for y in (y0 + .30, y1 - .06): house["borda"].beam([P(x, y, DECK), P(x, y, roof_z(x) - .02)], (.07, .072), 0, up=Y)
+    roof(house, .30, .34, .14, .06)
+    for k in range(4):         # listras por cima da lona
+        x = -.84 + .56 * k
+        rows = [(y0 - .26, .055), (y0, 0), ((y0 + y1) / 2, 0), (y1, 0), (y1 + .30, .036)]
+        rings = [[P(x + d, y, roof_z(x + d) - drop + h) for d, h in ((-.12, .05), (-.12, .086), (0, .088), (.12, .086), (.12, .05), (0, .052))] for y, drop in rows]
+        house["listra"].loft(rings, 0)
+    for s in (-1, 1):          # envelope nos dois lados do toldo
+        c = P(s * (hw + .16), (y0 + y1) / 2, roof_z(hw) - .16)
+        house["faixa"].beam([c - Y * .27, c + Y * .27], (.36, .03), 0, up=X * s)
+        f = c + X * s * .017
+        for e in (-1, 1): house["listra"].beam([f + Y * .25 * e + Z * .15, f - Z * .03 + X * s * .002 * e], (.035, .012), 0, up=X * s)
+    for z in (.20, .44):       # parabrisa baixo, de tabuas
+        m["cabine"].beam([P(-hw + .22, y0 + .06, DECK + z), P(hw - .22, y0 + .06, DECK + z)], (.235, .045), 0, up=Y)
+    lantern(house, P(-.38, CAB[2] + .18, DECK + HIGH - .22))
+    house["latao"].tube([P(-.38, CAB[2] + .18, DECK + HIGH - .02), P(-.38, CAB[2] + .18, DECK + HIGH + .10)], .010, 0, n=5)
+    funnel(house, P(.38, CAB[2] - .63, roof_z(.38) + .09), .13, .50)
+    # banco na popa e a carga
+    m["madeira"].beam([P(-.95, 2.62, DECK + .38), P(.95, 2.62, DECK + .38)], (.36, .06), 2, up=Z)
+    for x in (-.7, .7): m["madeira"].beam([P(x, 2.62, DECK - .01), P(x, 2.62, DECK + .36)], (.30, .07), 1, up=X)
+    for c, r in ((P(-1.02, .35, DECK - .02), .25), (P(-1.05, .88, DECK - .02), .21), (P(1.06, .40, DECK - .02), .23)):
+        m["boia"].tube([c, c + Z * .05, c + Z * r * 1.1, c + Z * r * 1.75, c + Z * r * 2.0, c + Z * r * 2.4], [r * .8, r, r * 1.04, r * .62, r * .26, r * .44], 0, n=9)
+        m["listra"].tube([c + Z * r * 1.93, c + Z * r * 2.07], r * .32, 0, n=9)
+
+
 def boarding():
     """Pranchas de 1 a 4 m ao longo de X, da borda para fora: o jogo escolhe a mais parecida com a distancia ate a terra e a estica."""
     out = {}
@@ -425,10 +454,11 @@ def build(what):
     m, house = Parts(), Parts()        # house: a cabine, que o jogo corta para ver quem esta dentro
     hull(m)
     deck(m, rnd)
-    cabin(house)
+    if what == "correio": mail_cover(m, house)
+    else: cabin(house)
     hatch(m)
     helm(m, CAB[1] + .30)
-    outfit(house)
+    if what != "correio": outfit(house)
     planks = boarding()
     pieces = {"fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "leme": (wheel(), P(0, CAB[1] + .36, DECK + .66 + .22)),
               "alcapao": (lid(), P(HATCH[1], (HATCH[2] + HATCH[3]) / 2, DECK + .030))}
@@ -437,7 +467,7 @@ def build(what):
         every = list(parts.values()) + (list(m.values()) if piece == "casa" else list(house.values()) if piece == "fixo" else [])
         for paint, g in parts.items():
             if len(g.bm.verts): S.painted(B.finish(g, piece + "_" + paint, [o for o in every if len(o.bm.verts)])).location = at
-    save("trawler")
+    save("mailboat" if what == "correio" else "trawler")
 
 
 if __name__ == "__main__":

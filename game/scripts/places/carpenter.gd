@@ -147,7 +147,16 @@ func _place(t: Transform3D) -> void:
 	_body.transform = Transform3D(Basis.IDENTITY, t.origin)
 
 
+var listen_to: Node3D        # conversando: para de bater e olha para a pessoa
+
+
 func _process(delta: float) -> void:
+	if listen_to:
+		var to := listen_to.global_position - look.global_position
+		look.rotation.y = lerp_angle(look.rotation.y, atan2(to.x, to.z), 1.0 - exp(-7.0 * delta))
+		look.play("parado")
+		_pose_hammer(0.0, false)
+		return
 	if _walking:
 		_walk(delta)
 		return
