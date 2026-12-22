@@ -302,10 +302,215 @@ def vitral(r):
     return out
 
 
+# ------------------------------------------------------------------ colchas: uma por cama (bedding, em houses/interior.py)
+CREAM, RED, BLUE, OCHRE, GREEN, PLUM, NAVY, TEAL, CORAL, WINE = ((226, 212, 180), (176, 66, 56), (92, 128, 156), (212, 158, 78), (118, 144, 92),
+    (150, 98, 122), (52, 72, 104), (74, 134, 134), (214, 122, 92), (112, 44, 62))
+
+
+def stitch(img, r, c=8, force=.2):
+    """Volume do acolchoado: luz em cima e a esquerda de cada quadro de c pixels, costura funda embaixo e a direita."""
+    v = brush(r, N, N, 5, 5, force)
+    v[(Y % c == 0) | (X % c == 0)] *= 1.07
+    v[(Y % c == c - 1) | (X % c == c - 1)] *= .80
+    return rich(img, v)
+
+
+def cells(r, colors, c=8):
+    """Sorteio de cores por quadro, sem duas iguais encostadas (nem na emenda)."""
+    n = N // c
+    g = np.full((n, n), -1)
+    for j in range(n):
+        for i in range(n):
+            near = {g[j - 1, i], g[j, i - 1], g[(j + 1) % n, i], g[j, (i + 1) % n]}
+            g[j, i] = r.choice([k for k in range(len(colors)) if k not in near])
+    return g
+
+
+def patchwork(r, colors, c=8):
+    """Retalhos: uns lisos, uns de bolinha, uns listrados, uns com moldura."""
+    g, kind = cells(r, colors, c), r.integers(0, 5, (N // c, N // c))
+    img = np.array(colors, float)[g][Y // c, X // c]
+    k, x, y = kind[Y // c, X // c], X % c, Y % c
+    mark = (k == 1) & (x % 4 == 2) & (y % 4 == 2) | (k == 2) & (x % 4 < 2) | (k == 3) & ((x == 2) | (x == c - 3) | (y == 2) | (y == c - 3)) & (np.minimum(x, y) >= 2) & (np.maximum(x, y) <= c - 3)
+    return np.where(mark[..., None], img * .45 + np.array(CREAM) * .55, img)
+
+
+def pick(k, *colors):
+    return np.array(colors, float)[np.asarray(k).astype(int)]
+
+
+def plaid(a, b, line, c=16):
+    x, y = X % c < c // 2, Y % c < c // 2
+    k = (.5 * x + .5 * y)[..., None]
+    img = np.array(b) * (1 - k) + np.array(a) * k
+    return np.where(((X % c == c * 3 // 4) | (Y % c == c * 3 // 4))[..., None], line, img)
+
+
+def stamp(img, rows, color, c=16, only=None):
+    """Desenho pequeno no meio de cada quadro de c pixels."""
+    h, w = len(rows), len(rows[0])
+    for j in range(0, N, c):
+        for i in range(0, N, c):
+            if only and not only(i // c, j // c): continue
+            for b, line in enumerate(rows):
+                for a, ch in enumerate(line):
+                    if ch == "#": img[j + (c - h) // 2 + b, i + (c - w) // 2 + a] = color
+    return img
+
+
+SHELL = (".#.#.#.", "#.#.#.#", "#.#.#.#", "#.#.#.#", ".#####.", "..###..", "..###..")
+STAR = ("...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", ".#...#.")
+ANCHOR = ("...#...", "..###..", "...#...", "#..#..#", "##.#.##", ".#####.", "...#...")
+diamond = lambda c: np.abs(X % c - c / 2 + .5) + np.abs(Y % c - c / 2 + .5)
+
+COLCHAS = {
+    "jo": lambda r: patchwork(r, (RED, OCHRE, GREEN, BLUE, CREAM, PLUM)),
+    "barlow": lambda r: pick((np.maximum(np.abs(X % 16 - 7.5), np.abs(Y % 16 - 7.5)) // 2) % 4, OCHRE, CREAM, BLUE, NAVY),     # quadros dentro de quadros
+    "nina": lambda r: stamp(pick((X // 16 + Y // 16) % 2, CORAL, CREAM), SHELL, (250, 238, 214), only=lambda i, j: (i + j) % 2 == 0),
+    "bea": lambda r: pick(np.where(diamond(16) < 3, 2, diamond(16) < 7), CREAM, BLUE, NAVY),
+    "ben": lambda r: plaid(NAVY, (150, 172, 180), CREAM),
+    "cecily": lambda r: np.where((np.maximum(np.abs(X % 16 - 7.5), np.abs(Y % 16 - 7.5)) > 6)[..., None], CREAM,           # quadradinhos de croche com flor
+                                 np.where((diamond(16) < 2)[..., None], OCHRE, np.where((diamond(16) < 6)[..., None], np.array((CORAL, PLUM, RED, BLUE), float)[cells(r, range(4), 16)][Y // 16, X // 16], GREEN))),
+    "jake": lambda r: pick(np.select([Y % 32 < 14, Y % 32 < 17, Y % 32 < 20, Y % 32 < 23], [0, 1, 2, 1], 0), (64, 98, 118), CREAM, CORAL),
+    "helen": lambda r: pick(np.digitize(((X + Y // 8 * 8) % 16 - 7.5) ** 2 + (Y % 8) ** 2, (40, 62)), (96, 150, 140), CREAM, (66, 116, 116)),     # escamas
+    "ignatius": lambda r: patchwork(r, ((150, 100, 70), OCHRE, CREAM, (122, 132, 104), WINE), 16),
+    "hospede_a": lambda r: plaid(RED, CREAM, OCHRE),
+    "hospede_b": lambda r: plaid(GREEN, CREAM, WINE),
+    "jonah": lambda r: plaid((82, 108, 78), RED, OCHRE),
+    "lia": lambda r: pick((Y + (np.abs(X % 16 - 7.5) // 2).astype(int)) // 8 % 8, OCHRE, CORAL, PLUM, BLUE, TEAL, GREEN, CREAM, RED),    # ondas de todas as cores
+    "lorraine": lambda r: pick(np.select([X % 16 < 8, X % 16 < 10, X % 16 < 14], [0, 1, 2], 1), CREAM, CORAL, TEAL),
+    "marina": lambda r: pick((Y + (np.abs(X % 16 - 7.5) // 2).astype(int)) % 16 < 5, (70, 112, 146), (176, 204, 204)),
+    "otto": lambda r: plaid((70, 66, 74), (166, 78, 60), CREAM),
+    "tess": lambda r: pick((Y + (np.abs(X % 16 - 7.5)).astype(int)) // 4 % 4, OCHRE, CREAM, (170, 104, 62), CREAM),
+    "toby": lambda r: stamp(pick((X // 16 + Y // 16) % 2, CREAM, RED), STAR, OCHRE, only=lambda i, j: (i + j) % 2 == 0),
+    "abel": lambda r: pick(np.where(np.abs(diamond(16) - 7.5) < .6, 1, 0), WINE, OCHRE),
+}
+
+
+# ------------------------------------------------------------------ comidas: 16 quadros de 32 pixels (houses/food.py diz qual e qual)
+def comidas():
+    r = dice("comidas")
+    y, x = np.mgrid[0:32, 0:32]
+    dx, dy = x - 15.5, y - 15.5
+    R, A = np.hypot(dx, dy), np.arctan2(dy, dx)
+    out = np.zeros((128, 128, 3))
+    tone = lambda c, *a: rich(c, brush(r, 32, 32, *(a or (6, 6, .8))))
+
+    def put(k, img):
+        out[k // 4 * 32:k // 4 * 32 + 32, k % 4 * 32:k % 4 * 32 + 32] = img
+
+    def dots(img, n, color, size=1, lim=13, low=0):
+        for _ in range(n):
+            a, d = r.random() * 6.28, low + (lim - low) * r.random() ** .6
+            i, j = int(15.5 + d * np.cos(a)), int(15.5 + d * np.sin(a))
+            img[j:j + size, i:i + size] = np.array(color) * r.uniform(.9, 1.06)
+        return img
+
+    def strips(*rows):
+        return np.concatenate(rows)
+
+    jag = R + 1.6 * np.sin(A * 7) + r.uniform(-.8, .8, (32, 32))
+    # 0 pao de hamburguer visto de cima
+    img = np.where((jag > 13.5)[..., None], tone((240, 200, 128)), np.where((jag > 11)[..., None], tone((226, 160, 84)), tone((206, 126, 60))))
+    for _ in range(26):
+        a, d = r.random() * 6.28, 11 * r.random() ** .5
+        i, j = int(15.5 + d * np.cos(a)), int(15.5 + d * np.sin(a))
+        img[j, i:i + 2] = (250, 228, 172)
+    put(0, img)
+    # 1 tiras: lado do pao, carne, tomate, queijo
+    edge = lambda c, n=8: rich(c, edges(brush(r, n, 32, 2, 9, 1.0), 1.12, .8))
+    put(1, strips(edge((236, 190, 116)), edge((104, 62, 48)), edge((198, 58, 46)), edge((246, 190, 70))))
+    # 2 alface
+    v = brush(r, 32, 32, 9, 9, 1.5)
+    img = rich((108, 158, 66), v)
+    img[(np.abs(np.sin(A * 6)) < .16) & (R > 4)] = (178, 204, 110)
+    put(2, img)
+    # 3 pao rustico: casca com cortes e farinha
+    img = tone((178, 104, 54), 5, 5, 1.2)
+    img[R > 13] = rich((142, 78, 44), brush(r, 32, 32, 5, 5))[R > 13]
+    for k in (-6, 1, 8):
+        cut = np.abs(dx + dy * .35 - k) + (np.abs(dy) > 9 - abs(k) * .3) * 9
+        img[cut < 1.7] = (206, 140, 78)
+        img[cut < .8] = (244, 216, 162)
+    put(3, dots(img, 26, (238, 214, 172)))
+    # 4 torta de frutas com trelica
+    img = tone((150, 40, 60), 9, 9, 1.4)
+    dots(img, 40, (206, 72, 84), 2)
+    a, b = (x + y) % 9, (x - y) % 9
+    for q, z in ((a, b), (b, a)):
+        img[q < 4] = rich((230, 172, 96), brush(r, 32, 32, 7, 7, .6))[q < 4]
+        img[q == 0] = (250, 210, 138)
+        img[q == 3] = (184, 118, 62)
+    rim = R > 12.6
+    img[rim] = np.where(((A * 11 / np.pi).astype(int) % 2 == 0)[..., None], (240, 190, 114), (208, 146, 78))[rim]
+    put(4, img)
+    # 5 tiras: massa pregueada, louca branca com risco azul, barro vidrado, bambu
+    crimp = edge((228, 172, 98)); crimp[:, ::4] = (190, 126, 68)
+    china = edge((238, 232, 216)); china[2] = (84, 120, 158); china[4, ::2] = (84, 120, 158)
+    clay = edge((166, 92, 62)); clay[:3] = edge((72, 118, 126))[:3]
+    cane = edge((214, 150, 88)); cane[3] = (150, 92, 54); cane[5, ::3] = (240, 190, 124)
+    put(5, strips(crimp, china, clay, cane))
+    # 6 ensopado: caldo com batata, cenoura, peixe e salsa
+    img = tone((206, 132, 58), 5, 5, 1.0)
+    for n, c, s in ((9, (244, 216, 146), 4), (8, (226, 104, 48), 3), (7, (246, 236, 214), 4), (22, (104, 150, 66), 1)): dots(img, n, c, s, 11)
+    img[R > 14] = (166, 98, 48)
+    put(6, img)
+    # 7 massa de taco, de lado
+    img = tone((240, 188, 92), 8, 8, .7)
+    dots(img, 26, (224, 120, 56), 2, 15); dots(img, 18, (250, 216, 136), 2, 15)
+    img[29:] = (216, 118, 58)
+    put(7, img)
+    # 8 recheio: folhas, tomate, queijo e peixe
+    img = rich((112, 156, 66), brush(r, 32, 32, 10, 10, 1.5))
+    for n, c, s in ((16, (204, 56, 48), 3), (12, (250, 200, 86), 2), (8, (250, 240, 222), 3), (14, (70, 112, 52), 2)): dots(img, n, c, s, 15)
+    put(8, img)
+    # 9 queijo: massa com furos; a casca nas 6 linhas de baixo
+    img = tone((246, 200, 92), 6, 6, .5)
+    for i, j, s in ((5, 5, 3), (17, 3, 4), (25, 11, 3), (10, 14, 4), (19, 18, 3), (3, 20, 3)):
+        img[j:j + s, i:i + s] = (214, 154, 58); img[j + s - 1, i:i + s] = (252, 224, 140)
+    img[26:] = edge((196, 72, 52), 6)
+    put(9, img)
+    # 10 peixe assado visto de cima, cabeca para +u
+    img = np.where((np.abs(dy) > 11)[..., None], tone((226, 196, 146)), np.where((np.abs(dy) > 6)[..., None], tone((190, 152, 104)), tone((120, 104, 92))))
+    for k in (4, 9, 14, 19): img[(np.abs(x - k - dy * .3) < 1) & (np.abs(dy) < 11)] = (74, 50, 44)
+    img[(np.abs(x - 24 + dy * dy * .02) < 1)] = (96, 78, 70)
+    for s in (7, 22): img[s:s + 3, 26:29] = (248, 244, 230); img[s + 1, 27] = (30, 26, 30)
+    put(10, img)
+    # 11 tiras: batata frita, limao, cenoura e folha
+    fry = edge((248, 204, 104)); fry[:, ::5] = (226, 160, 70)
+    put(11, strips(fry, edge((246, 218, 84)), edge((232, 116, 52)), edge((96, 142, 62))))
+    # 12 prato
+    img = tone((240, 234, 218), 4, 4, .4)
+    img[(R > 12) & (R < 13.4)] = (84, 120, 158)
+    img[(R > 9) & (R < 10)] = (208, 200, 188)
+    put(12, img)
+    # 13 rosca de canela com cobertura
+    turn = (R / 5.2 - A / 6.283) % 1
+    img = np.where((turn < .32)[..., None], (140, 78, 46), tone((232, 180, 108)))
+    ice = brush(r, 32, 32, 6, 6) > 1.07
+    img[ice & (R < 12)] = (252, 244, 226)
+    put(13, img)
+    # 14 pao no vapor, com as pregas
+    img = tone((248, 236, 206), 6, 6, .4)
+    img[(np.abs(np.sin(A * 4 + R * .16)) < .20) & (R > 2) & (R < 11)] = (206, 178, 132)
+    img[R < 2] = (190, 156, 112)
+    put(14, img)
+    # 15 miolo de pao cortado
+    img = tone((250, 226, 172), 9, 9, .5)
+    dots(img, 40, (228, 190, 126), 1, 13)
+    img[R > 13.2] = (176, 104, 56)
+    put(15, img)
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/comidas.png")
+
+
 FULL = [reboco, tijolo, lajota, xadrez, taco, terracota, azulejo, papel_flor, papel_listra, terra, sal, palhinha]
 ROWS = [madeiras, tecidos, metais, telhas]
 
 if __name__ == "__main__":
     for f in FULL + ROWS + [vitral]:
         save(f.__name__, f(dice(f.__name__)))
+    for k, f in COLCHAS.items():
+        r = dice("colcha_" + k)
+        save("colcha_" + k, stitch(f(r), r))
+    comidas()
     print("ok")

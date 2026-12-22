@@ -43,3 +43,8 @@ Exemplo de uso: a capela, em `tools/houses/ignatius.py`.
 ## Desenho único
 
 `vitral`: metade esquerda, janela em arco (`glass_arch`); no alto à direita, rosácea (`rosette`). Por dentro ele brilha.
+
+## Colchas e comidas
+
+- `colcha_<nome>`: uma por cama (`COLCHAS`, em `make_surfaces.py`). Cama nova: `bed(fu, cl, ..., tex(m, "colcha_<nome>"))`; cama feita a mão: `bedding`.
+- `comidas`: folha de 4 x 4 desenhos usada por `tools/houses/food.py` (`burger`, `taco`, `pie`, `loaf`, `stew`, `rolls`, `baked_fish`, `cheese`, `bun_basket`, `plate`).

@@ -490,6 +490,8 @@ def cecily_inside(rnd):
     cl.tube([t + Z * .75, t + Z * .76], .42, 0, n=16)
     cl.tube([t + Z * h for h in (.76, .8, .9, .94)], [.07, .1, .09, .04], 5, n=9)        # bule
     cl.tube([t + P(.08, 0, .83), t + P(.17, 0, .92)], [.025, .015], 5, n=5)
+    fd = tex(m, "comidas")
+    rolls(fd, plate(fd, t + P(.29, .0, .761), .15), .055)
     for s in (-1, 1):
         cl.tube([t + P(-.1, s * .28, .76), t + P(-.1, s * .28, .83)], [.035, .05], 0, n=8)
         ch, f = t + P(0, s * .85, 0), Y * -s
@@ -500,7 +502,7 @@ def cecily_inside(rnd):
         cl.beam([ch - X * .17 + Z * .485, ch + X * .17 + Z * .485], (.34, .035), 4, up=Z)
         fu.beam([ch - f * .17 - X * .22 + Z * .82, ch - f * .17 + X * .22 + Z * .82], (.18, .035), 3, up=f)
     # cama da Cecily e a mesinha, na direita do fundo
-    bed(fu, cl, RW - 1.25, RW - .06, 2.95, 4.95, 0, (0, 4, 0, 5, 0, 4))
+    bed(fu, cl, RW - 1.25, RW - .06, 2.95, 4.95, 0, tex(m, "colcha_cecily"))
     n = P(RW - .35, 5.35, 0)
     fu.beam([n, n + Z * .5], (.42, .42), 3, up=Y)
     fu.beam([n + Z * .5, n + Z * .55], (.48, .48), 1, up=Y)
@@ -639,7 +641,7 @@ def cecily_attic(rnd):
         fu.tube([q + P(.26 * math.cos(a), .26 * math.sin(a), 0), q + Z * 1.05], [.022, .018], 3, n=5)
     cl.tube([q + P(.3, 0, .98), q + P(.05, 0, 1.08), q + P(.05, 0, 1.08), q + P(-.35, 0, 1.22)], [.035, .035, .05, .05], 3, n=9)
     # cama encostada no oitao da direita, tapete, bau, mala pronta e o remo
-    bed(fu, cl, w - 1.1, w - .06, 2.95, 4.95, 0, (5, 5, 0, 5, 5))
+    bed(fu, cl, w - 1.1, w - .06, 2.95, 4.95, 0, tex(m, "colcha_jake"))
     for k, row in enumerate((6, 0, 6, 0, 6)):
         cl.beam([P(-1.0 + k * .4, 1.6, .006), P(-1.0 + k * .4, 2.6, .006)], (.4, .012), row, up=Z)
     c = P(1.95, .55, 0)

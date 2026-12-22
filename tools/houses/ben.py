@@ -283,7 +283,7 @@ def ben_inside(rnd):
     chair(fu, t + P(-.72, 0, 0), X)
     chair(fu, t + P(.72, 0, 0), -X)
     # cama no canto do fundo, com tapete ao lado
-    bed(fu, cl, -RW + .06, -RW + 1.25, RD - 2.05, RD - .06, 0, (5, 5, 0, 5))
+    bed(fu, cl, -RW + .06, -RW + 1.25, RD - 2.05, RD - .06, 0, tex(m, "colcha_ben"))
     ch = P(-RW + .62, RD - 2.36, 0)      # bau no pe da cama
     fu.beam([ch, ch + Z * .4], (.8, .4), 3, up=Y)
     fu.beam([ch + Z * .4, ch + Z * .48], (.84, .44), 4, up=Y)

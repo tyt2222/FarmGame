@@ -50,7 +50,7 @@ def inner_flat(g, c, along, n, half, z0, z1, inset, row, f0=0, f1=1):
 
 
 def inner_window(cloth, light, c, along, n, half, z0, z1):
-    """Janela de dentro: nevoa escura atras do vidro (view.gdshader), caixilho em relevo, peitoril fundo e cortina de pano franzida num varao de latao.
+    """Janela de dentro: nevoa escura atras do vidro (view.gdshader), caixilho em relevo, peitoril fundo.
     As pecas em relevo vao para a malha "vao", que some junto com a parede (window.gdshader)."""
     g = cloth.__dict__.setdefault("vao", S.Mesh())
     q = lambda a, o, z: c + along * a + n * o + Z * z
@@ -64,24 +64,6 @@ def inner_window(cloth, light, c, along, n, half, z0, z1):
     g.beam([q(0, .019, z0 + .002), q(0, .019, z1 - .002)], (.034, .03), 0, up=n)
     g.beam([q(-half - .115, .065, z0 - .045), q(half + .115, .065, z0 - .045)], (.13, .04), 0, up=Z)
     g.beam([q(-half - .07, .016, z0 - .105), q(half + .07, .016, z0 - .105)], (.075, .032), 0, up=n)
-    # varao e cortinas: pregas de verdade, presas por uma faixa
-    zr, end = z1 + .115, half + .09
-    g.tube([q(-end, .1, zr), q(end, .1, zr)], .013, 3, n=6)
-    for s in (-1, 1):
-        g.tube([q(s * end, .1, zr), q(s * (end + .015), .1, zr), q(s * (end + .03), .1, zr)], [.014, .027, .012], 3, n=7)
-        g.tube([q(s * (half + .07), .058, zr), q(s * (half + .07), .1, zr)], .009, 3, n=5)
-        tie, low = z0 + (z1 - z0) * .36, z0 - .015
-        rows = [(zr - .018, .23, 1.0), (zr - .05, .225, 1.0), (zc + .12, .19, 1.0), (tie + .06, .115, .75), (tie, .085, .55), (tie - .07, .115, .75), (low, .15, 1.0)]
-        cols = 10
-        grid = []
-        for z, w, deep in rows:
-            grid.append([q(s * (half + .11 - w * k / cols), .1 + .019 * deep * (1 if k % 2 else -1), z) for k in range(cols + 1)])
-        for a, b, ra, rb in zip(grid, grid[1:], rows, rows[1:]):
-            for k in range(cols):
-                v = lambda z: z / B.TILE
-                u0, u1 = tv(CURTAIN, .12 + .76 * k / cols), tv(CURTAIN, .12 + .76 * (k + 1) / cols)
-                quad(g, [a[k], a[k + 1], b[k + 1], b[k]], [(v(ra[0]), u0), (v(ra[0]), u1), (v(rb[0]), u1), (v(rb[0]), u0)], n)
-        g.beam([q(s * (half + .118), .1, tie), q(s * (half + .013), .1, tie)], (.045, .062), 0 if CURTAIN != 0 else 5, up=n)
     # costas encostadas na parede: ninguem ve
     g.bm.normal_update()
     back = [f for f in g.bm.faces if f.normal.dot(n) < -.95 and abs((f.calc_center_median() - c).dot(n)) < .006]
@@ -181,8 +163,106 @@ def finish_room(name, m):
             ob.location = hinge
 
 
-def bed(fu, cl, x0, x1, y0, y1, z, rows, pillows=1):
-    """Cama com a cabeceira em y1, no piso de altura z. rows: listras da colcha."""
+def drape(g, x0, x1, y0, y1, z, hang, foot=True, puff=.012, cell=.192, uv=None, wave=.013):
+    """Pano grosso por cima do colchao: topo acolchoado (um gomo por quadro de cell), quinas redondas e as abas caindo dos lados e, com
+    foot, no pe da cama. O desenho segue por cima da quina. uv: (x, y) em metros -> textura."""
+    uv = uv or (lambda x, y: (x / B.TILE, y / B.TILE))
+    r = .05
+    nx, ny = (max(2, 2 * round((b - a - 2 * r) / cell)) for a, b in ((x0, x1), (y0, y1)))
+    ax = [x0 + r + (x1 - x0 - 2 * r) * i / nx for i in range(nx + 1)]
+    ya = y0 + r if foot else y0
+    ay = [ya + (y1 - ya) * j / ny for j in range(ny + 1)]
+    lift = lambda i, j: puff * ((i % 2) + (j % 2)) / 2 + .006 * math.sin(ax[i] * 5.3 + ay[j] * 3.1)
+    verts, quads, st = [], [], []
+
+    def add(p, t):
+        verts.append(p)
+        st.append(uv(*t))
+        return len(verts) - 1
+
+    top = [[add(P(x, y, z + lift(i, j)), (x, y)) for i, x in enumerate(ax)] for j, y in enumerate(ay)]
+    for j in range(ny):
+        for i in range(nx): quads.append((top[j][i], top[j][i + 1], top[j + 1][i + 1], top[j + 1][i]))
+    # a volta: da cabeceira para o pe, pelo pe e de volta pelo outro lado; nas quinas a normal abre em leque
+    edge = [(top[j][0], -X) for j in range(ny, 0, -1)] + [(top[0][0], -X)]
+    if foot:
+        edge += [(top[0][0], (-X - Y).normalized())] + [(top[0][i], -Y) for i in range(nx + 1)] + [(top[0][nx], (X - Y).normalized())]
+        runs = [edge + [(top[0][nx], X)] + [(top[j][nx], X) for j in range(1, ny + 1)]]
+    else:
+        runs = [edge, [(top[j][nx], X) for j in range(ny + 1)]]
+    for run in runs:
+        rings = [[k for k, _ in run]]
+        for out, down, w in ((r * .62, r * .22, 0), (r, r * .85, .15), (r + .008, hang * .55, .6), (r + .010, hang, 1)):
+            ring = []
+            for q, (k, n) in enumerate(run):
+                p = verts[k]
+                sway = wave * w * math.sin(q * 1.9 + p.x * 4)
+                fall = down * (1 + .05 * w * math.sin(q * 1.27))
+                ring.append(add(P(p.x, p.y, z) + n * (out + sway) - Z * fall, (p.x + n.x * (out * .5 + down), p.y + n.y * (out * .5 + down))))
+            rings.append(ring)
+        for a, b in zip(rings, rings[1:]):
+            for q in range(len(run) - 1):
+                f = (a[q], a[q + 1], b[q + 1], b[q])
+                quads.append(f if a[q] != a[q + 1] else (a[q], b[q + 1], b[q]))
+        # beirada virada para dentro: da grossura ao pano
+        for q0, s in ((0, 1), (len(run) - 1, 0)):
+            n = run[q0][1]
+            col = [ring[q0] for ring in rings]
+            inn = [add(verts[k] - n * .022 - Z * .02, (0, 0)) for k in col]
+            for k, e in zip(inn, col): st[k] = st[e]
+            for a in range(1, len(col) - 1): quads.append((col[a], col[a + 1], inn[a + 1], inn[a]))
+    for row in (top[ny],) if foot else (top[ny], top[0]):
+        low = [add(verts[k] - Z * .05, (0, 0)) for k in row]
+        for k, e in zip(low, row): st[k] = st[e]
+        for i in range(nx): quads.append((row[i], row[i + 1], low[i + 1], low[i]))
+    mid = P((x0 + x1) / 2, (y0 + y1) / 2, z - .06)
+    vs = [g.bm.verts.new(p) for p in verts]
+    for f in quads:
+        q = g.bm.faces.new([vs[i] for i in f])
+        for l, i in zip(q.loops, f): l[g.uv].uv = st[i]
+        q.normal_update()
+        if (q.normal.z if abs(q.normal.z) > .6 else q.normal.dot(q.calc_center_median() - mid)) < 0: q.normal_flip()
+
+
+def pillow(cl, c, w=.5, d=.32, h=.13, tilt=.03):
+    """Travesseiro fofo: gordo no meio, cantos finos e puxados."""
+    n, m = 8, 6
+    vs, fs, us = [], [], []
+    for s in (1, -1):
+        for j in range(m + 1):
+            for i in range(n + 1):
+                a, b = 2 * i / n - 1, 2 * j / m - 1
+                fat = max(.09, ((1 - abs(a) ** 3.2) * (1 - abs(b) ** 3.2)) ** .55)
+                pull = 1 - .10 * (1 - abs(a)) * abs(b) ** 4 - .08 * (1 - abs(b)) * abs(a) ** 4
+                vs.append(c + P(a * w / 2 * pull, b * d / 2 * pull, h * (.40 + (.60 if s > 0 else -.40) * fat) + tilt * (b + 1) / 2))
+    N = (n + 1) * (m + 1)
+    for s in (0, 1):
+        for j in range(m):
+            for i in range(n):
+                f = [s * N + j * (n + 1) + i, s * N + j * (n + 1) + i + 1, s * N + (j + 1) * (n + 1) + i + 1, s * N + (j + 1) * (n + 1) + i]
+                fs.append(f)
+                us.append([((k % N % (n + 1)) / n * w / B.TILE, tv(0, (k % N // (n + 1)) / m)) for k in f])
+    rim = [i for i in range(n)] + [n + j * (n + 1) for j in range(m)] + [N - 1 - i for i in range(n)] + [(m - j) * (n + 1) for j in range(m)]
+    for a, b in zip(rim, rim[1:] + rim[:1]):      # costura em volta
+        fs.append([a, b, b + N, a + N])
+        us.append([(0, tv(0, .4)), (.05, tv(0, .4)), (.05, tv(0, .6)), (0, tv(0, .6))])
+    cl.solid(vs, fs, us)
+
+
+def bedding(cl, co, x0, x1, y0, y1, z, pillows=1, hang=.24):
+    """Roupa de cama por cima do colchao (topo em z): colcha com volume, a dobra do lencol por cima dela e os travesseiros.
+    x0..y1: por fora da cama, cabeceira em y1. co: a malha da colcha, tex(m, "colcha_<nome>") (COLCHAS, em make_surfaces.py)."""
+    ym = y1 - .50
+    drape(co, x0 - .015, x1 + .015, y0 - .015, ym, z + .03, hang)
+    white = lambda x, y: (x / B.TILE, tv(0, B.clamp(0, 1, (y - ym + .16) / .22)))
+    drape(cl, x0 - .027, x1 + .027, ym - .13, ym + .05, z + .046, hang * .8, False, .004, .2, white, .008)
+    wide = min(.6, (x1 - x0 - .16) / pillows - .04)
+    for i in range(pillows):
+        pillow(cl, P(x0 + .08 + (x1 - x0 - .16) * (i + .5) / pillows, y1 - .27, z + .002), wide)
+
+
+def bed(fu, cl, x0, x1, y0, y1, z, co, pillows=1):
+    """Cama com a cabeceira em y1, no piso de altura z. co: a malha da colcha."""
     for x in (x0 + .05, x1 - .05):
         for yy in (y0 + .05, y1 - .05):
             fu.beam([P(x, yy, z), P(x, yy, z + (.42 if yy < y1 - .1 else .95))], (.09, .09), 3, up=X)
@@ -190,10 +270,4 @@ def bed(fu, cl, x0, x1, y0, y1, z, rows, pillows=1):
     fu.beam([P(x0, y0 + .05, z + .3), P(x1, y0 + .05, z + .3)], (.14, .06), 3, up=Y)
     fu.beam([P(x0 + .02, y1 - .05, z + .68), P(x1 - .02, y1 - .05, z + .68)], (.46, .05), 1, up=Y)
     cl.beam([P(x0 + .1, (y0 + y1) / 2, z + .44), P(x1 - .1, (y0 + y1) / 2, z + .44)], (y1 - y0 - .12, .16), 0, up=Z)
-    w = (y1 - y0 - .62) / len(rows)
-    for k, row in enumerate(rows):
-        yy = y0 + .08 + w * (k + .5)
-        cl.beam([P(x0 + .07, yy, z + .535 + .004 * (k % 2)), P(x1 - .07, yy, z + .535 + .004 * (k % 2))], (w, .03), row, up=Z)
-    for i in range(pillows):
-        c = x0 + (x1 - x0) * (i + .5) / pillows
-        cl.beam([P(c - .22, y1 - .29, z + .57), P(c + .22, y1 - .29, z + .57)], (.3, .1), 0, up=Z)
+    bedding(cl, co, x0, x1, y0, y1, z + .52, pillows)

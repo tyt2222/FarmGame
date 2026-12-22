@@ -413,11 +413,7 @@ def abel_upstairs(rnd):
     stair_hole(m, rnd, w, dep)
     # cama de dossel
     x0, x1, y0, y1 = w - 1.6, w - .06, 3.0, 5.25
-    bed(fu, cl, x0, x1, y0, y1, 0, (0,) * 4, 2)
-    for k in range(6):
-        yy = y0 + .16 + .24 * k
-        te.beam([P(x0 + .05, yy, .575 + .003 * (k % 2)), P(x1 - .05, yy, .575 + .003 * (k % 2))], (.238, .03), 6, up=Z, u0=0)
-    mt.beam([P(x0 + .04, y0 + 1.52, .582), P(x1 - .04, y0 + 1.52, .582)], (.06, .032), 4, up=Z)
+    bed(fu, cl, x0, x1, y0, y1, 0, tex(m, "colcha_abel"), 2)
     for x in (x0 + .05, x1 - .05):
         for yy in (y0 + .05, y1 - .05):
             wd.tube([P(x, yy, .0), P(x, yy, .9), P(x, yy, .96), P(x, yy, 1.02), P(x, yy, 2.12)], [.055, .055, .075, .05, .04], 7, n=8)

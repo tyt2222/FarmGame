@@ -253,9 +253,10 @@ def lorraine_inside(rnd):
     fu.tube([t + Z * .7, t + Z * .76], .52, 1, n=14)
     fu.tube([t + Z * .06, t + Z * .7], [.09, .07], 3, n=8)
     fu.tube([t, t + Z * .06], [.3, .26], 3, n=10)
-    cl.tube([t + Z * .762, t + Z * .785], [.17, .24], 0, n=14)
-    fish(cl, t + Z * .81, (X + Y * .3).normalized(), Z, .46, 3)
-    cl.tube([t + P(.3, .2, .762), t + P(.3, .2, .87)], .05, 5, n=8)
+    fd = tex(m, "comidas")
+    for s in (-1, 1): baked_fish(fd, plate(fd, t + P(-.03 * s, .27 * s, .761), .16) - Y * .02, .3 + math.pi * (s > 0), .115)
+    loaf(fd, t + P(-.27, .0, .761), 1.4, .12)
+    cl.tube([t + P(.32, .02, .762), t + P(.32, .02, .87)], .05, 5, n=8)
     chair(fu, t + P(0, -.82, 0), Y)
     chair(fu, t + P(0, .82, 0), -Y)
     # aparador com temperos e panela na parede da direita
@@ -325,7 +326,7 @@ def lorraine_upstairs(rnd):
     cl.tube([q, q + Z * .02], [.13, .19], 0, n=12)
     cl.tube([q + Z * h for h in (.02, .08, .18, .25)], [.06, .1, .06, .07], 5, n=10)
     # cama de colcha listrada, bau, tapete redondo
-    bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, (4, 0, 5, 0, 4, 0, 5), 2)
+    bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, tex(m, "colcha_lorraine"), 2)
     c = P(w - .7, 2.68, 0)
     fu.beam([c, c + Z * .4], (.9, .42), 3, up=Y)
     fu.beam([c + Z * .4, c + Z * .48], (.94, .46), 5, up=Y)

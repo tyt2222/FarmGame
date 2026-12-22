@@ -247,7 +247,7 @@ def tess_inside(rnd):
             else:
                 jar(cl, q, (3, 4, 6, 5)[(k + 2 * i) % 4], 1.25)
     # cama e bau no canto do fundo, a direita; tapete redondo
-    bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, (3, 0, 3, 0, 3))
+    bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_tess"))
     ch = P(RW - .68, RD - 2.38, 0)
     fu.beam([ch, ch + Z * .4], (.84, .42), 3, up=Y)
     fu.beam([ch + Z * .4, ch + Z * .48], (.88, .46), 5, up=Y)

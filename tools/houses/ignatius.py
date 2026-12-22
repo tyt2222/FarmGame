@@ -319,9 +319,6 @@ def ignatius_inside(rnd):
     chair(fu, t + P(.05, -.6, 0), Y)
     c = P(.1, RD - .03, 1.75)
     gold_cross(mt, c - Z * .1, .75)
-    bed(fu, cl, RW - 1.2, RW - .06, 6.75, 8.65, 0, (0,) * 3)
-    for k in range(5):
-        y = 6.88 + .24 * k
-        cloth.beam([P(RW - 1.15, y, .57 + .003 * (k % 2)), P(RW - .11, y, .57 + .003 * (k % 2))], (.238, .03), 5, up=Z)
+    bed(fu, cl, RW - 1.2, RW - .06, 6.75, 8.65, 0, tex(m, "colcha_ignatius"))
     floor(pa, -.75, 1.05, 6.35, 7.45, .006)
     finish_room("ignatius", m)

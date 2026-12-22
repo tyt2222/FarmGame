@@ -100,6 +100,11 @@ def barlow_inside(rnd):
             fu.beam([t + P(sx * .38, sy * .55, 0), t + P(sx * .38, sy * .55, .72)], (.07, .07), 3, up=X)
     fu.beam([t + P(-.5, 0, .745), t + P(.5, 0, .745)], (1.3, .05), 0, up=Z)
     cl.beam([t + P(-.3, 0, .776), t + P(.3, 0, .776)], (.9, .012), 4, up=Z)  # toalha
+    fd = tex(m, "comidas")
+    pie(fd, t + P(0, -.02, .783), .15)
+    loaf(fd, t + P(.02, -.36, .783), .3, .13)
+    for x, y in ((-.33, 0), (.33, 0), (0, .4)):
+        rolls(fd, plate(fd, t + P(x, y, .783), .11), .05, ((0, 0),))
     for c, f in ((t + P(-.8, 0, 0), X), (t + P(.8, 0, 0), -X), (t + P(0, .9, 0), -Y)):
         for a in (-1, 1):
             for b in (-1, 1):
@@ -137,9 +142,7 @@ def barlow_inside(rnd):
     fu.beam([P(bx0, by0 + .05, .3), P(bx1, by0 + .05, .3)], (.14, .06), 3, up=Y)
     fu.beam([P(bx0 + .02, by1 - .05, .7), P(bx1 - .02, by1 - .05, .7)], (.5, .05), 1, up=Y)
     cl.beam([P(bx0 + .1, (by0 + by1) / 2, .44), P(bx1 - .1, (by0 + by1) / 2, .44)], (by1 - by0 - .12, .16), 0, up=Z)
-    cl.beam([P(bx0 + .08, by0 + .7, .535), P(bx1 - .08, by0 + .7, .535)], (1.25, .03), 6, up=Z)
-    for x in (bx0 + .45, bx1 - .45):
-        cl.beam([P(x - .25, by1 - .3, .57), P(x + .25, by1 - .3, .57)], (.32, .1), 0, up=Z)
+    bedding(cl, tex(m, "colcha_barlow"), bx0, bx1, by0, by1, .52, 2)
     c = P((bx0 + bx1) / 2, by0 - .35, 0)
     fu.beam([c, c + Z * .44], (.8, .45), 3, up=Y)
     fu.beam([c + Z * .44, c + Z * .52], (.84, .49), 4, up=Y)
@@ -150,9 +153,8 @@ def barlow_inside(rnd):
             fu.beam([P(x, yy, 0), P(x, yy, .35 if yy < ny1 - .1 else .8)], (.07, .07), 3, up=X)
         fu.beam([P(x, ny0, .25), P(x, ny1, .25)], (.12, .05), 3, up=X)
     cl.beam([P(nx0 + .08, (ny0 + ny1) / 2, .36), P(nx1 - .08, (ny0 + ny1) / 2, .36)], (ny1 - ny0 - .1, .14), 0, up=Z)
-    cl.beam([P(nx0 + .06, ny0 + .55, .445), P(nx1 - .06, ny0 + .55, .445)], (1.0, .03), 4, up=Z)
-    cl.beam([P(nx0 + .2, ny1 - .25, .47), P(nx1 - .2, ny1 - .25, .47)], (.26, .08), 0, up=Z)
-    bb = P(nx0 + .3, ny1 - .5, .46)
+    bedding(cl, tex(m, "colcha_nina"), nx0, nx1, ny0, ny1, .43, hang=.2)
+    bb = P(nx0 + .3, ny1 - .62, .475)
     cl.tube([bb, bb + Z * .12, bb + Z * .16], [.07, .06, .0], 3, n=8)
     cl.tube([bb + Z * .17, bb + Z * .24], [.05, .045], 3, n=8)
     for z in (1.2, 1.55):

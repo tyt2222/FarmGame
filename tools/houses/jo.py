@@ -247,8 +247,8 @@ def turned(meshes, draw, c, a):
         for v in list(g.bm.verts)[n:]: v.co = r @ v.co
 
 
-def oak_table(m, c, w, d):
-    """Mesa de carvalho de cavaletes, com canecas e tigelas."""
+def oak_table(m, c, w, d, meals):
+    """Mesa de carvalho de cavaletes, com canecas e um prato de meals em cada lugar."""
     wd, cl, mt = tex(m, "madeiras"), m["pano"], tex(m, "metais")
     k = 4
     for i in range(k):
@@ -260,11 +260,9 @@ def oak_table(m, c, w, d):
             wd.beam([q + P(t * w * .36, .004 * t, 0), q + P(-t * w * .2, .004 * t, .71)], (.09, .07), 1, up=Y)
     wd.beam([c + P(0, -d / 2 + .16, .34), c + P(0, d / 2 - .16, .34)], (.08, .06), 1, up=Z)
     candle(m, c + Z * .77, .13, 1.35)
-    for x, y, d_ in ((.22, -.32, Y), (-.22, .32, -Y)):
+    for x, y, d_, meal in ((.22, -.32, Y, meals[0]), (-.22, .32, -Y, meals[1])):
         mug(m, c + P(x, y, .77), d=d_)
-        q = c + P(-x, y + .05, .77)
-        cl.tube([q, q + Z * .03, q + Z * .08], [.07, .125, .15], 0, n=12)
-        cl.tube([q + Z * .07, q + Z * .088], .125, 3, n=12)
+        meal(c + P(-x * .82, y + .05, .771))
 
 
 def pike_plaque(m, c, d, n, L=1.36):
@@ -381,10 +379,9 @@ def jo_inside(rnd):
     for y in (y0 + .2, (y0 + y1) / 2, y1 - .2): mt.tube([P(x - .27, y, .17), P(x - .17, y, .17)], .016, 1, n=6)
     for y in (1.18, 1.5, 3.3): mug(m, P(x - .06, y, 1.065), d=-Y)
     q = P(x + .05, 2.2, 1.065)
-    tex(m, "palhinha").tube([q, q + Z * .05, q + Z * .1], [.14, .19, .21], 3, n=11)
-    for i in range(5):
-        a = i * 1.256
-        cl.tube([q + P(.1 * math.cos(a), .1 * math.sin(a), z) for z in (.07, .11, .16)], [.04, .07, .02], 3, n=7)      # paezinhos
+    fd = tex(m, "comidas")
+    bun_basket(fd, q)
+    pie(fd, P(x + .06, 2.68, 1.065), .14)
     for y in (1.48, 2.12, 2.76, 3.4): stool(fu, P(1.6, y, 0), .66)
     skin(az, P(RW - .012, 0, 0), Y, -X, lambda z: .7, lambda z: 3.8, heights(0, RH))
     for z in (1.02, 1.42, 1.82):
@@ -401,9 +398,17 @@ def jo_inside(rnd):
     for x_ in (2.85, 3.35): wd.beam([P(x_, 3.92, .06), P(x_, 5.12, .06)], (.12, .12), 1, up=Z)
     tavern_hearth(m, 3.35)
     # mesas e tapete de retalhos
-    for c, w, d in TABLES:
+    def burger_plate(q):
+        q = plate(fd, q)
+        burger(fd, q + P(-.035, 0, 0), .085)
+        fries(fd, q + P(.09, -.02, 0), 1.2)
+    def fish_plate(q): baked_fish(fd, plate(fd, q, .16) + P(0, -.02, 0), .5, .115)
+    def taco_plate(q):
+        q = plate(fd, q)
+        for s in (-1, 1): taco(fd, q + P(.02 + s * .048, s * .012, .012 * (s < 0)), -math.pi / 2 + .12 * s, .105)
+    for (c, w, d), meals in zip(TABLES, ((burger_plate, lambda q: stew(fd, q)), (taco_plate, fish_plate))):
         c = P(c[0], c[1], 0)
-        oak_table(m, c, w, d)
+        oak_table(m, c, w, d, meals)
         for s in (-1, 1):
             q = c + X * s * (w / 2 + .3)
             wd.beam([q + Y * -d * .42 + Z * .44, q + Y * d * .42 + Z * .44], (.28, .06), 2, up=Z)
@@ -440,16 +445,11 @@ def jo_upstairs(rnd):
     for c, u, n in ((P(0, 0, 0), X, Y), (P(-w, 2.55, 0), Y, X), (P(w, 2.4, 0), Y, -X), (P(-.4, dep, 0), X, -Y)):
         inner_window(cl, li, c, u, n, .38, 1.1, 1.8)
     stair_hole(m, rnd, w, dep)
-    def quilt(x0, x1, y0, row):
-        for k in range(5):
-            yy = y0 + .13 + .24 * k
-            te.beam([P(x0 + .05, yy, .57 + .003 * (k % 2)), P(x1 - .05, yy, .57 + .003 * (k % 2))], (.238, .03), row, up=Z, u0=0)
-    for x, row in ((-2.36, 0), (2.36, 1)):
+    for x, co in ((-2.36, tex(m, "colcha_hospede_a")), (2.36, tex(m, "colcha_hospede_b"))):
         c = P(x, 1.07, 0)
         def one():
-            bed(fu, cl, x - .55, x + .55, .1, 2.04, 0, (0,) * 3)
-            quilt(x - .55, x + .55, .14, row)
-        turned((fu, cl, te), one, c, math.pi)
+            bed(fu, cl, x - .55, x + .55, .1, 2.04, 0, co)
+        turned((fu, cl, co), one, c, math.pi)
         s = -1 if x < 0 else 1
         # biombo de pano e mesinha com vela
         for j, (ya, yb) in enumerate(((.08, .62), (.64, 1.18), (1.2, 1.74))):
@@ -472,10 +472,7 @@ def jo_upstairs(rnd):
     q = t + P(.27, 0, .76)
     cl.tube([q + Z * z for z in (0, .06, .16, .22, .27)], [.06, .09, .07, .045, .06], 5, n=10)
     # cama da Jo com colcha de retalhos, bau e tapete
-    bed(fu, cl, w - 1.35, w - .06, 3.05, 5.2, 0, (0,) * 4, 2)
-    for k in range(6):
-        yy = 3.18 + .24 * k
-        te.beam([P(w - 1.3, yy, .57 + .003 * (k % 2)), P(w - .11, yy, .57 + .003 * (k % 2))], (.238, .03), 5, up=Z)
+    bed(fu, cl, w - 1.35, w - .06, 3.05, 5.2, 0, tex(m, "colcha_jo"), 2)
     c = P(0, 2.2, 0)
     for r, row, h in ((.8, 4, .006), (.62, 0, .012), (.42, 3, .018)): cl.tube([c, c + Z * h], r, row, n=20)
     c = P(-2.55, 5.12, 0)

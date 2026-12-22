@@ -198,7 +198,7 @@ def rook_inside(rnd):
     for (yh, zh), ye in (((1.5 + .07, 1.6), y0), ((RD - .1, 1.62), y1)):
         for dx in (-.09, .09):
             cl.tube([P(px, yh, zh), P(px + dx, ye, 1.03)], .008, 7, n=4)
-    cl.beam([P(px - .2, y1 - .35, .74), P(px + .2, y1 - .35, .74)], (.3, .08), 0, up=Z)  # travesseiro
+    pillow(cl, P(px, y1 - .35, .70), .44, .3, .11, .08)
     # mapa dos naufragios na parede do fundo: costa, rota pontilhada e cruzes vermelhas
     mx, mz = .7, 1.5
     cl.beam([P(mx, RD - .02, mz - .36), P(mx, RD - .02, mz + .36)], (1.15, .01), 3, up=-Y)

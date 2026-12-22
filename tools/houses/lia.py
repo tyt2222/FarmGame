@@ -315,7 +315,7 @@ def lia_inside(rnd):
     framed(fu, cl, P(-1.7, 0, 1.6), Y, .36, .28, "peixe")
     framed(fu, cl, P(1.75, 0, 1.6), Y, .4, .32, "farol")
     # cama no canto do fundo e o biombo de tres folhas coloridas
-    bed(fu, cl, -RW + .06, -RW + 1.3, RD - 2.1, RD - .06, 0, (3, 4, 6, 5, 3))
+    bed(fu, cl, -RW + .06, -RW + 1.3, RD - 2.1, RD - .06, 0, tex(m, "colcha_lia"))
     path = [P(-2.02, RD - .3, 0), P(-1.86, RD - .85, 0), P(-2.06, RD - 1.38, 0), P(-1.88, RD - 1.92, 0)]
     for k in range(3):
         a, b = path[k], path[k + 1]

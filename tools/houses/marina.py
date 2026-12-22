@@ -53,8 +53,7 @@ def marina_inside(rnd):
     fu.beam([P(bx0, by0 + .05, .3), P(bx1, by0 + .05, .3)], (.14, .06), 3, up=Y)  # mais baixa que as laterais: sem face no mesmo plano
     fu.beam([P(bx0 + .02, by1 - .05, .66), P(bx1 - .02, by1 - .05, .66)], (.5, .05), 1, up=Y)    # cabeceira
     cl.beam([P(bx0 + .1, (by0 + by1) / 2, .44), P(bx1 - .1, (by0 + by1) / 2, .44)], (by1 - by0 - .12, .16), 0, up=Z)
-    cl.beam([P(bx0 + .08, by0 + .62, .535), P(bx1 - .08, by0 + .62, .535)], (1.1, .03), 5, up=Z)  # coberta
-    cl.beam([P(bx0 + .25, by1 - .3, .57), P(bx1 - .25, by1 - .3, .57)], (.32, .1), 0, up=Z)       # travesseiro
+    bedding(cl, tex(m, "colcha_marina"), bx0, bx1, by0, by1, .52)
     # bau no pe da cama
     c = P((bx0 + bx1) / 2, by0 - .35, 0)
     fu.beam([c + Z * .0, c + Z * .44], [(.8, .45), (.8, .45)], 3, up=Y)
@@ -74,6 +73,9 @@ def marina_inside(rnd):
         fu.beam([s + P(-.25, 0, .455), s + P(.25, 0, .455)], (.26, .05), 1, up=Z)
     cl.tube([t + P(.18, .05, .77), t + P(.18, .05, .9)], [.06, .05], 4, n=8)          # caneca
     cl.beam([t + P(-.3, -.05, .776), t + P(.0, -.05, .776)], (.36, .012), 7, up=Z)    # pano de prato
+    fd = tex(m, "comidas")
+    q = plate(fd, t + P(-.15, -.05, .783))
+    for s in (-1, 1): taco(fd, q + P(.02 + s * .048, s * .012, .012 * (s < 0)), -math.pi / 2 + .12 * s, .105)
     # fogao de ferro no canto do fundo, a direita, com o cano subindo
     st = P(RW - .5, RD - .5, 0)
     cl.beam([st, st + Z * .62], (.62, .52), 2, up=Y)

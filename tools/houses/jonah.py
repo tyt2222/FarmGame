@@ -57,10 +57,7 @@ def jonah_inside(rnd):
     fu.beam([P(bx0, by0 + .05, .3), P(bx1, by0 + .05, .3)], (.14, .06), 3, up=Y)
     fu.beam([P(bx0 + .02, by1 - .05, .64), P(bx1 - .02, by1 - .05, .64)], (.44, .05), 1, up=Y)
     cl.beam([P(bx0 + .1, (by0 + by1) / 2, .44), P(bx1 - .1, (by0 + by1) / 2, .44)], (by1 - by0 - .12, .16), 0, up=Z)
-    for k in range(4):  # coberta xadrez: faixas verdes e vermelhas
-        y = by0 + .1 + k * .27
-        cl.beam([P(bx0 + .08, y + .135, .535 + .004 * (k % 2)), P(bx1 - .08, y + .135, .535 + .004 * (k % 2))], (.27, .03), (6, 4)[k % 2], up=Z)
-    cl.beam([P(bx0 + .25, by1 - .3, .57), P(bx1 - .25, by1 - .3, .57)], (.32, .1), 0, up=Z)
+    bedding(cl, tex(m, "colcha_jonah"), bx0, bx1, by0, by1, .52)
     # fogao no canto do fundo, a esquerda, e a cadeira de balanco virada para ele
     st = P(-RW + .5, RD - .5, 0)
     cl.beam([st, st + Z * .62], (.62, .52), 2, up=Y)
@@ -84,6 +81,9 @@ def jonah_inside(rnd):
     s = t + P(0, -.7, 0)
     fu.tube([s, s + Z * .42], [.05, .04], 3, n=6)
     fu.tube([s + Z * .42, s + Z * .46], [.2, .2], 1, n=12)
+    fd = tex(m, "comidas")
+    stew(fd, t + P(.02, -.24, .751), .12)
+    loaf(fd, t + P(.27, .1, .751), 1.2, .11)
     bot = t + P(-.1, .05, .8)
     cl.tube([bot + X * -.14, bot + X * .12, bot + X * .16, bot + X * .22], [.05, .05, .025, .02], 6, n=8)
     cl.beam([bot + X * -.06 - Z * .02, bot + X * .04 - Z * .02], (.04, .02), 0, up=Z)  # o barquinho

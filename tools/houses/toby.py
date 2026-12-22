@@ -236,7 +236,7 @@ def toby_inside(rnd):
     cl.tube([h + Z * .2, h + Z * .24, h + Z * .29], [.075, .06, .015], 3, n=8)
     stool(fu, P(dx - .62, 1.55, 0))
     # cama no canto do fundo, a direita, e a carta nautica em cima dela
-    bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, (4, 0, 4, 0, 4))
+    bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_toby"))
     ch = P(RW - .68, RD - 2.38, 0)
     fu.beam([ch, ch + Z * .4], (.84, .42), 3, up=Y)
     fu.beam([ch + Z * .4, ch + Z * .48], (.88, .46), 5, up=Y)
