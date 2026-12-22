@@ -33,6 +33,7 @@ MODELS = {
     "mercado": ("build_market.py", "market", ["--variants", "banca_gelo,banca_peixaria,banca_seca"]),
     "farol": ("build_lighthouse.py", "lighthouse", ["--apart", "int_"]),
     "mochila": ("build_backpack.py", "backpack", []),
+    "caminho": ("build_path.py", "path", ["--apart", "correio"]),
 }
 for _h in HOMES:
     MODELS["casas/" + _h] = ("build_houses.py", "houses/" + _h, ["--apart", _h + "_int_", "--apart", _h + "_sotao_"])

@@ -21,6 +21,7 @@ var shipyard := Shipyard.new()
 var market := Market.new()
 var lighthouse := Lighthouse.new()
 var houses := Houses.new()
+var mail := Mailboxes.new()
 var npcs: Array[ModularCharacter] = []
 var sea_sound := AudioStreamPlayer.new()
 var sea_material := ShaderMaterial.new()
@@ -211,7 +212,9 @@ const STILT_TRAILS := [
 ## Nao mexem na divisa da grama.
 const MEADOW_TRAILS := [
 	[Vector2(0.6, -13.0), Vector2(8.0, -12.8), Vector2(16.0, -10.4), Vector2(23.0, -6.0), Vector2(29.0, -3.6), Vector2(33.5, -4.0)],
-	[Vector2(0.0, 20.6), Vector2(6.0, 21.2), Vector2(12.0, 20.9), Vector2(18.0, 19.6), Vector2(24.0, 18.6)],
+	[Vector2(0.0, 20.6), Vector2(6.0, 21.2), Vector2(12.0, 20.9), Vector2(18.0, 19.6), Vector2(24.0, 18.6), Vector2(27.6, 19.9)],
+	[Vector2(40.4, 23.6), Vector2(42.3, 24.4)],   # na ilhota: da ponte ate o Toby e ate a porta do farol
+	[Vector2(40.4, 23.6), Vector2(40.9, 25.5), Vector2(40.3, 28.2), Vector2(39.3, 30.4)],
 ]
 var _ramals := []
 
@@ -355,6 +358,15 @@ func _decorate() -> void:
 	add_child(lighthouse)
 	houses.build()
 	add_child(houses)
+	var stems := {}
+	for name: String in Houses.HOMES:
+		if Houses.HOMES[name].get("kind", "") == "ground" and Houses.HOMES[name].get("path", true):
+			var t: Transform3D = houses.at[name]
+			var foot := t * Vector3(0, 0, 1.1)
+			stems[name] = _ramal(Vector2(foot.x, foot.z), Vector2(t.basis.z.x, t.basis.z.z).normalized())
+	mail.place(stems, height)
+	mail.build(houses._weathered)
+	add_child(mail)
 	var blots := PackedVector4Array()
 	var dirs := PackedVector2Array()
 	for b: Array in shipyard.blots() + market.blots() + lighthouse.blots() + houses.blots():
@@ -368,7 +380,7 @@ func _decorate() -> void:
 	flora.trail = _path
 	flora.edge = _road   # pedrinhas so na beira da trilha principal
 	flora.meadow = _grass
-	flora.keep_out = func(p: Vector2) -> bool: return shipyard.covers(p) or market.covers(p) or lighthouse.covers(p) or houses.covers(p)
+	flora.keep_out = func(p: Vector2) -> bool: return shipyard.covers(p) or market.covers(p) or lighthouse.covers(p) or houses.covers(p) or mail.covers(p)
 	add_child(flora)
 	sea_material.set_shader_parameter("foam_span", Shore.FOAM_SPAN)
 
@@ -384,6 +396,8 @@ func _footing(x: float, z: float) -> float:
 
 
 func _can_stand(p: Vector3) -> bool:
+	if shore.bridge.holds(Vector3(p.x, player.position.y, p.z), 0.3):
+		return true
 	# no piso, so nao pode ir mais para fora: quem esta rente a beirada ainda anda ao longo dela
 	if player.position.y > 0.1 and shore.off_deck(p.x, p.z) <= shore.off_deck(player.position.x, player.position.z) + 0.0001:
 		return true
@@ -497,7 +511,7 @@ func _start_fishing() -> void:
 
 
 func _near_boat() -> bool:
-	return Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6
+	return Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6 and player.position.y < boat.position.y + 1.5   # nao de cima da ponte
 
 
 ## A vaga mais proxima em que o barco boia e um dos lados e raso o bastante para ficar em pe
@@ -634,7 +648,7 @@ func _softness(p: Vector3) -> float:  # areia marca bem, trilha de terra marca p
 
 
 func _on_deck(p: Vector3) -> bool:
-	if shipyard.on_wood(p) or lighthouse.on_wood(p) or houses.on_wood(p):
+	if shipyard.on_wood(p) or lighthouse.on_wood(p) or houses.on_wood(p) or shore.bridge.holds(p):
 		return true
 	var d := shore.deck(p.x, p.z)
 	return d > -1.0 and p.y > d - 0.15

@@ -221,7 +221,11 @@ def base(g, rnd):
 
 def rocks(rnd):
     g = S.Mesh()
-    home = lambda r, a: r * math.cos(a) < -2.4 and abs(r * math.sin(a)) < 4.6   # lugar da casa do Toby
+    trail = [V((-6.28, -5.73)), V((-5.09, -4.17)), V((-2.59, -2.98)), V((-.24, -2.41))]   # da ponte ate a porta (MEADOW_TRAILS, no world.gd)
+    def home(r, a):   # lugar da casa do Toby e o caminho
+        p = V((r * math.cos(a), r * math.sin(a)))
+        gap = lambda u, v: (p - u - (v - u) * max(0, min(1, (p - u).dot(v - u) / (v - u).length_squared))).length
+        return p.x < -2.4 and abs(p.y) < 4.6 or min(gap(u, v) for u, v in zip(trail, trail[1:])) < 1.3
     for k in range(9):  # pedras grandes em volta da base
         a = 2 * math.pi * (k + rnd.uniform(-.25, .25)) / 9
         if abs(math.atan2(math.sin(a - DOOR[0]), math.cos(a - DOOR[0]))) < .55:

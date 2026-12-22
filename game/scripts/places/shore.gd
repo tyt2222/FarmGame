@@ -41,6 +41,7 @@ var foam_map: ImageTexture
 var _outlines: Array[PackedVector2Array] = []   # contorno na agua, no mundo: pares de pontos (segmentos)
 var _bounds: Array[Vector3] = []                # x, z, raio
 var _mats := {}
+var bridge := Bridge.new()
 var _pier := Transform3D.IDENTITY
 var _glow: OmniLight3D
 
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_build_pier(model)
 	_build_old_pier(model)
 	model.free()
+	_build_bridge()
 	_draw_foam()
 
 
@@ -120,6 +122,17 @@ func _build_old_pier(model: Node3D) -> void:
 	gull.setup(model, at * PERCH)
 	gull.scare = func() -> Array: return [player, boat]
 	add_child(gull)
+
+
+func _build_bridge() -> void:
+	bridge.place(ground)
+	var model: Node3D = load("res://assets/path.glb").instantiate()
+	_part(model, "ponte", _material("driftwood", 0.0), bridge.at)
+	_float_line(_part(model, "ponte_estacas", _material("driftwood", 0.0), bridge.at), 0.5)
+	model.free()
+	var body := StaticBody3D.new()
+	bridge.collide(body)
+	add_child(body)
 
 
 func _slab(body: StaticBody3D, at: Vector3, size: Vector3, tilt: float) -> void:
@@ -255,6 +268,10 @@ func hull_hit(p: Vector2, yaw: float) -> float:
 			if deck(e.x, e.y) > -1.0:
 				var q := Vector2(e.x - _pier.origin.x, e.y - _pier.origin.z)
 				worst = maxf(worst, minf(WIDE - q.x, END - q.y) if q.x > -WIDE else minf(q.x - HEAD.x, minf(END - q.y, q.y - HEAD.y)))
+	if p.distance_to(Vector2(bridge.at.origin.x, bridge.at.origin.z)) < 9.0:
+		for i in 16:
+			var a := TAU * i / 16.0
+			worst = maxf(worst, bridge.low(p + Vector2(0.64 * cos(a), 1.48 * sin(a)).rotated(-yaw)))
 	for n in _bounds.size():
 		var b := _bounds[n]
 		if p.distance_to(Vector2(b.x, b.y)) > b.z + 1.6:
@@ -267,7 +284,7 @@ func hull_hit(p: Vector2, yaw: float) -> float:
 
 ## Ha algo fora d'agua neste ponto (com folga em volta)?
 func covers(p: Vector2, margin := 0.0) -> bool:
-	if deck(p.x, p.y) > -1.0:
+	if deck(p.x, p.y) > -1.0 or bridge.low(p, margin) > 0.0:
 		return true
 	for b in _bounds:
 		if p.distance_to(Vector2(b.x, b.y)) < b.z + margin:
