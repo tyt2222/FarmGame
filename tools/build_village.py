@@ -30,11 +30,13 @@ def ring(r, z, n=8, turn=.0):
 
 
 def fonte(m, rnd):
-    """Tanque de oito lados, coluna com a taca e o peixe de cobre em cima. A agua (agua, jato) e do jogo."""
+    """Tanque de oito lados, coluna com a taca e o peixe de cobre em cima. A agua (agua: parada, jato: caindo) e o fountain.gdshader."""
     st, mt = m["pedra"], H.tex(m, "metais")
     t = math.pi / 8
     st.loft([ring(1.4, -.3, 8, t), ring(1.36, .46, 8, t), ring(1.12, .46, 8, t), ring(1.1, .12, 8, t)], 0)
-    st.loft([ring(1.47, .44, 8, t), ring(1.47, .57, 8, t), ring(1.05, .57, 8, t), ring(1.05, .44, 8, t)], 4)
+    # a borda e um aro, sem tampa: por dentro dela se ve a agua
+    sheet(st, [ring(r, z, 8, t) for r, z in ((1.47, .44), (1.47, .57), (1.05, .57), (1.05, .4), (1.47, .44))],
+          lambda k, i, p: (i * .72, H.tv(4, (.1, .3, .9, .7, .1)[k])))
     st.loft([ring(1.56, -.36, 8, t), ring(1.56, .09, 8, t), ring(1.3, .09, 8, t)], 4)
     for k in range(8):       # pilastras nas quinas
         a = t + k * math.pi / 4
@@ -46,17 +48,24 @@ def fonte(m, rnd):
     c = P(0, 0, 1.98)
     H.fish(mt, c, (Z * .8 + X * .6).normalized(), -Y, .95, 3, 2, .16)
     mt.tube([P(-.05, 0, 1.58), P(-.12, .0, 1.74)], [.1, .05], 3, n=7)
-    for r, z, n in ((1.085, .4, 16), (.62, 1.4, 14)):
-        g = m["agua"]
-        pts = ring(r, z, n)
-        g.solid(pts, [tuple(range(n))], [[(p.x, p.y) for p in pts]])
-    for k in range(6):       # a agua que escorre da taca para o tanque
-        a = k * math.pi / 3 + .3
-        d, s = P(math.cos(a), math.sin(a), 0), P(-math.sin(a), math.cos(a), 0)
-        path = [d * .66 + Z * 1.41, d * .77 + Z * 1.36, d * .84 + Z * 1.1, d * .88 + Z * .75, d * .9 + Z * .4]
-        for i, (p, q) in enumerate(zip(path, path[1:])):
-            w0, w1 = .07 + .012 * i, .07 + .012 * (i + 1)
-            m["jato"].solid([p - s * w0, p + s * w0, q + s * w1, q - s * w1], [(0, 1, 2, 3)], [[(k, 1 - i / 4), (k + 1, 1 - i / 4), (k + 1, 1 - (i + 1) / 4), (k, 1 - (i + 1) / 4)]])
+    pts = ring(1.095, .125, 8, t)          # azulejo no fundo, que se ve pela agua
+    H.slab(H.tex(m, "azulejo"), pts, .02)
+    for z, radii in ((.42, (.05, .3, .55, .75, .88, 1.0, 1.12)), (1.434, (.05, .25, .48, .69))):
+        sheet(m["agua"], [ring(r, z, 32) for r in radii], lambda k, i, p: (p.x, p.y))
+    # a agua transborda da taca em cortina (o jogo abre os fios nela) e sai da boca do peixe
+    fall = ((.69, 1.436), (.735, 1.425), (.775, 1.36), (.81, 1.22), (.84, 1.0), (.862, .72), (.88, .42))
+    sheet(m["jato"], [ring(r, z, 32) for r, z in fall], lambda k, i, p: (i / 32, 1 - k / 6))
+    a, n = P(.215, -.01, 2.26), 9
+    path = [a + X * (.26 * k / n) + Z * (.5 * k / n - 1.33 * (k / n) ** 2) for k in range(n + 1)]
+    hoop = lambda p, r: [p + P(r * math.cos(q * math.pi / 3), r * math.sin(q * math.pi / 3), 0) for q in range(6)]
+    sheet(m["jato"], [hoop(p, .022 + .003 * k) for k, p in enumerate(path)], lambda k, i, p: (10 + i / 6, 1 - k / n))
+
+
+def sheet(g, rows, uv):
+    """Malha lisa por aneis fechados de pontos; uv(anel, ponto, lugar)."""
+    n = len(rows[0])
+    faces = [((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1)) for k in range(len(rows) - 1) for i in range(n)]
+    g.solid([p for r in rows for p in r], [tuple(k * n + i % n for k, i in f) for f in faces], [[uv(k, i, rows[k][i % n]) for k, i in f] for f in faces])
 
 
 def poste(m, rnd):

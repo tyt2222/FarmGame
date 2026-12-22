@@ -141,12 +141,12 @@ def otto_things(g, o, rnd):
     # ancora pronta, encostada na mureta
     up = P(0, .36, 1.12).normalized()
     anchor(o, P(1.85, -.62, G - .02), up, X, 1.15)
-    # caixa de carvao do lado direito
-    x0, x1, y0, y1 = W + .22, W + 1.2, 4.35, 5.5
-    for a, b, n in ((P(x1, y0, 0), P(x1, y1, 0), X), (P(x0, y0, 0), P(x1 - .03, y0, 0), Y), (P(x0, y1, 0), P(x1 - .03, y1, 0), Y)):
+    # caixa de carvao do lado esquerdo, longe do caminho; aberta para a parede
+    x0, x1, y0, y1 = -W - .22, -W - 1.2, 4.35, 5.5
+    for a, b, n in ((P(x1, y0, 0), P(x1, y1, 0), X), (P(x0, y0, 0), P(x1 + .03, y0, 0), Y), (P(x0, y1, 0), P(x1 + .03, y1, 0), Y)):
         for k in range(2):
             g.beam([a + Z * (G + .12 + k * .22), b + Z * (G + .12 + k * .22)], (.212, .05), (2, 4, 5)[k + (n == Y)], up=n)
-    for x in (x1 + .035,):
+    for x in (x1 - .035,):
         for y in (y0 + .046, y1 - .046):
             g.beam([P(x, y, G - .2), P(x, y, G + .5)], (.08, .07), 3, up=X)
     for k in range(34):

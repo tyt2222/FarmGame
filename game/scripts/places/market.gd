@@ -1,10 +1,10 @@
 class_name Market
 extends Node3D
-## A praca de lajotas gastas no meio da vila, com o casarao, a taverna e a loja da Lorraine em volta, e a peixeira (Fishmonger) que limpa peixe no balcao da loja. O modelo vem de tools/build_market.py.
+## A praca no meio da vila, calcada em aneis em volta da fonte, com o casarao, a taverna e a loja da Lorraine em volta, e a peixeira (Fishmonger) que limpa peixe no balcao da loja. O modelo vem de tools/build_market.py.
 
 const CENTER := Vector2(1.2, 0.0)    # meio da praca, onde a trilha do pier acaba
 const FLAT := Vector2(5.8, 8.0)      # o chao fica plano ate aqui e volta ao natural ate aqui
-const RING := 4.45                   # do meio a beira das lajotas
+const RING := 4.62                   # do meio a beira dos aneis de pedra (terrain.gdshader)
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
 var level := 0.0                     # altura do chao da praca
@@ -35,11 +35,6 @@ func flatten(x: float, z: float, h: float) -> float:
 func build() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var model: Node3D = load("res://assets/market.glb").instantiate()
-	var middle := Transform3D(Basis.IDENTITY, Vector3(CENTER.x, level, CENTER.y))
-	for k in 3:  # tres tons de pedra misturados
-		var floor := _weathered("stone", 0.35, [Color(1.0, 0.96, 0.90), Color(0.86, 0.83, 0.82), Color(1.04, 0.94, 0.80)][k], 0.9)
-		floor.set_shader_parameter("dust", 0.6)
-		_part(model, "mercado_chao_%d" % k, floor, middle)
 	fishmonger = Fishmonger.new()
 	fishmonger.stall = counter
 	fishmonger.knife = (model.find_child("faca") as MeshInstance3D).mesh
@@ -55,7 +50,7 @@ func covers(p: Vector2, margin := 0.6) -> bool:
 	return p.distance_to(CENTER) < RING + margin
 
 
-## Nas lajotas: passo sem pegada.
+## No calcamento: passo sem pegada.
 func paved(p: Vector3) -> bool:
 	return Vector2(p.x, p.z).distance_to(CENTER) < 4.1
 
@@ -96,13 +91,3 @@ func _weathered(tex: String, moss: float, tint: Color, patches := 0.0) -> Shader
 	mat.set_shader_parameter("chunk", 2.0)
 	mat.set_shader_parameter("foot", level)
 	return mat
-
-
-func _part(model: Node3D, part: String, mat: Material, at: Transform3D) -> MeshInstance3D:
-	var from: MeshInstance3D = model.find_child(part)
-	var m := MeshInstance3D.new()
-	m.mesh = from.mesh
-	m.material_override = mat
-	m.transform = at * from.transform
-	add_child(m)
-	return m

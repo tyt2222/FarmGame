@@ -1,4 +1,4 @@
-"""Bea Salter, das salinas: casa baixa e comprida de pedra caiada, telhado de palha de quatro aguas, e do lado os tanques de sal.
+"""Bea Salter, das salinas: casa baixa e comprida de pedra caiada, telhado de palha de quatro aguas, e do lado os tanques e os montes de sal.
 Pedaco de build_houses.py: roda no mesmo espaco de nomes que ele e os outros arquivos desta pasta."""
 
 
@@ -85,55 +85,77 @@ def sack(o, c, d, size=1.0, row=7, full=True):
         o.tube([c + Z * .4 * s, c + Z * .46 * s, c + Z * .55 * s], [.1 * s, .045 * s, .1 * s], row, n=9)
 
 
+def mound(g, rnd, c, r, h, side=None):
+    """Monte grande de sal solto no chao: um cone gordo com outro menor encostado, beirada irregular e sulcos de escorrer."""
+    side = side or P(.55, .25, 0)
+    waves = [(rnd.uniform(0, 6.28), k, a) for k, a in ((2, .06), (3, .06), (5, .035), (9, .02))]
+    edge = lambda a: 1 + sum(w * math.sin(k * a + p) for p, k, w in waves)
+    def high(q, a):
+        cone = lambda o, r_, h_: h_ * (1.03 - math.sqrt((q - o).length_squared / (r_ * edge(a)) ** 2 + .012))
+        return max(cone(P(0, 0, 0), r, h), cone(side * r, r * .62, h * .56)) + rnd.uniform(-.012, .012)
+    n, rows = 26, 10
+    top = c + Z * high(P(0, 0, 0), 0)
+    rings = []
+    for k in range(1, rows + 1):
+        line = []
+        for i in range(n):
+            a = 2 * math.pi * (i + .5 * (k % 2)) / n
+            q = P(math.cos(a), math.sin(a), 0) * r * 1.5 * k / rows
+            line.append(c + q + Z * (max(high(q, a), -.03) if k < rows else -.04))
+        rings.append(line)
+    verts = [top] + [p for l in rings for p in l]
+    at = lambda k, i: 1 + (k - 1) * n + i % n
+    faces = [(0, at(1, i), at(1, i + 1)) for i in range(n)]
+    for k in range(1, rows):
+        for i in range(n):
+            s = (k + 1) % 2     # os aneis impares estao meio passo adiante
+            if s: faces += [(at(k, i), at(k + 1, i), at(k + 1, i + 1)), (at(k, i), at(k + 1, i + 1), at(k, i + 1))]
+            else: faces += [(at(k, i), at(k + 1, i), at(k, i + 1)), (at(k, i + 1), at(k + 1, i), at(k + 1, i + 1))]
+    faces = [f if (verts[f[1]] - verts[f[0]]).cross(verts[f[2]] - verts[f[0]]).z > 0 else f[::-1] for f in faces]
+    faces = [f for f in faces if max(verts[k].z for k in f) > c.z - .02]
+    g.solid(verts, faces, [[(verts[k].x / B.TILE, verts[k].y / B.TILE) for k in f] for f in faces])
+
+
 def salt_pans(m, rnd):
-    """Tanques rasos em duas colunas com um corredor no meio: agua, crosta se formando e sal pronto em montinhos."""
+    """Tres tanques em fila do lado do mar, com passagem em volta de cada um: agua, crosta se formando e sal pronto para puxar."""
     g, o = m["estrutura"], S.Mesh()   # o sal e a agua sao pecas a parte: a sujeira de rente ao chao nao pega neles
     m["sal"], m["agua"] = o, S.Mesh()
     globals()["SALT"] = o
     G = -.45
-    px, py, wx, wy = PANS
-    for col in range(2):
-        for row in range(3):
-            x0 = px + col * (wx + .9)
-            y0 = py + row * (wy + .1)
-            x1, y1 = x0 + wx, y0 + wy
-            stage = ((0, 1, 2), (1, 2, 0))[col][row]
+    x0, y_, wx, wy, step = PANS
+    x1 = x0 + wx
+    for stage in range(3):
+        y0 = y_ + stage * step
+        y1 = y0 + wy
+        for y in (y0, y1):
+            g.beam([P(x0 - .05, y, G + .03), P(x1 + .05, y, G + .03)], (.3, .07), rnd.choice((0, 1, 4)), up=Y)
+        for x in (x0, x1):
+            g.beam([P(x, y0 + .036, G + .026), P(x, y1 - .036, G + .026)], (.3, .07), rnd.choice((0, 1, 4)), up=X)
             for y in (y0, y1):
-                g.beam([P(x0 - .05, y, G + .03), P(x1 + .05, y, G + .03)], (.3, .07), rnd.choice((0, 1, 4)), up=Y)
-            for x in (x0, x1):
-                g.beam([P(x, y0 + .036, G + .026), P(x, y1 - .036, G + .026)], (.3, .07), rnd.choice((0, 1, 4)), up=X)
-            for x in (x0, x1):
-                for y in (y0, y1):
-                    g.beam([P(x, y, G - .1), P(x, y, G + (.24 if y == y0 else .245))], (.11, .11), 3, up=X)
-            n = round((wy - .07) / .2)     # fundo em faixas, para a textura nao esticar
-            for k in range(n):
-                y = y0 + .035 + (wy - .07) * (k + .5) / n
-                (o if stage == 2 else m["agua"]).beam([P(x0 + .036, y, G + .05), P(x1 - .036, y, G + .05)], ((wy - .07) / n, .06), 0, up=Z)
-            if stage == 1:                 # placas de sal boiando, mais juntas de um lado
-                for k in range(11):
-                    q = P(x0 + .2 + (wx - .4) * rnd.random(), y0 + .2 + (wy - .4) * rnd.random() ** 1.6, G + .078)
-                    r = rnd.uniform(.09, .2)
-                    o.tube([q, q + Z * (.012 + .002 * k)], r, 0, n=7)
-            if stage == 2:
-                for fx, fy, r in ((.3, .28, .27), (.7, .36, .23), (.36, .72, .22), (.74, .76, .28)):
-                    salt(o, P(x0 + wx * fx, y0 + wy * fy, G + .07), r, r * 1.05, 9)
+                g.beam([P(x, y, G - .1), P(x, y, G + (.24 if y == y0 else .245))], (.11, .11), 3, up=X)
+        q = [P(x0 + .03, y0 + .03, G + .08), P(x1 - .03, y0 + .03, G + .08), P(x1 - .03, y1 - .03, G + .08), P(x0 + .03, y1 - .03, G + .08)]
+        slab(o if stage == 2 else m["agua"], q)
+        if stage == 1:                 # crosta de sal crescendo a partir do canto
+            for k, (fx, fy, r) in enumerate(((.24, .26, .4), (.7, .2, .3), (.2, .68, .32), (.62, .56, .24), (.8, .84, .15))):
+                e = P(x0 + wx * fx, y0 + wy * fy, G + .094 + .003 * k)
+                pts = [e + P(math.cos(a), math.sin(a), 0) * r * rnd.uniform(.78, 1.08) for a in (j * 2 * math.pi / 11 for j in range(11))]
+                slab(o, pts, .012)
+        if stage == 2:                 # sal ja puxado para o canto
+            mound(o, rnd, P(x0 + .72, y1 - .74, G + .1), .42, .36, P(.5, -.35, 0))
 
 
 def bea_things(g, o, rnd):
     G = -.45
-    # dois montes grandes em cima de um estrado, entre a casa e os tanques
-    for k in range(9):
-        g.beam([P(-W - 1.75, 1.42 + k * .26, G + .07), P(-W - .3, 1.42 + k * .26, G + .07)], (.24, .05), rnd.choice((0, 1, 4)), up=Z)
-    for x in (-W - 1.6, -W - .45):
-        g.beam([P(x, 1.32, G + .005), P(x, 3.6, G + .005)], (.12, .08), 3, up=Z)
-    salt(SALT, P(-W - 1.02, 2.0, G + .09), .64, .95)
-    salt(SALT, P(-W - 1.02, 3.05, G + .09), .5, .7)
+    # os montes grandes, direto no chao, entre a casa e os tanques
+    mound(SALT, rnd, P(4.25, -2.4, G), 1.2, 1.3, P(-.35, -.5, 0))
+    mound(SALT, rnd, P(3.7, -5.75, G), 1.05, 1.08, P(.5, -.3, 0))
+    mound(SALT, rnd, P(4.95, 2.7, G), .9, .92, P(-.2, .55, 0))
     # pa fincada no monte
-    a = P(-W - 1.2, 1.72, G + .62)
-    g.tube([a, a + P(-.25, -.3, .95)], .022, 3, n=6)
-    # carrinho de mao com sal, na frente dos tanques
-    c = P(W + .62, .3, G)
-    d = P(.25, -.97, 0).normalized()
+    a = P(3.65, -2.95, G + .5)
+    g.tube([a, a + P(-.34, -.3, 1.0)], .022, 3, n=6)
+    # carrinho de mao com sal, no patio
+    c = P(1.75, -4.3, G)
+    d = P(.25, .97, 0).normalized()
     u = d.cross(Z)
     for s in (-1, 1):
         g.beam([c + u * s * .2 + d * .48 + Z * .2, c + u * s * .25 - d * .2 + Z * .34, c + u * s * .3 - d * .85 + Z * .5], (.05, .05), 3, up=u)

@@ -67,10 +67,10 @@ HOMES = {
                  WIN_FRONT=((-1.4, .34, 1.0, 1.6), (1.4, .34, 1.0, 1.6)), WIN_RIGHT=(2.9, .36, 1.0, 1.6), WIN_LEFT=(3.2, .36, 1.0, 1.6), WIN_BACK=(.5, .36, 1.0, 1.6),
                  PAINT=4, ROOF=(1, 2, .12), INNER_ROWS=(0,),
                  RW=3.2, RD=5.4, RH=2.7, CURTAIN=4),
-    # Bea Salter: baixa e comprida, telhado de palha de quatro aguas (EAVE: a beirada); PANS: canto e tamanho dos tanques de sal
+    # Bea Salter: baixa e comprida, telhado de palha de quatro aguas (EAVE: a beirada); PANS: canto e tamanho dos tanques de sal, e de um ao outro
     "bea": dict(KIND="bea", FW=3.0, FD=4.3, W=3.0, Y0=1.3, Y1=4.3, EAVE=2.18, RIDGE=3.6, DOOR=(-.45, .45, 2.05),
                 WIN_FRONT=((-1.65, .4, 1.0, 1.6), (1.65, .4, 1.0, 1.6)), WIN_SIDE=(2.8, .36, 1.0, 1.6), WIN_BACK=(.8, .36, 1.0, 1.6),
-                PANS=(3.95, -3.3, 1.75, 1.95), PAINT=5, ROOF=(7, 3, .12), INNER_ROWS=(0,), RW=3.6, RD=5.0, RH=2.5, CURTAIN=5),
+                PANS=(6.55, -6.2, 1.8, 2.1, 3.0), PAINT=5, ROOF=(7, 3, .12), INNER_ROWS=(0,), RW=3.6, RD=5.0, RH=2.5, CURTAIN=5),
     # Tess Smokewell: pedra bruta, alta e estreita; VENT: respiro das empenas (meia largura, de z a z); STACK: y da chamine;
     # SHED_SIDE: puxadinho dos peixes (ate que x, de y a y)
     "tess": dict(KIND="tess", FW=2.0, FD=5.0, W=2.0, Y0=1.4, Y1=5.0, EAVE=2.35, RIDGE=4.5, DOOR=(-.45, .45, 2.05), ROOF_Y=(1.0, 5.4),

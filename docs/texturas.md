@@ -24,6 +24,7 @@ Exemplo de uso: a capela, em `tools/houses/ignatius.py`.
 | `azulejo` | azulejo branco e azul: cozinha, balcão, banheiro |
 | `papel_flor`, `papel_listra` | papel de parede |
 | `terra` | horta, canteiro, vaso grande |
+| `sal` | montes e tanques de sal |
 | `palhinha` | esteira, cesto, encosto |
 
 ## Folhas de oito faixas

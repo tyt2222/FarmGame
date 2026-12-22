@@ -95,6 +95,7 @@ func build(houses: Houses) -> void:
 			var mat := ShaderMaterial.new()
 			mat.shader = load("res://shaders/fountain.gdshader")
 			mat.set_shader_parameter("falling", kind == "jato")
+			mat.set_shader_parameter("center", Market.CENTER)
 			m.material_override = mat
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
@@ -103,6 +104,34 @@ func build(houses: Houses) -> void:
 		add_child(m)
 	_tools.clear()
 	_model.free()
+	_spray(Vector3(Market.CENTER.x, ground.call(Market.CENTER.x, Market.CENTER.y) + 0.43, Market.CENTER.y))
+
+
+## Gotas que pulam onde a cortina de agua bate no tanque.
+func _spray(at: Vector3) -> void:
+	var drops := CPUParticles3D.new()
+	var bead := BoxMesh.new()
+	bead.size = Vector3.ONE * 0.022
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.80, 0.93, 0.93)
+	bead.material = mat
+	drops.mesh = bead
+	drops.amount = 46
+	drops.lifetime = 0.42
+	drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	drops.emission_ring_axis = Vector3.UP
+	drops.emission_ring_radius = 0.90
+	drops.emission_ring_inner_radius = 0.86
+	drops.emission_ring_height = 0.0
+	drops.direction = Vector3.UP
+	drops.spread = 32.0
+	drops.initial_velocity_min = 0.5
+	drops.initial_velocity_max = 1.25
+	drops.gravity = Vector3(0, -6.0, 0)
+	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drops.position = at
+	add_child(drops)
 
 
 ## Trecho a trecho, em modulos de mais ou menos 1 m, com um pilar em cada canto.

@@ -305,12 +305,12 @@ def jo_inside(rnd):
     floor(tex(m, "terracota"), -RW - .05, RW + .05, -.05, RD + .05, 0)
     stair_up(m, rnd)
     # balcao de mogno com pe de latao, e as prateleiras de garrafas no azulejo
-    x, y0, y1 = 2.42, .75, 3.7
+    x, y0, y1 = 2.18, .98, 3.7   # atras dele cabe quem serve (test_espaco)
     k = 13
     for i in range(k):
         y = y0 + (y1 - y0) * (i + .5) / k
         wd.beam([P(x - .16 - .004 * (i % 2), y, 0), P(x - .16 - .004 * (i % 2), y, 1.0)], ((y1 - y0) / k - .004, .05), (1, 7, 7)[i % 3], up=X)
-    for y in (y0 + .03, y1 - .03): wd.beam([P(x + .06, y, 0), P(x + .06, y, 1.0)], (.4, .05), 1, up=Y)
+    for y in (y0 + .03, y1 - .03): wd.beam([P(x + .066, y, .003), P(x + .066, y, .997)], (.4, .05), 1, up=Y)
     wd.beam([P(x + .02, y0 - .07, 1.03), P(x + .02, y1 + .07, 1.03)], (.58, .07), 7, up=Z)
     mt.tube([P(x - .27, y0 + .05, .17), P(x - .27, y1 - .05, .17)], .022, 1, n=7)
     for y in (y0 + .2, (y0 + y1) / 2, y1 - .2): mt.tube([P(x - .27, y, .17), P(x - .17, y, .17)], .016, 1, n=6)
@@ -320,7 +320,7 @@ def jo_inside(rnd):
     for i in range(5):
         a = i * 1.256
         cl.tube([q + P(.1 * math.cos(a), .1 * math.sin(a), z) for z in (.07, .11, .16)], [.04, .07, .02], 3, n=7)      # paezinhos
-    for y in (1.1, 1.85, 2.6, 3.35): stool(fu, P(1.85, y, 0), .66)
+    for y in (1.48, 2.12, 2.76, 3.4): stool(fu, P(1.6, y, 0), .66)
     skin(az, P(RW - .012, 0, 0), Y, -X, lambda z: .7, lambda z: 3.8, heights(.93, 2.3))
     for z in (1.02, 1.42, 1.82):
         wd.beam([P(RW - .15, .72, z), P(RW - .15, 3.78, z)], (.26, .04), 1, up=Z)

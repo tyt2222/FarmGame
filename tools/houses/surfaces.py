@@ -84,5 +84,13 @@ def block(g, lo, hi, skip=""):
             skin(g, base, u, axis * s, lambda z: 0, lambda z: w, heights(0, size.dot(v), h=.8), v=v)
 
 
+def slab(g, pts, thick=.03):
+    """Placa deitada de qualquer contorno (pontos do lado de cima), com a textura inteira presa ao lugar."""
+    n = len(pts)
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
+    verts = list(pts) + [p - Z * thick for p in pts]
+    g.solid(verts, faces, [[(verts[k].x / B.TILE, (verts[k].y + verts[k].z) / B.TILE) for k in f] for f in faces])
+
+
 def floor(g, x0, x1, y0, y1, z):
     skin(g, P(x0, y0, z), X, Z, lambda y: 0, lambda y: x1 - x0, heights(0, y1 - y0, h=.8), v=Y)

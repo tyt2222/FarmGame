@@ -40,8 +40,8 @@ def foundation(st, rnd):
     stones(st, rnd, P(-x, y1 + e, 0), P(-x, y0 - e, 0), -X)
 
 
-def front_steps(st, rnd, n=3, run=.32, rise=.15):
-    """Degraus de pedra da varanda ate o chao, no meio da frente."""
+def front_steps(st, rnd, n=3, run=.32, rise=.11):
+    """Degraus de pedra no meio da frente. O chao fica em -.45, um espelho abaixo do ultimo degrau."""
     for i in range(n):
         top = -(i + 1) * rise
         w = 1.68 - .03 * i   # mais larga que o vao do embasamento: as pontas entram nas pedras

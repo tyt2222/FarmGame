@@ -162,6 +162,17 @@ def terra(r):
     return rich((112, 78, 58), v)
 
 
+def sal(r):
+    """Sal grosso: branco com sombras frias em manchas e cristais soltos, claros e escuros."""
+    out = rich((222, 225, 226), brush(r, N, N, 8, 8, .30))
+    grain = r.random((N, N))
+    out[grain > .92] = (244, 245, 242)
+    out[grain < .045] = (198, 206, 216)
+    rose = soft(r, N, N, 5, 5) > .66
+    out[rose] = out[rose] * (1.02, .985, .97)
+    return out
+
+
 def palhinha(r):
     """Trancado de palha: cestos, encostos e esteiras."""
     over = ((X // 4 + Y // 4) % 2).astype(bool)
@@ -291,7 +302,7 @@ def vitral(r):
     return out
 
 
-FULL = [reboco, tijolo, lajota, xadrez, taco, terracota, azulejo, papel_flor, papel_listra, terra, palhinha]
+FULL = [reboco, tijolo, lajota, xadrez, taco, terracota, azulejo, papel_flor, papel_listra, terra, sal, palhinha]
 ROWS = [madeiras, tecidos, metais, telhas]
 
 if __name__ == "__main__":

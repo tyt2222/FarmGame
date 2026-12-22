@@ -275,7 +275,7 @@ func _road(x: float, z: float) -> float:  # trilha que cruza a ilha
 	var q := Vector2(x, z)
 	for r: Array in _ramals:
 		d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, r[0], r[1])) + 0.15)
-	d = minf(d - 0.35 * _town(x, z), q.distance_to(Market.CENTER) - 3.4)   # debaixo da praca nao ha grama
+	d = minf(d - 0.35 * _town(x, z), q.distance_to(Market.CENTER) - 3.9)   # debaixo da praca nao ha grama
 	return (1.0 - smoothstep(0.7, 1.5, d)) * smoothstep(0.0, 1.5, _shore(x, z))
 
 
@@ -400,6 +400,7 @@ func _decorate() -> void:
 	for b: Array in shipyard.blots() + lighthouse.blots() + houses.blots():
 		blots.append(b[0])
 		dirs.append(b[1])
+	ground_material.set_shader_parameter("plaza", Market.CENTER)
 	ground_material.set_shader_parameter("blots", blots)
 	ground_material.set_shader_parameter("blot_dirs", dirs)
 	sea_material.set_shader_parameter("foam_map", shore.foam_map)
