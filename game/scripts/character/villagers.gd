@@ -210,17 +210,17 @@ func _release(who: String) -> void:
 				_taken[base].erase(k)
 
 
-# ------------------------------------------------------------------ assentos do jogador (Sitting)
+# ------------------------------------------------------------------ assentos do jogador (Sitting) e dos amigos (Friend)
 func seat_free(place: String, k: int) -> bool:
 	return not (_taken.get(place, {}) as Dictionary).has(k)
 
 
-func hold_seat(place: String, k: int) -> void:
-	(_taken.get_or_add(place, {}) as Dictionary)[k] = "jogador"
+func hold_seat(place: String, k: int, who := "jogador") -> void:
+	(_taken.get_or_add(place, {}) as Dictionary)[k] = who
 
 
-func leave_seat() -> void:
-	_release("jogador")
+func leave_seat(who := "jogador") -> void:
+	_release(who)
 
 
 # ------------------------------------------------------------------ lugares

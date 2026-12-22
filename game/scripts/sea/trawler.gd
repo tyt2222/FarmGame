@@ -35,6 +35,8 @@ var free_water := func(_p: Vector2, _depth: float) -> bool: return true     # ha
 var footing := func(_p: Vector2) -> float: return -2.0       # altura do chao ou do pier
 var clear_land := func(_p: Vector3) -> bool: return true     # cabe alguem de pe neste ponto?
 var rider: Player
+var led := {}              # a de um amigo (Friend): {pos, yaw, speed}; o jogador pode andar nela, mas nao dirigir
+var tied := {}             # a prancha que esta posta (moor)
 var model := "trawler"
 var motor := false         # navegando sozinho: solta fumaca sem ninguem no leme
 var open_up := false       # mostrar a cabine por dentro numa cena
@@ -245,6 +247,7 @@ func steer(cmd: Vector2) -> void:
 ## Atraca com a prancha {side, end (no mundo, em terra)}; vazio solta o barco. Os portalos so abrem do lado da prancha.
 func moor(plank: Dictionary) -> void:
 	moored = not plank.is_empty()
+	tied = plank
 	for n in 4:
 		for m: Node3D in pieces("prancha_%d" % (n + 1)):
 			m.visible = false
@@ -340,6 +343,11 @@ func _physics_process(delta: float) -> void:
 		if _glide.t >= 1.0:
 			_glide = {}
 			moor(_landing)
+	elif not led.is_empty():
+		at = Vector3(led.pos.x, at.y, led.pos.y)
+		_spin = lerpf(_spin, angle_difference(yaw, led.yaw) / delta, 1.0 - exp(-4.0 * delta))
+		yaw = led.yaw
+		speed = led.speed
 	else:
 		var ahead := -_want.y if steering else 0.0
 		var goal := ahead * SPEED * (1.0 if ahead > 0.0 else 0.4)
@@ -380,7 +388,7 @@ func _physics_process(delta: float) -> void:
 func _carry(was: Transform3D) -> void:
 	if not rider or rider.boat:
 		return
-	if steering:
+	if steering and led.is_empty():
 		rider.global_position = global_transform * HELM
 		rider.look.rotation.y = rotation.y
 	elif holds_at(was, rider.global_position):
@@ -426,7 +434,7 @@ func _process(delta: float) -> void:
 	if rider and not rider.boat:
 		var q := to_local(rider.global_position)
 		var eye := get_viewport().get_camera_3d()
-		if eye and not steering and q.length() < 9.0:
+		if eye and (not steering or not led.is_empty()) and q.length() < 9.0:
 			hide = in_cabin(rider.global_position)
 			# alguem atras da cabine: corta tambem
 			var box := AABB(Vector3(-1.1, OPEN_CUT, CZ - 1.3), Vector3(2.2, 1.3, 2.6))
@@ -457,6 +465,8 @@ func _process(delta: float) -> void:
 	_glow.light_energy = 0.8 * lamps
 	_glow.visible = lamps > 0.02
 	var loud := clampf(absf(speed) / SPEED, 0.0, 1.0)
+	if not led.is_empty():
+		loud *= clampf(1.5 - rider.global_position.distance_to(global_position) / 16.0, 0.0, 1.0)
 	_wash.volume_linear = lerpf(_wash.volume_linear, 0.30 * loud * Music.sfx_level, 1.0 - exp(-4.0 * delta))
 	_wash.pitch_scale = 0.7 + 0.2 * loud
 	if _wash.volume_linear > 0.0002 and not _wash.playing:

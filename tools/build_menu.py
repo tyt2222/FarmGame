@@ -174,8 +174,8 @@ if __name__ == "__main__":
     B.MAT = bpy.data.materials.new("menu")
     for i, ch in enumerate("SALTWICK"):
         (oar if ch == "I" else lambda n, s: letter(n, ch, s))("letra_%d" % i, 20 + i)
-    for i, t in enumerate(("JOGAR", "PERSONAGEM", "OPÇÕES", "SAIR")):
-        sign("placa_%d" % i, t, i)
+    for i, (t, seed) in enumerate((("JOGAR", 0), ("AMIGOS", 5), ("PERSONAGEM", 1), ("OPÇÕES", 2), ("SAIR", 3))):
+        sign("placa_%d" % i, t, seed)
     post()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B.ROOT, "menu.blend"), compress=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(B.ROOT, "..", "game", "assets", "menu.glb"), export_format="GLB", export_yup=True,

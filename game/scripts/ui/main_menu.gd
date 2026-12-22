@@ -7,8 +7,8 @@ const WORD := "SALTWICK"
 const FRONT := 60.0        # direcao da ilha vista daqui (graus, 90 = sul)
 const AWAY := 15.5         # da beira da agua ate o logo (m)
 const GAP := 0.20          # entre as letras
-const SIGNS := [Vector3(0, 2.24, 0), Vector3(0.10, 1.86, 0), Vector3(-0.06, 1.48, 0), Vector3(0.05, 1.10, 0)]
-const HALVES := [0.522, 0.926, 0.603, 0.520]   # meia largura de cada placa
+const SIGNS := [Vector3(0, 2.24, 0), Vector3(0.10, 1.86, 0), Vector3(-0.06, 1.48, 0), Vector3(0.05, 1.10, 0), Vector3(-0.04, 0.72, 0)]
+const HALVES := [0.522, 0.576, 0.926, 0.603, 0.520]   # meia largura de cada placa
 const POST := Vector3(5.25, 0, 6.5)
 const EYE := Vector3(1.85, 1.60, 14.5)
 const LOOK := Vector3(1.85, 1.72, 0)
@@ -115,7 +115,7 @@ func _build_signs(model: Node3D, props: Node3D) -> void:
 		_part(model, "placa_%d" % i, n, "boat")
 		_words.append(_part(model, "placa_%d_texto" % i, n, "props").material_override)
 		_boards.append(n)
-		_swing.append(Vector2([0.03, -0.025, 0.02, -0.03][i], 0))
+		_swing.append(Vector2([0.03, -0.02, -0.025, 0.02, -0.03][i], 0))
 	var lamp := _part(props, "lampiao", post, "fishing")
 	lamp.position = Vector3(-0.70, 2.84, -0.16)
 	lamp.scale = Vector3.ONE * 1.35
@@ -284,17 +284,24 @@ func _go() -> void:
 	_swing[_pick].y += 1.6
 	match _pick:
 		0:
-			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
-			_from = _cam.global_transform
-			_leaving = 0.0
+			play()
 		1:
+			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+			Music.open_friends(true)
+		2:
 			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 			world.started = true  # de la se volta direto para a ilha
 			get_tree().change_scene_to_file.call_deferred(world.EDITOR)
-		2:
-			Music.open_menu(true)
 		3:
+			Music.open_menu(true)
+		4:
 			get_tree().quit()
+
+
+func play() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	_from = _cam.global_transform
+	_leaving = 0.0
 
 
 ## Sobe por cima do logo e desce ate a camera do jogo, que ja esta no lugar dela.

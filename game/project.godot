@@ -21,6 +21,7 @@ config/icon="res://assets/icon.png"
 [autoload]
 
 Music="*res://scripts/audio/music.gd"
+Net="*res://scripts/net/net.gd"
 
 [display]
 

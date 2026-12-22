@@ -7,6 +7,7 @@ const FILE := "user://saltwick.json"
 
 static var on := true          # os testes desligam
 static var data := {}
+static var away := false       # no mundo de um amigo (Net): nada vai para o arquivo
 static var _read := false
 
 
@@ -34,6 +35,8 @@ static func store(world: Node) -> void:
 		var s: Trawler = world.ship
 		data.barco = [s.position.x, s.position.z, s.rotation.y, s.moored]
 		data.a_bordo = world.on_ship
+	if away:
+		return
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data, "\t"))

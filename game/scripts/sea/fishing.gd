@@ -31,6 +31,9 @@ const FISH := [
 	{"id": "atum", "name": "Atum", "cm": [70, 160], "pull": 1.4, "weight": 3.0, "open": true},
 ]
 
+const TOLD := 15                # quantos numeros o tell() manda
+
+var puppet := false             # a pesca de um amigo: so desenha o que o follow() contou
 var player: Player
 var camera: OrbitCamera
 var spots: FishSpots
@@ -85,6 +88,7 @@ var _surge := 0.0                          # arrancada em curso
 var _surge_in := 2.0
 var _line_mat := StandardMaterial3D.new()
 var _reel := AudioStreamPlayer.new()
+var _told := PackedFloat32Array()
 var _message := ""
 var _message_t := 0.0
 
@@ -142,6 +146,66 @@ func _ready() -> void:
 	player.look.skeleton.add_child(_grip)
 	ui.camera = camera
 	ui.target = player
+	if puppet:
+		set_process_unhandled_input(false)
+		ui.queue_free()
+
+
+# ------------------------------------------------------------------ com amigos (Net, Friend)
+func tell() -> PackedFloat32Array:
+	if _shown <= 0.0:
+		return PackedFloat32Array()
+	return PackedFloat32Array([state, _pos.x, _pos.y, _pos.z, _pitch, _roll, _bend, _left, _spin, tension, 1.0 if _holding else 0.0, _bob_at.x, _bob_at.y, _bob_at.z, 1.0 if _thrown else 0.0])
+
+
+func caught() -> String:
+	return _catch.id if _fish_mesh else ""
+
+
+func follow(r: PackedFloat32Array, fish: String) -> void:
+	_told = r
+	var next: S = clampi(int(r[0]), 0, S.size() - 1) as S if not r.is_empty() else S.AWAY
+	if next != state:
+		if state == S.CAST and next == S.WAIT or next in [S.BITE, S.LAND]:
+			Boat.splash_at(self, _bob_at, true)
+		if next == S.LAND:
+			_from = _bob_at
+		state = next
+		_t = 0.0
+	if state in [S.LAND, S.SHOW] and not _fish_mesh and FISH.any(func(f: Dictionary) -> bool: return f.id == fish):
+		_fish_mesh = make_part("peixe_" + fish)
+		add_child(_fish_mesh)
+	elif not state in [S.LAND, S.SHOW] and _fish_mesh:
+		_fish_mesh.queue_free()
+		_fish_mesh = null
+
+
+func _mirror(delta: float) -> void:
+	_shown = move_toward(_shown, 0.0 if state in [S.AWAY, S.RISING, S.SITTING] else 1.0, delta / 0.28)
+	_rod.visible = _shown > 0.0
+	_grip.active = _shown > 0.0
+	_bob.visible = _shown > 0.5 and not state in [S.LAND, S.SHOW]
+	if not _told.is_empty():
+		var k := 1.0 - exp(-22.0 * delta)
+		_pos = _pos.lerp(Vector3(_told[1], _told[2], _told[3]), k)
+		_pitch = lerpf(_pitch, _told[4], k)
+		_roll = lerpf(_roll, _told[5], k)
+		_bend = lerpf(_bend, _told[6], k)
+		_left = _told[7]
+		_spin = lerpf(_spin, _told[8], k)
+		tension = _told[9]
+		_holding = _told[10] > 0.5
+		var there := Vector3(_told[11], _told[12], _told[13])
+		if _told[14] < 0.5:      # pendurada na vara
+			there = _tip() + Vector3.DOWN * DANGLE
+			k = 1.0
+		_thrown = _told[14] > 0.5
+		_bob_at = there if _bob_at.distance_to(there) > 6.0 else _bob_at.lerp(there, k)
+	_rod.set_blend_shape_value(0, _bend)
+	_crank.rotation.x = _spin
+	_bob.global_position = _bob_at
+	_move_fish()
+	_draw_line()
 
 
 # ------------------------------------------------------------------ comandos
@@ -306,6 +370,9 @@ func _choose() -> Dictionary:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if puppet:
+		_mirror(delta)
+		return
 	_message_t -= delta
 	match state:
 		S.READY:

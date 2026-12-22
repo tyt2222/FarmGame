@@ -23,6 +23,7 @@ var hits := func(_p: Vector2, _yaw: float) -> float: return 0.0     # e quanto o
 var blocked := func(_p: Vector2) -> bool: return false              # tem pier ou pedra aqui? (recolhe o remo)
 var rower: ModularCharacter
 var stow := 0.0                                                     # 1 = remos recolhidos ao longo do casco
+var led := {}                                                       # quem manda nele esta em outro computador (Net): {pos, yaw, speed}
 var held := false                                                   # parado enquanto alguem sobe ou desce
 var speed := 0.0
 var _spin := 0.0
@@ -314,7 +315,11 @@ func _physics_process(delta: float) -> void:
 		yaw = rotation.y
 		_spin = 0.0
 	var step := Vector3(sin(yaw), 0, cos(yaw)) * speed * delta
-	if _floats(position + step, yaw):
+	if not led.is_empty():
+		yaw = led.yaw
+		position = Vector3(led.pos.x, position.y, led.pos.y)
+		speed = led.speed
+	elif _floats(position + step, yaw):
 		position += step
 	else:
 		if absf(speed) > 0.7:
@@ -367,7 +372,13 @@ func _sound(kind: String, weight: float, gap: float) -> void:
 	if _quiet.get(kind, 0.0) > 0.0:
 		return
 	_quiet[kind] = gap
-	Sfx.play(self, kind, weight)
+	Sfx.play(self, kind, weight * _near())
+
+
+## Remado por um amigo, soa mais baixo quanto mais longe.
+func _near() -> float:
+	var eye := get_viewport().get_camera_3d()
+	return 1.0 if led.is_empty() or not eye else clampf(1.5 - eye.global_position.distance_to(global_position) / 24.0, 0.0, 1.0)
 
 
 ## Agua no casco conforme a velocidade, e a madeira estalando de vez em quando.
@@ -375,7 +386,7 @@ func _listen(delta: float) -> void:
 	for kind: String in _quiet:
 		_quiet[kind] -= delta
 	var loud := clampf(absf(speed) / SPEED + 0.25 * absf(_spin), 0.0, 1.0) if rower else 0.0
-	_wash.volume_linear = lerpf(_wash.volume_linear, 0.22 * loud * Music.sfx_level, 1.0 - exp(-4.0 * delta))
+	_wash.volume_linear = lerpf(_wash.volume_linear, 0.22 * loud * _near() * Music.sfx_level, 1.0 - exp(-4.0 * delta))
 	_wash.pitch_scale = 0.85 + 0.3 * loud
 	if _wash.volume_linear > 0.0002 and not _wash.playing:
 		_wash.play(randf() * 5.0)

@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 			if _flat(q, LADDER) < 0.75:
 				hint = "E  subir"
 			elif _flat(q, BED) < 0.75:
-				hint = "E  dormir"
+				hint = "E  dormir" if not Net.visiting() else "Só quem abriu o mundo pode passar a noite"
 		elif ship.in_cabin(p.global_position):
 			var q := ship.to_local(p.global_position)
 			hint = "F  pegar o leme"

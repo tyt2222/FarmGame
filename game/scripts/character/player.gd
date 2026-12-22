@@ -83,6 +83,12 @@ func enter_boat(b: Boat, side: float) -> void:
 	_waving = 0.0
 
 
+## Desiste de ir para o barco: um amigo chegou antes.
+func stay() -> void:
+	_going = null
+	busy = false
+
+
 ## spot: vaga no raso {pos, yaw, side}. O barco encosta nela antes.
 func leave_boat(spot: Dictionary) -> void:
 	busy = true
@@ -173,7 +179,7 @@ func _act(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var cmd := Input.get_vector("esquerda", "direita", "cima", "baixo")
+	var cmd := Input.get_vector("esquerda", "direita", "cima", "baixo") if not Music.busy() else Vector2.ZERO     # com amigos o menu nao para o jogo
 	if seated:
 		return
 	if acting:
@@ -210,7 +216,7 @@ func _physics_process(delta: float) -> void:
 	position = hold_back.call(was, position)
 
 	_waving -= delta
-	if Input.is_action_just_pressed("acenar"):
+	if Input.is_action_just_pressed("acenar") and not Music.busy():
 		_waving = 2.4
 	if want.length() > 0.1:
 		look.rotation.y = lerp_angle(look.rotation.y, atan2(want.x, want.z), 1.0 - exp(-TURN * delta))

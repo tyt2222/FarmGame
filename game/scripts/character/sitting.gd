@@ -87,7 +87,7 @@ func _physics_process(_delta: float) -> void:
 	if not seated:
 		return
 	var p: Player = world.player
-	if _up or Input.get_vector("esquerda", "direita", "cima", "baixo").length() > 0.3:
+	if _up or not Music.busy() and Input.get_vector("esquerda", "direita", "cima", "baixo").length() > 0.3:
 		seated = false
 		p.busy = false
 		p.seated = false

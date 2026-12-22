@@ -52,9 +52,15 @@ func _ready() -> void:
 	_build_menu()
 
 
+## Com amigos o jogo segue com o menu aberto: as teclas nao passam para ele.
+func _shortcut_input(e: InputEvent) -> void:
+	if busy() and e is InputEventKey and not e.is_action("ui_cancel") and e.physical_keycode != KEY_F11:
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel"):
-		open_menu(not _menu.visible)
+		open_menu(not busy())
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F11:
 		_toggle_fullscreen()
@@ -64,10 +70,30 @@ func _unhandled_input(e: InputEvent) -> void:
 func open_menu(open: bool) -> void:
 	_menu.visible = open
 	_fresh.text = "Começar de novo"
+	_fresh.visible = not Net.online()
 	_to_title.visible = load("res://scripts/world.gd").started
-	get_tree().paused = open
+	Net.panel.show_panel(false)
+	hold()
 	if not open:
 		_save()
+
+
+## O painel de jogar com amigos, no lugar deste menu.
+func open_friends(open: bool) -> void:
+	_menu.visible = false
+	Net.panel.show_panel(open)
+	hold()
+
+
+## Algum menu na frente do jogo?
+func busy() -> bool:
+	return _menu.visible or Net.panel.open()
+
+
+## O menu para o jogo, a nao ser com o mundo aberto ou visitando um amigo.
+func hold() -> void:
+	var shared: bool = Net.online() and is_instance_valid(Net.world) and Net.world.menu == null
+	get_tree().paused = busy() and not shared
 
 
 ## Pede um segundo clique antes de apagar o jogo salvo.
@@ -174,9 +200,11 @@ func _build_menu() -> void:
 	_slider(box, "Mar e natureza", sea_level, func(v: float) -> void: sea_level = v)
 	_slider(box, "Efeitos", sfx_level, func(v: float) -> void: sfx_level = v)
 	_button(box, "Voltar (Esc)", func() -> void: open_menu(false))
+	_button(box, "Jogar com amigos", func() -> void: open_friends(true))
 	_fresh = _button(box, "", _new_game)
 	_to_title = _button(box, "Menu principal", func() -> void:
 		open_menu(false)
+		Net.leave("", false)
 		load("res://scripts/world.gd").started = false
 		get_tree().change_scene_to_file("res://world.tscn"))
 	_button(box, "Sair do jogo", func() -> void:

@@ -45,6 +45,7 @@ var hotbar := Hotbar.new()
 var backpack := Backpack.new()
 var clock := Clock.new()
 var day := DayNight.new()
+var _lead := 0                  # a traineira cujo rastro aparece
 var menu: MainMenu              # menu principal, enquanto aberto
 var _screen := CanvasLayer.new()
 var spots := FishSpots.new()
@@ -58,6 +59,7 @@ var _spot_t := 0.0
 
 func _ready() -> void:
 	SaveGame.read()
+	Net.settle(self)
 	last_position = SaveGame.spot(last_position)
 	noise.seed = 4
 	noise.frequency = 0.05
@@ -101,6 +103,7 @@ func _ready() -> void:
 		add_child(menu)
 	else:
 		story.begin.call_deferred()
+		Net.ready_to_play.call_deferred()
 
 
 
@@ -121,11 +124,12 @@ func begin() -> void:
 	_wait_for_player(false)
 	camera.make_current()
 	story.begin()
+	Net.ready_to_play()
 
 
 func _process(delta: float) -> void:
 	on_ship = skipper.aboard()
-	if not player.boat and not player.seated and not on_ship and houses.inside == "" and not lighthouse.inside:  # quem sai do jogo no mar volta de onde embarcou
+	if not player.boat and not player.seated and not on_ship and houses.inside == "" and not lighthouse.inside and _hull_under(player.position) == null:  # quem sai do jogo no mar volta de onde embarcou
 		last_position = player.position
 	var beach := 1.0 - smoothstep(1.0, 14.0, _shore(player.position.x, player.position.z)) if menu == null else 1.0  # 1 na beira, 0 longe
 	sea_sound.volume_linear = 0.08 * beach * beach * Music.sea_level
@@ -145,12 +149,20 @@ func _process(delta: float) -> void:
 	var afloat := boat.get_global_transform_interpolated()
 	sea_material.set_shader_parameter("to_boat", afloat.affine_inverse())
 	sea_material.set_shader_parameter("boat", Vector3(afloat.origin.x, boat.speed, afloat.origin.z))
-	var big := ship.get_global_transform_interpolated()
+	var lead := _leading()
+	var big := lead.get_global_transform_interpolated()
 	sea_material.set_shader_parameter("to_ship", big.affine_inverse())
-	if player.boat or ship.moored:
+	var others := PackedVector4Array()
+	for s in _hulls():
+		if s != lead:
+			var at := s.get_global_transform_interpolated().origin
+			others.append(Vector4(at.x, at.z, sin(s.rotation.y), cos(s.rotation.y)))
+	others.resize(3)
+	sea_material.set_shader_parameter("other_ships", others)
+	if player.boat or lead.moored:
 		_leave_wake(afloat * Vector3(0, 0, 1.2), boat.speed, false, delta)
 	else:
-		_leave_wake(big * Vector3(0, 0, -2.5), ship.speed, true, delta)
+		_leave_wake(big * Vector3(0, 0, -2.5), lead.speed, true, delta)
 	Music.sailing = menu == null and (player.boat != null or not ship.moored and on_ship)
 	_spot_t -= delta
 	if _spot_t <= 0.0:
@@ -161,6 +173,35 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("hooked", fishing.hooked)
 	_show_island(houses.inside == "" and not lighthouse.inside)
 	_boat_hint()
+
+
+## A minha traineira e as dos amigos.
+func _hulls() -> Array[Trawler]:
+	return [ship] as Array[Trawler] + Net.ships()
+
+
+## A traineira em que este ponto esta, ou null.
+func _hull_under(p: Vector3) -> Trawler:
+	for s in _hulls():
+		if s.holds(p):
+			return s
+	return null
+
+
+## O mar desenha um rastro so: o da minha traineira ou, com ela parada, o da de um amigo que navega mais perto.
+func _leading() -> Trawler:
+	var best := ship
+	if ship.moored and not player.boat:
+		var near := 60.0
+		for s in Net.ships():
+			var far := s.global_position.distance_to(player.global_position)
+			if not s.moored and far < near:
+				near = far
+				best = s
+	if best.get_instance_id() != _lead:
+		_lead = best.get_instance_id()
+		_wake.clear()
+	return best
 
 
 ## De dentro das casas e do farol nao se ve a ilha, 60 m abaixo: nem desenha.
@@ -458,7 +499,7 @@ func _decorate() -> void:
 
 ## O fundo, contando as pedras como terra: para a boia e os cardumes.
 func _bottom(x: float, z: float) -> float:
-	return 0.5 if shore.covers(Vector2(x, z)) or ship.hit(Vector2(x, z)) > 0.0 else height(x, z)
+	return 0.5 if shore.covers(Vector2(x, z)) or _hulls().any(func(s: Trawler) -> bool: return s.hit(Vector2(x, z)) > 0.0) else height(x, z)
 
 
 ## Onde se pisa: o chao ou o piso do pier.
@@ -467,7 +508,7 @@ func _footing(x: float, z: float) -> float:
 
 
 func _can_stand(p: Vector3) -> bool:
-	if skipper.below() or shore.bridge.holds(Vector3(p.x, player.position.y, p.z), 0.3) or ship.holds(Vector3(p.x, player.position.y, p.z)):
+	if skipper.below() or shore.bridge.holds(Vector3(p.x, player.position.y, p.z), 0.3) or _hull_under(Vector3(p.x, player.position.y, p.z)):
 		return true
 	# no piso, so nao pode ir mais para fora: quem esta rente a beirada ainda anda ao longo dela
 	if player.position.y > 0.1 and shore.off_deck(p.x, p.z) <= shore.off_deck(player.position.x, player.position.z) + 0.0001:
@@ -478,7 +519,7 @@ func _can_stand(p: Vector3) -> bool:
 
 ## Contornar um mourao empurra para o lado: se for para fora do piso e ali for fundo, fica na beirada.
 func _hold_back(was: Vector3, now: Vector3) -> Vector3:
-	if ship.holds(now) or was.y < 0.1 or height(now.x, now.z) > -0.45 or shore.off_deck(was.x, was.z) > 0.01 or shore.off_deck(now.x, now.z) <= 0.0:
+	if _hull_under(now) or was.y < 0.1 or height(now.x, now.z) > -0.45 or shore.off_deck(was.x, was.z) > 0.01 or shore.off_deck(now.x, now.z) <= 0.0:
 		return now
 	var p := shore.onto_deck(now.x, now.z)
 	return Vector3(p.x, now.y, p.y)
@@ -571,7 +612,7 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	ship.rider = player
 	ship.sea_level = _sea_level
 	ship.free_water = func(p: Vector2, depth: float) -> bool:
-		return height(p.x, p.y) < -depth and not (shore.covers(p, 0.1) or houses.covers(p, 0.0) or shipyard.covers(p)) and _boat_gap(p) > 0.0
+		return height(p.x, p.y) < -depth and not (shore.covers(p, 0.1) or houses.covers(p, 0.0) or shipyard.covers(p)) and _boat_gap(p) > 0.0 and not Net.ships().any(func(s: Trawler) -> bool: return s.hit(p) > 0.0)
 	ship.footing = func(p: Vector2) -> float: return _footing(p.x, p.y)
 	ship.clear_land = _room_to_stand
 	ship.position = Vector3(home.x, 0, home.z)
@@ -601,9 +642,10 @@ func _room_to_stand(p: Vector3) -> bool:
 ## Quanto o barco a remo entra na traineira.
 func _ship_hit(p: Vector2, yaw: float) -> float:
 	var worst := 0.0
-	if p.distance_to(Vector2(ship.position.x, ship.position.z)) < 6.0:
-		for q: Vector2 in Boat.KEEL + [Vector2(0.6, 0), Vector2(-0.6, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
-			worst = maxf(worst, ship.hit(p + q.rotated(-yaw)))
+	for s in _hulls():
+		if p.distance_to(Vector2(s.position.x, s.position.z)) < 6.0:
+			for q: Vector2 in Boat.KEEL + [Vector2(0.6, 0), Vector2(-0.6, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+				worst = maxf(worst, s.hit(p + q.rotated(-yaw)))
 	return worst
 
 
@@ -629,7 +671,7 @@ func _start_fishing() -> void:
 
 
 func _near_boat() -> bool:
-	return not skipper.aboard() and Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6 and player.position.y < boat.position.y + 1.5   # nao de cima da ponte
+	return Net.rower() == 0 and not skipper.aboard() and Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6 and player.position.y < boat.position.y + 1.5   # nao de cima da ponte
 
 
 ## A vaga mais proxima em que o barco boia e um dos lados e raso o bastante para ficar em pe
@@ -780,7 +822,7 @@ func _on_deck(p: Vector3) -> bool:
 	if shipyard.on_wood(p) or lighthouse.on_wood(p) or houses.on_wood(p) or shore.bridge.holds(p):
 		return true
 	var d := shore.deck(p.x, p.z)
-	if ship.holds(p):
+	if _hull_under(p):
 		return true
 	return d > -1.0 and p.y > d - 0.15
 

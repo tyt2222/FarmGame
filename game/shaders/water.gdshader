@@ -9,6 +9,7 @@ uniform vec3 froth : source_color = vec3(0.90, 0.95, 0.92);
 
 uniform mat4 to_boat = mat4(1.0);   // mundo -> barco (proa em +Z)
 uniform mat4 to_ship = mat4(1.0);   // o mesmo para a traineira
+uniform vec4 other_ships[3];        // as outras traineiras (amigos): x, z, seno e cosseno do rumo; 0 = nenhuma
 uniform bool ship_wake = false;     // o rastro e o da traineira, e nao o do barco a remo
 uniform vec3 boat = vec3(0.0);      // posicao x e z do barco, e y = velocidade (m/s)
 uniform vec4 wake_path[16];              // por onde a proa passou: x, z, idade (s), forca. 0 = agora
@@ -119,6 +120,14 @@ void fragment() {
 	vec2 s = (to_ship * vec4(world, 1.0)).xz;
 	if (abs(s.y) < 2.97 && abs(s.x) < ship_hull(s.y)) {
 		discard;
+	}
+	for (int i = 0; i < 3; i++) {
+		vec4 o = other_ships[i];
+		vec2 q = world.xz - o.xy;
+		q = vec2(q.x * o.w - q.y * o.z, q.x * o.z + q.y * o.w);
+		if (o.z * o.z + o.w * o.w > 0.5 && abs(q.y) < 2.97 && abs(q.x) < ship_hull(q.y)) {
+			discard;
+		}
 	}
 	float behind = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, behind, 1.0);
