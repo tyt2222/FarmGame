@@ -96,5 +96,5 @@ def marina_inside(rnd):
     for k, row in enumerate((5, 0, 5, 0, 5)):
         cl.beam([P(-.9, 1.4 + k * .28, .006), P(.6, 1.4 + k * .28, .006)], (.28, .012), row, up=Z)
     # quadro do trofeu na parede do fundo (o peixe e posto no jogo)
-    fu.beam([P(.6, RD - .03, 1.22), P(.6, RD - .03, 1.78)], (1.15, .03), 3, up=-Y)
+    fu.beam([P(.6, RD - .03, 1.22), P(.6, RD - .03, 1.78)], (.92, .03), 3, up=-Y)
     finish_room("marina", m)

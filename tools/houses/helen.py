@@ -362,11 +362,12 @@ def helen_upstairs(rnd):
     w, dep = 3.0, 5.4
     globals().update(RW=w, RD=dep, RH=2.585)
     fr = (-1.35, 1.35)
+    wl = paint_walls(m, door=False)
     inner_wall(wl, rnd, P(-w, 0, 0), P(w, 0, 0), Y, [((w + x - .42) / (2 * w), (w + x + .42) / (2 * w), 1.02, 1.80) for x in fr])
     for x in fr:
         inner_window(cl, li, P(x, 0, 0), X, Y, .42, 1.02, 1.80)
     room_windows(wl, cl, li, rnd, [(1.75, .36)], .95, 1.7, (1.02, 1.80))
-    stair_hole(m, rnd, w, dep)
+    stair_hole(m, rnd, w, dep, not FINISH)
     # escrivaninha com o diario aberto, conchas e luminaria
     t = P(1.35, .38, 0)
     for sx in (-1, 1):
@@ -405,8 +406,7 @@ def helen_upstairs(rnd):
     # cama, bau e tapete
     bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, tex(m, "colcha_helen"), 2)
     c = P(w - .7, 2.68, 0)
-    fu.beam([c, c + Z * .4], (.9, .42), 3, up=Y)
-    fu.beam([c + Z * .4, c + Z * .48], (.94, .46), 6, up=Y)
+    chest(m, c, X, .9, .42)
     c = P(.1, 1.95, 0)
     for r, row, h in ((.95, 6, .006), (.75, 0, .012), (.55, 5, .018)):
         cl.tube([c, c + Z * h], r, row, n=20)

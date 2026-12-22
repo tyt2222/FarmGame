@@ -19,7 +19,7 @@ const HOMES := {
 	"marina": {
 		"dir": 140.0, "deck": Vector2(2.2, 4.4), "body": Vector3(1.85, 1.45, 4.3), "room": Vector3(2.8, 5.0, 2.6),
 		"wood": Color(1.10, 1.04, 0.96), "roof_moss": 0.40,
-		"cozy": true, "lights": [[Vector3(1.2, 1.9, -2.5), 1.5, 5.5], [Vector3(2.2, 0.6, -3.9), 0.8, 2.6], [Vector3(-1.6, 1.9, -3.8), 0.55, 4.0]],
+		"lights": [[Vector3(1.2, 1.9, -2.5), 1.5, 5.5], [Vector3(2.2, 0.6, -3.9), 0.8, 2.6], [Vector3(-1.6, 1.9, -3.8), 0.55, 4.0]],
 		"inside": [[Vector3(-2.04, 0.4, -3.945), Vector3(1.4, 0.8, 2.0)], [Vector3(-2.04, 0.26, -2.6), Vector3(0.84, 0.52, 0.5)],
 			[Vector3(1.2, 0.4, -2.3), Vector3(0.9, 0.8, 0.75)], [Vector3(1.2, 0.25, -1.58), Vector3(0.5, 0.5, 0.3)],
 			[Vector3(1.2, 0.25, -3.02), Vector3(0.5, 0.5, 0.3)], [Vector3(2.3, 0.4, -4.5), Vector3(0.7, 0.8, 0.6)],
@@ -33,14 +33,14 @@ const HOMES := {
 		"lights": [[Vector3(-0.6, 2.0, -2.8), 1.1, 6.5], [Vector3(1.0, 1.9, -1.6), 0.6, 5.0], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
 		"inside": [[Vector3(1.87, 0.4, -3.57), Vector3(1.4, 0.8, 2.0)], [Vector3(-2.1, 0.4, -4.1), Vector3(0.7, 0.8, 0.6)],
 			[Vector3(-1.7, 0.4, -2.85), Vector3(0.6, 0.8, 0.8)], [Vector3(0.6, 0.4, -2.0), Vector3(1.0, 0.8, 1.0)],
-			[Vector3(2.15, 0.26, -2.3), Vector3(0.55, 0.52, 0.8)]],
+			[Vector3(2.15, 0.26, -2.1), Vector3(0.55, 0.52, 0.8)]],
 		"porch": [[Vector3(-1.05, 0.22, -0.93), Vector3(0.96, 0.44, 0.36)], [Vector3(-1.45, 0.33, -0.42), Vector3(0.62, 0.66, 0.46)], [Vector3(-1.73, 0.2, -1.02), Vector3(0.34, 0.4, 0.34)]],
 		"trophy": null,
 	},
 	"rook": {
 		"dir": 180.0, "deck": Vector2(2.1, 4.2), "body": Vector3(1.7, 1.35, 4.0), "room": Vector3(2.7, 4.8, 2.6),
 		"wood": Color(0.98, 0.95, 0.92), "roof_moss": 0.30,
-		"lights": [[Vector3(-0.2, 2.0, -2.6), 1.1, 6.5], [Vector3(1.0, 1.7, -1.3), 0.6, 5.0], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"lights": [[Vector3(-0.2, 2.0, -2.6), 1.54, 6.5], [Vector3(1.0, 1.7, -1.3), 0.84, 5.0], [Vector3(0, 1.9, -0.8), 0.56, 4.0]],
 		"inside": [[Vector3(-2.05, 1.0, -1.5), Vector3(0.16, 2.0, 0.16)], [Vector3(-2.05, 0.5, -3.15), Vector3(0.8, 1.0, 2.4)],
 			[Vector3(2.53, 0.85, -1.8), Vector3(0.36, 1.7, 1.65)], [Vector3(2.15, 0.25, -4.35), Vector3(0.85, 0.5, 0.55)],
 			[Vector3(0.7, 0.4, -2.3), Vector3(1.05, 0.8, 0.65)], [Vector3(0.7, 0.25, -1.6), Vector3(0.4, 0.5, 0.4)]],
@@ -511,7 +511,7 @@ func lit(name: String) -> float:
 
 ## Sala com luz concentrada nos lampioes e no fogao (DayNight escurece o sol e a luz ambiente nela).
 func cozy() -> bool:
-	return inside != "" and HOMES[inside.trim_suffix(UPSTAIRS)].get("cozy", false)
+	return inside != "" and inside.trim_suffix(UPSTAIRS) not in ["jo", "ignatius", "abel"]     # estas ja tem a luz acertada
 
 
 func light_up(k: float, hour: float, tint: Vector3) -> void:
@@ -704,8 +704,8 @@ func _furnish(h: Dictionary, room: Node3D) -> void:
 		mat.set_shader_parameter("albedo_tex", load("res://assets/textures/fish.png"))
 		mat.set_shader_parameter("tint", Vector3(1, 1, 1))
 		fish.material_override = mat
-		var size := 0.95 / fish.mesh.get_aabb().size.y  # quase o quadro todo
-		fish.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)).scaled(Vector3.ONE * size), (h.trophy as Vector3) - Vector3(0.475, 0, 0))
+		var size := 0.78 / fish.mesh.get_aabb().size.y  # quase o quadro todo, que cabe entre as janelas
+		fish.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)).scaled(Vector3.ONE * size), (h.trophy as Vector3) - Vector3(0.39, 0, 0))
 		room.add_child(fish)
 	var body := StaticBody3D.new()
 	room.add_child(body)

@@ -250,9 +250,7 @@ def lorraine_inside(rnd):
     iron_stove(m, P(-RW + .55, 4.3, 0))
     # mesa de duas cadeiras junto da janela da direita, com o almoco
     t = P(2.5, 1.65, 0)
-    fu.tube([t + Z * .7, t + Z * .76], .52, 1, n=14)
-    fu.tube([t + Z * .06, t + Z * .7], [.09, .07], 3, n=8)
-    fu.tube([t, t + Z * .06], [.3, .26], 3, n=10)
+    round_table(m, t, .52, .76)
     fd = tex(m, "comidas")
     for s in (-1, 1): baked_fish(fd, plate(fd, t + P(-.03 * s, .27 * s, .761), .16) - Y * .02, .3 + math.pi * (s > 0), .115)
     loaf(fd, t + P(-.27, .0, .761), 1.4, .12)
@@ -290,11 +288,12 @@ def lorraine_upstairs(rnd):
     w, dep = 3.0, 5.4
     globals().update(RW=w, RD=dep, RH=2.585)
     fr = (-1.35, 1.35)
+    wl = paint_walls(m, door=False)
     inner_wall(wl, rnd, P(-w, 0, 0), P(w, 0, 0), Y, [((w + x - .42) / (2 * w), (w + x + .42) / (2 * w), 1.02, 1.80) for x in fr])
     for x in fr:
         inner_window(cl, li, P(x, 0, 0), X, Y, .42, 1.02, 1.80)
     room_windows(wl, cl, li, rnd, [(-2.1, .36)], 1.7, 1.7, (1.02, 1.80))
-    stair_hole(m, rnd, w, dep)
+    stair_hole(m, rnd, w, dep, not FINISH)
     # mesa das contas na janela da esquerda: livro, moedas, vela
     t = P(-1.35, .38, 0)
     for sx in (-1, 1):
@@ -325,8 +324,7 @@ def lorraine_upstairs(rnd):
     # cama de colcha listrada, bau, tapete redondo
     bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, tex(m, "colcha_lorraine"), 2)
     c = P(w - .7, 2.68, 0)
-    fu.beam([c, c + Z * .4], (.9, .42), 3, up=Y)
-    fu.beam([c + Z * .4, c + Z * .48], (.94, .46), 5, up=Y)
+    chest(m, c, X, .9, .42)
     c = P(.1, 1.95, 0)
     for r, row, h in ((.95, 5, .006), (.75, 0, .01), (.55, 4, .014), (.3, 0, .018)):
         cl.tube([c, c + Z * h], r, row, n=20)

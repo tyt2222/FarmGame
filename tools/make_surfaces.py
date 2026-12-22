@@ -551,10 +551,10 @@ def objetos():
             a[28:] = rich(c, np.ones((4, 8)))
             img[:, i * 8:i * 8 + 8] = a
         put(q, img)
-    # 2 tiras: miolo de paginas, rolha, (livre) latao liso, escuro
+    # 2 tiras: miolo de paginas, rolha, cafe, escuro
     pages = edge((240, 224, 188)); pages[2::3] = (206, 182, 142)
     cork = specks(edge((190, 138, 88)), 16, (140, 92, 58))
-    put(2, np.concatenate([pages, cork, edge((214, 160, 72)), edge((58, 46, 52))]))
+    put(2, np.concatenate([pages, cork, edge((122, 70, 44)), edge((58, 46, 52))]))
     # 3 livro aberto: linhas escritas, um desenho e a dobra
     img = tone((244, 230, 196), 32, 32, 4, 4, .35)
     for j in range(5, 28, 3):

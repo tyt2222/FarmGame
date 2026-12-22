@@ -35,7 +35,7 @@ HOMES = {
                    PAINT=5, ROOF=(4, 1, .07), LEAN=0.0, RW=2.8, RD=5.0, RH=2.6, FINISH="azul"),
     "jonah": dict(FW=1.95, FD=3.9, W=1.6, Y0=1.25, Y1=3.8, EAVE=1.95, RIDGE=2.75, DOOR=(-.42, .42, 1.85),
                   WIN_FRONT=(.98, .26, 1.0, 1.55), WIN_SIDE=(2.55, .3, 1.0, 1.55), WIN_BACK=(.5, .24, 1.0, 1.55),
-                  PAINT=6, ROOF=(1, 4, .12), LEAN=.03, RW=2.6, RD=4.6, RH=2.5),
+                  PAINT=6, ROOF=(1, 4, .12), LEAN=.03, RW=2.6, RD=4.6, RH=2.5, FINISH="verde"),
     # Rook: telhado de uma agua so (SHED, alto do lado -X), escotilhas redondas (meio, raio, altura) no lugar das janelas
     "rook": dict(FW=2.1, FD=4.2, W=1.7, Y0=1.35, Y1=4.0, EAVE=1.95, RIDGE=2.85, DOOR=(-.42, .42, 1.85), SHED=True,
                  PORTS=((1.0, .2, 1.35), (2.7, .2, 1.45), (2.7, .22, 1.6), (-.5, .2, 1.4)),
@@ -44,24 +44,24 @@ HOMES = {
     # pintada (creme), telhado de telha com janela de sotao no oitao da frente e chamine de pedra
     "barlow": dict(KIND="cottage", FW=2.5, FD=6.4, W=2.5, Y0=1.7, Y1=6.4, EAVE=2.55, RIDGE=4.45, DOOR=(-.5, .5, 2.0),
                    ROOF_Y=(1.3, 6.8), WIN_FRONT=((-1.45, .36, 1.0, 1.6), (1.45, .36, 1.0, 1.6)), WIN_SIDE=(4.0, .38, 1.0, 1.6),
-                   WIN_BACK=(1.2, .3, 1.0, 1.6), ATTIC=(.3, 3.1, 3.7), PAINT=5, ROOF=(4, 3, .06), RW=3.6, RD=6.4, RH=2.7, PORCH_Z=(1.8, 2.05)),
+                   WIN_BACK=(1.2, .3, 1.0, 1.6), ATTIC=(.3, 3.1, 3.7), PAINT=5, ROOF=(4, 3, .06), RW=3.6, RD=6.4, RH=2.7, FINISH="azul", PORCH_Z=(1.8, 2.05)),
     # Granny Cecily e Jake: cumeeira de lado a lado (RIDGE_Y), a agua da frente desce por cima da varanda e tem o sotao do
     # Jake saindo dela (DORMER: meio, meia largura, y da frente, altura da parede, inclinacao); WIN_RIGHT/LEFT sao dos oitoes
     "cecily": dict(KIND="cecily", FW=2.6, FD=5.6, W=2.6, Y0=1.55, Y1=5.6, EAVE=2.55, RIDGE=4.5, DOOR=(-.5, .5, 2.0), RIDGE_Y=3.2,
                    PITCH=.75, OVER=.4, DORMER=(-.95, .68, .95, 3.9, .8), WIN_FRONT=((-1.5, .38, 1.0, 1.6), (1.5, .38, 1.0, 1.6)),
                    WIN_RIGHT=((2.6, .36, 1.0, 1.6), (3.05, .27, 3.1, 3.5)), WIN_LEFT=((4.2, .36, 1.0, 1.6),),
-                   WIN_BACK=(.9, .34, 1.0, 1.6), PAINT=3, ROOF=(6, 2, .02), RW=3.6, RD=6.2, RH=2.7),
+                   WIN_BACK=(.9, .34, 1.0, 1.6), PAINT=3, ROOF=(6, 2, .02), RW=3.6, RD=6.2, RH=2.7, FINISH="ocre"),
     # Ben Hale: corpo estreito de telhado ingreme e madeira sem pintura (PLANKS), com a oficina aberta do lado +X
     # (WING: ate que x, y da frente e do fundo, beiral e cumeeira)
     "ben": dict(KIND="ben", FW=1.8, FD=5.2, W=1.8, Y0=1.4, Y1=5.2, EAVE=2.4, RIDGE=4.2, DOOR=(-.45, .45, 2.05), ROOF_Y=(1.0, 5.6),
                 WIN_FRONT=(), WIN_SIDE=(2.75, .34, 1.0, 1.6), WIN_BACK=(.6, .3, 1.0, 1.6),
                 ATTIC=None, PLANKS=(2, 4, 5, 4, 2), WING=(4.7, 1.7, 4.9, 2.18, 3.14), PAINT=5, ROOF=(5, 1, .06),
-                RW=3.1, RD=5.6, RH=2.7),
+                RW=3.1, RD=5.6, RH=2.7, FINISH="madeira"),
     # Lia Hart: celeiro de telhado quebrado (KNEE: x e z do joelho), janelao LOFT na frente e terraco ANNEX (ate que x e y)
     "lia": dict(KIND="lia", FW=2.3, FD=5.7, W=2.3, Y0=1.5, Y1=5.7, EAVE=2.3, RIDGE=4.55, KNEE=(1.5, 3.7), DOOR=(-.45, .45, 2.05),
                 ROOF_Y=(1.12, 6.08), WIN_FRONT=((-1.42, .32, 1.0, 1.6), (1.42, .32, 1.0, 1.6)), WIN_SIDE=(4.3, .36, 1.0, 1.6),
                 WIN_BACK=(0, .4, 1.0, 1.6), LOFT=(0, .85, 2.5, 3.5), ANNEX=(4.8, 3.4), PAINT=6, ROOF=(3, 4, .06),
-                RW=3.6, RD=6.0, RH=2.8),
+                RW=3.6, RD=6.0, RH=2.8, FINISH="madeira"),
     # Toby Wren: pedra caiada, cumeeira de lado entre duas empenas
     "toby": dict(KIND="toby", FW=2.3, FD=4.9, W=2.3, Y0=1.5, Y1=4.9, EAVE=2.3, RIDGE=3.9, DOOR=(-.45, .45, 2.0),
                  WIN_FRONT=((-1.4, .34, 1.0, 1.6), (1.4, .34, 1.0, 1.6)), WIN_RIGHT=(2.9, .36, 1.0, 1.6), WIN_LEFT=(3.2, .36, 1.0, 1.6), WIN_BACK=(.5, .36, 1.0, 1.6),
@@ -85,13 +85,13 @@ HOMES = {
                      ROOF_Y=(-.2, 5.1), WIN_FRONT=((-1.65, .4, 1.0, 1.6), (1.65, .4, 1.0, 1.6)), WIN_SIDE=(3.0, .34, 1.0, 1.6),
                      WIN_BACK=(.9, .36, 1.0, 1.6), WIN_UP=((-1.45, .36, 3.45, 4.15), (1.45, .36, 3.45, 4.15)), WIN_LOFT=(0, .26, 5.1, 5.6),
                      WIN_SIDE_UP=(2.45, .36, 3.45, 4.15), WIN_BACK_UP=(-.9, .36, 3.45, 4.15), PAINT=4, ROOF=(3, 4, .3), INNER_ROWS=(0,),
-                     RW=3.6, RD=6.2, RH=2.7),
+                     RW=3.6, RD=6.2, RH=2.7, FINISH="azul"),
     # Dra. Helen Moss: dois andares, telhado de quatro aguas (EAVE: o beiral), sacada e laboratorio de vidro (LAB, em helen.py)
     "helen": dict(KIND="helen", FW=2.6, FD=5.4, W=2.6, Y0=1.3, Y1=5.4, EAVE=4.62, RIDGE=6.2, DOOR=(-.45, .45, 2.05),
                   WIN_FRONT=((-1.62, .36, 1.0, 1.6), (1.62, .36, 1.0, 1.6)), WIN_UP=((0, .42, 2.86, 4.1), (-1.68, .34, 3.25, 3.95), (1.68, .34, 3.25, 3.95)),
                   WIN_LEFT=((3.3, .36, 1.0, 1.6), (3.3, .36, 3.25, 3.95)), WIN_RIGHT=((3.3, .36, 3.25, 3.95),),
                   WIN_BACK=((-1.1, .36, 1.0, 1.6), (1.1, .36, 1.0, 1.6), (0, .36, 3.25, 3.95)), PAINT=6, ROOF=(2, 1, .12), INNER_ROWS=(0,),
-                  RW=3.6, RD=6.2, RH=2.7),
+                  RW=3.6, RD=6.2, RH=2.7, FINISH="verde"),
     # Father Ignatius: capela de reboco (ate NAVE) com a casinha de tijolo atras (COT: beiral e cumeeira); GLASS: meio dos vitrais;
     # BEDS: canteiros da horta. Dentro, PEWS: bancos e SCREEN: o biombo entre a nave e o quarto. Porta e telhas nas texturas novas
     "ignatius": dict(KIND="ignatius", FW=2.3, FD=9.1, W=2.3, Y0=1.4, Y1=9.1, NAVE=6.4, EAVE=2.9, RIDGE=4.9, COT=(2.2, 3.5), DOOR=(-.45, .45, 2.05),

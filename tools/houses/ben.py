@@ -217,16 +217,6 @@ def plan(cl, c, along_, n, w=.36, h=.27):
         cl.tube([at_(*p) for p in path], .008, 0, n=4)
 
 
-def chair(fu, c, f):
-    side = f.cross(Z)
-    for a in (-1, 1):
-        for b in (-1, 1):
-            fu.beam([c + side * a * .17 + f * b * .17, c + side * a * .17 + f * b * .17 + Z * .43], (.05, .05), 3, up=X)
-        fu.beam([c - f * .2 + side * a * .17 + Z * .45, c - f * .2 + side * a * .17 + Z * .72], (.034, .034), 3, up=X)
-    fu.beam([c - side * .22 + Z * .445, c + side * .22 + Z * .445], (.44, .05), 1, up=Z)
-    fu.beam([c - f * .2 - side * .2 + Z * .8, c - f * .2 + side * .2 + Z * .8], (.18, .04), 3, up=f)
-
-
 def ben_inside(rnd):
     """Dentro do Ben: a bancada com o barco em miniatura e os desenhos na esquerda, mesa no meio, cama e fogareiro no fundo."""
     m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela")}
@@ -266,17 +256,10 @@ def ben_inside(rnd):
         poster(m, P(-RW + .014, y, z), X, Z, .73, .52, "barco")
     # banquinho da bancada
     s = P(bx + .72, 1.9, 0)
-    for a in range(3):
-        d = P(math.cos(a * 2.094), math.sin(a * 2.094), 0)
-        fu.beam([s + d * .19, s + d * .1 + Z * .46], (.045, .045), 3, up=d.cross(Z))
-    fu.tube([s + Z * .45, s + Z * .5], .19, 1, n=10)
+    stool(fu, s)
     # mesa com um desenho aberto e duas cadeiras
     t = P(1.45, 2.55, 0)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            fu.beam([t + P(sx * .34, sy * .5, 0), t + P(sx * .34, sy * .5, .72)], (.08, .08), 3, up=X)
-    for k in range(4):
-        fu.beam([t + P(-.345 + k * .23, -.62, .745), t + P(-.345 + k * .23, .62, .745)], (.222, .05), (0, 4, 1, 5)[k], up=Z)
+    table(m, t, Y, 1.24, .92)
     poster(m, t + P(-.02, .16, .776), Z, Y, .62, .42, "barco")
     cup(m, t + P(.2, -.42, .77), OCHER, 1, X)
     oil_lamp(m, t + P(-.24, -.45, .77))
@@ -285,20 +268,12 @@ def ben_inside(rnd):
     # cama no canto do fundo, com tapete ao lado
     bed(fu, cl, -RW + .06, -RW + 1.25, RD - 2.05, RD - .06, 0, tex(m, "colcha_ben"))
     ch = P(-RW + .62, RD - 2.36, 0)      # bau no pe da cama
-    fu.beam([ch, ch + Z * .4], (.8, .4), 3, up=Y)
-    fu.beam([ch + Z * .4, ch + Z * .48], (.84, .44), 4, up=Y)
+    chest(m, ch, X, .8, .4)
     for k, row in enumerate((5, 0, 5, 0, 5)):
         cl.beam([P(-.75 + k * .27, 3.65, .006), P(-.75 + k * .27, 4.75, .006)], (.27, .012), row, up=Z)
     # fogareiro no canto da direita
     st = P(RW - .55, RD - .5, 0)
-    for a in (-1, 1):
-        for b in (-1, 1):
-            cl.beam([st + P(a * .22, b * .2, 0), st + P(a * .22, b * .2, .14)], (.05, .05), 2, up=X)
-    cl.beam([st + Z * .13, st + Z * .66], (.6, .54), 2, up=Y)
-    cl.beam([st + Z * .66, st + Z * .71], (.68, .62), 1, up=Y)
-    cl.beam([st - Y * .275 + Z * .25, st - Y * .275 + Z * .5], (.32, .014), 4, up=Y)
-    cl.tube([st + P(.05, .1, .7), st + P(.05, .1, RH + .2)], .075, 2, n=8)
-    kettle(m, st + P(-.15, -.08, .71), ENAMEL, -X * .7 - Y * .7)
+    stove(m, st, -Y, 1)
     # lenha ao lado
     for k in range(5):
         y = RD - .28

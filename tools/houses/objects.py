@@ -22,8 +22,8 @@ def sub(k, j):
 
 def hue(row):
     """Cor lisa parecida com a da fileira da textura props."""
-    if row == 2: return lambda a, b: strip(PAPER, 3, .5, .5)
-    if row in (1, 7): return lambda a, b: strip(PAPER, 1, .5, .5)
+    if row == 2: return lambda a, b: strip(PAPER, 3, .55, .6)
+    if row in (1, 7): return lambda a, b: strip(PAPER, 2, .55, .6)      # no meio de um pixel: na divisa a cor fica pulando
     j = SPINE_OF[row][0]
     return lambda a, b: spot((SPINES, SPINES2)[j // 4], (j % 4 + .5) / 4, .97)
 
@@ -43,7 +43,7 @@ def lathe(g, c, prof, uv, n=10, inside=False, per=8):
 
 def top_(g, c, r, uv, n=10):
     """Tampa lisa: cha, tinta, agua."""
-    faces(g, [c + P(r * math.cos(2 * math.pi * (i + .5) / n), r * math.sin(2 * math.pi * (i + .5) / n), 0) for i in range(n)], [tuple(range(n))], [[uv(.5, .5)] * n], c - Z)
+    faces(g, [c + P(r * math.cos(2 * math.pi * (i + .5) / n), r * math.sin(2 * math.pi * (i + .5) / n), 0) for i in range(n)], [tuple(range(n))], [[uv(.55, .4)] * n], c - Z)
 
 
 def rod(g, path, r, uv, n=5):
@@ -60,7 +60,7 @@ def rod(g, path, r, uv, n=5):
             q = [rings[j][k], rings[j][(k + 1) % n], rings[j + 1][(k + 1) % n], rings[j + 1][k]]
             faces(g, q, [(0, 1, 2, 3)], [[uv(.2, .2), uv(.2, .8), uv(.7, .8), uv(.7, .2)]], (path[j] + path[j + 1]) / 2)
     for ring, p, o in ((rings[0], path[0], path[1]), (rings[-1], path[-1], path[-2])):
-        faces(g, ring, [tuple(range(n))], [[uv(.5, .5)] * n], o)
+        faces(g, ring, [tuple(range(n))], [[uv(.55, .4)] * n], o)
 
 
 def box(g, c, u, v, w, front, side, top):

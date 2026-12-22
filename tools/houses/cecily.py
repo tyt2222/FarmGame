@@ -394,13 +394,13 @@ def stair_up(m, rnd):
     cl.tube([c + P(.3, -.02, .95), c + P(.3, -.07, .95)], [.02, .03], 3, n=6)
 
 
-def stair_hole(m, rnd, w, dep):
+def stair_hole(m, rnd, w, dep, base=True):
     """No andar de cima: piso e rodape com o vao da escada, e o guarda-corpo em volta dele."""
     wl, fl, fu = m["parede"], m["piso"], m["moveis"]
     HX0, HX1, HY0, HY1 = -1.5, 1.1, 3.3, 4.3   # o vao da escada
     # rodape e piso, com o vao da escada
     for a, b, n in ((P(-w, dep, 0), P(w, dep, 0), -Y), (P(-w, 0, 0), P(-w, dep, 0), X), (P(w, 0, 0), P(w, dep, 0), -X), (P(-w, 0, 0), P(w, 0, 0), Y)):
-        inner_flat(wl, (a + b) / 2, (b - a).normalized(), n, (b - a).length / 2, 0, .1, .012, 2)
+        if base: inner_flat(wl, (a + b) / 2, (b - a).normalized(), n, (b - a).length / 2, 0, .1, .012, 2)
     for ya, yb, runs in ((-.05, HY0, ((-w - .05, w + .05),)), (HY0, HY1, ((-w - .05, HX0), (HX1, w + .05))), (HY1, dep + .05, ((-w - .05, w + .05),))):
         num = round((yb - ya) / .23)
         for i in range(num):
@@ -478,22 +478,14 @@ def cecily_inside(rnd):
     for s in (-1, 1): poster(m, e + P(0, s * .012, .8), Y * s, Z, .72, .53, "casinha")
     # mesa para dois junto da janela da direita
     t = P(2.45, 1.5, 0)
-    fu.tube([t, t + Z * .7], [.07, .06], 3, n=8)
-    fu.tube([t + Z * .02, t + Z * .06], [.32, .3], 3, n=10)
-    fu.tube([t + Z * .7, t + Z * .75], [.55, .55], 1, n=16)
+    round_table(m, t, .55)
     cl.tube([t + Z * .75, t + Z * .76], .42, 0, n=16)
     teapot(m, t + P(-.10, 0, .761), FLORAL, (X + Y * .5).normalized(), 1.1)
     fd = tex(m, "comidas")
     rolls(fd, plate(fd, t + P(.29, .0, .761), .15), .055)
     for s in (-1, 1):
         cup(m, t + P(-.02, s * .30, .761), FLORAL, 1, X)
-        ch, f = t + P(0, s * .85, 0), Y * -s
-        for a in (-1, 1):
-            for d in (-1, 1):
-                fu.beam([ch + X * a * .17 + f * d * .17, ch + X * a * .17 + f * d * .17 + Z * (.43 if d > 0 else .92)], (.05, .05), 3, up=X)
-        fu.beam([ch - X * .22 + Z * .445, ch + X * .22 + Z * .445], (.44, .05), 1, up=Z)
-        cl.beam([ch - X * .17 + Z * .485, ch + X * .17 + Z * .485], (.34, .035), 4, up=Z)
-        fu.beam([ch - f * .17 - X * .22 + Z * .82, ch - f * .17 + X * .22 + Z * .82], (.18, .035), 3, up=f)
+        chair(fu, t + P(0, s * .85, 0), Y * -s)
     # cama da Cecily e a mesinha, na direita do fundo
     bed(fu, cl, RW - 1.25, RW - .06, 2.95, 4.95, 0, tex(m, "colcha_cecily"))
     n = P(RW - .35, 5.35, 0)
@@ -610,8 +602,7 @@ def cecily_attic(rnd):
         paint_pot(m, q, row, .95, Y)
     cl.beam([P(-.6, .2, .76), P(-.4, .3, .76)], (.05, .02), 2, up=Z)
     q = P(.05, .95, 0)
-    fu.tube([q, q + Z * .42], [.05, .04], 3, n=6)
-    fu.tube([q + Z * .42, q + Z * .47], [.21, .21], 1, n=12)
+    stool(fu, q, .47)
     # mapa do mundo no oitao da esquerda, com a rota, e a prateleira de barquinhos embaixo
     mp = P(-w + .02, 3.0, 1.75)
     fu.beam([mp - Y * .72, mp + Y * .72], (.92, .025), 3, up=X)
@@ -630,9 +621,8 @@ def cecily_attic(rnd):
     for k, row in enumerate((6, 0, 6, 0, 6)):
         cl.beam([P(-1.0 + k * .4, 1.6, .006), P(-1.0 + k * .4, 2.6, .006)], (.4, .012), row, up=Z)
     c = P(1.95, .55, 0)
-    fu.beam([c, c + Z * .4], (.8, .45), 3, up=Y)
-    fu.beam([c + Z * .4, c + Z * .48], (.84, .49), 4, up=Y)
-    cl.coil(c + Z * .53, Z, .14, .024, 3, .05, n=9)
+    chest(m, c, X, .8, .45)
+    cl.coil(c + Z * .57, Z, .14, .024, 3, .05, n=9)
     c = P(-2.45, 4.75, 0)
     cl.beam([c, c + Z * .46], (.62, .2), 4, up=Y)
     for s in (-.18, .18):

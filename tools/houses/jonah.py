@@ -60,11 +60,7 @@ def jonah_inside(rnd):
     bedding(cl, tex(m, "colcha_jonah"), bx0, bx1, by0, by1, .52)
     # fogao no canto do fundo, a esquerda, e a cadeira de balanco virada para ele
     st = P(-RW + .5, RD - .5, 0)
-    cl.beam([st, st + Z * .62], (.62, .52), 2, up=Y)
-    cl.beam([st + Z * .62, st + Z * .67], (.68, .58), 1, up=Y)
-    cl.tube([st + P(-.1, .1, .67), st + P(-.1, .1, RH + .2)], .07, 2, n=8)
-    cl.beam([st - Y * .262 + Z * .18, st - Y * .262 + Z * .42], (.3, .012), 4, up=Y)
-    kettle(m, st + P(.14, -.06, .67), ENAMEL, X * .8 - Y * .6)
+    stove(m, st, -Y, -1)
     ch = P(-RW + .9, RD - 1.75, 0)
     for sx in (-1, 1):  # balanco: dois arcos no chao
         cl.tube([ch + P(sx * .22, -.32 + .64 * i / 6, .03 + .05 * ((i - 3) / 3) ** 2) for i in range(7)], .022, 2, n=5)
@@ -75,12 +71,9 @@ def jonah_inside(rnd):
     cl.beam([ch + P(-.2, .0, .49), ch + P(.2, .0, .49)], (.36, .03), 4, up=Z)        # almofada
     # mesa redonda com um banco, garrafa com barquinho dentro
     t = P(.6, 2.0, 0)
-    fu.tube([t, t + Z * .7], [.06, .05], 3, n=8)
-    fu.tube([t + Z * .02, t + Z * .05], [.3, .3], 3, n=10)
-    fu.tube([t + Z * .7, t + Z * .75], [.48, .48], 1, n=16)
+    round_table(m, t, .5)
     s = t + P(0, -.7, 0)
-    fu.tube([s, s + Z * .42], [.05, .04], 3, n=6)
-    fu.tube([s + Z * .42, s + Z * .46], [.2, .2], 1, n=12)
+    stool(fu, s, .46)
     fd = tex(m, "comidas")
     stew(fd, t + P(.02, -.24, .751), .12)
     loaf(fd, t + P(.27, .1, .751), 1.2, .11)
@@ -99,9 +92,8 @@ def jonah_inside(rnd):
         cl.tube([wh, wh + d * .45], [.022, .018], 3, n=5)
     cl.tube([wh - Y * .02, wh + Y * .02], .07, 2, n=8)
     # bau velho perto da cama
-    c = P(RW - .45, 2.3, 0)
-    fu.beam([c, c + Z * .45], (.5, .75), 3, up=Y)
-    fu.beam([c + Z * .45, c + Z * .515], (.54, .79), 4, up=Y)
+    c = P(RW - .45, 2.1, 0)
+    chest(m, c, Y, .75, .5)
     # cabide perto da porta, com capa amarela e chapeu
     hk = P(-RW + .05, .9, 1.7)
     fu.beam([hk - Y * .35, hk + Y * .35], (.08, .03), 3, up=X)

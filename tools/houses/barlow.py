@@ -78,10 +78,7 @@ def barlow_inside(rnd):
         fu.tube([P(x, PY, 1.34), P(x, PY, 1.38), P(x, PY, 1.42)], [.06, .05, .015], 3, n=8)
     # fogao no canto do meio, a esquerda
     st = P(-RW + .5, PY - .45, 0)
-    cl.beam([st, st + Z * .62], (.62, .52), 2, up=Y)
-    cl.beam([st + Z * .62, st + Z * .67], (.68, .58), 1, up=Y)
-    cl.tube([st + P(-.1, .1, .67), st + P(-.1, .1, RH + .2)], .07, 2, n=8)
-    cl.beam([st - Y * .262 + Z * .18, st - Y * .262 + Z * .42], (.3, .012), 4, up=Y)
+    stove(m, st, -Y, -1, pot=False)
     pan(m, st + P(.14, -.06, .67), .13, .12, COPPER)
     # louceiro com pratos na parede da esquerda
     lc = P(-RW + .24, .9, 0)
@@ -96,25 +93,14 @@ def barlow_inside(rnd):
             else: cup(m, q - Z * .085, (RED, GREEN)[k // 2], None, Y)
     # mesa para tres
     t = P(-.6, 2.0, 0)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            fu.beam([t + P(sx * .38, sy * .55, 0), t + P(sx * .38, sy * .55, .72)], (.07, .07), 3, up=X)
-    fu.beam([t + P(-.5, 0, .745), t + P(.5, 0, .745)], (1.3, .05), 0, up=Z)
+    table(m, t, Y, 1.3, 1.0)
     cl.beam([t + P(-.3, 0, .776), t + P(.3, 0, .776)], (.9, .012), 4, up=Z)  # toalha
     fd = tex(m, "comidas")
     pie(fd, t + P(0, -.02, .783), .15)
     loaf(fd, t + P(.02, -.36, .783), .3, .13)
     for x, y in ((-.33, 0), (.33, 0), (0, .4)):
         rolls(fd, plate(fd, t + P(x, y, .783), .11), .05, ((0, 0),))
-    for c, f in ((t + P(-.8, 0, 0), X), (t + P(.8, 0, 0), -X), (t + P(0, .9, 0), -Y)):
-        for a in (-1, 1):
-            for b in (-1, 1):
-                side = f.cross(Z)
-                fu.beam([c + side * a * .17 + f * b * .17, c + side * a * .17 + f * b * .17 + Z * .43], (.05, .05), 3, up=X)
-        fu.beam([c - side * .22 + Z * .445, c + side * .22 + Z * .445], (.44, .05), 1, up=Z)
-        fu.beam([c - f * .2 - side * .2 + Z * .8, c - f * .2 + side * .2 + Z * .8], (.18, .04), 3, up=f)  # encosto
-        for a in (-1, 1):
-            fu.beam([c - f * .2 + side * a * .17 + Z * .45, c - f * .2 + side * a * .17 + Z * .72], (.034, .034), 3, up=X)
+    for c, f in ((t + P(-.8, 0, 0), X), (t + P(.8, 0, 0), -X), (t + P(0, .9, 0), -Y)): chair(fu, c, f)
     # costura da Clara no canto da frente, a direita: mesa, maquina, manequim e cesto de tecidos
     s = P(RW - .45, .95, 0)
     for sx in (-1, 1):
@@ -147,8 +133,7 @@ def barlow_inside(rnd):
     cl.beam([P(bx0 + .1, (by0 + by1) / 2, .44), P(bx1 - .1, (by0 + by1) / 2, .44)], (by1 - by0 - .12, .16), 0, up=Z)
     bedding(cl, tex(m, "colcha_barlow"), bx0, bx1, by0, by1, .52, 2)
     c = P((bx0 + bx1) / 2, by0 - .35, 0)
-    fu.beam([c, c + Z * .44], (.8, .45), 3, up=Y)
-    fu.beam([c + Z * .44, c + Z * .52], (.84, .49), 4, up=Y)
+    chest(m, c, X, .8, .45)
     # caminha da Nina, a direita, com coberta vermelha, um bichinho e a prateleira de conchas
     nx0, nx1, ny0, ny1 = RW - 1.0, RW - .06, RD - 1.7, RD - .06
     for x in (nx0 + .04, nx1 - .04):

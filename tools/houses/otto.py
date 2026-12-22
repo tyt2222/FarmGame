@@ -226,11 +226,7 @@ def otto_inside(rnd):
         fish_hook(cl, c + P((-.6, -.42, -.19, .09, .4)[k], -.066, .26), s, (3, 2)[k % 2])
     # mesa e duas cadeiras no meio, com prato e caneca
     t = P(.5, 2.3, 0)
-    fu.tube([t + Z * .7, t + Z * .76], .52, 1, n=14)
-    fu.tube([t + Z * .06, t + Z * .7], [.09, .07], 3, n=8)
-    for a in (0, math.pi / 2):
-        d = P(math.cos(a + .78), math.sin(a + .78), 0)
-        fu.beam([t - d * .34 + Z * (.045 + .004 * (a > 0)), t + d * .34 + Z * (.045 + .004 * (a > 0))], (.09, .09), 3, up=Z)
+    round_table(m, t, .52, .76)
     fd = tex(m, "comidas")
     q = plate(fd, t + P(-.14, .05, .761), .16)
     burger(fd, q + P(-.03, .02, 0), .09)
@@ -242,8 +238,7 @@ def otto_inside(rnd):
     # cama e bau no canto do fundo, a direita; tapete; a primeira ancora dele na parede
     bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_otto"))
     ch = P(RW - .68, RD - 2.38, 0)
-    fu.beam([ch, ch + Z * .4], (.84, .42), 3, up=Y)
-    fu.beam([ch + Z * .4, ch + Z * .48], (.88, .46), 5, up=Y)
+    chest(m, ch, X, .84, .42)
     for k, row in enumerate((4, 1, 4, 1, 4, 1)):
         cl.beam([P(1.05 + k * .16, 3.75, .006), P(1.05 + k * .16, 4.95, .006)], (.16, .012), row, up=Z)
     anchor(cl, P(RW - .07, 2.5, 1.12), Z, Y, .78)

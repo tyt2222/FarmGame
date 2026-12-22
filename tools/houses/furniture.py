@@ -24,10 +24,11 @@ def panel(g, a, b, n, rows, h=.76):
     inner_flat(g, mid, d, n, size / 2, 0, .1, .02, 2)
 
 
-def finish_walls(m, name):
+def finish_walls(m, name, door=True):
     """Lambri em volta da sala toda, menos na porta."""
     g = tex(m, "pintadas")
-    for a, b, n in ((P(-RW, 0, 0), P(-.57, 0, 0), Y), (P(.57, 0, 0), P(RW, 0, 0), Y), (P(-RW, 0, 0), P(-RW, RD, 0), X), (P(RW, 0, 0), P(RW, RD, 0), -X), (P(-RW, RD, 0), P(RW, RD, 0), -Y)):
+    front = ((P(-RW, 0, 0), P(-.57, 0, 0), Y), (P(.57, 0, 0), P(RW, 0, 0), Y)) if door else ((P(-RW, 0, 0), P(RW, 0, 0), Y),)
+    for a, b, n in front + ((P(-RW, 0, 0), P(-RW, RD, 0), X), (P(RW, 0, 0), P(RW, RD, 0), -X), (P(-RW, RD, 0), P(RW, RD, 0), -Y)):
         panel(g, a, b, n, FINISHES[name][1])
 
 
@@ -110,3 +111,41 @@ def stove(m, c, f, side=0, pot=True):
     mt.tube([p + Z * .66, p + Z * (RH + .2)], .07, 0, n=8)
     for z in (1.15, 1.85): mt.tube([p + Z * z, p + Z * (z + .04)], .084, 6, n=8)
     if pot: kettle(m, c - u * (side or 1) * .15 + f * .08 + Z * .67, ENAMEL, (f - u * (side or 1)).normalized())
+
+
+def round_table(m, c, r, h=.75):
+    """Mesa redonda de tabuas, com um pe so."""
+    fu = m["moveis"]
+    n, k = 14, max(4, round(2 * r / .2))
+    fu.tube([c + Z * (h - .05), c + Z * (h - .004)], r, 3, n=n)
+    ring = [(r * math.cos(2 * math.pi * i / 28), r * math.sin(2 * math.pi * i / 28)) for i in range(28)]
+    for i in range(k):                                  # tampo: tabuas cortadas no redondo
+        y0, y1 = -r + 2 * r * i / k + .003, -r + 2 * r * (i + 1) / k - .003
+        x = lambda y: math.sqrt(max(0, r * r - y * y))
+        edge = lambda s: [(s * x(y), y) for y in (y0, y0 + (y1 - y0) / 3, y0 + (y1 - y0) * 2 / 3, y1)]
+        pts = edge(1) + edge(-1)[::-1]
+        row = (1, 4, 0, 5)[i % 4]
+        fu.solid([c + P(a, b, h - .003 * (i % 2)) for a, b in pts], [tuple(range(8))], [[(a / B.TILE + i * .3, tv(row, 1 - (b - y0) / (y1 - y0))) for a, b in pts]])
+    fu.tube([c + Z * .06, c + Z * .16, c + Z * .5, c + Z * (h - .05)], [.10, .065, .05, .085], 3, n=8)
+    for a in (0, math.pi / 2):
+        d = P(math.cos(a + .78), math.sin(a + .78), 0)
+        fu.beam([c - d * r * .66 + Z * (.045 + .005 * (a > 0)), c + d * r * .66 + Z * (.045 + .005 * (a > 0))], (.09, .085), 3, up=Z)
+
+
+def chair(fu, c, f):
+    """Cadeira de tabuas com encosto de ripas. f: para onde olha quem senta."""
+    side = f.cross(Z)
+    for a in (-1, 1):
+        fu.beam([c + side * a * .175 + f * .17, c + side * a * .175 + f * .17 + Z * .43], (.05, .05), 3, up=X)
+        fu.beam([c + side * a * .175 - f * .17, c + side * a * .175 - f * .18 + Z * .45, c + side * a * .175 - f * .235 + Z * .9], (.05, .046), 3, up=f)
+        fu.beam([c + side * a * .11 - f * .2 + Z * .447, c + side * a * .11 + f * .215 + Z * .447], (.214, .046), (1, 4)[a > 0], up=Z)
+    for k in (-1, 0, 1): fu.beam([c + side * k * .1 - f * .188 + Z * .46, c + side * k * .1 - f * .224 + Z * .80], (.05, .02), 4, up=f)
+    fu.beam([c - side * .215 - f * .23 + Z * .83, c + side * .215 - f * .23 + Z * .83], (.12, .036), 1, up=f)
+
+
+def paint_walls(m, door=True):
+    """Malha onde vao as paredes da sala; com FINISH, tabuas pintadas em cima e lambri embaixo."""
+    if not FINISH: return m["parede"]
+    finish_walls(m, FINISH, door)
+    globals().update(INNER_ROWS=FINISHES[FINISH][0])
+    return tex(m, "pintadas")

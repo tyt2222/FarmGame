@@ -257,8 +257,7 @@ def bea_inside(rnd):
     # cama e bau no canto do fundo, a direita; tapete trancado
     bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_bea"))
     ch = P(RW - .68, RD - 2.38, 0)
-    fu.beam([ch, ch + Z * .4], (.84, .42), 3, up=Y)
-    fu.beam([ch + Z * .4, ch + Z * .48], (.88, .46), 5, up=Y)
+    chest(m, ch, X, .84, .42)
     for k, row in enumerate((5, 0, 5, 0, 5, 0)):
         cl.beam([P(1.25 + k * .17, 3.3, .006), P(1.25 + k * .17, 4.6, .006)], (.17, .012), row, up=Z)
     # comoda embaixo da janela da direita, com jarro e bacia

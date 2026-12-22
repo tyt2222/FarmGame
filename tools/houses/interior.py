@@ -91,10 +91,8 @@ def room(m, rnd, back, left_y, right_y, port=0.0):
     """Paredes, janelas, porta, rodape e piso da sala. back: janelas do fundo (meio, meia largura); left_y, right_y:
     meio da janela de cada lado. port: escotilhas desse raio no lugar das janelas."""
     wl, fl, cl, li = m["parede"], m["piso"], m["pano"], m["janela"]
-    if FINISH:      # tabuas pintadas em cima e lambri embaixo (furniture.py)
-        wl = tex(m, "pintadas")
-        globals().update(INNER_ROWS=FINISHES[FINISH][0])
-        finish_walls(m, FINISH)
+    keep = INNER_ROWS
+    wl = paint_walls(m)      # furniture.py
     door_t = ((RW - .45) / (2 * RW), (RW + .45) / (2 * RW))
     win = (1.02, 1.80)  # janelas: de z a z; com a moldura (8 cm) fecha certinho o vao das fileiras (.94 a 1.88)
     inner_wall(wl, rnd, P(-RW, 0, 0), P(RW, 0, 0), Y, [(door_t[0], door_t[1], 0, 1.86)])  # vao ate 1.88, a moldura cobre ate 2.05
@@ -108,6 +106,7 @@ def room(m, rnd, back, left_y, right_y, port=0.0):
         inner_port(cl, li, P(RW, right_y, 0), Y, -X, port, 1.45)
     else:
         room_windows(wl, cl, li, rnd, back, left_y, right_y, win)
+    globals().update(INNER_ROWS=keep)
     m["porta"] = S.Mesh()
     door_inside(cl, m["porta"])
     floor_inside(m, rnd)

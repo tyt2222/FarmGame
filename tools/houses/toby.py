@@ -234,8 +234,7 @@ def toby_inside(rnd):
     # cama no canto do fundo, a direita, e a carta nautica em cima dela
     bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_toby"))
     ch = P(RW - .68, RD - 2.38, 0)
-    fu.beam([ch, ch + Z * .4], (.84, .42), 3, up=Y)
-    fu.beam([ch + Z * .4, ch + Z * .48], (.88, .46), 5, up=Y)
+    chest(m, ch, X, .84, .42)
     c = P(1.85, RD, 1.72)
     fu.beam([c + P(-.8, -.016, 0), c + P(.8, -.016, 0)], (1.06, .024), 3, up=Y)
     poster(m, c - Y * .034, -Y, Z, 1.48, .95, "carta")

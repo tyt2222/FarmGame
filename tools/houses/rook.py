@@ -231,16 +231,12 @@ def rook_inside(rnd):
         lathe(tex(m, "objetos"), ch + P(x, y, .002), [(.042, 0), (.042, .012), (.002, .013)], tira(METAL, BRASS), 8)
     # bancada com lampiao, bussola grande e um banquinho
     t = P(.7, 2.3, 0)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            fu.beam([t + P(sx * .48, sy * .28, 0), t + P(sx * .48, sy * .28, .76)], (.07, .07), 3, up=X)
-    fu.beam([t + P(-.6, 0, .785), t + P(.6, 0, .785)], (.7, .05), 1, up=Z)
+    table(m, t, X, 1.2, .7, .81)
     oil_lamp(m, t + P(-.34, .1, .81), 1.15)
     dial(m, t + P(.32, -.02, .81), Z, Y, .13)
     sheet(m, t + P(.0, -.08, .813), P(.97, .24, 0), P(-.24, .97, 0), .24, .32)
     s = t + P(0, -.7, 0)
-    fu.tube([s, s + Z * .42], [.05, .04], 3, n=6)
-    fu.tube([s + Z * .42, s + Z * .46], [.2, .2], 1, n=12)
+    stool(fu, s, .46)
     # tapete de corda enrolada no meio
     rc = P(-.5, 1.5, .02)
     cl.tube([rc + P(r * math.cos(a), r * math.sin(a), 0) for a, r in ((i * .35, .05 + .0058 * i) for i in range(160))], .02, 7, n=4)
