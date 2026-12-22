@@ -28,6 +28,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var lb := sk.get_bone_global_rest(fore).origin.distance_to(sk.get_bone_global_rest(hand).origin)
 		# a mao fica atravessada no cabo, apontando do ombro para ele
 		var toward: Vector3 = inv.basis * (all[side].fingers as Vector3) if all[side].has("fingers") else point - a.origin
+		if toward.normalized().slide(axis).length() < 0.05:   # dedos ao longo do cabo nao dizem para onde a palma vira
+			toward = point - a.origin
 		var to := toward.slide(axis).normalized()
 		var wrist := point - to * PALM
 		var dir := wrist - a.origin
@@ -51,7 +53,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var along := axis if all[side].get("thumb", false) or (c.basis * rest.inverse() * width).dot(axis) > 0.0 else -axis
 		var from := Basis(rest.y.normalized(), width, rest.y.normalized().cross(width))
 		c.basis = Basis(to, along, to.cross(along)) * from.inverse() * rest
-		sk.set_bone_global_pose(hand, c)
+		# so o giro: pela pose global, uma sobra minima de arredondamento fazia o Godot recusar o giro da mao naquele quadro
+		var arm := sk.get_bone_global_pose(sk.get_bone_parent(hand)).basis.get_rotation_quaternion()
+		sk.set_bone_pose_rotation(hand, arm.inverse() * c.basis.get_rotation_quaternion())
 		var weight: float = all[side].get("weight", 1.0)
 		if weight < 1.0:
 			for i in 3:

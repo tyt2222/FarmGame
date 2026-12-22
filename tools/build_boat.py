@@ -222,6 +222,26 @@ def build_oar(s):
     return g
 
 
+_TREE = (None, None, None)
+
+
+def one_tree(meshes):
+    """Uma arvore so com todas as pecas: cada raio da sombra testa uma vez, e nao uma vez por peca. As pecas de uma casa
+    pedem sempre o mesmo conjunto, entao a ultima arvore fica guardada."""
+    global _TREE
+    meshes = sorted(meshes, key=id)
+    key = [(id(m), len(m.bm.verts), len(m.bm.faces)) for m in meshes]
+    if _TREE[0] != key:
+        verts, tris = [], []
+        for m in meshes:
+            m.bm.verts.index_update()
+            n = len(verts)
+            verts += [v.co.copy() for v in m.bm.verts]
+            tris += [[n + l.vert.index for l in t] for t in m.bm.calc_loop_triangles()]
+        _TREE = (key, BVHTree.FromPolygons(verts, tris, all_triangles=True), meshes)
+    return _TREE[1]
+
+
 def finish(g, name, others=()):
     """Quinas vivas, sombra de contato em cor de vertice e material unico."""
     me = bpy.data.meshes.new(name)
@@ -230,7 +250,7 @@ def finish(g, name, others=()):
     me.shade_smooth()
     me.set_sharp_from_angle(angle=math.radians(34))
     me.materials.append(MAT)
-    trees = [BVHTree.FromBMesh(g.bm)] + [BVHTree.FromBMesh(o.bm) for o in others]
+    tree = one_tree([g, *others])
     dirs = [V((math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z)) for k, z in enumerate((.25, .5, .75, .95)) for a in [2 * math.pi * (i + k * .4) / 7 for i in range(7)]]
     col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
     for p in me.polygons:
@@ -239,7 +259,7 @@ def finish(g, name, others=()):
             co = me.vertices[me.loops[l].vertex_index].co.lerp(p.center, .12) + p.normal * .004
             hit = 0
             for d in dirs:
-                best = min((h[3] for h in (t.ray_cast(co, q @ d, .34) for t in trees) if h[0] is not None), default=None)
+                best = tree.ray_cast(co, q @ d, .34)[3]
                 if best is not None: hit += 1 - best / .42
             a = clamp(.30, 1, 1 - .85 * hit / len(dirs))
             col.data[l].color = (a, a, a, 1)

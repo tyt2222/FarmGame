@@ -179,8 +179,8 @@ func flatten(x: float, z: float, y: float) -> float:
 
 func build() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var model: Node3D = load("res://assets/houses.glb").instantiate()
 	for name: String in HOMES:
+		var model: Node3D = load("res://assets/houses/%s.glb" % name).instantiate()
 		var h: Dictionary = HOMES[name]
 		var t: Transform3D = at[name]
 		var ground_home: bool = h.get("kind", "") == "ground"
@@ -204,7 +204,7 @@ func build() -> void:
 		if h.has("attic"):
 			_make_room(model, name + UPSTAIRS, h.attic, h.wood, Transform3D(t.basis, t.origin + AWAY + Vector3(0, 45, 0)))
 		_collide(name)
-	model.free()
+		model.free()
 	_overlay()
 
 

@@ -1,0 +1,55 @@
+extends "res://tests/test.gd"
+## Fotos de um lugar: tools/dev.py foto casas/cecily, farol, estaleiro, mercado, pier, ilha. Com "x,y,z>x,y,z[>fov]" as fotos
+## saem desses pontos (no espaco do lugar) em vez dos angulos de sempre.
+
+const OUTSIDE := [["a_frente", Vector3(-4.5, 3.6, 7.5), Vector3(0, 1.0, -1)], ["b_esquerda", Vector3(-8.5, 2.8, -2.0), Vector3(-1.5, 1.6, -2.8)],
+	["c_direita", Vector3(8.5, 2.8, -2.0), Vector3(1.5, 1.6, -2.8)], ["d_fundo", Vector3(4.0, 4.5, -14.0), Vector3(0, 1.4, -4)],
+	["e_porta", Vector3(0.9, 1.7, 1.4), Vector3(-0.1, 1.0, -1.6)], ["f_cima", Vector3(5.5, 9.0, 5.5), Vector3(0, 0, -2)]]
+const INSIDE := [["g_sala", Vector3(6.5, 7.5, -3.0), Vector3(0, 0.6, -3.0)], ["h_sala", Vector3(1.6, 2.6, -0.8), Vector3(-1.4, 1.0, -4.8)]]
+
+
+func run() -> void:
+	var places := {"farol": world.lighthouse.at, "estaleiro": world.shipyard.at, "pier": world.shore._pier}
+	var where := args[0]
+	var name := where.trim_prefix("casas/")
+	var views: Array = OUTSIDE
+	var t := Transform3D.IDENTITY
+	if where.begins_with("casas/"):
+		t = world.houses.at[name.get_slice("/", 0)]
+	elif where == "mercado":
+		t = world.market.get("at") if world.market.get("at") else Transform3D(Basis.IDENTITY, world.market.get_child(0).global_position)
+	elif places.has(where):
+		t = places[where]
+	elif where == "ilha":
+		views = [["a_sul", Vector3(0, 26, 52), Vector3(0, 0, 8)], ["b_leste", Vector3(50, 24, 6), Vector3(4, 0, 0)],
+			["c_oeste", Vector3(-50, 24, 6), Vector3(-4, 0, 0)], ["d_cima", Vector3(0, 95, 0.1), Vector3.ZERO]]
+	else:
+		check(false, "lugar desconhecido: " + where)
+		return
+	if where == "farol":
+		views = views.map(func(v: Array) -> Array: return [v[0], v[1] * 2.2, v[2] + Vector3(0, 4.5, 0)])
+	var custom := []
+	for a in args.slice(1):
+		var p := a.split(">")
+		custom.append(["p%d" % custom.size(), _point(p[0]), _point(p[1]), float(p[2]) if p.size() > 2 else 45.0])
+	var room := name.get_slice("/", 1) if where.begins_with("casas/") and name.contains("/") else ""
+	if room == "" and custom.is_empty():
+		for v: Array in views:
+			await photo(v[0], t * v[1], t * v[2])
+	elif room == "":
+		for v: Array in custom:
+			await photo(v[0], t * v[1], t * v[2], v[3])
+	if where.begins_with("casas/") and (room != "" or custom.is_empty()):
+		var id := name.get_slice("/", 0)
+		for r: String in [id, id + world.houses.UPSTAIRS]:
+			if world.houses._rooms.has(r) and (room == "" or (room == "sotao") == r.ends_with(world.houses.UPSTAIRS)):
+				var at: Transform3D = world.houses._rooms[r].global_transform
+				await world.houses._travel(at * Vector3(0, 0.05, -0.8), at.basis * Vector3.FORWARD, r)
+				for v: Array in (custom if not custom.is_empty() else INSIDE):
+					await photo(v[0] + ("_sotao" if r != id else ""), at * v[1], at * v[2], v[3] if v.size() > 3 else 60.0 if v[0] == "h_sala" else 45.0)
+	check(true, "fotos de " + where)
+
+
+func _point(s: String) -> Vector3:
+	var n := s.split(",")
+	return Vector3(float(n[0]), float(n[1]), float(n[2]))

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dvlb30vmi2sh0"
-path="res://.godot/imported/houses.glb-6cfcc17fb0021d88236f4f93a3a55ff9.scn"
+uid="uid://bj4h82mb85pby"
+path="res://.godot/imported/marina.glb-deb52a0f9569e21e2bff88e2eb5bf8ab.scn"
 
 [deps]
 
-source_file="res://assets/houses.glb"
-dest_files=["res://.godot/imported/houses.glb-6cfcc17fb0021d88236f4f93a3a55ff9.scn"]
+source_file="res://assets/houses/marina.glb"
+dest_files=["res://.godot/imported/marina.glb-deb52a0f9569e21e2bff88e2eb5bf8ab.scn"]
 
 [params]
 

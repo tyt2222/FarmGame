@@ -20,7 +20,7 @@ config/icon="res://assets/icon.png"
 
 [autoload]
 
-Music="*res://scripts/music.gd"
+Music="*res://scripts/audio/music.gd"
 
 [display]
 
