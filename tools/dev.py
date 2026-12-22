@@ -21,7 +21,7 @@ BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blende
 GODOT = os.environ.get("GODOT", os.path.join(ROOT, "..", "SpriteClaude", "Godot_v4.7.2-stable_win64.exe"))
 OUT = os.path.join(ROOT, "build", "testes")
 KNOWN = os.path.join(ROOT, "tools", "known_defects.json")
-HOMES = ["marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine"]
+HOMES = ["marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen"]
 # modelo: (script, glb, opcoes do check_model.py)
 MODELS = {
     "personagens": ("build_characters.py", None, []),

@@ -243,6 +243,41 @@ const HOMES := {
 			[Vector3(3.2, -0.1, -1.45), Vector3(0.52, 0.75, 0.52)]],
 		"trophy": null,
 	},
+	"helen": {   # no caminho das salinas, perto da praia do nordeste. tanks: aquarios [meio da agua, medidas, peixes]
+		"kind": "ground", "pos": Vector2(9.5, -14.9), "face": 90.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 8.5, 7.5), "path": false,
+		"deck": Vector2(2.6, 5.4), "body": Vector3(2.6, 1.3, 5.4), "room": Vector3(3.6, 6.2, 2.7),
+		"wood": Color(1.0, 0.95, 0.88), "roof_moss": 0.2, "walls": Color(0.74, 0.98, 0.88),
+		"smoke": [[Vector3(-1.2, 7.1, -4.3), 0.6]],
+		"tanks": [[Vector3(3.45, 1.0, -2.22), Vector3(0.95, 0.52, 0.45), ["pargo", "sardinha", "sardinha", "pargo"]],
+			[Vector3(4.5, 0.94, -2.22), Vector3(0.69, 0.4, 0.41), ["sardinha", "sardinha", "sardinha"]],
+			[Vector3(3.85, 0.85, -4.54), Vector3(1.65, 0.9, 0.57), ["atum", "pargo", "sardinha", "pargo", "sardinha"]]],
+		"lights": [[Vector3(-1.7, 2.1, -1.9), 1.0, 6.0], [Vector3(2.2, 2.1, -1.6), 1.0, 6.0], [Vector3(-2.2, 1.9, -4.0), 0.6, 4.5],
+			[Vector3(1.6, 1.9, -4.4), 0.6, 5.0], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.7, 1.35, -5.68), Vector3(1.82, 2.7, 1.06)], [Vector3(-1.32, 1.6, -5.17), Vector3(0.94, 3.2, 0.08)],
+			[Vector3(-0.375, 1.3, -5.17), Vector3(0.95, 2.6, 0.08)], [Vector3(0.6, 0.9, -5.17), Vector3(1.0, 1.8, 0.08)],
+			[Vector3(3.23, 0.43, -1.45), Vector3(0.7, 0.86, 2.06)], [Vector3(2.51, 0.25, -1.5), Vector3(0.36, 0.5, 0.36)],
+			[Vector3(3.2, 0.7, -3.8), Vector3(0.72, 1.4, 1.8)], [Vector3(-1.75, 0.4, -1.25), Vector3(1.38, 0.8, 0.64)],
+			[Vector3(-1.75, 0.4, -0.63), Vector3(0.46, 0.8, 0.46)], [Vector3(-1.65, 0.25, -1.97), Vector3(0.36, 0.5, 0.36)],
+			[Vector3(-3.1, 0.4, -3.5), Vector3(0.82, 0.8, 1.95)], [Vector3(-3.24, 0.85, -0.24), Vector3(0.7, 1.7, 0.46)]],
+		"tanks_in": [[Vector3(3.2, 1.0, -3.8), Vector3(0.55, 0.7, 1.55), ["pargo", "sardinha", "atum", "sardinha", "pargo"]]],
+		"ramp": [Vector3(-1.79, 2.7, -5.67), 3.29, 1.0, 2.7],   # a mesma escada da Cecily
+		"attic": {
+			"room": Vector3(3.0, 5.4, 2.6), "hole": Rect2(-1.5, 3.3, 2.6, 1.0),
+			"ramp": [Vector3(-1.5, 0.0, -3.8), 2.6, 1.0, 2.135],
+			"arrive": [Vector3(-2.0, 0.05, -3.8), Vector3.LEFT], "leave": [Vector3(0.1, 1.2, -5.67), Vector3.RIGHT],
+			"lights": [[Vector3(0, 2.2, -1.7), 1.1, 7.0], [Vector3(2.0, 1.9, -3.8), 0.7, 4.5], [Vector3(-2.0, 1.9, -3.8), 0.7, 4.5]],
+			"inside": [[Vector3(-0.2, 0.5, -3.26), Vector3(2.7, 1.0, 0.1)], [Vector3(-0.2, 0.5, -4.34), Vector3(2.7, 1.0, 0.1)],
+				[Vector3(1.14, 0.5, -3.8), Vector3(0.1, 1.0, 1.1)], [Vector3(1.35, 0.4, -0.36), Vector3(1.3, 0.8, 0.62)],
+				[Vector3(1.35, 0.4, -1.0), Vector3(0.46, 0.8, 0.46)], [Vector3(-1.35, 0.55, -0.3), Vector3(1.2, 1.1, 0.55)],
+				[Vector3(-2.83, 0.95, -2.35), Vector3(0.36, 1.9, 1.56)], [Vector3(2.3, 0.45, -4.1), Vector3(1.32, 0.9, 2.25)],
+				[Vector3(2.3, 0.25, -2.68), Vector3(0.94, 0.5, 0.46)]],
+			"tanks_in": [[Vector3(-1.35, 0.895, -0.32), Vector3(0.75, 0.34, 0.35), ["sardinha", "pargo", "sardinha"]]],
+			"trophy": null,
+		},
+		"porch": [[Vector3(3.9, 0.75, -3.37), Vector3(2.55, 3.4, 3.35)], [Vector3(1.25, -0.25, 0.35), Vector3(0.34, 0.5, 0.34)],   # laboratorio e vasos
+			[Vector3(-1.25, -0.25, 0.3), Vector3(0.34, 0.5, 0.34)], [Vector3(-1.6, -0.25, 0.62), Vector3(0.4, 0.5, 0.4)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -342,6 +377,10 @@ func build() -> void:
 			water.albedo_color = Color(0.32, 0.62, 0.66)
 			water.roughness = 0.12
 			_part(model, name + "_agua", water, t, self)
+		if model.find_child(name + "_vidro"):
+			_part(model, name + "_vidro", _glass(), t, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for s: Array in h.get("tanks", []):
+			Aquarium.fill(self, t * Transform3D(Basis.IDENTITY, s[0]), s[1], s[2])
 		if model.find_child(name + "_plantas"):  # vasos e floreiras: a vegetacao do gramado
 			_part(model, name + "_plantas", _foliage(), t, self)
 		for s: Array in h.get("smoke", []):
@@ -389,6 +428,8 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 	if model.find_child(name + "_int_porta"):  # abre para fora, para nao bater em quem sai; atras dela so ha nevoa
 		var leaf := _part(model, name + "_int_porta", _weathered("props", 0.0, Color(1, 1, 1), -100000.0), Transform3D.IDENTITY, room)
 		_inner[name] = [leaf, leaf.transform, Transform3D(leaf.transform.basis.rotated(Vector3.UP, deg_to_rad(-100.0)), leaf.transform.origin), _doorway(room)]
+	for s: Array in h.get("tanks_in", []):
+		Aquarium.fill(room, Transform3D(Basis.IDENTITY, s[0]), s[1], s[2])
 	if h.has("hole"):
 		_stairwell(h.hole, room)
 	_furnish(h, room)
@@ -786,6 +827,17 @@ func covers(p: Vector2, margin := 0.6) -> bool:
 		if q.x > 0.0 and q.x < deck.x + STAIR.z * STEP.x + 0.4 + margin and q.z < margin and q.z > -STAIR.y - margin:
 			return true
 	return false
+
+
+## Vidraca do laboratorio: quase so o brilho.
+func _glass() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.75, 0.95, 0.98, 0.1)
+	mat.roughness = 0.08
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 1   # por cima da agua dos aquarios
+	return mat
 
 
 func _foliage() -> ShaderMaterial:
