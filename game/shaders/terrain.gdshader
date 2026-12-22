@@ -3,8 +3,9 @@ render_mode specular_disabled;
 varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
 // COLOR.r = quanto ha de grama, COLOR.g = trilha, UV.x = rua calcada
+#include "res://shaders/rain.gdshaderinc"
 uniform vec3 sand : source_color = vec3(0.88, 0.70, 0.46);
-uniform vec3 wet : source_color = vec3(0.62, 0.50, 0.36);
+uniform vec3 damp_sand : source_color = vec3(0.62, 0.50, 0.36);
 uniform vec3 grass : source_color = vec3(0.40, 0.52, 0.20);
 uniform vec3 path : source_color = vec3(0.70, 0.54, 0.36);
 uniform vec4 blots[24];      // construcoes: xz do meio, meia largura e fundo (fundo < 0: circulo de raio z)
@@ -102,8 +103,9 @@ void fragment() {
 	sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
 	ROUGHNESS = 1.0;
 	if (world.y < -2.2) { // a agua ja tapa tudo
-		ALBEDO = wet;
+		ALBEDO = damp_sand;
 	} else {
+		float gloss = 0.0;
 		vec2 cell = floor(world.xz * 14.0); // pixels do chao, ~7 cm
 		float fine = hash(cell);
 		float mid = noise(cell * 0.2);
@@ -128,7 +130,7 @@ void fragment() {
 		float thin = step(0.5, COLOR.r + fray + 0.07) * bare;  // grama rala, avancando na areia
 		vec3 c = path;
 		if (g < 0.5 && road < 0.5) {
-			c = mix(wet, sand, step(0.10, world.y + edge * 0.25));
+			c = mix(damp_sand, sand, step(0.10, world.y + edge * 0.25));
 			float dry = step(0.10, world.y + edge * 0.25);
 			// areia: dunas rasas em tons largos, marolas de vento em manchas e areia grossa perto da agua
 			float dune = noise(cell * 0.022) * 0.65 + noise(cell * 0.06 + 31.0) * 0.35;
@@ -173,7 +175,33 @@ void fragment() {
 		// em volta das construcoes: chao pisado e a sombra de contato, nos mesmos pixels
 		c = mix(c, mix(c, path * 0.95, 0.6), trampled);
 		c *= 1.0 - 0.10 * step(0.82, k) - 0.07 * step(0.97, k);
-		ALBEDO = c * (0.95 + 0.09 * floor(fine * 3.0) / 2.0);
+		c *= 0.95 + 0.09 * floor(fine * 3.0) / 2.0;
+		if (wet > 0.0 && world.y > 0.12) {
+			c = soak(c, 1.0, world.y);
+			// pocas: nas baixadas da rua e da terra; crescem com a chuva e somem devagar. Contorno curvo, sem quinas
+			vec2 wp = (cell + 0.5) / 14.0;
+			vec2 bent = wp + 0.55 * vec2(noise(wp * 1.7 + 7.0) - 0.5, noise(wp * 1.7 + 61.0) - 0.5);
+			float low = noise(bent * 0.62 + 120.0) * 0.62 + noise(bent.yx * 1.25 + 40.0) * 0.38;
+			float soft = 1.0 - bare;
+			float over = low - (0.655 + 0.25 * (1.0 - wet)) - 0.4 * (1.0 - soft);
+			c *= 1.0 - 0.20 * step(-0.045, over);      // terra encharcada em volta
+			float pool = step(0.0, over);
+			if (pool > 0.0) {
+				vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
+				float skim = pow(1.0 - clamp(eye.y, 0.0, 1.0), 1.5);
+				float sway = noise(floor(world.xz * 28.0) / 28.0 * vec2(1.1, 3.4) + vec2(TIME * 0.35, TIME * 0.15));
+				vec3 sky = vec3(0.36, 0.45, 0.53) * (sway > 0.62 ? 1.35 : sway > 0.45 ? 1.12 : 1.0);
+				c = mix(c * vec3(0.50, 0.56, 0.62), sky, 0.38 + 0.45 * skim);
+				c = mix(c, vec3(0.62, 0.70, 0.75), 0.30 * step(over, 0.012));     // a beirada pega luz
+				gloss = 1.0;
+				if (rain > 0.0 && distance(world, CAMERA_POSITION_WORLD) < 32.0) {
+					c = mix(c, vec3(0.80, 0.87, 0.91), min(drop_rings(floor(world.xz * 28.0) / 28.0, TIME), 1.0) * 0.55);
+				}
+			}
+			gloss = max(gloss, 0.30 * soft * wet);
+		}
+		ALBEDO = c;
+		ROUGHNESS = 1.0 - gloss * 0.9;     // o brilho dos postes na agua: ver toon_light
 	}
 }
 

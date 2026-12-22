@@ -6,6 +6,7 @@ uniform vec3 zenith : source_color = vec3(0.23, 0.49, 0.66);
 uniform vec3 middle : source_color = vec3(0.50, 0.72, 0.79);
 uniform vec3 horizon : source_color = vec3(0.90, 0.88, 0.79);
 uniform vec3 cloud_lit : source_color = vec3(1.00, 0.97, 0.90);
+uniform float cover = 0.0;      // ceu fechado de chuva
 uniform vec3 cloud_dim : source_color = vec3(0.66, 0.74, 0.80);
 
 float hash(vec2 p) {
@@ -44,12 +45,12 @@ void sky() {
 		vec2 warp = vec2(fbm(p * 0.8 + TIME * 0.006, 3), fbm(p * 0.8 + 19.0 - TIME * 0.005, 3)) - 0.5;
 		vec2 q = p + warp * 1.5;
 		float thick = fbm(q, 5);
-		float body = smoothstep(0.50, 0.74, thick);
+		float body = smoothstep(0.50 - 0.42 * cover, 0.74 - 0.30 * cover, thick);
 		// luz: compara com a espessura um passo na direcao do sol
 		float lit = clamp(0.62 + (thick - fbm(q + vec2(0.16, 0.12), 4)) * 3.2, 0.0, 1.0);
 		float wisps = smoothstep(0.45, 0.95, fbm(p * vec2(0.5, 1.9) + warp * 2.0 + 41.0, 4)) * 0.35;
 		c = mix(c, cloud_lit, wisps * smoothstep(0.10, 0.40, h));
-		c = mix(c, mix(cloud_dim, cloud_lit, lit), body * 0.85 * smoothstep(0.08, 0.30, h)); // limpo atras do logo
+		c = mix(c, mix(cloud_dim, cloud_lit, lit), body * mix(0.85, 1.0, cover) * smoothstep(0.08, 0.30, h)); // limpo atras do logo
 	}
 	COLOR = c;
 	}

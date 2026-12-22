@@ -2,6 +2,7 @@ varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
 // Pedras e afins na beira do mar. Musgo no que olha para cima, faixa molhada na linha d'agua.
 // COLOR: r = sombra de contato, g = 0 nas cracas
+#include "res://shaders/rain.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform sampler2D moss_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float moss = 1.0;
@@ -76,7 +77,7 @@ void fragment() {
 	}
 	c = mix(c, vec3(0.03, 0.13, 0.20), 0.85 * smoothstep(0.05, 1.0, -world.y)); // some no azul do fundo
 	vec3 ao = mix(vec3(0.52, 0.34, 0.36), vec3(1.0), clamp(COLOR.r * 1.06, 0.0, 1.0));
-	ALBEDO = c * ao;
+	ALBEDO = soak(c * ao, normalize(up).y, world.y);
 	ROUGHNESS = 1.0;
 }
 

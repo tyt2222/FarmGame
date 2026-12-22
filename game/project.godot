@@ -46,6 +46,14 @@ lamps={
 "type": "float",
 "value": 0.0
 }
+rain={
+"type": "float",
+"value": 0.0
+}
+wet={
+"type": "float",
+"value": 0.0
+}
 
 [rendering]
 

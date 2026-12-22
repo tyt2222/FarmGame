@@ -45,6 +45,7 @@ var hotbar := Hotbar.new()
 var backpack := Backpack.new()
 var clock := Clock.new()
 var day := DayNight.new()
+var weather := Weather.new()
 var _lead := 0                  # a traineira cujo rastro aparece
 var menu: MainMenu              # menu principal, enquanto aberto
 var _screen := CanvasLayer.new()
@@ -86,6 +87,10 @@ func _ready() -> void:
 	day.houses = houses
 	day.lighthouse = lighthouse
 	day.sea = sea_material
+	weather.world = self
+	add_child(weather)
+	day.weather = weather
+	weather.step(0.0)
 	add_child(day)
 	day.refresh()
 	ambience.world = self
@@ -138,6 +143,7 @@ func _process(delta: float) -> void:
 	ground_material.set_shader_parameter("clock", _sea_clock())
 	_swell_time += delta
 	sea_material.set_shader_parameter("swell_time", _swell_time)
+	sea_state = lerpf(0.4, 0.55, weather.cover)
 	sea_material.set_shader_parameter("sea_state", sea_state)
 	# o mar nao tem fim: a malha segue o jogador, de vertice em vertice para as ondas nao tremerem
 	var mid := Vector2(player.position.x, player.position.z).snappedf(0.5)

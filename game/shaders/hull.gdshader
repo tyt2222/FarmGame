@@ -3,6 +3,7 @@ render_mode cull_back, specular_disabled;
 varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
 // Chapa pintada do barco do jogador. A pintura e o conserto sao so estes dois valores; o desenho anda com o barco.
+#include "res://shaders/rain.gdshaderinc"
 uniform vec3 paint : source_color = vec3(0.8);
 uniform float rust = 0.0;       // 0 = novo, 1 = abandonado
 
@@ -45,7 +46,7 @@ void fragment() {
 	c = mix(c, vec3(0.34, 0.145, 0.07) * (0.88 + 0.2 * brush), step(limit, spot));
 	c = mix(c, vec3(0.21, 0.09, 0.055), step(limit + 0.10, spot));
 	vec3 ao = mix(vec3(0.52, 0.34, 0.36), vec3(1.0), clamp(COLOR.r * 1.06, 0.0, 1.0));
-	ALBEDO = c * ao;
+	ALBEDO = soak(c * ao, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0);
 	ROUGHNESS = 1.0;
 }
 

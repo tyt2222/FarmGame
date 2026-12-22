@@ -23,4 +23,9 @@ void light() {
 	w = mix(w, smoothstep(0.10, 0.80, w), 0.35);
 	float sun = LIGHT_IS_DIRECTIONAL && sky_at.x > -1.0e5 ? 1.0 - 0.5 * cloud_at(sky_at, TIME) : 1.0;
 	DIFFUSE_LIGHT += w * sun * ATTENUATION * LIGHT_COLOR / PI;
+	if (ROUGHNESS < 0.95) {      // chao molhado (terrain): a luz se espelha, esticada
+		float shine = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 45.0);
+		shine = LIGHT_IS_DIRECTIONAL ? 0.0 : floor(shine * 6.0 + 0.5) / 6.0;
+		DIFFUSE_LIGHT += (1.0 - ROUGHNESS) * shine * ATTENUATION * LIGHT_COLOR * 0.45 / max(ALBEDO, vec3(0.12));
+	}
 }

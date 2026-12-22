@@ -51,6 +51,7 @@ var houses: Houses
 var lighthouse: Lighthouse
 var sea: ShaderMaterial
 var horizon := Color.WHITE
+var weather: Weather      # as nuvens de chuva apagam o sol
 var _sky := ShaderMaterial.new()
 
 
@@ -97,6 +98,12 @@ func _paint_sky() -> void:
 		i += 1
 	var t := smoothstep(SKY[i][0], SKY[i + 1][0], hour)
 	var c: Array = [1, 2, 3].map(func(k: int) -> Color: return (SKY[i][k] as Color).lerp(SKY[i + 1][k], t))
+	if weather and weather.cover > 0.0:
+		var gray := [Color("#5d6c78"), Color("#7f8e97"), Color("#a9b4b6")]
+		for k in 3:
+			c[k] = (c[k] as Color).lerp((gray[k] as Color) * clampf((c[1] as Color).get_luminance() / 0.68, 0.12, 1.0), 0.88 * weather.cover)
+			c[k].a = 1.0
+	_sky.set_shader_parameter("cover", weather.cover if weather else 0.0)
 	horizon = c[2]
 	_sky.set_shader_parameter("zenith", c[0])
 	_sky.set_shader_parameter("middle", c[1])
@@ -142,6 +149,23 @@ func _shine(hour: float) -> void:
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], t)
 	env.ambient_light_energy = lerpf(a[4], b[4], t)
 	env.background_color = (a[5] as Color).lerp(b[5], t)
+	if weather and not inside():
+		var gray := weather.cover
+		sun.light_color = sun.light_color.lerp(Color("#c3d2de"), 0.7 * gray)
+		sun.light_energy *= 1.0 - 0.74 * gray
+		env.ambient_light_color = env.ambient_light_color.lerp(Color("#a3b4c4"), 0.6 * gray)
+		env.ambient_light_energy *= 1.0 + 0.22 * gray
+		env.background_color = env.background_color.lerp(horizon, 0.3 * gray)
+	if running:      # no menu a nevoa e do MainMenu
+		var veil := weather.rain if weather and not inside() else 0.0
+		env.fog_enabled = veil > 0.01
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_light_color = horizon
+		env.fog_sky_affect = 0.0
+		env.fog_depth_begin = 16.0
+		env.fog_depth_end = 130.0
+		env.fog_depth_curve = 0.8
+		env.fog_density = 0.55 * veil
 	if houses.cozy():      # salas com a luz junto dos lampioes: o resto fica mais na penumbra
 		sun.light_energy *= 0.45
 		env.ambient_light_energy *= 0.8

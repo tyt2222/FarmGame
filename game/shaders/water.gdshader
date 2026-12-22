@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled, shadows_disabled;
 varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
+#include "res://shaders/rain.gdshaderinc"
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform vec3 shallow : source_color = vec3(0.36, 0.72, 0.66);
 uniform vec3 deep : source_color = vec3(0.08, 0.30, 0.45);
@@ -340,6 +341,17 @@ void fragment() {
 	float spot = noise(p * vec2(0.9, 2.6) + vec2(TIME * 0.12, TIME * 0.2)) * noise(p * vec2(0.7, 1.9) - TIME * 0.15);
 	water = mix(water, froth, smoothstep(0.55, 0.75, spot) * 0.14);
 	foam = max(foam, crest_foam * breaking * smoothstep(0.25, 0.55, lace) * mix(0.3, 0.7, detail));
+	if (rain > 0.0) {
+		water = mix(water, vec3(dot(water, vec3(0.3, 0.5, 0.2))) * vec3(0.92, 1.02, 1.08), 0.28 * rain);     // sem sol o mar perde a cor
+		float eye = distance(world, CAMERA_POSITION_WORLD);
+		if (eye < 45.0) {
+			float ring = drop_rings(fp, TIME) * (1.0 - smoothstep(26.0, 45.0, eye));
+			water = mix(water, froth, min(ring, 1.0) * 0.36);
+		}
+		// de longe os pingos viram uma agua picada, em manchas que o vento leva
+		float prick = step(0.80, hash(floor(world.xz * 7.0) + floor(TIME * 9.0) * 3.0)) * smoothstep(0.40, 0.62, noise(p * 0.22 + TIME * 0.5));
+		water = mix(water, froth, prick * 0.16 * rain * smoothstep(18.0, 40.0, eye) * (1.0 - smoothstep(90.0, 160.0, eye)));
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope.x * relief * 0.5, 1.0, -slope.y * relief * 0.5)), 0.0)).xyz);
 	water = mix(water, deep * 0.35, shade);
 	water = mix(water, froth, school);

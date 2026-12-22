@@ -4,7 +4,8 @@ extends Node
 ## O que e de fora passa pelo canal OUTSIDE, que fica abafado quando o jogador entra em algum lugar.
 
 const OUTSIDE := "Fora"
-const LOOPS := ["vento", "grilos", "fogo", "chaleira", "murmurio"]
+const LOOPS := ["vento", "grilos", "fogo", "chaleira", "murmurio", "chuva", "chuva_perto"]
+const OPEN_AIR := ["vento", "grilos", "chuva", "chuva_perto"]
 # onde o fogo queima em cada sala, e se tem chaleira em cima
 const HEARTHS := {"marina": [Vector3(2.3, 0.5, -4.5), true], "jonah": [Vector3(-2.1, 0.5, -4.1), true], "ben": [Vector3(2.55, 0.5, -5.1), true],
 	"lia": [Vector3(3.1, 0.5, -5.5), true], "otto": [Vector3(-3.05, 0.5, -3.35), true], "lorraine": [Vector3(-3.05, 0.5, -4.3), true],
@@ -45,7 +46,7 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		p.stream = song
 		p.volume_linear = 0.0
-		if name in ["vento", "grilos"]:
+		if name in OPEN_AIR:
 			p.bus = OUTSIDE
 		add_child(p)
 		_players[name] = p
@@ -68,16 +69,18 @@ func _process(delta: float) -> void:
 	var gust := 0.65 + 0.35 * sin(_t * 0.23) * sin(_t * 0.071 + 1.0)
 	var sailing: bool = world.player.boat or not world.ship.moored
 	goal.vento = gust * (1.0 if sailing else 0.7)
-	goal.grilos = 0.0 if sailing else smoothstep(0.5, 1.0, world.day.lamps)
+	goal.grilos = 0.0 if sailing else smoothstep(0.5, 1.0, world.day.lamps) * (1.0 - world.weather.cover)
+	goal.chuva = world.weather.rain
+	goal.chuva_perto = world.weather.rain
 	goal.fogo = _fire(home, at)
 	goal.chaleira = goal.fogo if home != "" and HEARTHS.has(home) and HEARTHS[home][1] else 0.0
 	var guests := company()
 	goal.murmurio = _tavern(home, at) * clampf(guests / 6.0, 0.0, 1.0) if guests > 1 else 0.0
 	for name: String in LOOPS:
 		level[name] = lerpf(level[name], goal[name], 1.0 - exp(-3.0 * delta))
-		var loud: float = level[name] * db_to_linear({"vento": -25.0, "grilos": -22.0, "fogo": -12.0, "chaleira": -20.0, "murmurio": -15.0}[name])
+		var loud: float = level[name] * db_to_linear({"vento": -25.0, "grilos": -22.0, "fogo": -12.0, "chaleira": -20.0, "murmurio": -15.0, "chuva": -13.0, "chuva_perto": -15.0}[name])
 		var p: AudioStreamPlayer = _players[name]
-		p.volume_linear = loud * (Music.sea_level if name in ["vento", "grilos"] else Music.sfx_level)
+		p.volume_linear = loud * (Music.sea_level if name in OPEN_AIR else Music.sfx_level)
 		if level[name] > 0.01 and not p.playing:
 			p.play(randf() * p.stream.get_length())
 		elif level[name] < 0.005 and p.playing:
@@ -125,7 +128,7 @@ func _gulls(delta: float, at: Vector3) -> void:
 	if _gull_in > 0.0:
 		return
 	_gull_in = randf_range(9.0, 26.0)
-	if DayNight.hour > 5.5 and DayNight.hour < 18.8:
+	if DayNight.hour > 5.5 and DayNight.hour < 18.8 and world.weather.rain < 0.1:
 		var beach := 1.0 - smoothstep(1.0, 22.0, world._shore(at.x, at.z))
 		Sfx.play(self, "gaivota", randf_range(0.35, 1.0) * lerpf(0.35, 1.0, beach), OUTSIDE)
 

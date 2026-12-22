@@ -2,6 +2,7 @@ varying vec2 sky_at; // lugar no chao, para a sombra das nuvens (toon_light)
 
 // Palmeiras, algas e corais. COLOR: r = sombra de contato, g = quanto balanca, b = altura (a ponta pega luz).
 // Nas plantas repetidas, INSTANCE_CUSTOM.x escolhe a fileira de cor da textura.
+#include "res://shaders/rain.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float bend = 0.10;     // quanto a ponta vai para o lado (m)
 uniform float pace = 1.0;
@@ -35,7 +36,7 @@ void vertex() {
 	// vem em rajadas que atravessam a ilha, mais um tremor proprio de cada folha
 	float gust = sin(t * 1.1 - dot(root.xz, vec2(0.35, 0.22))) * 0.7 + 0.3 * sin(t * 2.3 + root.x);
 	float flutter = sin(t * 3.7 + dot(p, vec3(2.3, 1.1, 2.9)));
-	vec3 move = vec3(0.8 * gust + 0.25 * flutter, 0.22 * flutter, 0.6 * gust - 0.2 * flutter) * bend * COLOR.g;
+	vec3 move = vec3(0.8 * gust + 0.25 * flutter, 0.22 * flutter, 0.6 * gust - 0.2 * flutter) * bend * COLOR.g * (1.0 + 0.8 * rain);
 	if (part_way > 0.0 && distance(root.xz, steps[0].xz) < 10.0) {
 		vec2 push = vec2(0.0);
 		float close = 0.0;
@@ -78,6 +79,7 @@ void fragment() {
 	vec3 ao = mix(vec3(0.52, 0.34, 0.36), vec3(1.0), clamp(COLOR.r * 1.06, 0.0, 1.0));
 	vec3 lift = mix(vec3(0.74, 0.66, 0.70), vec3(1.10, 1.07, 0.98), COLOR.b);
 	ALBEDO = texture(albedo_tex, UV).rgb * ao * lift * hue;
+	ALBEDO = mix(ALBEDO, soak(ALBEDO, 1.0, world.y), 0.75);
 	vec3 c = ALBEDO;
 	EMISSION = c * c * glow;
 	ROUGHNESS = 1.0;
