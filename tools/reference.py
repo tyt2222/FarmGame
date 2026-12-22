@@ -41,6 +41,7 @@ def load(name):
 
 # ---------------------------------------------------------------- encaixe no esqueleto do jogo
 import math
+import bmesh
 from rig import (SHOULDER, ARM_DIR, WRIST_T, ARM_T0, ARM_CUT, HAND_S, LEG_X, SPLAY, ZMAP, HEAD_SX, HEAD_SY, HEAD_SZ,
                  HEAD_Z0, HEAD_DROP, smooth, lerp_profile)
 
@@ -106,10 +107,42 @@ def place_foot(p):
     return unwarp(V((LEG_X + SPLAY + (p.x - .1765) * SCALE, p.y * SCALE, p.z * SCALE)), "foot")
 
 
+def cut(verts, faces, planes, tri=False):
+    """Insere aneis nas alturas pedidas, sem mudar o volume, para dobras e shape keys terem vertices."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in verts]
+    for f in faces:
+        try: bm.faces.new([vs[i] for i in f])
+        except ValueError: pass
+    if tri:  # corta sobre os mesmos triangulos que iriam para o jogo: a superficie nao muda
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+    for co, no in planes:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=.002, plane_co=co, plane_no=no)
+    bm.verts.index_update()
+    out = [v.co.copy() for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return out
+
+
 def wrap_uv(verts, faces, ang, height, uv):
     """UV cilindrica; ang(p) em voltas (0..1). Cada face fica do mesmo lado da emenda."""
     out = []
     for f in faces:
         c = ang(sum((verts[i] for i in f), V()) / len(f)) % 1
         out.append(tuple(uv(c + (ang(verts[i]) - c + .5) % 1 - .5, height(verts[i])) for i in f))
+    return out
+
+
+def hand_uv(verts, faces):
+    """Tela 64x32. Costas da mao, ponta e palma (x 0..32): linhas dos dedos correm na largura da mao. Lados (x 32..64): lisos."""
+    up = V((-ARM_DIR.z, 0, ARM_DIR.x))
+    ys = [p.y for p in verts]
+    ts = [(p - SHOULDER).dot(ARM_DIR) for p in verts]
+    us = [(p - SHOULDER).dot(up) for p in verts]
+    f01 = lambda a, x: min(.98, max(.02, (x - min(a)) / (max(a) - min(a))))
+    out = []
+    for f in faces:
+        n = (verts[f[1]] - verts[f[0]]).cross(verts[f[2]] - verts[f[0]]).normalized()
+        side = abs(n.y) > .6
+        out.append(tuple((.5 + .5 * f01(us, us[i]) if side else .5 * f01(ys, ys[i]), 1 - f01(ts, ts[i])) for i in f))
     return out

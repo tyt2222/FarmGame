@@ -33,7 +33,6 @@ HOLE = (.865, .925, .985)  # alturas do tronco que formam a abertura do braco
 CROTCH_Z, SPLIT_Z, ARM_T0 = .462, .50, .085
 ARM_CUT = .07  # quanto o braco encurta
 ELBOW_T, WRIST_T, KNEE_Z, ANKLE_Z = .18, .34, .30, .09
-KNUCKLE_T = .447  # dobra dos dedos
 
 
 def lerp_profile(prof, z):
@@ -50,7 +49,6 @@ def warp(p, tag):
     cabeca mais estreita, pernas mais longas e abertas, pes grandes, maos menores."""
     base = tag.split(".")[0]
     if base in ("head", "orelha", "hair", "tail"): return V((p.x * HEAD_SX, p.y * HEAD_SY, (p.z if p.z < HEAD_Z0 else HEAD_Z0 + (p.z - HEAD_Z0) * HEAD_SZ) - HEAD_DROP))
-    if base in ("mao", "polegar", "fingers", "thumb"): base = "hand"
     if base in ("arm", "ombro", "hand", "upperarm", "forearm"):  # braco mais curto; a mao so acompanha o pulso
         t = (V((abs(p.x), p.y, p.z)) - SHOULDER).dot(ARM_DIR)
         cut = (WRIST_T if base == "hand" else max(t, ARM_T0)) - ARM_T0
@@ -121,7 +119,7 @@ class Geo:
         self.solids = []
 
     def add(self, verts, faces, uvs, mat, tag, group=None, flat=False):
-        """tag: uma regra para o solido inteiro ou uma lista com a regra de cada vertice. mat: um so ou um por face."""
+        """tag: uma regra para o solido inteiro ou uma lista com a regra de cada vertice."""
         tags = tag if isinstance(tag, list) else [tag] * len(verts)
         self.solids.append(dict(v=verts, f=faces, uv=uvs, mat=mat, tags=tags, group=group, flat=flat))
 
@@ -322,12 +320,6 @@ def w_arm(p):
     return {"chest": 1 - a, "upperarm." + s: a * (1 - b), "forearm." + s: b * (1 - c), "hand." + s: c}
 
 
-def w_hand(p):
-    s = "L" if p.x > 0 else "R"
-    k = smooth(KNUCKLE_T - .016, KNUCKLE_T + .016, (V((abs(p.x), p.y, p.z)) - SHOULDER).dot(ARM_DIR))
-    return {"hand." + s: 1 - k, "fingers." + s: k}
-
-
 def w_leg(p):
     s = "L" if p.x > 0 else "R"
     a, b, c = 1 - smooth(.37, .56, p.z), 1 - smooth(KNEE_Z - .04, KNEE_Z + .04, p.z), 1 - smooth(ANKLE_Z - .015, ANKLE_Z + .03, p.z)
@@ -363,7 +355,7 @@ def w_foot(p):
     return {"foot." + s: 1 - a, "shin." + s: a}
 
 
-RULES = dict(mao=w_hand, polegar=lambda p: {"thumb." + ("L" if p.x > 0 else "R"): 1}, ombro=w_shoulder, orelha=lambda p: {"head": 1}, torso=w_torso, arm=w_arm, leg=w_leg, skirt=w_skirt, hair=w_hair, tail=w_tail, foot=w_foot)
+RULES = dict(ombro=w_shoulder, orelha=lambda p: {"head": 1}, torso=w_torso, arm=w_arm, leg=w_leg, skirt=w_skirt, hair=w_hair, tail=w_tail, foot=w_foot)
 
 
 def weights(p, tag):
@@ -376,11 +368,30 @@ def weights(p, tag):
     return {k: v for k, v in w.items() if v > .004}
 
 
+def relax(W, tags, edges, times=5):
+    """Espalha os pesos onde uma peca encontra a outra (o quadril), para a dobra sair lisa. No ombro isso amassaria o braco."""
+    body = ("torso", "leg")
+    near = [[] for _ in W]
+    for a, b in edges:
+        near[a].append(b)
+        near[b].append(a)
+    zone = {i for i, t in enumerate(tags) if t in body and any(tags[q] != t and tags[q] in body for q in near[i])}
+    for _ in range(2): zone |= {q for i in zone for q in near[i] if tags[q] in body}
+    for _ in range(times):
+        old = list(W)
+        for i in zone:
+            out = {b: x * .5 for b, x in old[i].items()}
+            for q in near[i]:
+                for b, x in old[q].items(): out[b] = out.get(b, 0) + x * .5 / len(near[i])
+            W[i] = out
+    return [{b: x for b, x in sorted(w.items(), key=lambda q: -q[1])[:4] if x > .01} for w in W]
+
+
 # ---------------------------------------------------------------- formas do corpo
 def shape_offset(p, w, kind):
     """Mesma deformacao aplicada em corpo e roupas, por isso tudo continua encaixando."""
     trunk = sum(w.get(b, 0) for b in ("pelvis", "spine", "chest"))
-    arm = sum(v for b, v in w.items() if b.split(".")[0] in ("upperarm", "forearm", "hand", "fingers", "thumb"))
+    arm = sum(v for b, v in w.items() if b.split(".")[0] in ("upperarm", "forearm", "hand"))
     thigh = w.get("thigh.L", 0) + w.get("thigh.R", 0)
     d, z, sx = V(), p.z, (1 if p.x > 0 else -1)
     if kind == "feminino":
@@ -426,8 +437,6 @@ for _s, _n in ((1, "L"), (-1, "R")):
     BONES["upperarm." + _n] = (_a(0), _a(ELBOW_T), "chest")
     BONES["forearm." + _n] = (_a(ELBOW_T), _a(WRIST_T), "upperarm." + _n)
     BONES["hand." + _n] = (_a(WRIST_T), _a(WRIST_T + .13), "forearm." + _n)
-    BONES["fingers." + _n] = (_a(KNUCKLE_T), _a(KNUCKLE_T + .07), "hand." + _n)
-    BONES["thumb." + _n] = (_m(SHOULDER + ARM_DIR * .385 + V((0, -.050, 0))), _m(SHOULDER + ARM_DIR * .43 + V((0, -.110, 0))), "hand." + _n)
     BONES["thigh." + _n] = (_m((LEG_X, 0, .54)), _m((LEG_X, 0, KNEE_Z)), "pelvis")
     BONES["skirt." + _n] = (_m((LEG_X, 0, KNEE_Z)), _m((LEG_X, 0, KNEE_Z - .12)), "thigh." + _n)  # barra das saias: so age sentado
     BONES["shin." + _n] = (_m((LEG_X, 0, KNEE_Z)), _m((LEG_X, .01, ANKLE_Z)), "thigh." + _n)
@@ -475,7 +484,7 @@ def _solid_object(s, tags, mats):
     for d, t in zip(at.data, s["tags"]): d.value = tags.index(t)
     fl = me.attributes.new("flat", "INT", "FACE")
     for d in fl.data: d.value = int(s["flat"])
-    for i, p in enumerate(me.polygons): p.material_index = mats.index(s["mat"][i] if isinstance(s["mat"], list) else s["mat"])
+    for p in me.polygons: p.material_index = mats.index(s["mat"])
     bm = bmesh.new()
     bm.from_mesh(me)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -486,10 +495,10 @@ def _solid_object(s, tags, mats):
     return ob
 
 
-def realize(geo, name, sharp=48):
+def realize(geo, name, sharp=48, weld=0):
     """Une solidos do mesmo grupo com boolean (normais continuas nas juntas) e junta o resto."""
     tags = sorted({t for s in geo.solids for t in s["tags"]})
-    mats = sorted({m for s in geo.solids for m in (s["mat"] if isinstance(s["mat"], list) else [s["mat"]])})
+    mats = sorted({s["mat"] for s in geo.solids})
     groups, loose, src = {}, [], {}
     for s in geo.solids:
         ob = _solid_object(s, tags, mats)
@@ -527,6 +536,8 @@ def realize(geo, name, sharp=48):
     bm = bmesh.new()
     bm.from_mesh(me)
     flat = bm.faces.layers.int.get("flat")
+    if weld:  # tira as lascas que o boolean deixa nas emendas
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.0008)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     for f in bm.faces: f.smooth = True
@@ -566,12 +577,9 @@ def cling(p):
     return list(zip(ids, (1 - v - w, v, w)))
 
 
-import body  # usa as medidas acima
-
-
 def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn=None, sharp=48, grad=None):
     """Aplica pesos, AO em cor de vertice, regioes (UV2) e shape keys."""
-    ob, tags = realize(geo, name, sharp)
+    ob, tags = realize(geo, name, sharp, .006 if name == "base__corpo" else 0)
     me = ob.data
     tag = [tags[min(max(d.value, 0), len(tags) - 1)] for d in me.attributes["tag"].data]
     near = {v.index: cling(v.co) for v in me.vertices if tag[v.index] == "cling"}
@@ -587,7 +595,7 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
         return {b: x for b, x in out.items() if x > .004}
     W = [skin_weights(v.index) if v.index in near else weights(v.co, tag[v.index]) for v in me.vertices]
     if name == "base__corpo":
-        W = body.relax(W, tag, [tuple(e.vertices) for e in me.edges])
+        W = relax(W, tag, [tuple(e.vertices) for e in me.edges])
         SKIN.update(v=[v.co.copy() for v in me.vertices], f=[tuple(p.vertices) for p in me.polygons], w=W)
     for b in BONES: ob.vertex_groups.new(name=b)
     for i, w in enumerate(W):
