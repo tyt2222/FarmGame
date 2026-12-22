@@ -304,44 +304,19 @@ func build() -> void:
 	_overlay()
 
 
-## Fumaca de chamine: bolotas low poly que sobem devagar, crescem, vao com o vento e somem.
+## Fumaca de chamine: um quadro que olha para a camera, desenhado no smoke.gdshader.
 func _smoke(from: Vector3, size: float) -> void:
-	var p := CPUParticles3D.new()
-	var puff := SphereMesh.new()
-	puff.radius = 0.3
-	puff.height = 0.56
-	puff.radial_segments = 7
-	puff.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 1.0
-	puff.material = mat
-	p.mesh = puff
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.amount = 12
-	p.lifetime = 5.0
-	p.preprocess = 5.0
-	p.direction = Vector3.UP
-	p.spread = 8.0
-	p.initial_velocity_min = 0.45 * size
-	p.initial_velocity_max = 0.65 * size
-	p.gravity = Vector3(0.10, 0.02, -0.05) * size
-	p.angle_max = 180.0
-	p.scale_amount_min = 0.8 * size
-	p.scale_amount_max = 1.2 * size
-	var grow := Curve.new()
-	grow.max_value = 2.0
-	grow.add_point(Vector2(0, 0.35))
-	grow.add_point(Vector2(0.65, 1.5))
-	grow.add_point(Vector2(1, 0.7))
-	p.scale_amount_curve = grow
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.08, 0.6, 1.0])
-	fade.colors = PackedColorArray([Color(0.80, 0.80, 0.80, 0.0), Color(0.82, 0.82, 0.82, 0.85), Color(0.92, 0.92, 0.92, 0.7), Color(0.96, 0.96, 0.96, 0.0)])
-	p.color_ramp = fade
-	add_child(p)
-	p.position = from
+	var m := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.center_offset = Vector3(0, 0.5, 0)
+	m.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/smoke.gdshader")
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.extra_cull_margin = 3.0
+	m.transform = Transform3D(Basis.from_scale(Vector3(3.4, 5.2, 1.0) * size), from)
+	add_child(m)
 
 
 ## Uma sala de dentro (name + "_int_..." no modelo), escondida ate alguem entrar.
