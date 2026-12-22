@@ -207,9 +207,11 @@ const STILT_TRAILS := [
 	[Vector2(-17.0, 24.6), Vector2(-22.0, 23.0), Vector2(-25.5, 19.6), Vector2(-31.0, 18.0), Vector2(-36.0, 17.2), Vector2(-40.6, 16.6), Vector2(-41.1, 15.0)],
 	[Vector2(-36.0, 17.2), Vector2(-37.3, 12.0), Vector2(-37.6, 8.0), Vector2(-40.0, 6.0), Vector2(-42.6, 5.6), Vector2(-42.6, 4.0)],
 ]
-## Caminho das salinas: da trilha principal, por cima da casa da Lia, ate a escada da Bea. Nao mexe na divisa da grama.
+## Caminhos das casas do leste: o das salinas, por cima da casa da Lia ate a escada da Bea, e o do defumadouro da Tess.
+## Nao mexem na divisa da grama.
 const MEADOW_TRAILS := [
 	[Vector2(0.6, -13.0), Vector2(8.0, -12.8), Vector2(16.0, -10.4), Vector2(23.0, -6.0), Vector2(29.0, -3.6), Vector2(33.5, -4.0)],
+	[Vector2(0.0, 20.6), Vector2(6.0, 21.2), Vector2(12.0, 20.9), Vector2(18.0, 19.6), Vector2(24.0, 18.6)],
 ]
 var _ramals := []
 

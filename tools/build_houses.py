@@ -1,5 +1,5 @@
 """Gera game/assets/houses/<nome>.glb: as casas dos moradores (ver docs/npcs.md): as palafitas da Marina Cole, do Grandpa Jonah e do Rook,
-e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren e da Bea Salter.
+e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter e da Tess Smokewell.
 Uso: python tools/dev.py modelo casas (ou so uma: casas/cecily). Direto: blender -b --factory-startup -P tools/build_houses.py -- cecily
 
 Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/houses/, um arquivo por morador.
@@ -71,6 +71,11 @@ HOMES = {
     "bea": dict(KIND="bea", FW=3.0, FD=4.3, W=3.0, Y0=1.3, Y1=4.3, EAVE=2.18, RIDGE=3.6, DOOR=(-.45, .45, 2.05),
                 WIN_FRONT=((-1.65, .4, 1.0, 1.6), (1.65, .4, 1.0, 1.6)), WIN_SIDE=(2.8, .36, 1.0, 1.6), WIN_BACK=(.8, .36, 1.0, 1.6),
                 PANS=(3.95, -3.3, 1.75, 1.95), PAINT=5, ROOF=(7, 3, .12), INNER_ROWS=(0,), RW=3.6, RD=5.0, RH=2.5, CURTAIN=5),
+    # Tess Smokewell: pedra bruta, alta e estreita; VENT: respiro das empenas (meia largura, de z a z); STACK: y da chamine;
+    # SHED_SIDE: puxadinho dos peixes (ate que x, de y a y)
+    "tess": dict(KIND="tess", FW=2.0, FD=5.0, W=2.0, Y0=1.4, Y1=5.0, EAVE=2.35, RIDGE=4.5, DOOR=(-.45, .45, 2.05), ROOF_Y=(1.0, 5.4),
+                 WIN_FRONT=((1.3, .3, 1.0, 1.6),), WIN_SIDE=(2.1, .28, 1.0, 1.6), WIN_BACK=(.5, .34, 1.0, 1.6), VENT=(.3, 2.95, 3.5),
+                 STACK=3.75, SHED_SIDE=(3.95, 1.85, 4.7), PAINT=3, ROOF=(2, 1, .12), INNER_ROWS=(0, 2, 4), RW=3.4, RD=5.4, RH=2.7, CURTAIN=3),
 }
 
 
@@ -135,6 +140,7 @@ def house(name, rnd, things):
         foundation(m["pedra"], rnd)
         front_steps(m["pedra"], rnd)
         porch_floor(m["piso"], rnd)
+        sill(m["pedra"])
         toby_body(m, rnd)
         toby_wall(m, rnd)
         chimney(m["pedra"], rnd, W - .42, (Y0 + Y1) / 2)
@@ -143,10 +149,23 @@ def house(name, rnd, things):
         foundation(m["pedra"], rnd)
         front_steps(m["pedra"], rnd)
         porch_floor(m["piso"], rnd)
+        sill(m["pedra"])
         bea_body(m, rnd)
         thatch(m, rnd)
         rails(g)
         salt_pans(m, rnd)
+        things(g, m["objetos"], rnd)
+    elif KIND == "tess":
+        foundation(m["pedra"], rnd)
+        front_steps(m["pedra"], rnd)
+        porch_floor(m["piso"], rnd)
+        sill(m["pedra"])
+        tess_body(m, rnd)
+        roof(m, rnd)
+        ridge_vent(m)
+        big_stack(m["pedra"], rnd)
+        fish_shed(m, rnd)
+        rails(g)
         things(g, m["objetos"], rnd)
     else:
         stilts(g, m["piso"], m["estacas"], rnd)
@@ -168,6 +187,8 @@ def house(name, rnd, things):
         toby_dress(m["objetos"], rnd)
     elif KIND == "bea":
         bea_dress(m["objetos"], rnd)
+    elif KIND == "tess":
+        tess_dress(m["objetos"], rnd)
     else:
         dress(name, g, m["objetos"], rnd)
     potted(name)
@@ -191,7 +212,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea"):
+for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())
@@ -208,6 +229,7 @@ BUILD = {
     "lia": (lia_things, (lia_inside,), 0, 0),
     "toby": (toby_things, (toby_inside,), 0, 0),
     "bea": (bea_things, (bea_inside,), 0, 0),
+    "tess": (tess_things, (tess_inside,), 0, 0),
 }
 
 

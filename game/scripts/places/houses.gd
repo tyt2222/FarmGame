@@ -177,6 +177,22 @@ const HOMES := {
 			[Vector3(-1.2, 0.2, -0.38), Vector3(0.32, 0.4, 0.32)], [Vector3(2.55, 0.2, -0.36), Vector3(0.32, 0.4, 0.32)]],
 		"trophy": null,
 	},
+	"tess": {   # na beira da grama com a praia do leste; o caminho dela esta em MEADOW_TRAILS. smoke: [de onde sai, tamanho]
+		"kind": "ground", "pos": Vector2(24.0, 17.0), "face": 90.0, "base": 0.45, "flat": Rect2(-3.3, -1.5, 8.0, 7.2), "path": false,
+		"deck": Vector2(2.0, 5.0), "body": Vector3(2.0, 1.4, 5.0), "room": Vector3(3.4, 5.4, 2.7),
+		"wood": Color(1.0, 0.94, 0.86), "roof_moss": 0.25, "inner": ["stone", Color(1.0, 0.95, 0.88)],
+		"smoke": [[Vector3(-2.36, 5.75, -3.75), 1.0], [Vector3(0.0, 5.5, -3.2), 0.5]],
+		"lights": [[Vector3(-2.3, 1.0, -3.0), 1.5, 6.0], [Vector3(0.3, 2.1, -2.2), 0.9, 6.5], [Vector3(2.0, 2.0, -4.2), 0.7, 5.0],
+			[Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.9, 1.3, -3.0), Vector3(1.0, 2.6, 2.4)], [Vector3(-3.08, 0.3, -4.78), Vector3(0.55, 0.6, 0.95)],
+			[Vector3(0.1, 0.4, -2.55), Vector3(0.8, 0.8, 1.84)], [Vector3(0.85, 0.25, -2.3), Vector3(0.36, 0.5, 0.36)],
+			[Vector3(2.98, 0.4, -0.42), Vector3(0.6, 0.8, 0.6)], [Vector3(2.32, 0.33, -0.4), Vector3(0.52, 0.66, 0.52)],
+			[Vector3(2.72, 0.45, -4.35), Vector3(1.26, 0.9, 2.0)], [Vector3(2.72, 0.25, -3.02), Vector3(0.88, 0.5, 0.46)]],
+		"porch": [[Vector3(-2.36, 1.0, -3.75), Vector3(0.88, 3.4, 1.44)], [Vector3(3.0, 0.4, -3.27), Vector3(2.05, 1.8, 3.0)],   # chamine e puxadinho
+			[Vector3(-2.75, -0.1, -1.55), Vector3(0.46, 0.8, 0.46)], [Vector3(-1.32, 0.25, -1.07), Vector3(0.95, 0.5, 0.44)],
+			[Vector3(1.3, 0.25, -1.14), Vector3(0.96, 0.5, 0.3)], [Vector3(1.68, 0.2, -0.36), Vector3(0.32, 0.4, 0.32)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -278,12 +294,54 @@ func build() -> void:
 			_part(model, name + "_agua", water, t, self)
 		if model.find_child(name + "_plantas"):  # vasos e floreiras: a vegetacao do gramado
 			_part(model, name + "_plantas", _foliage(), t, self)
+		for s: Array in h.get("smoke", []):
+			_smoke(t * (s[0] as Vector3), s[1])
 		_make_room(model, name, h, h.wood, Transform3D(t.basis, t.origin + AWAY))
 		if h.has("attic"):
 			_make_room(model, name + UPSTAIRS, h.attic, h.wood, Transform3D(t.basis, t.origin + AWAY + Vector3(0, 45, 0)))
 		_collide(name)
 		model.free()
 	_overlay()
+
+
+## Fumaca de chamine: bolotas low poly que sobem devagar, crescem, vao com o vento e somem.
+func _smoke(from: Vector3, size: float) -> void:
+	var p := CPUParticles3D.new()
+	var puff := SphereMesh.new()
+	puff.radius = 0.3
+	puff.height = 0.56
+	puff.radial_segments = 7
+	puff.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 1.0
+	puff.material = mat
+	p.mesh = puff
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.amount = 12
+	p.lifetime = 5.0
+	p.preprocess = 5.0
+	p.direction = Vector3.UP
+	p.spread = 8.0
+	p.initial_velocity_min = 0.45 * size
+	p.initial_velocity_max = 0.65 * size
+	p.gravity = Vector3(0.10, 0.02, -0.05) * size
+	p.angle_max = 180.0
+	p.scale_amount_min = 0.8 * size
+	p.scale_amount_max = 1.2 * size
+	var grow := Curve.new()
+	grow.max_value = 2.0
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(0.65, 1.5))
+	grow.add_point(Vector2(1, 0.7))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.08, 0.6, 1.0])
+	fade.colors = PackedColorArray([Color(0.80, 0.80, 0.80, 0.0), Color(0.82, 0.82, 0.82, 0.85), Color(0.92, 0.92, 0.92, 0.7), Color(0.96, 0.96, 0.96, 0.0)])
+	p.color_ramp = fade
+	add_child(p)
+	p.position = from
 
 
 ## Uma sala de dentro (name + "_int_..." no modelo), escondida ate alguem entrar.
