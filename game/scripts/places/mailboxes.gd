@@ -3,18 +3,17 @@ extends Node3D
 ## Uma caixa de correio por casa, na cor da porta, no comeco do desvio que sai do caminho principal. Modelo de tools/build_path.py.
 
 const COLORS := {"marina": 5, "jonah": 6, "rook": 3, "barlow": 5, "cecily": 3, "ben": 5, "lia": 6, "toby": 4, "bea": 5, "tess": 3, "otto": 2, "lorraine": 4, "helen": 6, "ignatius": 4, "jo": 6, "abel": 4}
-## [comeco do desvio, para onde ele vai, quanto anda nele, quanto sai para o lado]. As casas que nao estao aqui tem um ramal
-## reto ate a trilha (houses.paths) e a caixa se acha sozinha.
+## [comeco do desvio, para onde ele vai, quanto anda nele, quanto sai para o lado]. Nas casas que nao estao aqui a caixa
+## fica ao lado dos degraus.
 const SPOTS := {
 	"marina": [Vector2(-17.0, 24.6), Vector2(-24.0, 27.6), 2.4, 1.6],
 	"jonah": [Vector2(-36.0, 17.2), Vector2(-40.6, 16.6), 2.6, -1.5],
 	"rook": [Vector2(-37.6, 8.0), Vector2(-40.0, 6.0), 1.5, -1.5],
-	"tess": [Vector2(0.0, 20.6), Vector2(6.0, 21.2), 2.6, -1.7],
 	"toby": [Vector2(41.7, 23.9), Vector2(42.5, 24.5), 0.6, 1.7],
 	"bea": [Vector2(23.0, -6.0), Vector2(29.0, -3.6), 4.2, -1.5],
-	"lorraine": [Vector2(8.6, 22.0), Vector2(8.6, 20.9), 1.9, -4.1],
-	"helen": [Vector2(9.5, -12.4), Vector2(9.5, -13.8), 2.1, 3.5],
-	"ignatius": [Vector2(-3.0, -14.8), Vector2(-6.5, -15.4), 2.2, 1.7],
+	"cecily": [Vector2(12.3, 21.7), Vector2(12.3, 18.5), 1.5, 1.8],
+	"tess": [Vector2(24.0, 18.8), Vector2(24.0, 17.0), -1.6, 1.7],
+	"abel": [Vector2(1.2, -5.2), Vector2(1.2, -8.0), 0.9, 2.1],
 }
 
 var at := {}   # nome -> do modelo para o mundo

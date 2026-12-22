@@ -51,7 +51,7 @@ const HOMES := {
 	# casa de familia no chao: pos e o meio da frente da varanda, face a direcao da frente (graus, 0 = leste);
 	# o chao embaixo e aplainado (flat: de x a x e de fundo a fundo, no modelo) e o piso fica base acima dele
 	"barlow": {
-		"kind": "ground", "pos": Vector2(-6.5, 18.0), "face": 0.0, "base": 0.45, "flat": Rect2(-3.3, -1.7, 9.6, 9.0),
+		"kind": "ground", "pos": Vector2(-9.5, 18.0), "face": 90.0, "base": 0.45, "flat": Rect2(-3.3, -1.7, 9.6, 9.0), "path": false,
 		"deck": Vector2(2.5, 6.4), "body": Vector3(2.5, 1.7, 6.4), "room": Vector3(3.6, 6.4, 2.7),
 		"wood": Color(1.0, 0.97, 0.92), "roof_moss": 0.35, "walls": Color(1.0, 0.97, 0.9),
 		"lights": [[Vector3(-0.8, 2.1, -1.8), 1.0, 7.0], [Vector3(2.3, 1.9, -1.3), 0.6, 5.0], [Vector3(-0.6, 2.0, -5.0), 0.9, 6.0],
@@ -71,7 +71,7 @@ const HOMES := {
 	},
 	# Granny Cecily e Jake: do outro lado da trilha, virada para ela
 	"cecily": {
-		"kind": "ground", "pos": Vector2(9.5, 10.0), "face": 180.0, "base": 0.45, "flat": Rect2(-3.7, -2.4, 7.4, 8.7),
+		"kind": "ground", "pos": Vector2(12.3, 17.4), "face": 90.0, "base": 0.45, "flat": Rect2(-3.7, -2.4, 7.4, 8.7), "path": false,
 		"deck": Vector2(2.6, 5.6), "body": Vector3(2.6, 1.55, 5.6), "room": Vector3(3.6, 6.2, 2.7),
 		"wood": Color(1.0, 0.97, 0.92), "roof_moss": 0.30, "walls": Color(1.0, 0.95, 0.87),
 		"lights": [[Vector3(-2.7, 0.8, -2.2), 1.2, 5.5], [Vector3(2.2, 2.1, -1.6), 0.8, 6.0], [Vector3(-2.2, 2.1, -4.2), 0.7, 4.5],
@@ -127,7 +127,7 @@ const HOMES := {
 		"trophy": null,
 	},
 	"lia": {
-		"kind": "ground", "pos": Vector2(9.0, -6.0), "face": 180.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 8.6, 8.4),
+		"kind": "ground", "pos": Vector2(-19.0, -2.0), "face": 20.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 8.6, 8.4), "path": false,
 		"deck": Vector2(2.3, 5.7), "body": Vector3(2.3, 1.5, 5.7), "room": Vector3(3.6, 6.0, 2.8),
 		"annex": Rect2(2.3, 0.0, 2.5, 3.4),   # terraco junto da varanda (x, fundo)
 		"wood": Color(1.2, 1.17, 1.1), "roof_moss": 0.15, "walls": Color(1.0, 0.98, 0.94),
@@ -193,8 +193,8 @@ const HOMES := {
 			[Vector3(1.3, 0.25, -1.14), Vector3(0.96, 0.5, 0.3)], [Vector3(1.68, 0.2, -0.36), Vector3(0.32, 0.4, 0.32)]],
 		"trophy": null,
 	},
-	"otto": {   # a oeste da trilha, quase em frente a Lia. fire: [onde queima, tamanho]
-		"kind": "ground", "pos": Vector2(-8.0, -3.0), "face": 0.0, "base": 0.45, "flat": Rect2(-3.5, -1.7, 7.8, 8.1),
+	"otto": {   # na entrada do oeste, junto do caminho das palafitas. fire: [onde queima, tamanho]
+		"kind": "ground", "pos": Vector2(-20.5, 17.5), "face": 100.0, "base": 0.45, "flat": Rect2(-3.5, -1.7, 7.8, 8.1), "path": false,
 		"deck": Vector2(2.7, 5.7), "body": Vector3(2.7, 2.6, 5.7), "room": Vector3(3.4, 5.4, 2.7),
 		"wood": Color(0.96, 0.9, 0.84), "roof_moss": 0.2,
 		"smoke": [[Vector3(-1.8, 5.45, -1.82), 0.9]], "fire": [[Vector3(-1.8, 0.8, -1.82), 1.0]],
@@ -211,8 +211,8 @@ const HOMES := {
 			[Vector3(1.85, 0.1, 0.42), Vector3(1.1, 1.1, 0.5)], [Vector3(3.42, -0.15, -4.92), Vector3(1.05, 0.7, 1.25)]],   # ancora e carvao
 		"trophy": null,
 	},
-	"lorraine": {   # em frente ao mercado, do outro lado do caminho da Tess (MEADOW_TRAILS)
-		"kind": "ground", "pos": Vector2(8.6, 19.7), "face": 90.0, "base": 0.45, "flat": Rect2(-3.1, -1.7, 6.9, 6.7), "path": false,
+	"lorraine": {   # no lado leste da praca
+		"kind": "ground", "pos": Vector2(9.5, 0.0), "face": 180.0, "base": 0.45, "flat": Rect2(-3.1, -1.7, 6.9, 6.7), "path": false,
 		"deck": Vector2(2.7, 4.7), "body": Vector3(2.7, 1.3, 4.7), "room": Vector3(3.6, 6.2, 2.7),
 		"wood": Color(1.0, 0.94, 0.86), "roof_moss": 0.15, "walls": Color(1.3, 1.22, 1.12),
 		"smoke": [[Vector3(-1.2, 7.4, -3.5), 0.7]],
@@ -243,8 +243,8 @@ const HOMES := {
 			[Vector3(3.2, -0.1, -1.45), Vector3(0.52, 0.75, 0.52)]],
 		"trophy": null,
 	},
-	"helen": {   # no caminho das salinas, perto da praia do nordeste. tanks: aquarios [meio da agua, medidas, peixes]
-		"kind": "ground", "pos": Vector2(9.5, -14.9), "face": 90.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 8.5, 7.5), "path": false,
+	"helen": {   # no gramado do nordeste, virada para o caminho das salinas. tanks: aquarios [meio da agua, medidas, peixes]
+		"kind": "ground", "pos": Vector2(16.0, -14.8), "face": 135.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 8.5, 7.5), "path": false,
 		"deck": Vector2(2.6, 5.4), "body": Vector3(2.6, 1.3, 5.4), "room": Vector3(3.6, 6.2, 2.7),
 		"wood": Color(1.0, 0.95, 0.88), "roof_moss": 0.2, "walls": Color(0.74, 0.98, 0.88),
 		"smoke": [[Vector3(-1.2, 7.1, -4.3), 0.6]],
@@ -278,8 +278,8 @@ const HOMES := {
 			[Vector3(-1.25, -0.25, 0.3), Vector3(0.34, 0.5, 0.34)], [Vector3(-1.6, -0.25, 0.62), Vector3(0.4, 0.5, 0.4)]],
 		"trophy": null,
 	},
-	"ignatius": {   # capela no gramado do norte, a oeste da trilha. As texturas novas vem nas pecas _t_ do modelo
-		"kind": "ground", "pos": Vector2(-6.5, -17.0), "face": 90.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 9.2, 11.3), "path": false,
+	"ignatius": {   # capela no gramado do noroeste, virada para a praca. As texturas novas vem nas pecas _t_ do modelo
+		"kind": "ground", "pos": Vector2(-15.2, -13.2), "face": 45.0, "base": 0.45, "flat": Rect2(-3.0, -1.7, 9.2, 11.3), "path": false,
 		"deck": Vector2(2.3, 9.1), "body": Vector3(2.3, 1.4, 9.1), "room": Vector3(3.4, 8.8, 2.9),
 		"wood": Color(1.0, 0.95, 0.88), "roof_moss": 0.15, "roof": "telhas", "leaf": "madeiras",
 		"smoke": [[Vector3(-1.35, 4.55, -8.1), 0.55]],
@@ -296,8 +296,8 @@ const HOMES := {
 			[Vector3(1.25, -0.25, 0.35), Vector3(0.34, 0.5, 0.34)], [Vector3(-1.25, -0.25, 0.35), Vector3(0.34, 0.5, 0.34)]],
 		"trophy": null,
 	},
-	"jo": {   # taverna no meio da vila, entre o Otto e os Barlow
-		"kind": "ground", "pos": Vector2(-6.5, 6.7), "face": 0.0, "base": 0.45, "flat": Rect2(-3.6, -1.7, 9.3, 8.9),
+	"jo": {   # taverna no lado oeste da praca
+		"kind": "ground", "pos": Vector2(-6.6, 1.0), "face": 0.0, "base": 0.45, "flat": Rect2(-3.6, -1.7, 9.3, 8.9), "path": false,
 		"deck": Vector2(3.1, 6.6), "body": Vector3(3.1, 1.6, 6.6), "room": Vector3(3.6, 6.2, 2.7),
 		"wood": Color(1.0, 0.94, 0.86), "roof_moss": 0.2, "roof": "telhas", "leaf": "madeiras",
 		"smoke": [[Vector3(3.33, 8.2, -3.35), 0.8]],
@@ -328,8 +328,8 @@ const HOMES := {
 			[Vector3(1.6, -0.1, 0.52), Vector3(0.52, 0.7, 0.52)], [Vector3(-1.45, -0.05, 0.6), Vector3(0.56, 0.8, 0.4)], [Vector3(-2.4, -0.28, 0.45), Vector3(0.34, 0.34, 0.34)]],
 		"trophy": null,
 	},
-	"abel": {   # casarao do prefeito, no gramado do leste, com a avenida entre o Ben e a Cecily. flag: bandeira [topo do mastro, tamanho]
-		"kind": "ground", "pos": Vector2(20.5, 3.2), "face": 180.0, "base": 0.45, "flat": Rect2(-5.6, -2.3, 11.2, 10.0),
+	"abel": {   # casarao do prefeito, no norte da praca, de frente para quem vem do pier. flag: bandeira [topo do mastro, tamanho]
+		"kind": "ground", "pos": Vector2(1.2, -9.5), "face": 90.0, "base": 0.45, "flat": Rect2(-5.6, -2.3, 11.2, 10.0), "path": false,
 		"deck": Vector2(3.3, 7.2), "body": Vector3(3.3, 1.8, 7.2), "room": Vector3(3.6, 6.2, 2.7),
 		"wood": Color(1.0, 0.94, 0.86), "roof_moss": 0.1, "roof": "telhas", "leaf": "madeiras",
 		"smoke": [[Vector3(2.15, 8.15, -5.7), 0.7]],

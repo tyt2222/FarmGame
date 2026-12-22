@@ -7,8 +7,8 @@ uniform vec3 sand : source_color = vec3(0.88, 0.70, 0.46);
 uniform vec3 wet : source_color = vec3(0.62, 0.50, 0.36);
 uniform vec3 grass : source_color = vec3(0.40, 0.52, 0.20);
 uniform vec3 path : source_color = vec3(0.70, 0.54, 0.36);
-uniform vec4 blots[8];      // construcoes: xz do meio, meia largura e fundo (fundo < 0: circulo de raio z)
-uniform vec2 blot_dirs[8];  // eixo da largura de cada uma, no chao
+uniform vec4 blots[24];      // construcoes: xz do meio, meia largura e fundo (fundo < 0: circulo de raio z)
+uniform vec2 blot_dirs[24];  // eixo da largura de cada uma, no chao
 
 varying vec3 world;
 
@@ -70,7 +70,7 @@ void fragment() {
 	// chao pisado em volta das construcoes: o caminho das palafitas para onde ele comeca
 	vec2 wp = (cell + 0.5) / 14.0;
 	float near = 0.0;
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 24; i++) {
 		vec4 b = blots[i];
 		if (b.z <= 0.0) continue;
 		vec2 d = wp - b.xy;

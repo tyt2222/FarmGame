@@ -54,12 +54,10 @@ func _ready() -> void:
 	shipyard.ground = height
 	shipyard.place()
 	market.ground = height
-	market.trail = _path
 	market.place()
 	houses.ground = height
 	houses.place()
 	shore.bridge.place(height)
-	_ramals.clear()  # o mercado ja usou a trilha antes das casas terem lugar
 	_setup_input()
 	_light()
 	_terrain()
@@ -193,6 +191,11 @@ func _trail_x(z: float) -> float:
 	return lerpf(1.2 + 2.0 * sin(z * 0.22), Shore.PIER_X, smoothstep(_south - 19.0, _south - 11.0, z))
 
 
+## Distancia ate a trilha principal, que vai do pier ate a praca.
+func _off_trail(x: float, z: float) -> float:
+	return Vector2(x - _trail_x(maxf(z, Market.CENTER.y)), minf(z - Market.CENTER.y, 0.0)).length()
+
+
 ## Ramal reto: sai da porta na direcao dela ate encontrar a trilha.
 func _ramal(from: Vector2, out: Vector2) -> Array:
 	var p := from
@@ -209,14 +212,22 @@ const STILT_TRAILS := [
 	[Vector2(-17.0, 24.6), Vector2(-22.0, 23.0), Vector2(-25.5, 19.6), Vector2(-31.0, 18.0), Vector2(-36.0, 17.2), Vector2(-40.6, 16.6), Vector2(-41.1, 15.0)],
 	[Vector2(-36.0, 17.2), Vector2(-37.3, 12.0), Vector2(-37.6, 8.0), Vector2(-40.0, 6.0), Vector2(-42.6, 5.6), Vector2(-42.6, 4.0)],
 ]
-## Caminhos das casas do leste: o das salinas, por cima da casa da Lia ate a escada da Bea, e o do defumadouro da Tess.
-## Nao mexem na divisa da grama.
+## Caminhos da vila. Da praca saem o do norte para cada lado do casarao; a volta do oeste passa na capela, na Lia e desce ate o
+## caminho das palafitas; a do leste passa na Dra. Helen e nas salinas e desce ate o caminho da ponte. Nao mexem na divisa da grama.
 const MEADOW_TRAILS := [
-	[Vector2(0.6, -13.0), Vector2(8.0, -12.8), Vector2(16.0, -10.4), Vector2(23.0, -6.0), Vector2(29.0, -3.6), Vector2(33.5, -4.0)],
-	[Vector2(0.0, 20.6), Vector2(6.0, 21.7), Vector2(11.0, 21.9), Vector2(18.0, 19.8), Vector2(23.6, 18.7), Vector2(26.6, 20.6)],
-	[Vector2(8.6, 22.0), Vector2(8.6, 20.7)],   # ate a loja da Lorraine
-	[Vector2(9.5, -12.4), Vector2(9.5, -13.9)],   # ate a Dra. Helen
-	[Vector2(1.1, -14.2), Vector2(-3.0, -14.8), Vector2(-5.6, -15.2), Vector2(-6.5, -16.1)],   # ate a capela
+	[Vector2(3.6, -2.6), Vector2(7.6, -6.6), Vector2(13.0, -9.6), Vector2(18.0, -8.6), Vector2(23.0, -6.0), Vector2(29.0, -3.6), Vector2(33.5, -4.0)],
+	[Vector2(-1.2, -2.6), Vector2(-5.2, -6.6), Vector2(-10.5, -9.8), Vector2(-14.4, -12.4)],   # ate a capela
+	[Vector2(-10.5, -9.8), Vector2(-13.8, -7.0), Vector2(-16.0, -2.0), Vector2(-16.4, 6.0), Vector2(-14.8, 12.0), Vector2(-14.3, 18.0), Vector2(-14.6, 24.4)],
+	[Vector2(21.0, -7.0), Vector2(20.4, -1.0), Vector2(18.6, 6.0), Vector2(18.2, 13.0), Vector2(18.4, 19.6)],
+	[Vector2(1.6, 20.6), Vector2(6.0, 21.7), Vector2(12.0, 21.7), Vector2(18.4, 19.8), Vector2(23.6, 18.7), Vector2(26.6, 20.6)],   # ate a ponte
+	[Vector2(1.2, -8.4), Vector2(1.2, -3.0)],      # porta de cada casa: Abel, Jo, Lorraine, Helen, Lia, Otto, Barlow, Cecily
+	[Vector2(-5.5, 1.0), Vector2(-2.0, 0.6)],
+	[Vector2(8.4, 0.0), Vector2(4.4, 0.0)],
+	[Vector2(15.2, -14.0), Vector2(12.8, -9.6)],
+	[Vector2(-18.0, -1.6), Vector2(-16.0, -1.0)],
+	[Vector2(-20.7, 18.6), Vector2(-21.2, 23.2)],
+	[Vector2(-9.5, 19.1), Vector2(-9.7, 24.3)],
+	[Vector2(12.3, 18.5), Vector2(12.2, 21.7)],
 	[Vector2(35.8, 29.8), Vector2(37.3, 28.4), Vector2(38.8, 26.4), Vector2(40.6, 24.6), Vector2(42.3, 24.4)],   # na ilhota: da ponte ate o Toby e ate a porta do farol
 	[Vector2(35.8, 29.8), Vector2(37.6, 30.4), Vector2(39.3, 30.4)],
 ]
@@ -249,11 +260,11 @@ func _trail_distance(trails: Array, x: float, z: float) -> float:
 
 ## 1 em cima da trilha principal, 0 longe: o caminho das palafitas sai dela forte e vai se apagando.
 func _junction(x: float, z: float) -> float:
-	return 1.0 - smoothstep(0.8, 11.0, absf(x - _trail_x(z)))
+	return 1.0 - smoothstep(0.8, 11.0, _off_trail(x, z))
 
 
 func _road(x: float, z: float) -> float:  # trilha que cruza a ilha
-	var d := absf(x - _trail_x(z))
+	var d := _off_trail(x, z)
 	# ramais retos ate a porta do estaleiro e ate a escada das casas no chao
 	if _ramals.is_empty():
 		_ramals.append(_ramal(shipyard.door, Vector2(shipyard.at.basis.x.x, shipyard.at.basis.x.z).normalized()))
@@ -262,10 +273,6 @@ func _road(x: float, z: float) -> float:  # trilha que cruza a ilha
 	var q := Vector2(x, z)
 	for r: Array in _ramals:
 		d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, r[0], r[1])) + 0.15)
-	# ramal ate a praca do mercado (antes de place() o mercado ainda nao sabe onde fica a trilha)
-	if market.gate != Vector2.ZERO:
-		var stem := Vector2(lerpf(1.2 + 2.0 * sin(market.gate.y * 0.22), Shore.PIER_X, smoothstep(_south - 19.0, _south - 11.0, market.gate.y)), market.gate.y)
-		d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, market.gate, stem)) + 0.15)
 	return (1.0 - smoothstep(0.7, 1.5, d)) * smoothstep(0.0, 1.5, _shore(x, z))
 
 
@@ -352,6 +359,7 @@ func _decorate() -> void:
 	shore.ground = height
 	shore.sea_level = _sea_level
 	shore.boat = boat
+	shore.islet = lighthouse.center
 	add_child(shore)
 	shipyard.build(shore)
 	add_child(shipyard)
@@ -365,10 +373,11 @@ func _decorate() -> void:
 	add_child(houses)
 	var stems := {}
 	for name: String in Houses.HOMES:
-		if Houses.HOMES[name].get("kind", "") == "ground" and Houses.HOMES[name].get("path", true):
+		if Houses.HOMES[name].get("kind", "") == "ground":
 			var t: Transform3D = houses.at[name]
-			var foot := t * Vector3(0, 0, 1.1)
-			stems[name] = _ramal(Vector2(foot.x, foot.z), Vector2(t.basis.z.x, t.basis.z.z).normalized())
+			var foot := Vector2((t * Vector3(0, 0, 1.1)).x, (t * Vector3(0, 0, 1.1)).z)
+			var out := Vector2(t.basis.z.x, t.basis.z.z).normalized()
+			stems[name] = _ramal(foot, out) if Houses.HOMES[name].get("path", true) else [foot, foot + out * 2.3]
 	mail.place(stems, height)
 	mail.build(houses._weathered)
 	add_child(mail)

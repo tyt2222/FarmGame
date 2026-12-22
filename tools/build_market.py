@@ -45,9 +45,9 @@ def clip(poly, n, c):
 
 def paving(rnd):
     """Calcamento rustico: celulas de Voronoi de pontos sorteados, com fresta entre as pedras; a borda vai se desfazendo."""
-    R = 3.3
+    R = 4.4
     pts = []
-    for _ in range(6000):
+    for _ in range(12000):
         p = V((rnd.uniform(-R, R), rnd.uniform(-R, R)))
         if p.length > R: continue
         gap = .40 + .14 * (p.length / R) ** 2 + rnd.uniform(-.04, .04)   # pedras menores na beira
@@ -63,7 +63,7 @@ def paving(rnd):
             if len(cell) < 3: break
         if len(cell) < 3: continue
         r = p.length
-        if r > 2.4 and rnd.random() < (r - 2.4) / (R - 2.4) * .75: continue   # falhas na beira
+        if r > R - .9 and rnd.random() < (r - R + .9) / .9 * .75: continue   # falhas na beira
         mid = sum(cell, V((0, 0))) / len(cell)
         shrunk = [mid + (v - mid) * (1 - .035 / max((v - mid).length, .05)) for v in cell]
         out = []

@@ -18,6 +18,16 @@ const ROCKS := [
 	[330.0, [["m1", 2.2, 0.0, 1.0], ["p1", 1.4, -1.1, 1.1], ["p2", 2.8, 1.3, 1.0]]],
 ]
 
+## As da ilhota do farol, do mesmo jeito, a partir do meio dela: um quebra-mar no lado do mar aberto, dois grupos menores nas
+## pontas e algumas encostadas no pe da torre.
+const ISLET_ROCKS := [
+	[42.0, [["g1", 0.2, 0.0, 1.55], ["g2", 0.7, 2.3, 1.25], ["m1", -0.9, -1.5, 1.25], ["g1", 1.6, -2.3, 1.1], ["m2", 2.4, 0.9, 1.15], ["m2", 0.6, 4.4, 1.0],
+		["p2", -1.5, 0.7, 1.2], ["p1", -0.8, 3.7, 1.3], ["p1", 1.9, -3.9, 1.3]]],
+	[112.0, [["g2", 0.8, 0.0, 1.0], ["m1", -0.2, -1.8, 1.0], ["p2", -0.7, 1.3, 1.3], ["p1", 1.4, 1.9, 1.2]]],
+	[-18.0, [["m2", 0.5, 0.0, 1.3], ["m1", 1.3, 1.3, 0.9], ["p1", -0.6, 1.1, 1.2], ["p2", 0.3, -1.6, 1.1]]],
+	[70.0, [["m2", -5.3, 0.0, 1.1], ["m1", -5.0, -1.5, 0.8], ["p1", -4.4, 1.1, 1.4]]],
+]
+
 const OLD_PIER := [71.0, 1.6, 12.0]     # direcao (graus), avanco para o mar (m) e giro (graus)
 const PERCH := Vector3(0.64, 1.18, 2.95)  # topo da estaca da gaivota
 const DEEPEST := {"p": -0.5, "m": -0.85, "g": -1.35}  # fundo maximo para cada tamanho: mais que isso nao encosta no chao
@@ -38,6 +48,7 @@ var sea_level := func(_x: float, _z: float) -> float: return 0.0
 var player: Node3D
 var boat: Node3D
 var foam_map: ImageTexture
+var islet := Vector2.ZERO       # meio da ilhota do farol
 var _outlines: Array[PackedVector2Array] = []   # contorno na agua, no mundo: pares de pontos (segmentos)
 var _bounds: Array[Vector3] = []                # x, z, raio
 var _mats := {}
@@ -48,14 +59,8 @@ var _glow: OmniLight3D
 
 func _ready() -> void:
 	var model: Node3D = load("res://assets/shore.glb").instantiate()
-	for group: Array in ROCKS:
-		var dir := Vector2.from_angle(deg_to_rad(group[0]))
-		var edge := beach(dir)
-		for r: Array in group[1]:
-			var p: Vector2 = dir * (edge + float(r[1])) + dir.orthogonal() * float(r[2])
-			while ground.call(p.x, p.y) < DEEPEST[str(r[0])[0]]:
-				p -= dir * 0.1
-			_rock(model, "pedra_" + str(r[0]), p, float(r[3]))
+	_rocks(model, ROCKS, Vector2.ZERO, 20.0)
+	_rocks(model, ISLET_ROCKS, islet, 3.0)
 	_build_pier(model)
 	_build_old_pier(model)
 	model.free()
@@ -63,10 +68,21 @@ func _ready() -> void:
 	_draw_foam()
 
 
-## Distancia do meio da ilha ate a beira da agua nesta direcao.
-func beach(dir: Vector2) -> float:
-	var r := 20.0
-	while ground.call(dir.x * r, dir.y * r) > -0.12:
+func _rocks(model: Node3D, groups: Array, from: Vector2, near: float) -> void:
+	for group: Array in groups:
+		var dir := Vector2.from_angle(deg_to_rad(group[0]))
+		var edge := beach(dir, from, near)
+		for r: Array in group[1]:
+			var p: Vector2 = from + dir * (edge + float(r[1])) + dir.orthogonal() * float(r[2])
+			while ground.call(p.x, p.y) < DEEPEST[str(r[0])[0]]:
+				p -= dir * 0.1
+			_rock(model, "pedra_" + str(r[0]), p, float(r[3]))
+
+
+## Distancia do meio da ilha (ou de from) ate a beira da agua nesta direcao.
+func beach(dir: Vector2, from := Vector2.ZERO, near := 20.0) -> float:
+	var r := near
+	while ground.call(from.x + dir.x * r, from.y + dir.y * r) > -0.12:
 		r += 0.1
 	return r
 
@@ -75,7 +91,7 @@ func _rock(model: Node3D, part: String, p: Vector2, size: float) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = (model.find_child(part) as MeshInstance3D).mesh
 	m.material_override = _material("stone")
-	m.position = Vector3(p.x, 0.0, p.y)
+	m.position = Vector3(p.x, maxf(ground.call(p.x, p.y) - 0.08, 0.0), p.y)   # na areia alta sobe junto
 	m.rotation.y = p.x * 7.0 + p.y * 3.0  # cada uma virada para um lado, sempre o mesmo
 	m.scale = Vector3.ONE * size
 	add_child(m)

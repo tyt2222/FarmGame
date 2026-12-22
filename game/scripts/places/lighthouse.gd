@@ -29,7 +29,7 @@ const PARTS := {
 	"farol_fora": ["props", 0.0, Color(1.04, 1.02, 0.98)], "farol_topo": ["props", 0.0, Color(0.9, 0.88, 0.86)],
 	"farol_telhado": ["props", 0.0, Color(0.62, 0.42, 0.44)], "farol_piso": ["driftwood", 0.0, Color(1.06, 0.98, 0.88)],
 	"farol_pedestal": ["props", 0.0, Color(0.95, 0.92, 0.88)], "farol_base": ["stone", 0.45, Color(1.0, 0.97, 0.92)],
-	"farol_rochas": ["stone", 0.6, Color(1, 1, 1)], "farol_porta": ["driftwood", 0.0, Color(1, 1, 1)],
+	"farol_porta": ["driftwood", 0.0, Color(1, 1, 1)],
 }
 const INNER := {
 	"int_parede": ["props", 0.0, Color(1.0, 0.94, 0.84)], "int_escada": ["driftwood", 0.0, Color(1.06, 0.98, 0.88)],
@@ -107,18 +107,13 @@ func build() -> void:
 	for part: String in PARTS:
 		var look: Array = PARTS[part]
 		var mat := _weathered(look[0], look[1], look[2])
-		if part != "farol_rochas":
-			mat.set_shader_parameter("foot", at.origin.y + 0.05)
-		else:
-			mat.set_shader_parameter("chunk", 1.0)  # pedras como as da praia
+		mat.set_shader_parameter("foot", at.origin.y + 0.05)
 		var m := _part(model, part, tower, mat)
 		match part:
 			"farol_telhado":
 				_roof = m
 			"farol_porta":
 				_door = m
-			"farol_rochas":
-				m.create_trimesh_collision()
 	_part(model, "farol_vidro", tower, _glass())
 	_part(model, "farol_lanterna", tower, _lantern_glass())
 	_dark(tower)

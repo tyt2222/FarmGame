@@ -4,7 +4,7 @@ Uso: blender -b --factory-startup -P tools/build_lighthouse.py
 Origem no meio da torre, no chao; a porta fica em -Y (vira +Z no Godot).
 Por fora: farol_fora (casca), farol_vidro, farol_porta (origem na dobradica), farol_topo (balcao, grade, parapeito),
 farol_telhado (verga e cupula: some quando se esta na sala de cima), farol_piso (piso da sala com o alcapao), farol_pedestal,
-farol_lente, farol_base, farol_rochas e farol_colisao (base e piso da sala).
+farol_lente, farol_base e farol_colisao (base e piso da sala).
 Por dentro: int_parede, int_janela, int_escada, int_piso, int_coluna, int_objetos e int_colisao (chao, rampa da escada, patamar).
 As medidas estao repetidas em lighthouse.gd.
 """
@@ -219,31 +219,6 @@ def base(g, rnd):
         stone(g, out, Z0 - .05, rnd, sink=0, bottom=-.37)
 
 
-def rocks(rnd):
-    g = S.Mesh()
-    trail = [V((-6.28, -5.73)), V((-5.09, -4.17)), V((-2.59, -2.98)), V((-.24, -2.41))]   # da ponte ate a porta (MEADOW_TRAILS, no world.gd)
-    def home(r, a):   # lugar da casa do Toby e o caminho
-        p = V((r * math.cos(a), r * math.sin(a)))
-        gap = lambda u, v: (p - u - (v - u) * max(0, min(1, (p - u).dot(v - u) / (v - u).length_squared))).length
-        return p.x < -2.4 and abs(p.y) < 4.6 or min(gap(u, v) for u, v in zip(trail, trail[1:])) < 1.3
-    for k in range(9):  # pedras grandes em volta da base
-        a = 2 * math.pi * (k + rnd.uniform(-.25, .25)) / 9
-        if abs(math.atan2(math.sin(a - DOOR[0]), math.cos(a - DOOR[0]))) < .55:
-            continue   # caminho ate a porta
-        r = R0 + 1.25 + rnd.uniform(0, .5)
-        bm, edge = S.block((r * math.cos(a), r * math.sin(a), rnd.uniform(-.05, .15)), (rnd.uniform(.4, .6), rnd.uniform(.4, .6), rnd.uniform(.3, .55)), .6, rnd)
-        if not home(r, a): S.add(g, bm, edge)
-        bm.free()
-    for k in range(14):  # pela beira da ilhota, meio dentro d'agua
-        a = 2 * math.pi * (k + rnd.uniform(-.3, .3)) / 14
-        r = rnd.uniform(6.0, 7.8)
-        s = rnd.uniform(.35, .8)
-        bm, edge = S.block((r * math.cos(a), r * math.sin(a), rnd.uniform(-.6, -.2)), (s, s * rnd.uniform(.7, 1.2), s * rnd.uniform(.6, 1.0)), .8, rnd)
-        if not home(r, a): S.add(g, bm, edge)
-        bm.free()
-    S.mark(B.finish(g, "farol_rochas"))
-
-
 def top(g, roof, floor, pedestal, lens, panes):
     """Lanterna como a de farol de verdade: balcao escuro com grade de ferro, mureta baixa, vidro alto com montantes finos,
     faixa branca e cupula bordo com uma haste fina."""
@@ -423,7 +398,6 @@ if __name__ == "__main__":
     B.finish(vidro, "farol_vidro")
     B.finish(lanterna, "farol_lanterna")
     door(rnd)
-    rocks(rnd)
     outside_collision()
     parede, janela, escada, chao, coluna, coisas = (S.Mesh() for _ in range(6))
     inner_walls(parede, janela, coisas)
