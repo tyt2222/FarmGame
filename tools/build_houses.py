@@ -1,5 +1,5 @@
 """Gera game/assets/houses/<nome>.glb: as casas dos moradores (ver docs/npcs.md): as palafitas da Marina Cole, do Grandpa Jonah e do Rook,
-e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell, do Otto Brandt, da Lorraine Pike, da Dra. Helen Moss e a capela do Father Ignatius.
+e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren, da Bea Salter, da Tess Smokewell, do Otto Brandt, da Lorraine Pike, da Dra. Helen Moss, a capela do Father Ignatius e a taverna da Jo Marsh.
 Uso: python tools/dev.py modelo casas (ou so uma: casas/cecily). Direto: blender -b --factory-startup -P tools/build_houses.py -- cecily
 
 Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/houses/, um arquivo por morador.
@@ -97,6 +97,11 @@ HOMES = {
     "ignatius": dict(KIND="ignatius", FW=2.3, FD=9.1, W=2.3, Y0=1.4, Y1=9.1, NAVE=6.4, EAVE=2.9, RIDGE=4.9, COT=(2.2, 3.5), DOOR=(-.45, .45, 2.05),
                      ROOF_Y=(1.75, 6.8), GLASS=(3.09, 4.87), BEDS=(3.1, 4.6, 6.1), WIN_BACK=(.6, .36, 1.0, 1.6), PAINT=7, ROOF=(0, 1, .2), LINING=1,
                      RW=3.4, RD=8.8, RH=2.9, CURTAIN=5, PEWS=(1.45, 2.4, 3.35), SCREEN=5.6),
+    # Jo Marsh: taverna. Pedra ate FLOOR2, andar de cima de enxaimel saindo ate YU, cumeeira de lado a lado (PITCH) e empena
+    # cruzada na frente (CROSS, em jo.py); GARDEN: mesas de barril la fora; TABLES: mesas do salao (meio, largura, fundo)
+    "jo": dict(KIND="jo", FW=3.1, FD=6.6, W=3.1, Y0=1.6, Y1=6.6, YU=.1, FLOOR2=2.6, EAVE=4.6, RIDGE=6.9, PITCH=2.3 / 3.25, DOOR=(-.45, .45, 2.05),
+               GARDEN=((4.75, 1.5), (4.75, 5.3)), TABLES=(((-1.85, 1.25), .8, 1.1), ((-1.3, 3.35), .8, 1.1)), PAINT=6, ROOF=(4, 5, .25), LINING=4,
+               RW=3.6, RD=6.2, RH=2.7, CURTAIN=4),
 }
 
 
@@ -232,6 +237,16 @@ def house(name, rnd, things):
         porch_hood(m, rnd)
         toby_wall(m, rnd)
         things(g, m["objetos"], rnd)
+    elif KIND == "jo":
+        foundation(m["pedra"], rnd)
+        front_steps(m["pedra"], rnd)
+        porch_floor(m["piso"], rnd)
+        sill(m["pedra"])
+        tavern_body(m, rnd)
+        tavern_porch(m, rnd)
+        tavern_roof(m, rnd)
+        tavern_stack(m)
+        things(g, m["objetos"], rnd)
     else:
         stilts(g, m["piso"], m["estacas"], rnd)
         (shed_frame if SHED else frame)(g)
@@ -262,6 +277,8 @@ def house(name, rnd, things):
         helen_dress(m["objetos"], rnd)
     elif KIND == "ignatius":
         ignatius_dress(m, rnd)
+    elif KIND == "jo":
+        jo_dress(m, rnd)
     else:
         dress(name, g, m["objetos"], rnd)
     potted(name)
@@ -285,7 +302,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "surfaces", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius"):
+for _part in ("stilts", "style", "interior", "surfaces", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea", "tess", "otto", "lorraine", "helen", "ignatius", "jo"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())
@@ -307,6 +324,7 @@ BUILD = {
     "lorraine": (lorraine_things, (lorraine_inside, lorraine_upstairs), 0, 0),
     "helen": (helen_things, (helen_inside, helen_upstairs), 0, 0),
     "ignatius": (ignatius_things, (ignatius_inside,), 0, 0),
+    "jo": (jo_things, (jo_inside, jo_upstairs), 0, 0),
 }
 
 

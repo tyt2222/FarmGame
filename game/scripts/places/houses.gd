@@ -296,6 +296,38 @@ const HOMES := {
 			[Vector3(1.25, -0.25, 0.35), Vector3(0.34, 0.5, 0.34)], [Vector3(-1.25, -0.25, 0.35), Vector3(0.34, 0.5, 0.34)]],
 		"trophy": null,
 	},
+	"jo": {   # taverna no meio da vila, entre o Otto e os Barlow
+		"kind": "ground", "pos": Vector2(-6.5, 6.7), "face": 0.0, "base": 0.45, "flat": Rect2(-3.6, -1.7, 9.3, 8.9),
+		"deck": Vector2(3.1, 6.6), "body": Vector3(3.1, 1.6, 6.6), "room": Vector3(3.6, 6.2, 2.7),
+		"wood": Color(1.0, 0.94, 0.86), "roof_moss": 0.2, "roof": "telhas", "leaf": "madeiras",
+		"smoke": [[Vector3(3.33, 8.2, -3.35), 0.8]],
+		"fire_in": [[Vector3(-3.24, 0.16, -3.35), 0.62]],
+		"lights": [[Vector3(-0.6, 2.35, -2.4), 1.2, 6.5], [Vector3(2.4, 2.2, -2.2), 0.8, 5.0], [Vector3(1.9, 1.9, -4.6), 0.6, 4.5], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.7, 1.35, -5.68), Vector3(1.82, 2.7, 1.06)], [Vector3(-1.32, 1.6, -5.17), Vector3(0.94, 3.2, 0.08)],
+			[Vector3(-0.375, 1.3, -5.17), Vector3(0.95, 2.6, 0.08)], [Vector3(0.6, 0.9, -5.17), Vector3(1.0, 1.8, 0.08)],
+			[Vector3(2.44, 0.55, -2.22), Vector3(0.6, 1.1, 3.1)], [Vector3(3.45, 0.9, -2.25), Vector3(0.3, 1.8, 3.1)],
+			[Vector3(3.1, 0.65, -4.52), Vector3(1.0, 1.3, 1.3)], [Vector3(1.85, 0.33, -1.1), Vector3(0.36, 0.66, 0.36)], [Vector3(1.85, 0.33, -1.85), Vector3(0.36, 0.66, 0.36)],
+			[Vector3(1.85, 0.33, -2.6), Vector3(0.36, 0.66, 0.36)], [Vector3(1.85, 0.33, -3.35), Vector3(0.36, 0.66, 0.36)],
+			[Vector3(-3.28, 0.7, -3.35), Vector3(0.7, 1.4, 1.95)],
+			[Vector3(-1.85, 0.4, -1.25), Vector3(1.66, 0.8, 1.1)], [Vector3(-1.3, 0.4, -3.35), Vector3(1.66, 0.8, 1.1)], [Vector3(1.05, 0.4, -0.3), Vector3(0.5, 0.8, 0.4)]],
+		"ramp": [Vector3(-1.79, 2.7, -5.67), 3.29, 1.0, 2.7],   # a mesma escada da Cecily
+		"attic": {
+			"room": Vector3(3.0, 5.4, 2.6), "hole": Rect2(-1.5, 3.3, 2.6, 1.0),
+			"ramp": [Vector3(-1.5, 0.0, -3.8), 2.6, 1.0, 2.135],
+			"arrive": [Vector3(-2.0, 0.05, -3.8), Vector3.LEFT], "leave": [Vector3(0.1, 1.2, -5.67), Vector3.RIGHT],
+			"lights": [[Vector3(0, 2.2, -1.7), 1.1, 7.0], [Vector3(2.0, 1.9, -3.8), 0.7, 4.5], [Vector3(-2.0, 1.9, -3.8), 0.7, 4.5]],
+			"inside": [[Vector3(-0.2, 0.5, -3.26), Vector3(2.7, 1.0, 0.1)], [Vector3(-0.2, 0.5, -4.34), Vector3(2.7, 1.0, 0.1)],
+				[Vector3(1.14, 0.5, -3.8), Vector3(0.1, 1.0, 1.1)], [Vector3(-2.36, 0.45, -1.07), Vector3(1.14, 0.9, 1.98)], [Vector3(2.36, 0.45, -1.07), Vector3(1.14, 0.9, 1.98)],
+				[Vector3(-1.54, 0.7, -0.91), Vector3(0.12, 1.4, 1.7)], [Vector3(1.54, 0.7, -0.91), Vector3(0.12, 1.4, 1.7)],
+				[Vector3(0, 0.45, -0.32), Vector3(1.0, 0.9, 0.5)], [Vector3(2.3, 0.45, -4.12), Vector3(1.32, 0.9, 2.2)], [Vector3(-2.55, 0.9, -5.12), Vector3(0.86, 1.8, 0.52)]],
+			"trophy": null,
+		},
+		"porch": [[Vector3(4.75, 0.0, -1.5), Vector3(0.95, 0.9, 0.95)], [Vector3(4.75, 0.0, -5.3), Vector3(0.95, 0.9, 0.95)],   # mesas de fora
+			[Vector3(3.4, 1.0, -3.35), Vector3(0.68, 4.0, 1.55)], [Vector3(5.45, 0.8, -0.3), Vector3(0.14, 2.5, 0.14)], [Vector3(5.45, 0.8, -6.2), Vector3(0.14, 2.5, 0.14)],
+			[Vector3(-1.97, 0.24, -1.2), Vector3(1.6, 0.48, 0.36)], [Vector3(2.6, 0.33, -1.15), Vector3(0.5, 0.66, 0.5)],
+			[Vector3(1.6, -0.1, 0.52), Vector3(0.52, 0.7, 0.52)], [Vector3(-1.45, -0.05, 0.6), Vector3(0.56, 0.8, 0.4)], [Vector3(-2.4, -0.28, 0.45), Vector3(0.34, 0.34, 0.34)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -452,6 +484,8 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 		_inner[name] = [leaf, leaf.transform, Transform3D(leaf.transform.basis.rotated(Vector3.UP, deg_to_rad(-100.0)), leaf.transform.origin), _doorway(room)]
 	for s: Array in h.get("tanks_in", []):
 		Aquarium.fill(room, Transform3D(Basis.IDENTITY, s[0]), s[1], s[2])
+	for s: Array in h.get("fire_in", []):
+		LampFlame.burn(room, s[0], s[1])
 	if h.has("hole"):
 		_stairwell(h.hole, room)
 	_furnish(h, room)
