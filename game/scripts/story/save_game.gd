@@ -30,7 +30,7 @@ static func store(world: Node) -> void:
 	if not on or world.menu != null:
 		return
 	var at: Vector3 = world.last_position
-	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z]}
+	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y]}
 	if Story.step == Story.FREE:
 		var s: Trawler = world.ship
 		data.barco = [s.position.x, s.position.z, s.rotation.y, s.moored]
@@ -44,7 +44,7 @@ static func store(world: Node) -> void:
 
 static func spot(otherwise: Vector3) -> Vector3:
 	var p: Array = data.get("lugar", [])
-	return Vector3(p[0], 0, p[1]) if p.size() == 2 else otherwise
+	return Vector3(p[0], p[2] if p.size() > 2 else 0.0, p[1]) if p.size() >= 2 else otherwise
 
 
 ## Onde ficou a traineira: {pos, yaw, moored}, ou vazio se nunca saiu do pier.
