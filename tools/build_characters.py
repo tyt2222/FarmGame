@@ -483,27 +483,56 @@ def strap(g, pts, radii, mat, off, tag="cling", cuts=3):
     g.tube(path, rs, mat, tag, n=6, up=[BODY.find_nearest(p)[1] for p in path])
 
 
-def over_shoulder(g, x0, x1, z_front, z_back, mat, off, size=(.019, .006), steps=18):
-    """Alca de um lado ao outro do ombro num unico plano: arco liso, sem torcer. x0 na frente, x1 nas costas."""
-    c = V((0, -.015, .93))
-    def angle(z, back):  # angulo (0 = frente, 90 = em cima) em que o arco chega a altura z
-        a = math.asin(max(-1, min(1, (z - c.z) / math.hypot(z - c.z, .105))))
-        return math.pi - a if back else a
-    a0, a1 = angle(z_front, False), angle(z_back, True)
-    pts = []
-    for k in range(steps + 1):
-        a = a0 + (a1 - a0) * k / steps
-        x = x0 + (x1 - x0) * smooth(math.pi / 2, a1, a)
-        o, d = V((x, c.y, c.z)), V((0, -math.cos(a), math.sin(a)))
-        hit = BODY.ray_cast(o + d * .5, -d, .5)[0]
-        r = (hit - o).length if hit is not None else .1
-        pts.append([x, r + off + .014 * max(0, math.sin(a)) ** 4, a])
-    for _ in range(3):  # tira os degraus das faces do corpo
-        for i in range(1, steps): pts[i][1] = max((pts[i - 1][1] + 2 * pts[i][1] + pts[i + 1][1]) / 4, pts[i][1] - .004)
-    path = [V((x, c.y - r * math.cos(a), c.z + r * math.sin(a))) for x, r, a in pts]
-    ups = [V((0, -math.cos(a), math.sin(a))) for _, _, a in pts]
-    for s in (1, -1):
-        g.tube([V((s * p.x, p.y, p.z)) for p in path], [size] * len(path), mat, "cling", n=6, up=ups)
+def tree_of(*geos):
+    """Superficie onde alcas e golas se apoiam: a pele e as pecas ja feitas."""
+    vs, fs = list(SKIN["v"]), list(SKIN["f"])
+    for g in geos:
+        for q in g.solids:
+            n = len(vs)
+            vs += q["v"]
+            fs += [tuple(i + n for i in f) for f in q["f"]]
+    return BVHTree.FromPolygons(vs, fs)
+
+
+def spline(pts, cuts):
+    """Curva lisa que passa por todos os pontos (tuplas de qualquer tamanho)."""
+    q = [tuple(2 * a - b for a, b in zip(pts[0], pts[1])), *pts, tuple(2 * a - b for a, b in zip(pts[-1], pts[-2]))]
+    out = []
+    for a, b, c, d in zip(q, q[1:], q[2:], q[3:]):
+        for k in range(cuts):
+            t = k / cuts
+            out.append(tuple(.5 * (2 * y + (z - x) * t + (2 * x - 5 * y + 4 * z - w) * t * t + (3 * y - x - 3 * z + w) * t ** 3) for x, y, z, w in zip(a, b, c, d)))
+    return out + [tuple(pts[-1])]
+
+
+def ribbon(g, pts, mat, tree, off=.004, thick=.006, tag="cling", cuts=5, sides=(1, -1)):
+    """Fita de pano moldada na superficie: pts sao (x, y, z, meia largura) do caminho. A borda encosta no tecido de baixo."""
+    path = spline(pts, cuts)
+    P, N = [], []
+    for q in path:
+        loc, nor = tree.find_nearest(V(q[:3]))[:2]
+        P.append(loc + nor * off)
+        N.append(nor)
+    for _ in range(3):
+        N = [N[0]] + [(a + b * 2 + c).normalized() for a, b, c in zip(N, N[1:], N[2:])] + [N[-1]]
+        M = [P[0]] + [(a + b * 2 + c) / 4 for a, b, c in zip(P, P[1:], P[2:])] + [P[-1]]
+        for i, m in enumerate(M):  # alisa, mas nunca afunda
+            loc, nor = tree.find_nearest(m)[:2]
+            low = off * .8 - (m - loc).dot(nor)
+            P[i] = m + nor * low if low > 0 else m
+    rs = []
+    for i, (p, n) in enumerate(zip(P, N)):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        side = t.cross(n).normalized()
+        n = side.cross(t).normalized()
+        up = []
+        for u in (-1, -.55, .55, 1):
+            q = p + side * path[i][3] * u
+            loc, nor = tree.find_nearest(q)[:2]
+            h = max(-.012, min(.012, (loc - q).dot(n) + off))
+            up.append(q + n * (h if h > 0 else h * .8) - n * (.0025 if abs(u) == 1 else 0))
+        rs.append(up + [q - n * thick for q in reversed(up)])
+    for s in sides: g.rings([[mirror(q, s) for q in r] for r in rs], mat, tag)
 
 
 def skin_pt(th, z, off):
@@ -528,45 +557,104 @@ def buttons(g, zs, off, mat, th=0):
         g.tube([p + V((0, .004, 0)), p + V((0, -.007, 0))], .0095, mat, "torso", n=6)
 
 
-def collar(g, mat, off=.016, drop=.05):
-    """Gola em duas abas."""
-    g.surf(torso_pt, [(1.005, off + .004), (1.045, off + .010), (1.052, off - .004)], mat, "torso", n=12)
-    for s in (1, -1):
-        a, b, c = on_body((s * .010, -.100, 1.010), off), on_body((s * .082, -.074, 1.030), off), on_body((s * .060, -.128, 1.010 - drop), off + .004)
-        d = V((0, -.011, .004))
-        vs = [a, b, c, a + d, b + d, c + d]
-        fs = [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]
-        g.add(vs, fs, [tuple((vs[i].x / TILE, vs[i].z / TILE) for i in f) for f in fs], mat, "torso", flat=True)
+def shape(g, fn):
+    """Amassa a ultima peca a mao: fn(ponto, regra) devolve o deslocamento."""
+    q = g.solids[-1]
+    q["v"] = [p + V(fn(p, t)) for p, t in zip(q["v"], q["tags"])]
 
 
-def top(id_, label, g, colors, hides): item("cima", id_, label, g, colors, hides, bvh=BODY, region_fn=lambda p, tag: 12 if tag == "torso" and p.z < .69 else 0)
+def swell(p, *spots):
+    """Volumes soltos do pano: (angulo em graus, z, largura em graus, altura, quanto sai)."""
+    a = math.degrees(math.atan2(p.x, -p.y))
+    o = sum(k * math.exp(-((((a - c + 180) % 360) - 180) / w) ** 2 - ((p.z - z) / h) ** 2) for c, z, w, h, k in spots)
+    return V((p.x, p.y, 0)).normalized() * o
+
+
+def collar(g, mat, open_=9, tip=.046, back=.034, spread=13, round_=False):
+    """Gola virada: sobe rente ao pescoco, dobra e deita sobre a propria camisa. tip/back = comprimento da aba na frente e atras."""
+    tree, rs, n = tree_of(g), [], 33
+    for i in range(n):
+        d = open_ + (360 - 2 * open_) * i / (n - 1)
+        near, sg = min(d, 360 - d), 1 if d < 180 else -1
+        front = 1 - smooth(open_, 85, near)
+        out = lambda deg, r, z: V((math.sin(math.radians(deg)) * r, .004 - math.cos(math.radians(deg)) * r, z))
+        z = 1.045 - .030 * front ** 1.5
+        front = 1 - smooth(open_ + 14, 95, near)
+        ln = back + (tip - back) * front ** 2
+        if round_: ln = back + .012 * front - .030 * max(0, 1 - (near - open_) / 14) ** 2
+        e = d + sg * spread * max(0, 1 - (near - open_) / 26) * (0 if round_ else 1)
+        fold = out(d, .072 + .014 * front, z + .001)
+        rs.append([out(d, .056, z - .030), out(d, .064 + .012 * front, z), fold, out(e, .070 + ln, z - .022 - ln * .95 * front)])
+    def clear(q, o):  # quanto falta para o ponto ficar a 'o' do tecido
+        loc, nor = tree.find_nearest(q)[:2]
+        return loc + nor * o - q
+    far = [r[3] for r in rs]
+    for _ in range(4):  # encosta na camisa e alisa o contorno, sem mexer nas duas pontas
+        far = [q + clear(q, .012) for q in far]
+        far = [far[0]] + [(a + b * 2 + c) / 4 for a, b, c in zip(far, far[1:], far[2:])] + [far[-1]]
+    for r, q in zip(rs, far):
+        mids = [r[2].lerp(q, t) for t in (.35, .7)]
+        lift = [c if c.length > 0 and (tree.find_nearest(m)[0] + tree.find_nearest(m)[1] * .013 - m).dot(tree.find_nearest(m)[1]) > 0 else V() for m in mids for c in [clear(m, .013)]]
+        r[3:] = [mids[0] + lift[0], mids[1] + lift[1], q, q + clear(q, .001)]
+    g.rings(rs, mat, "roupa")
+
+
+def panel(g, fn, corners, off, mat, tag, thick=.010, n=3):
+    """Pano costurado por cima, com quatro cantos livres (a, z): nada fica em esquadro perfeito."""
+    p00, p10, p11, p01 = corners
+    mix = lambda u, v: tuple((a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + e * u) * v for a, b, e, d in zip(p00, p10, p11, p01))
+    def at(u, v, o):
+        a, z = mix(u, v)
+        return fn(a, z, o)
+    g.patch(at, 0, 1, 0, 1, off, mat, tag, nu=n, nv=n, thick=thick)
+
+
+def button(g, p, mat, r=.0085, tag="torso", d=V((0, -1, 0))):
+    g.tube([p - d * .003, p + d * .004, p + d * .0055], [r, r, r * .7], mat, tag, n=8, up=V((0, 0, 1)))
+
+
+def top(id_, label, g, colors, hides, **kw): item("cima", id_, label, g, colors, hides, bvh=BODY, **kw, region_fn=lambda p, tag: 12 if tag == "torso" and p.z < .69 else 0)
 
 
 def build_tops():
     T = ("tronco", "peito")
     base = lambda o, z0=.56: [(z0, o - .002), (.64, o - .003), (.69, o - .003), (.72, o), (.78, o), (.825, o), *((z, o) for z in HOLE), (1.01, o)]
-    g = Geo()
-    g.trunk(base(.013) + [(1.030, .010)], "t0.p_camiseta", sleeve=[(ARM_T0, .018), (.125, .024)])
-    sleeves(g, [(.104, .026), (.108, .031), (.132, .032), (.136, .024)], "t1.cloth", None, cap=(0, .02))
-    g.surf(torso_pt, [(1.012, .012), (1.034, .016), (1.040, .004)], "t1.cloth", "torso")
+    loose = lambda p, t: swell(p, (38, .78, 26, .03, .005), (-32, .80, 22, .035, .004), (150, .78, 30, .03, .005), (-155, .81, 24, .035, .004)) if t == "torso" else (0, 0, 0)
+    front = lambda g, a, z0, z1, mat, o=.0065: panel(g, torso_pt, ((-a, z0), (a, z0 - .003), (a + .02, z1), (-a, z1)), .013 + o, mat, "torso", n=2)
+    def cuffs(g, t, o, mat, wide=.018):  # barra da manga virada, com espessura
+        sleeves(g, [(t - .004, o - .005), (t, o + .0035), (t + wide, o + .0045), (t + wide + .003, o - .005)], mat, None, cap=(0, .025))
+    def rib(g, mat, o=.012):  # gola careca
+        g.surf(torso_pt, [(1.008, o - .002), (1.020, o + .005), (1.034, o + .006), (1.041, o - .002)], mat, "torso", n=16)
+    def pocket(g, c, z0, z1, w, o, mat, flap=None, dz=.003):
+        panel(g, torso_pt, ((c - w, z0 + dz), (c + w * .9, z0 - dz), (c + w, z1), (c - w * 1.05, z1 + dz)), o, mat, "torso", n=2)
+        if flap: panel(g, torso_pt, ((c - w * 1.15, z1 - .018), (c + w * 1.12, z1 - .021), (c + w * 1.12, z1 + .005), (c - w * 1.15, z1 + .008)), o + .004, flap, "torso", thick=.012, n=2)
+
+    g = Geo()  # camiseta: gola careca e manga aberta com barra
+    g.trunk(base(.013) + [(1.030, .010)], "t0.p_camiseta2", sleeve=[(ARM_T0, .018), (.112, .023), (.142, .028)])
+    shape(g, loose)
+    cuffs(g, .134, .026, "t1.cloth", .012)
+    rib(g, "t1.cloth")
     top("camiseta", "Camiseta", g, ["#f4efe4", "#e3dccb"], T + ("braco_alto", "ombro"))
 
-    g = Geo()
-    g.trunk(base(.015) + [(1.030, .012)], "t0.cloth", sleeve=[(ARM_T0, .020), (.130, .025)])
-    sleeves(g, [(.110, .026), (.114, .033), (.146, .034), (.150, .026)], "t1.cloth", None, cap=(0, .02))
-    collar(g, "t0.cloth", .018)
-    g.patch(torso_pt, -.07, .07, .70, 1.0, .021, "t0.cloth", "torso", nu=1, nv=5, thick=.014)
-    buttons(g, (.75, .84, .93), .021, "t2.wood")
+    g = Geo()  # camisa de explorador: dois bolsos com aba, ombreiras e manga dobrada
+    g.trunk(base(.015) + [(1.030, .011)], "t0.p_explorador", sleeve=[(ARM_T0, .020), (.112, .025), (.146, .030)])
+    shape(g, loose)
+    cuffs(g, .134, .029, "t1.cloth", .022)
+    front(g, .11, .70, 1.004, "t0.cloth", .008)
+    for z in (.735, .795, .855, .915): button(g, torso_pt(.01, z, .021), "t2.wood")
     for s in (1, -1):
-        g.patch(torso_pt, s * .52 - .26, s * .52 + .26, .825, .900, .023, "t0.cloth", "torso", thick=.014)
-        g.patch(torso_pt, s * .52 - .29, s * .52 + .29, .888, .912, .028, "t1.cloth", "torso", nv=1, thick=.016)
+        pocket(g, s * .44, .835 + .002 * s, .915, .18, .0215, "t0.cloth", "t0.cloth")
+        button(g, torso_pt(s * .44, .905, .0265), "t2.wood", .007, d=V((s * .4, -.9, 0)))
+    collar(g, "t0.cloth")
     top("explorador", "Camisa de explorador", g, ["#c98a4b", "#f0e2c0", "#6b4128"], T + ("braco_alto", "ombro"))
 
-    g = Geo()
-    g.trunk(base(.013) + [(1.030, .010)], "t0.plain", cap=.01, sleeve=[(ARM_T0, .032), (.105, .036), (.132, .022), (.140, .014)])
-    sleeves(g, [(.132, .014), (.136, .021), (.154, .021), (.158, .013)], "t1.plain", None, cap=(0, .01))
-    collar(g, "t1.plain", .014, .035)
-    buttons(g, (.70, .78, .86, .93), .015, "t1.wood")
+    g = Geo()  # blusa: manga bufante franzida no punho e gola redonda
+    g.trunk(base(.013) + [(1.030, .010)], "t0.p_blusa", cap=.01, sleeve=[(ARM_T0, .026), (.100, .037), (.118, .040), (.136, .028), (.146, .016)])
+    shape(g, lambda p, t: loose(p, t) if t == "torso" else V((0, .0035 * math.sin(p.y * 160 + p.z * 60), .0035 * math.sin(p.y * 210))) if t == "arm" else (0, 0, 0))
+    cuffs(g, .144, .018, "t1.cloth", .012)
+    front(g, .07, .70, 1.004, "t0.cloth", .005)
+    for z in (.72, .775, .83, .885, .94): button(g, torso_pt(0, z, .0175), "t1.wood", .007)
+    collar(g, "t1.cloth", 7, back=.040, round_=True)
     top("blusa", "Blusa bufante", g, ["#fbf6ec", "#f6ead4"], T + ("braco_alto", "ombro"))
 
     g = Geo()  # nasce da propria pele: tecido fino, sem volume sobrando
@@ -575,28 +663,48 @@ def build_tops():
     g.surf(skin_pt, [(.912, .002), (.916, .010), (.934, .010), (.938, .002)], "t1.cloth", "cling", n=24)
     top("faixa", "Top faixa", g, ["#b9707c", "#a35c6b"], ())
 
-    g = Geo()
-    g.trunk([(.545, .018), (.565, .030), (.64, .032), (.69, .030), (.72, .026), (.78, .022), (.825, .021), *((z, .020) for z in HOLE), (1.01, .018), (1.03, .012)], "t0.knit",
-            sleeve=[(ARM_T0, .023), (.12, .026), (.18, .026), (.25, .027), (.315, .025)])
-    torso_shell(g, [(.530, .018), (.534, .030), (.572, .038), (.580, .030)], "t1.knit", cap=(.03, 0))
-    sleeves(g, [(.300, .020), (.304, .032), (.338, .028), (.342, .016)], "t1.knit", None, cap=(0, .01))
-    g.surf(torso_pt, [(1.005, .018), (1.018, .030), (1.050, .030), (1.058, .014)], "t1.knit", "torso")
+    g = Geo()  # sueter de tranca: largo, com punho, barra e gola em canelado
+    g.trunk([(.555, .024), (.575, .034), (.64, .033), (.68, .025), (.72, .026), (.78, .022), (.825, .020), *((z, .018) for z in HOLE), (1.01, .016), (1.03, .012)], "t0.p_sueter",
+            sleeve=[(ARM_T0, .022), (.12, .026), (.155, .025), (.18, .028), (.21, .025), (.25, .030), (.285, .034), (.312, .028)])
+    shape(g, lambda p, t: swell(p, (40, .61, 26, .03, .006), (-35, .77, 24, .04, .005), (155, .61, 30, .03, .006)) if t == "torso" else (0, 0, 0))
+    torso_shell(g, [(.532, .020), (.536, .029), (.568, .034), (.578, .028)], "t1.canelado", cap=(.03, 0), n=16)
+    sleeves(g, [(.296, .026), (.300, .036), (.332, .037), (.337, .024)], "t1.canelado", None, cap=(0, .01), n=10)
+    g.surf(torso_pt, [(1.004, .014), (1.016, .023), (1.040, .024), (1.054, .020), (1.058, .010)], "t1.canelado", "torso", n=16)
     top("sueter", "Suéter", g, ["#4f8a8b", "#f0dfbf"], T + ("quadril", "ombro", "braco_alto", "braco_baixo", "antebraco"))
 
+    def scoop(p, t):  # a borda desce no meio e embaixo do braco; as alcas nascem dos quatro pontos altos
+        if p.z < .93: return loose(p, t)
+        a = abs(math.degrees(math.atan2(p.x, -p.y)))
+        near = min(abs(a - 41), abs(a - 139))
+        return (0, 0, -.018 if a < 20 else -.006 if a > 160 else -.012 if near > 30 else 0)
+    # alca que nasce larga da frente, afina no ombro e alarga de novo nas costas: decote e cava saem em curva
+    arch = [(.070, -.125, .922, .032), (.076, -.112, .945, .027), (.081, -.070, .990, .019), (.083, -.010, 1.02, .017), (.081, .050, .985, .019), (.074, .085, .945, .027), (.068, .092, .922, .032)]
     g = Geo()
-    torso_shell(g, base(.013)[:-2] + [(.965, .012), (.972, .002)], "t0.stripes")
-    over_shoulder(g, .078, .078, .935, .935, "t0.plain", .014, (.022, .007))
-    top("regata", "Regata", g, ["#f3e9d6"], T)
+    lev = base(.013)[:-2] + [(.946, .012), (.954, .009)]
+    g.trunk(lev, "t0.p_marinheira", cap=.03)
+    shape(g, scoop)
+    ribbon(g, arch, "t0.plain", tree_of(), .0060)
+    top("regata", "Regata marinheira", g, ["#f3e9d6"], T)
 
-    g = Geo()  # tudo pintado na textura: gola, botoes e bolso
-    g.trunk(base(.013) + [(1.030, .010)], "t0.p_gola", sleeve=[(ARM_T0, .017), (.13, .022)])
-    sleeves(g, [(.116, .0245), (.134, .0255)], "t0.cloth", None, cap=(0, .02))
-    g.surf(torso_pt, [(1.010, .012), (1.032, .017), (1.040, .004)], "t0.cloth", "torso")
-    top("gola_botao", "Camisa com botões", g, ["#8d9c4c"], T + ("braco_alto", "ombro"))
+    g = Geo()  # polo usada para fora da calca: larga na barra, mangas abertas
+    g.trunk([(.592, .034), (.602, .039), (.632, .039), (.655, .0385), (.680, .037), (.705, .034), (.735, .027), (.78, .018), (.825, .016), *((z, .014) for z in HOLE), (1.01, .012), (1.030, .008)],
+            "t0.p_polo", cap=.05, sleeve=[(ARM_T0, .019), (.112, .025), (.146, .032)])
+    shape(g, lambda p, t: swell(p, (38, .66, 26, .05, .006), (-30, .70, 22, .05, .005), (150, .66, 30, .06, .007), (-160, .72, 24, .05, .005))
+          + V((0, 0, (.007 * math.sin(3 * math.atan2(p.x, -p.y) + .6) - .006 * smooth(0, .1, p.y)) * smooth(.64, .60, p.z))) if t == "torso" else (0, 0, 0))
+    cuffs(g, .140, .031, "t1.cloth")
+    front(g, .13, .867, 1.004, "t0.cloth")
+    for z in (.942, .910, .880): button(g, torso_pt(.02, z, .0195), "t2.plain")
+    pocket(g, .43, .836, .918, .18, .0225, "t0.cloth")
+    panel(g, torso_pt, ((.23, .906), (.63, .900), (.63, .921), (.23, .928)), .0255, "t0.cloth", "torso", thick=.012, n=2)
+    collar(g, "t1.cloth")
+    top("gola_botao", "Camisa polo", g, ["#93a24e", "#e9dfbf", "#f4ead0"], T + ("braco_alto", "ombro"),
+        extra={"com_cinto": lambda p, t: V((p.x, p.y, 0)).normalized() * -.017 * math.exp(-((p.z - .679) / .035) ** 2) if t == "torso" else (0, 0, 0)})
 
     g = Geo()
-    g.trunk(base(.012)[:-2] + [(.962, .012), (.968, .003)], "t0.p_regata")
-    over_shoulder(g, .086, .086, .925, .925, "t0.plain", .014, (.024, .007))
+    g.trunk(lev, "t0.p_regata2", cap=.03)
+    shape(g, scoop)
+    ribbon(g, arch, "t0.plain", tree_of(), .0060)
+    for z in (.905, .875): button(g, torso_pt(0, z, .014), "t0.wood", .006)
     top("regata_lisa", "Regata lisa", g, ["#efe6cf"], T)
 
 
@@ -609,7 +717,7 @@ def waist(g, mat, o=.018, z0=.655, z1=.700):
     torso_shell(g, [(z0, o - .006), (z0 + .004, o + .004), (z1 - .004, o + .004), (z1, -.003)], mat)
 
 
-def bottom(id_, label, g, colors, hides): item("baixo", id_, label, g, colors, hides, bvh=BODY)
+def bottom(id_, label, g, colors, hides, **kw): item("baixo", id_, label, g, colors, hides, bvh=BODY, **kw)
 
 
 def hip_sq(z):
@@ -624,98 +732,158 @@ def skirt_pt(a, z, rx, ry):
     return torso_pt(a, z, .016).lerp(flare, smooth(.69, .53, z))
 
 
-def skirt(g, levels, mat, n=16, tag="skirt", **kw):
+def drape(a, z):
+    """Ondas do pano que cresce para a barra, de larguras diferentes."""
+    return .011 * smooth(.62, .30, z) * (math.sin(7 * a + .6) + .6 * math.sin(11 * a + 2.1) + .4 * math.sin(4 * a))
+
+
+def skirt(g, levels, mat, n=16, tag="skirt", waves=0, **kw):
     ang = [2 * PI * (i + .5) / n for i in range(n)]
-    g.rings([[skirt_pt(a, z, rx, ry) for a in ang] for z, rx, ry in levels], mat, tag, **kw)
+    g.rings([[skirt_pt(a, z, rx + waves * drape(a, z), ry + waves * drape(a, z)) for a in ang] for z, rx, ry in levels], mat, tag, **kw)
 
 
-def waistband(g, mat, n=16, z0=.668, z1=.712):
+def waistband(g, mat, n=36, z0=.668, z1=.712):
     """Cos das saias: mesmos angulos da saia, para as facetas coincidirem."""
-    torso_shell(g, [(z0, .014), (z0 + .004, .025), (z1 - .004, .025), (z1, .004)], mat, n=n, phase=.5)
+    torso_shell(g, [(z0, .014), (z0 + .004, .027), (z1 - .004, .027), (z1, .004)], mat, n=n, phase=.5)
 
 
 def build_bottoms():
     hip = lambda o: [(SPLIT_Z, o + .003), (.56, o + .004), (.64, o + .004), (.68, o)]
-    g = Geo()
-    g.trunk(hip(.018), "t0.cloth", legs=[(.41, .020), (.35, .022), (.30, .022), (.25, .022), (.18, .022), (.105, .019)])
-    waist(g, "t0.cloth")
-    for s in (1, -1): g.patch(LEGS[s], s * 1.25 - .5, s * 1.25 + .5, .34, .43, .032, "t0.cloth", "leg", thick=.016)
+    def loops(g, mat, angs=(28, 95, 152)):  # passantes do cos
+        for d in (*angs, *(-a for a in angs)):
+            a = math.radians(d)
+            n = (torso_pt(a, .68, .1) - torso_pt(a, .68, 0)).normalized()
+            g.tube([torso_pt(a, z, o) for z, o in ((.653, .019), (.661, .0235), (.688, .0235), (.697, .012))], [(.008, .003)] * 4, mat, "torso", n=4, up=[n] * 4)
+    def back_pockets(g, mat, flap, o=.0255):
+        for s, dz in ((1, 0), (-1, .004)):
+            c = PI - s * .50
+            panel(g, torso_pt, ((c - .25, .560 + dz), (c + .25, .564 - dz), (c + .29, .632), (c - .29, .635)), o, mat, "torso", n=2)
+            panel(g, torso_pt, ((c - .30, .620), (c + .30, .617), (c + .30, .634), (c - .30, .637)), o + .003, flap, "torso", thick=.012, n=2)
+    def roll(g, z0, z1, o, mat, tag="leg", sway=.004):  # barra virada, um pouco torta
+        for s in (1, -1):
+            g.surf(lambda th, z, q, s=s: LEGS[s](th, z + sway * math.sin(th + s), q), [(z1 + .003, o - .008), (z1, o), (z0, o + .003), (z0 - .004, o - .008)], mat, tag, n=10, cap=(0, .02))
+    knees = lambda p, t: V((0, -.006 * math.exp(-((p.z - .30) / .035) ** 2) * (p.y < -.04), .004 * math.sin(9 * p.y / .09 + (2 if p.x > 0 else 0)) * smooth(.27, .20, p.z))) if t == "leg" else (0, 0, 0)
+
+    g = Geo()  # calca de explorador: bolso com aba na coxa e pano sobrando sobre a bota
+    g.trunk(hip(.018), "t0.p_calca", legs=[(.41, .021), (.35, .020), (.30, .024), (.262, .020), (.215, .027), (.175, .024), (.135, .031), (.105, .026)])
+    shape(g, knees)
+    waist(g, "t0.cloth", .018, .655, .702)
+    loops(g, "t0.cloth")
+    for s in (1, -1):
+        c, d = s * 1.25, .003 * s
+        panel(g, LEGS[s], ((c - .42, .335 + d), (c + .42, .333 - d), (c + .44, .412), (c - .44, .415)), .034, "t0.cloth", "leg", thick=.016, n=2)
+        panel(g, LEGS[s], ((c - .48, .394), (c + .48, .391), (c + .48, .420), (c - .48, .424)), .039, "t0.cloth", "leg", thick=.016, n=2)
+    back_pockets(g, "t0.cloth", "t0.cloth", .027)
     bottom("calca", "Calça", g, ["#8a5a3a"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano"))
 
     g = Geo()
-    g.trunk(hip(.018), "t0.cloth", cap=.03, legs=[(.41, .022), (.378, .030), (.350, .034)])
-    for s in (1, -1): g.surf(LEGS[s], [(.374, .034), (.370, .041), (.338, .042), (.334, .034)], "t1.cloth", "thigh.*", n=8, cap=(0, .02))
+    g.trunk(hip(.018), "t0.p_short2", cap=.03, legs=[(.41, .023), (.378, .030), (.350, .035)])
+    roll(g, .338, .372, .043, "t1.cloth", "thigh.*")
     waist(g, "t1.cloth")
+    loops(g, "t0.cloth")
+    back_pockets(g, "t0.cloth", "t1.cloth", .027)
     bottom("bermuda", "Bermuda", g, ["#a9804f", "#8f6a3f"], ("quadril", "coxa_alta"))
 
-    g = Geo()  # jeans com barra dobrada, detalhes pintados
-    g.trunk(hip(.016), "t0.p_jeans", cap=.03, legs=[(.41, .018), (.35, .018), (.30, .020), (.25, .018), (.165, .022)])
-    legs_shell(g, [(.178, .023), (.174, .029), (.112, .022), (.108, .014)], "t1.cloth", None, cap=(0, .02))
-    waist(g, "t0.cloth", .018)
-    bottom("jeans", "Jeans com barra", g, ["#4d4763", "#d9d2d6"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano"))
+    g = Geo()  # jeans: joelho marcado, pano sobrando na canela e barra virada duas vezes
+    g.trunk(hip(.016), "t0.p_jeans2", cap=.03, legs=[(.41, .019), (.35, .017), (.30, .022), (.262, .017), (.225, .025), (.200, .019), (.172, .027), (.160, .022)])
+    shape(g, lambda p, t: V((0, -.007 * math.exp(-((p.z - .30) / .035) ** 2) * (p.y < -.04), .004 * math.sin(9 * p.y / .09 + (2 if p.x > 0 else 0)) * smooth(.27, .20, p.z))) if t == "leg" else (0, 0, 0))
+    for s_ in (1, -1):
+        tilt = lambda th, z, o, s_=s_: LEGS[s_](th, z + .005 * math.sin(th + s_), o)
+        g.surf(tilt, [(.182, .022), (.179, .032), (.142, .034), (.137, .027)], "t1.denim", "leg", n=10, cap=(0, .02))
+        g.surf(tilt, [(.150, .030), (.146, .038), (.112, .034), (.108, .020)], "t1.denim", "leg", n=10, cap=(0, .02))
+    waist(g, "t0.denim", .018, .655, .702)
+    loops(g, "t0.denim")
+    button(g, torso_pt(0, .679, .021), "t2.plain", .010)
+    back_pockets(g, "t0.denim", "t1.denim")
+    panel(g, LEGS[1], ((-.42, .268), (.36, .274), (.40, .345), (-.36, .338)), .0335, "t1.denim", "leg", thick=.016, n=4)  # um remendo so
+    bottom("jeans", "Jeans com barra", g, ["#4a5578", "#8d9bb8", "#d9a441"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano"))
 
     g = Geo()
-    g.trunk(hip(.016), "t0.p_short", cap=.03, legs=[(.43, .020), (.405, .023), (.385, .022)])
-    for s in (1, -1): g.surf(LEGS[s], [(.408, .024), (.404, .031), (.372, .031), (.368, .022)], "t0.cloth", "thigh.*", n=8, cap=(0, .02))
+    g.trunk(hip(.016), "t0.p_short2", cap=.03, legs=[(.43, .020), (.405, .024), (.385, .026)])
+    roll(g, .372, .404, .033, "t0.cloth", "thigh.*")
     waist(g, "t0.cloth", .018)
+    loops(g, "t0.cloth")
+    button(g, torso_pt(0, .679, .021), "t0.wood", .010)
+    back_pockets(g, "t0.cloth", "t0.cloth")
     bottom("short", "Short", g, ["#a07c56"], ("quadril", "coxa_alta"))
 
-    g = Geo()  # macacao jeans
-    g.trunk([(SPLIT_Z, .025), (.56, .027), (.64, .031), (.70, .032), (.725, .026)], "t0.p_macacao", cap=.03,
-            legs=[(.40, .027), (.35, .030), (.30, .032), (.25, .033), (.165, .032)])
-    legs_shell(g, [(.185, .036), (.180, .044), (.130, .036), (.126, .026)], "t1.denim", None, cap=(0, .02))
-    g.patch(torso_pt, -.74, .74, .70, .905, .028, "t0.denim", "torso", nu=4, nv=3, taper=.16, thick=.016)
-    g.patch(torso_pt, -.64, .64, .890, .912, .033, "t1.denim", "torso", nu=4, nv=1, thick=.018)
-    g.patch(torso_pt, -.34, .34, .755, .845, .036, "t1.denim", "torso", nu=2, nv=1, thick=.014)
-    g.patch(torso_pt, PI - .62, PI + .62, .70, .80, .032, "t0.denim", "torso", nu=4, nv=2, taper=.3, thick=.016)
+    g = Geo()  # macacao: peitilho com bolso, alcas inteiras que se juntam nas costas
+    g.trunk([(SPLIT_Z, .025), (.56, .027), (.64, .031), (.70, .034), (.728, .028)], "t0.p_macacao2", cap=.03,
+            legs=[(.40, .027), (.35, .028), (.30, .032), (.262, .028), (.225, .035), (.195, .030), (.165, .034)])
+    shape(g, knees)
+    roll(g, .128, .182, .044, "t1.denim")
+    under = tree_of(SHIRT)
+    panel(g, torso_pt, ((-.74, .70), (.74, .70), (.60, .902), (-.60, .905)), .028, "t0.denim", "torso", .016, 4)
+    panel(g, torso_pt, ((-.63, .886), (.63, .883), (.61, .910), (-.61, .913)), .032, "t1.denim", "torso", .018, 4)
+    panel(g, torso_pt, ((-.32, .752), (.33, .749), (.36, .842), (-.35, .845)), .035, "t1.denim", "torso", .014, 2)
+    panel(g, torso_pt, ((PI - .62, .70), (PI + .62, .70), (PI + .36, .812), (PI - .36, .812)), .031, "t0.denim", "torso", .018, 4)
+    ribbon(g, [(.070, -.130, .885, .015), (.076, -.118, .935, .014), (.080, -.065, .995, .014), (.080, .000, 1.02, .014), (.073, .060, .985, .014), (.056, .090, .915, .014), (.036, .095, .845, .014), (.024, .095, .795, .014)], "t0.denim", under, .011, .013, tag="roupa")
     for s in (1, -1):
-        if s == 1: over_shoulder(g, .076, .036, .885, .775, "t0.denim", .022)
-        p = on_body((s * .074, -.14, .893), .032)
-        g.tube([p, p + V((0, -.010, 0))], .014, "t2.plain", "cling", n=8)
-        g.patch(LEGS[s], s * .10 - .52, s * .10 + .52, .262, .345, .042, "t1.denim", "leg", thick=.016)
-        g.patch(torso_pt, s * 1.12 - .30, s * 1.12 + .30, .53, .61, .042, "t1.denim", "torso", thick=.016)
-    bottom("macacao", "Macacão jeans", g, ["#5b8fcf", "#7fb0e2", "#e8c35a"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano", "barra"))
+        button(g, torso_pt(s * .52, .897, .034), "t2.plain", .013, d=V((s * .25, -.97, 0)))
+        panel(g, torso_pt, ((s * 1.10 - .30, .535), (s * 1.10 + .30, .532), (s * 1.10 + .30, .612), (s * 1.10 - .30, .618)), .040, "t1.denim", "torso", .016, 2)
+    panel(g, LEGS[1], ((-.40, .262), (.36, .268), (.38, .342), (-.38, .336)), .043, "t1.denim", "leg", .018, 4)
+    panel(g, LEGS[-1], ((-.42, .270), (.40, .262), (.38, .330), (-.40, .340)), .043, "t1.denim", "leg", .018, 4)
+    bottom("macacao", "Macacão jeans", g, ["#5b8fcf", "#7fb0e2", "#e8c35a"], ("quadril", "coxa_alta", "coxa", "canela", "tornozelo", "cano", "barra"), extra={"sobre_pele": lambda p, t: V(bare(p, t)) * .5})
 
-    g = Geo()  # saia longa com avental
+    g = Geo()  # saia longa franzida com avental
     L = [(.705, .160, .120), (.66, .170, .130), (.62, .180, .144), (.58, .188, .156), (.46, .204, .182), (.32, .222, .204), (.185, .236, .220)]
-    skirt(g, L, "t0.cloth", cap=(0, .08))
-    skirt(g, [(.232, .237, .221), (.228, .240, .224), (.200, .242, .226), (.196, .238, .222)], "t2.cloth", cap=(0, .02))
+    N_ = 36
+    skirt(g, L, "t0.cloth", N_, cap=(0, .08), waves=1)
+    skirt(g, [(.232, .237, .221), (.228, .240, .224), (.186, .245, .229), (.181, .239, .223)], "t2.cloth", N_, cap=(0, .02), waves=1)
     prof = sorted(L)
     def sk(th, z, o):
         rx, ry = lerp_profile(prof, z)
-        p = skirt_pt(th, z, rx, ry)
+        w = drape(th, z)
+        p = skirt_pt(th, z, rx + w, ry + w)
         return p + V((p.x, p.y + .008, 0)).normalized() * o
-    g.patch(sk, -.92, .92, .245, .700, .024, "t1.cloth", "skirt", nu=5, nv=5, thick=.016, taper=.1)
-    g.patch(sk, -.94, .94, .262, .280, .034, "t2.cloth", "skirt", nu=5, nv=1, thick=.014)
+    g.patch(sk, -.92, .92, .315, .700, .022, "t1.cloth", "skirt", nu=12, nv=6, thick=.016, taper=.1)
+    g.patch(sk, -.95, .95, .296, .326, .027, "t2.cloth", "skirt", nu=12, nv=1, thick=.018)
+    panel(g, sk, ((.18, .47), (.52, .465), (.54, .565), (.17, .572)), .028, "t1.cloth", "skirt", .014, 3)  # um bolso so
+    panel(g, sk, ((.16, .556), (.55, .550), (.55, .570), (.16, .578)), .031, "t2.cloth", "skirt", .014, 3)
     waistband(g, "t1.cloth")
     for s in (1, -1):
         g.tube([sk(PI - s * .04, .695, .016), sk(PI - s * .18, .715, .018), sk(PI - s * .32, .702, .014)], [(.010, .010), (.030, .012), (.020, .010)], "t1.cloth", "pelvis", n=6, up=V((0, 1, 0)))
-        g.tube([sk(PI - s * a, z, o) for a, z, o in ((.05, .690, .014), (.08, .660, .009), (.11, .630, .007), (.15, .570, .006), (.20, .500, .006))], [(.012, .007), (.015, .007), (.018, .007), (.022, .006), (.026, .006)], "t1.cloth", "skirt", n=6, up=V((0, 1, 0)))
-    bottom("saia_avental", "Saia com avental", g, ["#6b5a52", "#8d7a6c", "#b8423f"], ("barra", "quadril", "coxa_alta", "coxa"))
+        g.tube([sk(PI - s * a, z - .02 * (s > 0) * (z < .6), o + .004) for a, z, o in ((.05, .690, .014), (.08, .660, .009), (.11, .630, .007), (.15, .570, .006), (.20, .500, .006))], [(.012, .007), (.015, .007), (.018, .007), (.022, .006), (.026, .006)], "t1.cloth", "skirt", n=6, up=V((0, 1, 0)))
+    bottom("saia_avental", "Saia com avental", g, ["#6b5a52", "#d8c6a4", "#b8423f"], ("barra", "quadril", "coxa_alta", "coxa"))
 
-    g = Geo()
-    skirt(g, [(.700, .158, .118), (.655, .166, .128), (.62, .176, .140), (.58, .188, .150), (.48, .200, .168), (.385, .214, .186)], "t0.floral", cap=(0, .06), tile=.55)
+    g = Geo()  # saia floral de amarrar: barra em ondas e no do lado
+    F = [(.700, .158, .118), (.655, .166, .128), (.62, .176, .140), (.58, .188, .150), (.48, .200, .168), (.392, .214, .186), (.384, .213, .185)]
+    skirt(g, F, "t0.floral", 32, cap=(0, .06), tile=.55, waves=.8)
     waistband(g, "t1.cloth")
+    k = skirt_pt(.95, .688, .16, .12) + V((.018, -.016, 0))
+    g.ball(k, .015, "t1.cloth", "pelvis", n=8, m=5, squash=(1, 1, .8))
+    for dx, dz, w in ((.020, -.075, .013), (-.006, -.098, .015)):
+        g.tube([k, k + V((dx * .7 + .010, -.010, dz * .5)), k + V((dx + .014, -.012, dz))], [(.007, .005), (w * .8, .004), (w, .003)], "t1.cloth", "pelvis", n=6, up=V((.6, -.8, 0)))
     bottom("saia_floral", "Saia floral", g, ["#ffffff", "#2f5a4a"], ("barra", "quadril", "coxa_alta"))
 
-    g = Geo()
-    n = 24
-    rs = []
-    for z, r, pl in ((.700, .156, 0), (.655, .166, .002), (.62, .176, .006), (.56, .190, .012), (.44, .214, .020), (.345, .230, .024)):
+    g = Geo()  # pregas deitadas: cada uma tem face larga, vinco e volta por baixo
+    pleats, rs = 16, []
+    for z, r, pl in ((.700, .157, .000), (.655, .167, .004), (.61, .179, .009), (.55, .192, .014), (.45, .212, .020), (.350, .231, .024), (.343, .230, .021)):
         ring = []
-        for k in range(n):
-            a, o = 2 * PI * k / n, pl * (1 if k % 2 else -1)
-            ring.append(skirt_pt(a, z, r + o, r * .86 + o))
+        for k in range(pleats):
+            for u, o in ((0, 1.0), (.72, .15), (.90, -1.0)):
+                a = 2 * PI * (k + u) / pleats
+                low = .006 * math.sin(2 * a + 1) * smooth(.45, .34, z)
+                ring.append(skirt_pt(a, z + low, r + o * pl, r * .86 + o * pl))
         rs.append(ring)
-    g.rings(rs, "t0.plaid", "skirt", cap=(0, .06))
-    waistband(g, "t1.cloth", n)
-    bottom("saia_pregas", "Saia de pregas", g, ["#a8424a", "#5a2730"], ("barra", "quadril", "coxa_alta"))
+    g.rings(rs, "t0.tartan", "skirt", cap=(0, .06), tile=.33)
+    waistband(g, "t1.cloth")
+    for z in (.679, .697): button(g, skirt_pt(.95, z, .16, .12) + V((.012, -.012, 0)), "t2.plain", .007, "torso", V((.7, -.7, 0)))
+    bottom("saia_pregas", "Saia de pregas", g, ["#a8424a", "#5a2730", "#e2b64c"], ("barra", "quadril", "coxa_alta"))
 
 
 # ================================================================ sapatos
 def build_shoes():
     sh = lambda id_, label, g, colors, hides=("pe",), **kw: item("pes", id_, label, g, colors, (*hides, "sola"), bvh=BODY, **kw)
     def sole(g, s, off, h, mat): g.rings(foot_rings(s, off, top=h), mat, "foot")
+    def laces(g, s, mat, off):  # cadarco cruzado que deita no peito do pe, com laco
+        def on(x, y, o=.003):
+            k = next(i for i in range(len(FOOT) - 1) if FOOT[i + 1][0] <= y <= FOOT[i][0])
+            t = (FOOT[k][0] - y) / (FOOT[k][0] - FOOT[k + 1][0])
+            w, h = (FOOT[k][n] * (1 - t) + FOOT[k + 1][n] * t + off for n in (1, 2))
+            return on_foot(s, x, y, h + .004 - (.04 * h + .004) * min(1, abs(x) / (w * .6)) + o)
+        for y, t in ((-.158, .004), (-.134, -.004)): g.tube([on(-.034, y + t), on(0, y, .004), on(.034, y - t)], .0052, mat, "foot", n=5)
+        for q in (1, -1): g.tube([on(0, -.108, .008), on(.022 * q, -.100, .010), on(.044 * q, -.106, .007), on(.026 * q, -.120, .008), on(0, -.110, .008)], [.0045, .006, .006, .0055, .0045], mat, "foot", n=5)
     def lace(g, s, y, z, mat): g.tube([on_foot(s, -.030, y, z), on_foot(s, 0, y - .004, z + .008), on_foot(s, .030, y, z)], .0048, mat, "foot", n=5)
     g = Geo()
     for s in (1, -1):
@@ -723,7 +891,9 @@ def build_shoes():
         g.surf(LEGS[s], [(.05, .012), (.10, .015), (.17, .014), (.228, .015)], "t0.leather", "leg", n=8, group="bota%d" % s, cap=(0, .02))
         g.surf(LEGS[s], [(.205, .014), (.210, .021), (.240, .021), (.245, .014)], "t2.cloth", "leg", n=8, cap=(0, .02))
         sole(g, s, .020, .022, "t1.leather")
-        for y, z in ((-.093, .136), (-.130, .128), (-.062, .152)): lace(g, s, y, z, "t1.plain")
+        g.rings(foot_rings(s, .0165, .012)[4:], "t0.leather", "foot", cap=(-.004, 0))  # biqueira
+        g.rings([[on_foot(s, x, y, z) for x, z in ((-.056 - o, 0), (.056 + o, 0), (.056 + o, .034), (-.056 - o, .034))] for y, o in ((.128, -.006), (.110, .004), (.045, .012))], "t1.leather", "foot")  # salto
+        laces(g, s, "t2.plain", .012)
     sh("botas", "Botas", g, ["#8a5230", "#4a2f22", "#dfe6ea"], ("pe", "tornozelo"), region_fn=lambda p, tag: 11 if p.z > .18 else 0)
 
     g = Geo()
@@ -733,22 +903,32 @@ def build_shoes():
         g.tube([on_foot(s, -.082, -.080, .112), on_foot(s, -.048, -.080, .140), on_foot(s, .048, -.080, .140), on_foot(s, .082, -.080, .112)], [(.012, .005)] * 4, "t1.wood", "foot", n=4)
     sh("tamancos", "Tamancos", g, ["#d9b24c", "#8a6230"], ())
 
-    g = Geo()
+    g = Geo()  # tiras moldadas no pe
+    for s in (1, -1): sole(g, s, .012, .018, "t0.leather")
+    def foot_band(s, y0, y1, mat, h=.009):  # tira que abraca o pe: segue as mesmas secoes do sapato
+        rs = []
+        for y, o in ((y0, -.004), (y0, h - .002), ((y0 + y1) / 2, h), (y1, h - .002), (y1, -.004)):
+            k = next(i for i in range(len(FOOT) - 1) if FOOT[i + 1][0] <= y <= FOOT[i][0])
+            t = (FOOT[k][0] - y) / (FOOT[k][0] - FOOT[k + 1][0])
+            w, top = (FOOT[k][n] * (1 - t) + FOOT[k + 1][n] * t + o for n in (1, 2))
+            rs.append([on_foot(s, x, y, z) for x, z in ((-w * .94, .006), (-w, top * .5), (-w * .60, top * .96), (0, top + .004), (w * .60, top * .96), (w, top * .5), (w * .94, .006))])
+        g.rings(rs, mat, "foot")
     for s in (1, -1):
-        sole(g, s, .012, .018, "t0.leather")
-        arch = [(-.100, .012), (-.097, .068), (-.048, .130), (.048, .130), (.097, .068), (.100, .012)]
-        g.tube([on_foot(s, x, -.105, z) for x, z in arch], [(.016, .006)] * 6, "t1.leather", "foot", n=4, up=[V(u) for u in ((-1, 0, .1), (-1, 0, .5), (-.3, 0, 1), (.3, 0, 1), (1, 0, .5), (1, 0, .1))])
-        g.tube([on_foot(s, 0, y, z) for y, z in ((-.205, .094), (-.170, .114), (-.105, .132), (-.045, .170))], [(.008, .006)] * 4, "t1.leather", "foot", n=4)
-        g.surf(LEGS[s], [(.150, .010), (.154, .022), (.178, .019), (.182, .004)], "t1.leather", "foot", n=8)
+        foot_band(s, -.118, -.158, "t1.leather")
+        foot_band(s, -.050, -.082, "t1.leather")
+    for s in (1, -1):  # tornozeleira
+        g.surf(LEGS[s], [(.126, .004), (.129, .018), (.147, .018), (.150, .004)], "t1.leather", "foot", n=8)
+        button(g, LEGS[s](1.2 * s, .138, .019), "t0.plain", .007, "foot", V((s, 0, 0)))
     sh("sandalias", "Sandálias", g, ["#4a3630", "#5c443c"], ())
 
-    g = Geo()
+    g = Geo()  # tenis de lona: biqueira e sola de borracha, lingueta, cadarco cruzado
     for s in (1, -1):
         g.rings(foot_rings(s, .009, .010), "t0.cloth", "foot", group="t%d" % s)
-        g.surf(LEGS[s], [(.043, .0085), (.088, .0155), (.134, .0155)], "t0.cloth", "foot", n=8, group="t%d" % s, cap=(0, .015))
+        g.surf(LEGS[s], [(.043, .0085), (.088, .0155), (.134, .0155)], "t0.cloth", "foot", n=10, group="t%d" % s, cap=(0, .015))
         sole(g, s, .014, .026, "t1.plain")
-        for y, z in ((-.093, .133), (-.130, .124), (-.060, .150)): lace(g, s, y, z, "t1.plain")
-        g.surf(LEGS[s], [(.126, .008), (.132, .018), (.172, .016), (.178, .004)], "t1.knit", "leg", n=8)
+        g.rings(foot_rings(s, .0165, top=.044)[4:], "t1.plain", "foot")
+        laces(g, s, "t1.plain", .009)
+        g.surf(LEGS[s], [(.126, .008), (.130, .015), (.152, .0125), (.156, .019), (.174, .019), (.178, .004)], "t1.canelado", "leg", n=12)  # meia dobrada
     sh("tenis", "Tênis", g, ["#c94f43", "#f4efe4"])
 
 
@@ -759,6 +939,7 @@ def build_extras():
     def scarf_ring(g, mat): g.surf(torso_pt, [(1.000, .030), (1.014, .046), (1.044, .046), (1.062, .026)], mat, "torso", n=12)
     g = Geo()
     scarf_ring(g, "t0.cloth")
+    shape(g, lambda p, t: (0, 0, .006 * math.sin(3 * math.atan2(p.x, -p.y))))
     for s in (1, -1):
         strap(g, [(s * .004, -.12, 1.000), (s * .026, -.14, .970), (s * .040, -.15, .918)], [(.016, .010), (.030, .010), (.008, .006)], "t0.cloth", .024)
     g.ball(on_body((0, -.12, 1.006), .034), .021, "t0.cloth", "chest", n=6, m=4)
@@ -774,13 +955,18 @@ def build_extras():
     scarf_ring(g, "t0.knit")
     strap(g, [(.050, -.11, 1.015), (.062, -.14, .960), (.064, -.15, .860), (.062, -.15, .780)], [(.026, .012), (.034, .012), (.036, .011), (.037, .010)], "t0.knit", .030)
     strap(g, [(.062, -.15, .800), (.061, -.15, .765)], [(.040, .014), (.041, .013)], "t1.knit", .031, cuts=1)
+    for k in range(4):  # franja
+        x = .040 + .014 * k
+        strap(g, [(x, -.15, .768), (x + .003 * (k - 1), -.15, .738 - .005 * (k % 2))], (.0055, .005), "t1.cloth", .031, cuts=1)
     nk("cachecol", "Cachecol", g, ["#c8573f", "#f0dfbf"])
 
     ct = lambda id_, label, g, colors: item("cintura", id_, label, g, colors, bvh=BODY)
     def belt(g):
-        torso_shell(g, [(.655, .026), (.659, .033), (.697, .032), (.701, .000)], "t0.leather")
-        g.patch(torso_pt, -.22, .22, .650, .706, .039, "t1.plain", "torso", nu=2, nv=1, thick=.014)
-        g.patch(torso_pt, -.12, .12, .664, .692, .042, "t0.leather", "torso", nu=1, nv=1, thick=.014)
+        torso_shell(g, [(.655, .024), (.659, .031), (.697, .031), (.701, .000)], "t0.leather")
+        q = [torso_pt(a, z, .0345) for a, z in ((-.17, .656), (.17, .656), (.17, .701), (-.17, .701))]  # fivela de arame com o pino
+        g.tube([q[0].lerp(q[1], .5), q[1], q[2], q[3], q[0], q[0].lerp(q[1], .5)], .0036, "t1.plain", "torso", n=6, up=V((0, -1, 0)))
+        g.tube([torso_pt(-.17, .679, .035), torso_pt(.13, .679, .036)], .0028, "t1.plain", "torso", n=5)
+        panel(g, torso_pt, ((.18, .661), (.52, .657), (.55, .690), (.18, .695)), .0345, "t0.leather", "torso", .010, 3)  # ponta que sobra
     g = Geo(); belt(g); ct("cinto", "Cinto", g, ["#5a3826", "#e2b64c"])
     g = Geo(); belt(g)
     for k in range(3):  # corda enrolada
@@ -814,12 +1000,21 @@ def build_extras():
     g.rings(bx(.088, .20, .268, .68, .815), "t1.leather", "chest")
     g.rings(bx(.134, .16, .246, .885, .995), "t1.leather", "chest")
     g.tube([(-.155, .137, 1.022), (.155, .137, 1.022)], .042, "t2.stripes", "chest", n=8, up=Y, tile=.12)
-    for s in (1, -1):
-        if s == 1: over_shoulder(g, .098, .094, .81, .93, "t1.leather", .030)
-        strap(g, [(s * .098, -.13, .815), (s * .14, -.10, .775), (s * .17, -.02, .75), (s * .12, .08, .74)], (.019, .006), "t1.leather", .030)  # volta por baixo do braco
-    item("costas", "mochila", "Mochila", g, ["#7d8a4e", "#8a5a3a", "#c8573f"], bvh=BODY)
+    # alcas inteiras: saem de cima da mochila, passam pelo ombro, descem no peito e voltam por baixo do braco
+    ribbon(g, [(.072, .125, .955, .017), (.082, .075, 1.00, .019), (.088, .005, 1.03, .020), (.092, -.070, 1.00, .020), (.104, -.115, .930, .019), (.114, -.115, .865, .018), (.130, -.100, .805, .014),
+               (.152, -.060, .768, .011), (.160, .000, .745, .011), (.135, .070, .735, .011), (.100, .130, .725, .011)], "t1.leather", tree_of(SHIRT), .018, .020, tag="roupa")
+    item("costas", "mochila", "Mochila", g, ["#7d8a4e", "#8a5a3a", "#c8573f"], bvh=BODY, extra={"sobre_pele": bare})
 
 
+def bare(p, tag):
+    """Sem manga por baixo a alca desce ate a pele do ombro."""
+    if tag != "roupa": return (0, 0, 0)
+    return -MOLD["tree"].find_nearest(p)[1] * .012 * smooth(.93, .97, p.z)
+
+
+SHIRT = Geo()  # molde de camisa: alcas de macacao e mochila se apoiam nele e servem por cima de qualquer peca
+SHIRT.trunk([(.56, .016), (.69, .016), (.78, .017), (.825, .017), *((z, .017) for z in HOLE), (1.01, .015), (1.03, .012)], "x", sleeve=[(ARM_T0, .021), (.13, .026)])
+set_mold(SHIRT.solids[0])
 build_hair(); build_beards(); build_hats(); build_tops(); build_bottoms(); build_shoes(); build_extras()
 anims.build(rig)
 

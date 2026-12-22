@@ -194,7 +194,7 @@
     "#e3dccb"
    ],
    "hide": 24588,
-   "tris": 560
+   "tris": 648
   },
   {
    "slot": "cima",
@@ -206,7 +206,7 @@
     "#6b4128"
    ],
    "hide": 24588,
-   "tris": 796
+   "tris": 1430
   },
   {
    "slot": "cima",
@@ -217,7 +217,7 @@
     "#f6ead4"
    ],
    "hide": 24588,
-   "tris": 736
+   "tris": 1318
   },
   {
    "slot": "cima",
@@ -239,27 +239,29 @@
     "#f0dfbf"
    ],
    "hide": 24638,
-   "tris": 800
+   "tris": 1024
   },
   {
    "slot": "cima",
    "id": "regata",
-   "label": "Regata",
+   "label": "Regata marinheira",
    "colors": [
     "#f3e9d6"
    ],
    "hide": 8196,
-   "tris": 696
+   "tris": 1232
   },
   {
    "slot": "cima",
    "id": "gola_botao",
-   "label": "Camisa com botões",
+   "label": "Camisa polo",
    "colors": [
-    "#8d9c4c"
+    "#93a24e",
+    "#e9dfbf",
+    "#f4ead0"
    ],
    "hide": 24588,
-   "tris": 496
+   "tris": 1294
   },
   {
    "slot": "cima",
@@ -269,7 +271,7 @@
     "#efe6cf"
    ],
    "hide": 8196,
-   "tris": 696
+   "tris": 1328
   },
   {
    "slot": "baixo",
@@ -279,7 +281,7 @@
     "#8a5a3a"
    ],
    "hide": 100738,
-   "tris": 452
+   "tris": 900
   },
   {
    "slot": "baixo",
@@ -290,18 +292,19 @@
     "#8f6a3f"
    ],
    "hide": 32770,
-   "tris": 420
+   "tris": 772
   },
   {
    "slot": "baixo",
    "id": "jeans",
    "label": "Jeans com barra",
    "colors": [
-    "#4d4763",
-    "#d9d2d6"
+    "#4a5578",
+    "#8d9bb8",
+    "#d9a441"
    ],
    "hide": 100738,
-   "tris": 484
+   "tris": 1236
   },
   {
    "slot": "baixo",
@@ -311,7 +314,7 @@
     "#a07c56"
    ],
    "hide": 32770,
-   "tris": 420
+   "tris": 820
   },
   {
    "slot": "baixo",
@@ -323,7 +326,7 @@
     "#e8c35a"
    ],
    "hide": 104834,
-   "tris": 1248
+   "tris": 2332
   },
   {
    "slot": "baixo",
@@ -331,11 +334,11 @@
    "label": "Saia com avental",
    "colors": [
     "#6b5a52",
-    "#8d7a6c",
+    "#d8c6a4",
     "#b8423f"
    ],
    "hide": 36994,
-   "tris": 856
+   "tris": 1852
   },
   {
    "slot": "baixo",
@@ -346,7 +349,7 @@
     "#2f5a4a"
    ],
    "hide": 36866,
-   "tris": 320
+   "tris": 888
   },
   {
    "slot": "baixo",
@@ -354,10 +357,11 @@
    "label": "Saia de pregas",
    "colors": [
     "#a8424a",
-    "#5a2730"
+    "#5a2730",
+    "#e2b64c"
    ],
    "hide": 36866,
-   "tris": 480
+   "tris": 1056
   },
   {
    "slot": "pes",
@@ -369,7 +373,7 @@
     "#dfe6ea"
    ],
    "hide": 197120,
-   "tris": 818
+   "tris": 1062
   },
   {
    "slot": "pes",
@@ -391,7 +395,7 @@
     "#5c443c"
    ],
    "hide": 131072,
-   "tris": 384
+   "tris": 600
   },
   {
    "slot": "pes",
@@ -402,7 +406,7 @@
     "#f4efe4"
    ],
    "hide": 131584,
-   "tris": 908
+   "tris": 1242
   },
   {
    "slot": "pescoco",
@@ -433,7 +437,7 @@
     "#f0dfbf"
    ],
    "hide": 0,
-   "tris": 240
+   "tris": 336
   },
   {
    "slot": "cintura",
@@ -444,7 +448,7 @@
     "#e2b64c"
    ],
    "hide": 0,
-   "tris": 128
+   "tris": 248
   },
   {
    "slot": "cintura",
@@ -456,7 +460,7 @@
     "#e0c48c"
    ],
    "hide": 0,
-   "tris": 510
+   "tris": 630
   },
   {
    "slot": "rosto",
@@ -478,7 +482,7 @@
     "#c8573f"
    ],
    "hide": 0,
-   "tris": 840
+   "tris": 1776
   }
  ]
 }

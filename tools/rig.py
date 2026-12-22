@@ -563,13 +563,20 @@ def bvh_of(ob):
 
 PRE = {}  # BVH de cada peca antes de warp(), para o AO das outras
 SKIN = {}  # corpo base (vertices, faces, pesos): pecas "cling" copiam dele
+MOLD = {}  # molde de camisa (com regra e pesos de cada vertice): alcas "roupa" se mexem junto com ele
 
 
-def cling(p):
-    """Triangulo da pele mais proximo e as coordenadas baricentricas de p nele."""
-    loc, _, fi, _ = PRE["base__corpo"].find_nearest(p)
-    ids = SKIN["f"][fi]
-    a, b, c = (SKIN["v"][i] for i in ids)
+def set_mold(solid):
+    f = [(q[0], q[i], q[i + 1]) for q in solid["f"] for i in range(1, len(q) - 1)]
+    MOLD.update(v=solid["v"], f=f, t=solid["tags"], w=[weights(p, t) for p, t in zip(solid["v"], solid["tags"])], tree=BVHTree.FromPolygons(solid["v"], f))
+
+
+def cling(p, src=None):
+    """Triangulo da pele (ou do molde) mais proximo e as coordenadas baricentricas de p nele."""
+    loc, _, fi, _ = (src["tree"] if src else PRE["base__corpo"]).find_nearest(p)
+    src = src or SKIN
+    ids = src["f"][fi]
+    a, b, c = (src["v"][i] for i in ids)
     v0, v1, v2 = b - a, c - a, loc - a
     d00, d01, d11, d20, d21 = v0.dot(v0), v0.dot(v1), v1.dot(v1), v2.dot(v0), v2.dot(v1)
     den = (d00 * d11 - d01 * d01) or 1
@@ -577,12 +584,21 @@ def cling(p):
     return list(zip(ids, (1 - v - w, v, w)))
 
 
-def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn=None, sharp=48, grad=None):
+def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn=None, sharp=48, grad=None, extra=()):
     """Aplica pesos, AO em cor de vertice, regioes (UV2) e shape keys."""
     ob, tags = realize(geo, name, sharp, .006 if name == "base__corpo" else 0)
     me = ob.data
     tag = [tags[min(max(d.value, 0), len(tags) - 1)] for d in me.attributes["tag"].data]
     near = {v.index: cling(v.co) for v in me.vertices if tag[v.index] == "cling"}
+    worn = {v.index: cling(v.co, MOLD) for v in me.vertices if tag[v.index] == "roupa"}
+    def worn_weights(i):
+        out = {}
+        for j, f in worn[i]:
+            for b, x in MOLD["w"][j].items(): out[b] = out.get(b, 0) + x * f
+        return {b: x for b, x in out.items() if x > .004}
+    def place(p, i):  # proporcao final; a alca se desloca igual a camisa embaixo dela
+        if i not in worn: return warp(p, tag[i])
+        return p + sum(((warp(MOLD["v"][j], MOLD["t"][j]) - MOLD["v"][j]) * f for j, f in worn[i]), V())
     def skin_weights(i):
         out = {}
         for j, f in near[i]:
@@ -593,7 +609,7 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
                 out[b] -= move
                 out["chest"] = out.get("chest", 0) + move
         return {b: x for b, x in out.items() if x > .004}
-    W = [skin_weights(v.index) if v.index in near else weights(v.co, tag[v.index]) for v in me.vertices]
+    W = [skin_weights(v.index) if v.index in near else worn_weights(v.index) if v.index in worn else weights(v.co, tag[v.index]) for v in me.vertices]
     if name == "base__corpo":
         W = relax(W, tag, [tuple(e.vertices) for e in me.edges])
         SKIN.update(v=[v.co.copy() for v in me.vertices], f=[tuple(p.vertices) for p in me.polygons], w=W)
@@ -631,7 +647,7 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
         if a in me.attributes: me.attributes.remove(me.attributes[a])
     # tudo acima foi calculado no espaco base; daqui em diante vale a proporcao final
     src = [v.co.copy() for v in me.vertices]
-    for i, v in enumerate(me.vertices): v.co = warp(src[i], tag[i])
+    for i, v in enumerate(me.vertices): v.co = place(src[i], i)
     if shapes or hat_fn:
         ob.shape_key_add(name="Basis")
         for k in shapes:
@@ -639,9 +655,14 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
             for i, v in enumerate(me.vertices):
                 if i in near:  # exatamente a mesma deformacao da pele embaixo
                     off = sum((shape_offset(SKIN["v"][j], SKIN["w"][j], k) * f for j, f in near[i]), V())
+                elif i in worn:
+                    off = sum((shape_offset(MOLD["v"][j], MOLD["w"][j], k) * f for j, f in worn[i]), V())
                 else:
                     off = shape_offset(src[i], {"pelvis": 1} if tag[i] == "skirt" else W[i], k)  # saia alarga com o quadril, nao com a coxa
-                sk.data[i].co = warp(src[i] + off, tag[i])
+                sk.data[i].co = place(src[i] + off, i)
+        for k, fn in dict(extra).items():  # ajustes que o jogo liga conforme o resto da roupa
+            sk = ob.shape_key_add(name=k)
+            for i, v in enumerate(me.vertices): sk.data[i].co = place(src[i] + V(fn(src[i], tag[i])), i)
         if hat_fn:
             sk = ob.shape_key_add(name="sob_chapeu")
             for i, v in enumerate(me.vertices): sk.data[i].co = warp(hat_fn(src[i].copy()), tag[i])

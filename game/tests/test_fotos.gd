@@ -72,15 +72,42 @@ func _hero() -> void:
 	world.player.set_physics_process(false)
 	world.player.set_process(false)
 	var i := 0
+	if args.has("roupas"):   # misturas que mais apertam: alca, cinto e gola por cima de outra peca
+		looks = looks.duplicate()
+		looks["Mistura 1"] = _mix("Campo", {"cintura": "cinto", "costas": "mochila", "pes": "tenis"})
+		looks["Mistura 2"] = _mix("Vovó", {"baixo": "macacao", "costas": "mochila", "pes": "sandalias"})
+		looks["Mistura 3"] = _mix("Estudante", {"baixo": "macacao", "pes": "botas"})
+		looks["Mistura 4"] = _mix("Mecânica", {"cima": "explorador", "costas": "mochila", "baixo": "bermuda", "pes": "sandalias"})
 	for name: String in looks:
 		look.apply_config(looks[name])
 		look.play(clips[i % clips.size()], 1.0, 0.0)
 		await wait(0.23)
 		look.anim.pause()
+		if args.has("roupas"):   # parado e de perto, para ver costuras e texturas
+			look.play("parado", 1.0, 0.0)
+			await wait(0.1)
+			await photo("r%02d_a" % i, t * Vector3(0.9, 0.85, 2.3), t * Vector3(0, 0.55, 0), 27.0)
+			await photo("r%02d_b" % i, t * Vector3(-0.9, 0.85, -2.3), t * Vector3(0, 0.55, 0), 27.0)
+			await photo("r%02d_ombro" % i, t * Vector3(0.55, 1.25, 1.35), t * Vector3(0, 0.84, 0), 25.0)
+			await photo("r%02d_ombro_2" % i, t * Vector3(-0.55, 1.3, -1.35), t * Vector3(0, 0.84, 0), 25.0)
+			await photo("r%02d_pes" % i, t * Vector3(0.7, 0.65, 1.3), t * Vector3(0, 0.14, 0), 24.0)
+			for clip: String in ["correr", "sentado", "acenar"]:
+				look.play(clip, 1.0, 0.0)
+				await wait(0.2)
+				await photo("r%02d_%s" % [i, clip], t * Vector3(1.7, 1.0, 2.4), t * Vector3(0, 0.62, 0), 30.0)
+			i += 1
+			continue
 		await photo("v%02d_a" % i, t * Vector3(1.7, 1.1, 2.6), t * Vector3(0, 0.68, 0), 30.0)
 		await photo("v%02d_b" % i, t * Vector3(-1.7, 1.1, -2.6), t * Vector3(0, 0.68, 0), 30.0)
 		i += 1
 	check(true, "fotos do personagem")
+
+
+func _mix(base: String, swap: Dictionary) -> Dictionary:
+	var c: Dictionary = CharacterPresets.ALL[base].duplicate(true)
+	for slot: String in swap: c.parts[slot] = {"id": swap[slot]}
+	c.parts.erase("pescoco")
+	return c
 
 
 func _point(s: String) -> Vector3:

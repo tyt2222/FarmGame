@@ -134,21 +134,7 @@ def build_fabrics():
     cols = rng.random(N)
     gray("hair", .90 + .10 * steps(np.repeat(cols[::2], 2), 2)[None, :])
     gray("plaid", .64 + .18 * ((xx // 5) % 2) + .18 * ((yy // 5) % 2))
-    f = np.zeros((48, 48, 3), np.uint8)
-    f[:] = (28, 66, 56)
-    for _ in range(95):
-        x, y = rng.integers(0, 48, 2)
-        c = [(44, 100, 70), (66, 128, 78), (20, 48, 48)][rng.integers(3)]
-        for d in range(2):
-            f[(y + d) % 48, (x + d) % 48] = c
-    flower = ["...ppp...", ".ppPPPpp.", "pPPdPdPPp", "pPddyddPp", "pPPyYyPPp", ".pPdydPp.", ".ppPPPpp.", "..pp.pp.."]
-    pal = {"p": (190, 110, 124), "P": (236, 168, 164), "d": (160, 72, 96), "y": (222, 160, 70), "Y": (250, 214, 110)}
-    for ox, oy in ((3, 4), (27, 28), (29, 5), (5, 29)):
-        for j, r in enumerate(flower):
-            for i, c in enumerate(r):
-                if c in pal:
-                    f[(oy + j) % 48, (ox + i) % 48] = pal[c]
-    Image.fromarray(f).save(f"{OUT}/floral.png")
+    for _ in range(95): rng.integers(0, 48, 2), rng.integers(3)  # mantem o sorteio das texturas que vem depois
 
 
 # ---------------------------------------------------------------- roupas pintadas (UV proprio, ver Geo.trunk)
@@ -183,6 +169,51 @@ class Paint:
 
     def save(self, name):
         Image.fromarray((np.clip(self.a, 0, 1) * 255).astype(np.uint8)).save(f"{OUT}/{name}.png")
+
+
+class Cloth(Paint):
+    """Tela pintada como pano: dobras com um lado na sombra e outro na luz, bainhas e pesponto. A sombra puxa para o frio, a luz para o quente."""
+    def __init__(self, base=.90, var=.03):
+        super().__init__(base, var)
+        self.yy, self.xx = np.mgrid[0:96, 0:128] + .5
+
+    def fold(self, pts, w=2.2, d=.20):
+        """Prega que nasce fina, engorda e some. pts: 2 ou 3 pontos (curva). Sombra de um lado, luz do outro."""
+        a, b, c = pts if len(pts) == 3 else (pts[0], [(p + q) / 2 for p, q in zip(*pts)], pts[1])
+        t = np.linspace(0, 1, 40)[:, None]
+        q = np.array(a) * (1 - t) ** 2 + np.array(b) * 2 * t * (1 - t) + np.array(c) * t ** 2
+        tan = np.gradient(q, axis=0)
+        dx, dy = self.xx[..., None] - q[:, 0], self.yy[..., None] - q[:, 1]
+        i = np.argmin(dx ** 2 + dy ** 2, -1)
+        pick = lambda v: np.take_along_axis(v, i[..., None], -1)[..., 0]
+        side = (pick(dx) * tan[i, 1] - pick(dy) * tan[i, 0]) / np.hypot(tan[i, 0], tan[i, 1])
+        far = np.sqrt(pick(dx) ** 2 + pick(dy) ** 2)
+        k = np.sin(np.pi * (i / 39) ** .7) * w
+        dark = np.clip(1 - far / (k + .01), 0, 1) * (side <= .3)
+        light = np.clip(1 - far / (k * .8 + .01), 0, 1) * (side > .3)
+        self.a *= (1 - d * steps(np.sqrt(dark), 3) + d * .45 * steps(np.sqrt(light), 2))[..., None]
+
+    def hem(self, x, y, w, stitch=3):
+        """Bainha: borda clara, vinco escuro e pesponto falhado em cima."""
+        self.rect(x, y, w, 1, 1.07)
+        self.rect(x, y - 1, w, 1, .84)
+        for i in range(x + 1, x + w, stitch): self.rect(i, y - 2, 1, 1, .90)
+
+    def seam(self, x, y, h):
+        """Costura de pe: vinco de um lado, tecido repuxado do outro."""
+        self.rect(x, y, 1, h, .84)
+        self.rect(x + 1, y, 1, h, 1.05)
+        for j in range(y + 2, y + h - 1, 5): self.rect(x - 1, j, 1, 2, .93)
+
+    def wear(self, x, y, rx, ry, k=1.10):
+        """Pano gasto: mancha clara de borda quebrada."""
+        r = np.hypot((self.xx - x) / rx, (self.yy - y) / ry) + .5 * (noise(96, 128, 16) - .5)
+        self.a *= (1 + (k - 1) * steps(np.clip(1.25 - r, 0, 1), 3))[..., None]
+
+    def save(self, name):
+        k = np.clip(self.a, .35, 1)
+        self.a = k ** np.array([1.0, 1.06, .84])
+        super().save(name)
 
 
 SH = {"#": .68, "+": .82, "-": .91, "o": .50, "*": 1.10}
@@ -249,6 +280,147 @@ def build_painted():
     p.rect(35, 48, 1, 48, .76)
     p.rect(36, 34, 1, 13, .74)
     p.save("p_macacao")
+
+
+def build_clothes():
+    """Roupas pintadas como pano (ver Cloth). Sorteio proprio: mexer aqui nao muda as outras texturas."""
+    global rng
+    rng = np.random.default_rng(21)
+    p = Cloth()  # polo solta: puxa nos ombros, cai em pregas e junta na barra
+    for a in (((20, 13), (26, 21), (28, 34)), ((52, 14), (47, 23), (46, 36)), ((19, 26), (25, 33), (34, 36)), ((4, 13), (9, 22), (7, 36)), ((68, 13), (62, 22), (65, 36)), ((12, 38), (8, 32), (1, 29))): p.fold(a, 4.2, .11)
+    for a in (((30, 41), (31, 37), (29, 33)), ((43, 41), (41, 37), (43, 33)), ((22, 41), (22, 37), (24, 34)), ((60, 41), (59, 37), (61, 33))): p.fold(a, 2.6, .13)
+    p.hem(0, 41, 72)
+    for a in (((92, 4), (96, 8), (102, 9)), ((109, 3), (105, 7), (106, 12)), ((85, 5), (89, 8), (94, 10))): p.fold(a, 2.8, .12)
+    p.save("p_polo")
+
+    p = Cloth(.90, .03)  # jeans: pregas na virilha, atras do joelho e amontoadas na canela
+    for a in (((36, 45), (31, 43), (24, 44)), ((37, 46), (43, 44), (50, 42)), ((2, 46), (8, 45), (14, 43)), ((70, 46), (64, 45), (58, 44)),
+              ((34, 50), (27, 53), (20, 53)), ((38, 51), (33, 56), (25, 58)), ((0, 51), (5, 54), (12, 54)),
+              ((18, 66), (24, 69), (32, 66)), ((19, 72), (26, 73), (33, 71)), ((1, 74), (6, 76), (12, 74)), ((14, 80), (22, 82), (31, 79)), ((1, 82), (8, 85), (15, 82)), ((16, 87), (22, 89), (28, 87))): p.fold(a, 3.2, .15)
+    p.wear(5, 66, 4.5, 7, 1.10)
+    p.wear(5, 54, 3, 6, 1.06)
+    p.wear(25, 56, 5, 5, 1.06)
+    for x, y, h in ((15, 48, 48), (35, 48, 48), (18, 35, 13), (54, 35, 13), (36, 36, 10)): p.seam(x, y, h)
+    for i, y in enumerate((36, 38, 40, 42, 43, 44)): p.rect(39 - (i > 4), y, 1, 1, .78)
+    for m in (0, 1):  # boca dos bolsos da frente, em curva
+        for x, y in ((46, 35), (46, 36), (47, 37), (48, 38), (49, 39), (51, 40), (52, 40)):
+            x = 71 - x if m else x
+            p.rect(x, y, 1, 1, .70)
+    p.save("p_jeans2")
+
+    p = Cloth(.98, .015)  # regata listrada: faixas que acompanham a curva do corpo
+    x = np.arange(72)
+    wave = np.where(np.abs(x % 36 - 18) < 4, -1, 0)  # sobem um pouco nas costuras dos lados
+    for y in range(15, 48, 5):
+        for i in x: p.rect(i, y + wave[i], 1, 2, (.42, .50, .60))
+    for a in (((24, 13), (27, 21), (26, 32)), ((49, 15), (46, 22), (47, 33)), ((21, 30), (27, 35), (34, 34)), ((6, 14), (9, 22), (7, 34)), ((64, 15), (62, 24), (66, 34))): p.fold(a, 4.0, .11)
+    p.save("p_marinheira")
+
+    TEE = ((((21, 13), (27, 21), (28, 33)), 4.0, .11), (((51, 14), (46, 23), (45, 34)), 4.0, .11), (((20, 28), (27, 32), (35, 32)), 3.4, .10), (((4, 13), (9, 22), (7, 33)), 4.0, .11),
+           (((67, 13), (62, 22), (65, 33)), 4.0, .11), (((13, 33), (8, 29), (2, 27)), 3.4, .10), (((92, 4), (96, 8), (102, 9)), 2.8, .12), (((109, 3), (105, 7), (106, 12)), 2.8, .12))
+    PANTS = ((((36, 45), (31, 43), (24, 44)), 3.0, .13), (((37, 46), (43, 44), (50, 42)), 3.0, .13), (((2, 46), (8, 45), (14, 43)), 3.0, .13), (((70, 46), (64, 45), (58, 44)), 3.0, .13),
+             (((34, 50), (27, 53), (20, 53)), 3.2, .14), (((0, 51), (5, 54), (12, 54)), 3.0, .12))
+    LEGS = ((((18, 66), (24, 69), (32, 66)), 3.2, .14), (((19, 72), (26, 73), (33, 71)), 3.2, .14), (((1, 74), (6, 76), (12, 74)), 3.2, .13), (((14, 80), (22, 82), (31, 79)), 3.4, .14), (((1, 82), (8, 85), (15, 82)), 3.4, .14))
+    def folds(p, *sets):
+        for t in sets:
+            for a, w, d in t: p.fold(a, w, d)
+
+    p = Cloth()
+    folds(p, TEE)
+    p.save("p_camiseta2")
+
+    p = Cloth(.89, .035)
+    folds(p, TEE)
+    p.seam(18, 13, 28)
+    p.seam(54, 13, 28)
+    for x in range(1, 72, 3): p.rect(x, 12, 1, 1, .88)  # pesponto da pala
+    p.rect(0, 11, 72, 1, .90)
+    p.save("p_explorador")
+
+    p = Cloth(.95, .02)  # franzido embaixo da gola e na cintura
+    folds(p, TEE)
+    for i, x in enumerate((25, 29, 33, 40, 44, 48, 3, 8, 65, 70)): p.fold(((x, 9), (x + (1 if i % 2 else -1), 13), (x, 17 + 2 * (i % 3))), 1.8, .12)
+    for i, x in enumerate((23, 28, 32, 41, 45, 50, 5, 11, 61, 67)): p.fold(((x, 34), (x, 30), (x + (1 if i % 2 else -1), 26 + i % 3)), 1.8, .12)
+    for i, x in enumerate((82, 86, 91, 95, 100, 104, 109)): p.fold(((x, 14), (x, 10), (x + i % 2, 6)), 1.9, .14)
+    p.save("p_blusa")
+
+    p = Cloth(.93, .02)  # malha: fileiras em V e duas trancas na frente
+    y, x = np.mgrid[0:96, 0:128]
+    v = ((y + np.abs(x % 4 - 2)) % 3 == 0)
+    p.a *= np.where(v, .915, 1.0)[..., None]
+    for cx in (28, 44, 8, 64):
+        for j in range(8, 48):
+            k = np.sin(j * .55) * 1.6
+            p.rect(cx - 4, j, 1, 1, .86)
+            p.rect(cx + 4, j, 1, 1, .86)
+            for sg in (1, -1):
+                q = int(round(cx + sg * k))
+                p.rect(q, j, 1, 1, 1.12 if sg * np.cos(j * .55) > 0 else .84)
+    folds(p, [(a, w, d * .8) for a, w, d in TEE])
+    for j in (16, 22): p.fold(((84, j), (92, j + 2), (102, j)), 2.6, .12)
+    p.save("p_sueter")
+
+    p = Cloth(.98, .015)
+    folds(p, TEE)
+    for y in (17, 19, 21): p.rect(35, y, 2, 1, .93)
+    p.seam(35, 14, 8)
+    p.save("p_regata2")
+
+    for name, long in (("p_calca", True), ("p_short2", False)):
+        p = Cloth(.89, .035)
+        folds(p, PANTS, *([LEGS] if long else []))
+        if long:
+            p.wear(5, 66, 4.5, 7, 1.08)
+            p.rect(1, 60, 9, 1, .88)  # recorte do joelho
+            p.rect(1, 74, 9, 1, .88)
+        for x, y, h in ((15, 48, 48), (35, 48, 48), (18, 35, 13), (54, 35, 13), (36, 36, 10)): p.seam(x, y, h)
+        for m in (0, 1):
+            for x, y in ((46, 35), (47, 36), (48, 37), (49, 38), (50, 39), (51, 40), (52, 41)): p.rect(71 - x if m else x, y, 1, 1, .74)
+        p.save(name)
+
+    p = Cloth(.91, .03)
+    folds(p, PANTS, LEGS)
+    p.wear(25, 56, 5, 5, 1.06)
+    for x, y, h in ((15, 48, 48), (35, 48, 48), (18, 32, 16), (54, 32, 16), (36, 34, 12)): p.seam(x, y, h)
+    p.save("p_macacao2")
+
+    y, x = np.mgrid[0:N, 0:N]
+    gray("canelado", np.where(x % 4 < 2, .97, .87) + .03 * steps(noise(N, N, 5)))
+
+    # floral: hibiscos e folhas grandes, cada um numa posicao e num giro
+    f = np.zeros((48, 48, 3), np.uint8)
+    f[:] = (30, 70, 60)
+    yy, xx = np.mgrid[0:48, 0:48] + .5
+    def polar(cx, cy, turn):  # distancia e angulo, dando a volta na borda
+        dx, dy = (xx - cx + 24) % 48 - 24, (yy - cy + 24) % 48 - 24
+        return np.hypot(dx, dy), np.arctan2(dy, dx) - turn, dx, dy
+    for cx, cy, turn, ln, c in ((21, 8, .5, 7, 0), (4, 22, 2.3, 7, 1), (25, 27, -.6, 8, 0), (45, 31, 1.2, 6, 1), (17, 44, 2.7, 7, 1), (41, 2, -.9, 6, 0), (12, 27, .2, 5, 0)):
+        _, _, dx, dy = polar(cx, cy, 0)
+        u, v = dx * np.cos(turn) + dy * np.sin(turn), dy * np.cos(turn) - dx * np.sin(turn)
+        leaf = np.abs(v) < 2.9 * np.sqrt(np.clip(1 - (u / ln) ** 2, 0, 1)) * (1 - .35 * u / ln)
+        f[leaf] = ((62, 122, 78), (44, 98, 76))[c]
+        f[leaf & (v > .4)] = ((50, 104, 70), (37, 84, 68))[c]
+    for cx, cy, turn, r, c in ((11, 12, .3, 7.6, 0), (35, 17, 1.0, 6.6, 1), (31, 39, .7, 7.6, 0), (6, 37, .1, 5.0, 1)):
+        d, a, dx, dy = polar(cx, cy, turn)
+        edge = r * (.66 + .34 * np.abs(np.cos(a * 2.5)) ** .7)
+        tones = (((236, 158, 150), (206, 112, 118), (164, 66, 88)), ((246, 226, 190), (222, 186, 146), (190, 120, 90)))[c]
+        f[d < edge] = tones[0]
+        f[(d < edge) & (np.abs(np.cos(a * 2.5)) < .38)] = tones[1]
+        f[d < r * .36] = tones[2]
+        f[(np.abs(dx - .5) < 1) & (np.abs(dy + .5) < 1)] = (248, 208, 104)
+    Image.fromarray(f).save(f"{OUT}/floral.png")
+
+    # xadrez de la: faixas de larguras diferentes e um fio claro
+    M = 40
+    band = np.ones(M)
+    band[3:13] = .72
+    band[15:17] = .84
+    band[26:33] = .84
+    t = (band[:, None] * band[None, :])[..., None] ** np.array([.92, 1.05, .98])
+    t[22, :] = t[22, :] * .4 + np.array((1.0, .90, .66)) * .6
+    t[:, 22] = t[:, 22] * .4 + np.array((1.0, .90, .66)) * .6
+    t = t * (.96 + .04 * steps(noise(M, M, 10)))[..., None]
+    Image.fromarray((np.clip(t, 0, 1) * 255).astype(np.uint8)).save(f"{OUT}/tartan.png")
 
 
 def build_boat():
@@ -458,4 +630,5 @@ build_fishing()
 build_fish()
 build_stone()
 build_foliage()
+build_clothes()
 print("ok")
