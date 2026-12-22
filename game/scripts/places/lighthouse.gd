@@ -384,6 +384,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _enter() -> void:
 	_hold()
+	Sfx.play(self, "porta_abre")
 	await _swing(_door_open)
 	var back := _room.transform.basis * Vector3.FORWARD
 	await _travel(_room.transform * Vector3(0, 0.05, RI - 0.7), back, true)
@@ -394,6 +395,7 @@ func _leave() -> void:
 	_hold()
 	_door.transform = _door_open
 	await _travel(at * Vector3(0, Z0 + 0.05, R0 + 0.9), at.basis * Vector3.BACK, false)
+	Sfx.play(self, "porta_fecha")
 	await _swing(_door_shut)
 
 

@@ -9,3 +9,9 @@ rangido    - tree creaking (Department64, limpo por AntumDeluge): opengameart.or
 batida, placa, escolha - 50 RPG sound effects (Kenney)
 martelo    - chop e metalClick do 50 RPG sound effects (Kenney), misturados
 escama, corte - knifeSlice, knifeSlice2 e chop do 50 RPG sound effects (Kenney), filtrados
+gaivota    - Solo Seagull Sound Effects: opengameart.org/content/solo-seagull-sound-effects
+grilos     - Crickets Ambient Noise (Ted Kerr): opengameart.org/content/crickets-ambient-noise-loopable
+fogo       - Fireplace Sound loop: opengameart.org/content/fireplace-sound-loop
+porta_abre, porta_fecha - 50 RPG sound effects (Kenney), filtrados
+caneca     - 100 CC0 SFX: opengameart.org/content/100-cc0-sfx
+vento, chaleira, murmurio - sintetizados em tools/make_ambience.py

@@ -22,6 +22,7 @@ var lighthouse := Lighthouse.new()
 var houses := Houses.new()
 var mail := Mailboxes.new()
 var villagers := Villagers.new()
+var ambience := Ambience.new()
 var sitting := Sitting.new()
 var ground_mesh: Mesh
 var sea_sound := AudioStreamPlayer.new()
@@ -77,6 +78,8 @@ func _ready() -> void:
 	day.lighthouse = lighthouse
 	add_child(day)
 	day.refresh()
+	ambience.world = self
+	add_child(ambience)
 	if OS.is_debug_build():   # F3: arrastar enfeites de lugar
 		var arrange := Arrange.new()
 		arrange.world = self
@@ -468,6 +471,7 @@ func _sea_audio() -> void:
 	var waves: AudioStreamOggVorbis = load("res://assets/sea.ogg")
 	waves.loop = true
 	sea_sound.stream = waves
+	sea_sound.bus = Ambience.outside()   # dentro das casas o mar fica abafado
 	sea_sound.volume_linear = 0.0
 	add_child(sea_sound)
 	sea_sound.play()

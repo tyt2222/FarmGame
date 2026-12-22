@@ -5,13 +5,14 @@ extends RefCounted
 # nome -> [variacoes, volume em dB]
 const KINDS := {"areia": [6, -15.0], "grama": [2, -13.0], "terra": [2, -14.0], "folha": [3, -13.0], "agua": [4, -15.0], "madeira": [3, -10.0], "pedra": [4, -12.0],
 	"lancamento": [3, -8.0], "boia": [2, -11.0], "beliscada": [1, -16.0], "fisgada": [2, -7.0], "puxada": [2, -10.0],
-	"remo": [4, -9.0], "remo_sai": [3, -16.0], "rangido": [4, -17.0], "batida": [2, -6.0], "placa": [1, -14.0], "escolha": [1, -8.0]}
+	"remo": [4, -9.0], "remo_sai": [3, -16.0], "rangido": [4, -17.0], "batida": [2, -6.0], "placa": [1, -14.0], "escolha": [1, -8.0],
+	"gaivota": [5, -20.0], "porta_abre": [2, -15.0], "porta_fecha": [3, -14.0], "caneca": [4, -23.0]}
 
 static var _streams := {}
 
 
-static func play(host: Node, kind: String, weight := 1.0) -> void:
-	if kind == "" or Music.sfx_level <= 0.0:
+static func play(host: Node, kind: String, weight := 1.0, bus := &"Master") -> void:
+	if kind == "" or weight < 0.01 or Music.sfx_level <= 0.0:
 		return
 	if not _streams.has(kind):
 		var r := AudioStreamRandomizer.new()
@@ -22,6 +23,7 @@ static func play(host: Node, kind: String, weight := 1.0) -> void:
 		_streams[kind] = r
 	var p := AudioStreamPlayer.new()  # sem 3D: a camera fica longe e os sons sao do proprio jogador
 	p.stream = _streams[kind]
+	p.bus = bus
 	p.volume_db = KINDS[kind][1] + linear_to_db(Music.sfx_level * weight)
 	host.add_child(p)
 	p.finished.connect(p.queue_free)

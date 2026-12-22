@@ -156,7 +156,7 @@ func _build_menu() -> void:
 	_slider(box, "Música", music_level, func(v: float) -> void:
 		music_level = v
 		_apply())
-	_slider(box, "Som do mar", sea_level, func(v: float) -> void: sea_level = v)
+	_slider(box, "Mar e natureza", sea_level, func(v: float) -> void: sea_level = v)
 	_slider(box, "Efeitos", sfx_level, func(v: float) -> void: sfx_level = v)
 	_button(box, "Voltar (Esc)", func() -> void: open_menu(false))
 	_to_title = _button(box, "Menu principal", func() -> void:

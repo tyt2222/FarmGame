@@ -84,6 +84,7 @@ func _process(delta: float) -> void:
 		PERCHED:
 			if close < NEAR:
 				_go(LEAP)
+				Sfx.play(self, "gaivota", 0.8, Ambience.outside())
 				_speed = 0.6
 				_climb = 0.0
 				_flap = PI * 0.5  # comeca de asas erguidas

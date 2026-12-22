@@ -847,6 +847,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## A porta abre, a tela escurece e o jogador aparece do outro lado; na volta ela fecha atras dele (como no farol).
 func _enter(name: String) -> void:
 	_hold()
+	Sfx.play(self, "porta_abre")
 	await _swing(_doors[name], 2)
 	var inner: Array = _inner[name]
 	_stop(inner[0])
@@ -856,10 +857,12 @@ func _enter(name: String) -> void:
 	await _travel(room.transform * Vector3(0, 0.05, -0.8), room.transform.basis * Vector3.FORWARD, name)
 	if inside == name and not _busy:   # quem ja esta saindo de novo encontra a porta aberta
 		_swing(inner, 1)
+		Sfx.play(self, "porta_fecha")
 
 
 func _leave(name: String) -> void:
 	_hold()
+	Sfx.play(self, "porta_abre")
 	await _swing(_inner[name], 2)
 	_stop(_doors[name][0])
 	(_doors[name][0] as Node3D).transform = _doors[name][2]
@@ -867,6 +870,7 @@ func _leave(name: String) -> void:
 	await _travel(t * Vector3(0, 0.05, -0.8), t.basis * Vector3.BACK, "")
 	if inside == "" and not _busy:   # quem ja esta entrando de novo e que manda na porta
 		_swing(_doors[name], 1)
+		Sfx.play(self, "porta_fecha")
 
 
 ## Um morador passa pela porta, vista de fora ou de dentro: abre e fecha atras dele, a nao ser que o jogador esteja usando a mesma.
@@ -874,10 +878,13 @@ func let_through(name: String) -> void:
 	if _busy or inside != "" and inside != name:
 		return
 	var door: Array = _doors[name] if inside == "" else _inner[name]
+	var loud := 0.7 - player.global_position.distance_to((door[0] as Node3D).global_position) / 14.0   # de longe nao se ouve
+	Sfx.play(self, "porta_abre", loud)
 	await _swing(door, 2)
 	await get_tree().create_timer(0.9).timeout
 	if not _busy:
 		_swing(door, 1)
+		Sfx.play(self, "porta_fecha", loud)
 
 
 ## door: uma entrada de _doors ou de _inner; to: 1 fecha, 2 abre.
