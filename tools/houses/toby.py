@@ -36,14 +36,14 @@ def masonry(g, rnd, base, along_, n, lo, hi, top, holes=(), rows=(0,), course=.2
                 t = e
 
 
-def quoins(st, rnd, x, y, sx, sy, top, course=.235):
+def quoins(st, rnd, x, y, sx, sy, top, course=.235, rows=(0, 2, 4)):
     """Pedras de quina, com o lado comprido trocando a cada fiada. x, y: a quina; sx, sy: para fora."""
     k = 0
     while k * course < top - .04:
         zb, zt = k * course, min((k + 1) * course, top)
         a, b = (.44, .26) if k % 2 else (.26, .44)
         st.beam([P(x + sx * (.085 - a / 2), y + sy * (.085 - b / 2), zb + .01), P(x + sx * (.085 - a / 2), y + sy * (.085 - b / 2), zt - .001)],
-                (a, b), rnd.choice((0, 2, 4)), up=Y)
+                (a, b), rnd.choice(rows), up=Y)
         k += 1
 
 

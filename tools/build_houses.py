@@ -1,5 +1,5 @@
 """Gera game/assets/houses/<nome>.glb: as casas dos moradores (ver docs/npcs.md): as palafitas da Marina Cole, do Grandpa Jonah e do Rook,
-e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart e do Toby Wren.
+e as casas no chao dos Barlow, da Granny Cecily com o Jake, do Ben Hale, da Lia Hart, do Toby Wren e da Bea Salter.
 Uso: python tools/dev.py modelo casas (ou so uma: casas/cecily). Direto: blender -b --factory-startup -P tools/build_houses.py -- cecily
 
 Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/houses/, um arquivo por morador.
@@ -67,6 +67,10 @@ HOMES = {
                  WIN_FRONT=((-1.4, .34, 1.0, 1.6), (1.4, .34, 1.0, 1.6)), WIN_RIGHT=(2.9, .36, 1.0, 1.6), WIN_LEFT=(3.2, .36, 1.0, 1.6), WIN_BACK=(.5, .36, 1.0, 1.6),
                  PAINT=4, ROOF=(1, 2, .12), INNER_ROWS=(0,),
                  RW=3.2, RD=5.4, RH=2.7, CURTAIN=4),
+    # Bea Salter: baixa e comprida, telhado de palha de quatro aguas (EAVE: a beirada); PANS: canto e tamanho dos tanques de sal
+    "bea": dict(KIND="bea", FW=3.0, FD=4.3, W=3.0, Y0=1.3, Y1=4.3, EAVE=2.18, RIDGE=3.6, DOOR=(-.45, .45, 2.05),
+                WIN_FRONT=((-1.65, .4, 1.0, 1.6), (1.65, .4, 1.0, 1.6)), WIN_SIDE=(2.8, .36, 1.0, 1.6), WIN_BACK=(.8, .36, 1.0, 1.6),
+                PANS=(3.95, -3.3, 1.75, 1.95), PAINT=5, ROOF=(7, 3, .12), INNER_ROWS=(0,), RW=3.6, RD=5.0, RH=2.5, CURTAIN=5),
 }
 
 
@@ -135,6 +139,15 @@ def house(name, rnd, things):
         toby_wall(m, rnd)
         chimney(m["pedra"], rnd, W - .42, (Y0 + Y1) / 2)
         things(g, m["objetos"], rnd)
+    elif KIND == "bea":
+        foundation(m["pedra"], rnd)
+        front_steps(m["pedra"], rnd)
+        porch_floor(m["piso"], rnd)
+        bea_body(m, rnd)
+        thatch(m, rnd)
+        rails(g)
+        salt_pans(m, rnd)
+        things(g, m["objetos"], rnd)
     else:
         stilts(g, m["piso"], m["estacas"], rnd)
         (shed_frame if SHED else frame)(g)
@@ -153,6 +166,8 @@ def house(name, rnd, things):
         lia_dress(m["objetos"], rnd)
     elif KIND == "toby":
         toby_dress(m["objetos"], rnd)
+    elif KIND == "bea":
+        bea_dress(m["objetos"], rnd)
     else:
         dress(name, g, m["objetos"], rnd)
     potted(name)
@@ -176,7 +191,7 @@ def house(name, rnd, things):
 
 
 # As pecas usam as medidas que use() poe aqui, por isso rodam neste mesmo espaco de nomes.
-for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby"):
+for _part in ("stilts", "style", "interior", "cottage", "marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "bea"):
     _file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "houses", _part + ".py")
     with open(_file, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _file, "exec"), globals())
@@ -192,6 +207,7 @@ BUILD = {
     "ben": (ben_things, (ben_inside,), 0, 0),
     "lia": (lia_things, (lia_inside,), 0, 0),
     "toby": (toby_things, (toby_inside,), 0, 0),
+    "bea": (bea_things, (bea_inside,), 0, 0),
 }
 
 

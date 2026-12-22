@@ -160,6 +160,23 @@ const HOMES := {
 			[Vector3(-1.98, 0.2, -0.42), Vector3(0.32, 0.4, 0.32)]],
 		"trophy": null,
 	},
+	"bea": {   # na praia larga do leste, com as salinas do lado do mar; o caminho dela esta em MEADOW_TRAILS, no world.gd
+		"kind": "ground", "pos": Vector2(33.5, -5.5), "face": 90.0, "base": 0.45, "flat": Rect2(-5.1, -3.6, 13.6, 8.4), "path": false,
+		"deck": Vector2(3.0, 4.3), "body": Vector3(3.0, 1.3, 4.3), "room": Vector3(3.6, 5.0, 2.5),
+		"wood": Color(1.1, 1.04, 0.96), "roof_moss": 0.12, "walls": Color(1.04, 1.02, 0.98), "inner": ["props", Color(1.0, 0.96, 0.88)],
+		"lights": [[Vector3(-1.9, 1.1, -3.4), 1.1, 5.0], [Vector3(0.2, 2.1, -2.0), 0.9, 6.5], [Vector3(2.4, 1.9, -3.6), 0.7, 5.0],
+			[Vector3(0, 1.9, -0.8), 0.4, 4.0]],
+		"inside": [[Vector3(-2.82, 0.8, -4.22), Vector3(1.5, 1.6, 1.5)], [Vector3(-1.7, 0.2, -4.7), Vector3(0.6, 0.4, 0.5)],
+			[Vector3(-0.35, 0.4, -2.55), Vector3(2.1, 0.8, 0.8)], [Vector3(-0.7, 0.25, -1.88), Vector3(0.36, 0.5, 0.36)],
+			[Vector3(0.35, 0.25, -3.2), Vector3(0.36, 0.5, 0.36)], [Vector3(-1.97, 0.25, -2.58), Vector3(0.4, 0.5, 0.86)],
+			[Vector3(-3.45, 0.8, -2.52), Vector3(0.3, 1.6, 1.6)], [Vector3(2.92, 0.45, -3.95), Vector3(1.26, 0.9, 2.0)],
+			[Vector3(2.92, 0.25, -2.62), Vector3(0.88, 0.5, 0.46)], [Vector3(3.3, 0.45, -1.35), Vector3(0.56, 0.9, 1.02)]],
+		"porch": [[Vector3(4.82, -0.2, 0.32), Vector3(1.85, 0.7, 6.15)], [Vector3(7.47, -0.2, 0.32), Vector3(1.85, 0.7, 6.15)],   # tanques
+			[Vector3(-4.02, -0.1, -2.45), Vector3(1.5, 0.9, 2.4)], [Vector3(3.62, -0.1, -0.25), Vector3(0.6, 0.8, 1.2)],
+			[Vector3(-2.18, 0.25, -0.84), Vector3(0.8, 0.5, 0.7)], [Vector3(1.65, 0.25, -1.02), Vector3(1.1, 0.5, 0.3)],
+			[Vector3(-1.2, 0.2, -0.38), Vector3(0.32, 0.4, 0.32)], [Vector3(2.55, 0.2, -0.36), Vector3(0.32, 0.4, 0.32)]],
+		"trophy": null,
+	},
 }
 
 var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -253,6 +270,12 @@ func build() -> void:
 			var m := _part(model, name + part, _weathered(look[0], look[1], look[2], foot, look[3] if look.size() > 3 else 0.0), t, self)
 			if part == "_porta":  # abre para dentro, como a do farol
 				_doors[name] = [m, m.transform, Transform3D(m.transform.basis.rotated(Vector3.UP, deg_to_rad(100.0)), m.transform.origin)]
+		if model.find_child(name + "_sal"):   # salinas: sal limpo e agua rasa parada
+			_part(model, name + "_sal", _weathered("stone", 0.0, Color(1.7, 1.74, 1.8), -100000.0), t, self)
+			var water := StandardMaterial3D.new()
+			water.albedo_color = Color(0.32, 0.62, 0.66)
+			water.roughness = 0.12
+			_part(model, name + "_agua", water, t, self)
 		if model.find_child(name + "_plantas"):  # vasos e floreiras: a vegetacao do gramado
 			_part(model, name + "_plantas", _foliage(), t, self)
 		_make_room(model, name, h, h.wood, Transform3D(t.basis, t.origin + AWAY))

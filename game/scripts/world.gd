@@ -207,6 +207,10 @@ const STILT_TRAILS := [
 	[Vector2(-17.0, 24.6), Vector2(-22.0, 23.0), Vector2(-25.5, 19.6), Vector2(-31.0, 18.0), Vector2(-36.0, 17.2), Vector2(-40.6, 16.6), Vector2(-41.1, 15.0)],
 	[Vector2(-36.0, 17.2), Vector2(-37.3, 12.0), Vector2(-37.6, 8.0), Vector2(-40.0, 6.0), Vector2(-42.6, 5.6), Vector2(-42.6, 4.0)],
 ]
+## Caminho das salinas: da trilha principal, por cima da casa da Lia, ate a escada da Bea. Nao mexe na divisa da grama.
+const MEADOW_TRAILS := [
+	[Vector2(0.6, -13.0), Vector2(8.0, -12.8), Vector2(16.0, -10.4), Vector2(23.0, -6.0), Vector2(29.0, -3.6), Vector2(33.5, -4.0)],
+]
 var _ramals := []
 
 
@@ -216,15 +220,19 @@ func _path(x: float, z: float) -> float:  # qualquer trilha: nada de planta em c
 
 ## Caminho das palafitas: estreito e fraco (marcado de tanto passar), e some antes de chegar na agua.
 func _beach_trail(x: float, z: float) -> float:
-	var d := _stilt_distance(x, z)
+	var d := minf(_stilt_distance(x, z), _trail_distance(MEADOW_TRAILS, x, z))
 	var join := _junction(x, z)   # perto da trilha principal alarga ate quase a largura dela
 	return (1.0 - smoothstep(0.6 + 0.2 * join, 1.3 + 0.2 * join, d)) * smoothstep(1.4, 2.6, _shore(x, z))
 
 
 func _stilt_distance(x: float, z: float) -> float:
+	return _trail_distance(STILT_TRAILS, x, z)
+
+
+func _trail_distance(trails: Array, x: float, z: float) -> float:
 	var q := Vector2(x, z)
 	var d := INF
-	for t: Array in STILT_TRAILS:
+	for t: Array in trails:
 		for i in t.size() - 1:
 			d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, t[i], t[i + 1])))
 	return d
