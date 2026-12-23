@@ -11,12 +11,12 @@ const LOOK := [
 	[0.0, Color("#8fb2ff"), 0.34, Color("#5a74bd"), 0.46, Color("#0b1c36")],
 	[4.6, Color("#8fb2ff"), 0.30, Color("#5a74bd"), 0.46, Color("#0d2140")],
 	[5.3, Color("#ff9a6a"), 0.00, Color("#7480bb"), 0.48, Color("#27405f")],
-	[6.4, Color("#ff9f66"), 0.62, Color("#98a0d0"), 0.58, Color("#3f5f78")],
-	[8.0, Color("#ffc685"), 1.00, Color("#9db2e2"), 0.57, Color("#235470")],
+	[6.4, Color("#ffa470"), 0.95, Color("#a3a0d2"), 0.60, Color("#3f5f78")],
+	[8.0, Color("#ffc685"), 1.08, Color("#9db2e2"), 0.57, Color("#235470")],
 	[9.0, Color("#ffd595"), 1.08, Color("#9db2e2"), 0.55, Color("#1b4c66")],
 	[15.5, Color("#ffd595"), 1.08, Color("#9db2e2"), 0.55, Color("#1b4c66")],
-	[17.2, Color("#ffa75c"), 1.00, Color("#a7a0d0"), 0.62, Color("#54586f")],
-	[18.3, Color("#ff7548"), 0.55, Color("#8f86c2"), 0.56, Color("#5a4263")],
+	[17.2, Color("#ffa14e"), 1.30, Color("#aa9dcc"), 0.62, Color("#54586f")],
+	[18.3, Color("#ff7844"), 1.05, Color("#a487c0"), 0.62, Color("#5a4263")],
 	[19.05, Color("#ff7548"), 0.00, Color("#6a74b6"), 0.48, Color("#233158")],
 	[20.2, Color("#8fb2ff"), 0.34, Color("#5a74bd"), 0.46, Color("#0b1c36")],
 	[24.0, Color("#8fb2ff"), 0.34, Color("#5a74bd"), 0.46, Color("#0b1c36")],
@@ -26,12 +26,12 @@ const LOOK := [
 const SKY := [
 	[0.0, Color("#0a1530"), Color("#142a4e"), Color("#24456a")],
 	[4.6, Color("#0d1a38"), Color("#1c3358"), Color("#33527a")],
-	[5.3, Color("#24365f"), Color("#5a6c93"), Color("#d39a86")],
-	[6.4, Color("#4a7ba0"), Color("#93afbd"), Color("#f2c7a0")],
+	[5.3, Color("#2b3a69"), Color("#7d7199"), Color("#e39c8a")],
+	[6.4, Color("#4f7da6"), Color("#b5abb8"), Color("#fbc08f")],
 	[8.0, Color("#3b7da8"), Color("#80b8c9"), Color("#e6e0c9")],
 	[15.5, Color("#3b7da8"), Color("#80b8c9"), Color("#e6e0c9")],
-	[17.2, Color("#4f7fa3"), Color("#b5b3ae"), Color("#f5c58c")],
-	[18.3, Color("#4a4f83"), Color("#b5778a"), Color("#f59a6a")],
+	[17.2, Color("#4f7fa3"), Color("#c4b0a4"), Color("#fcbf78")],
+	[18.3, Color("#4c4c88"), Color("#cb7389"), Color("#ff9355")],
 	[19.05, Color("#222f5c"), Color("#574f80"), Color("#a8687a")],
 	[20.2, Color("#0a1530"), Color("#142a4e"), Color("#24456a")],
 	[24.0, Color("#0a1530"), Color("#142a4e"), Color("#24456a")],
@@ -165,14 +165,21 @@ func _shine(hour: float) -> void:
 			env.ambient_light_energy += 0.42 * flash
 	if running:      # no menu a nevoa e do MainMenu
 		var veil := weather.rain if weather and not inside() else 0.0
-		env.fog_enabled = veil > 0.01
+		# nevoa rala ao amanhecer e um veu dourado no fim da tarde, na cor do horizonte
+		var dry := 1.0 - veil
+		var dawn := smoothstep(4.8, 5.8, hour) * (1.0 - smoothstep(6.8, 8.6, hour)) * dry
+		var dusk := smoothstep(16.4, 17.6, hour) * (1.0 - smoothstep(18.5, 19.4, hour)) * dry
+		if inside():
+			dawn = 0.0
+			dusk = 0.0
+		env.fog_enabled = maxf(veil, maxf(dawn, dusk)) > 0.01
 		env.fog_mode = Environment.FOG_MODE_DEPTH
 		env.fog_light_color = horizon
 		env.fog_sky_affect = 0.0
-		env.fog_depth_begin = 16.0
+		env.fog_depth_begin = lerpf(12.0, 16.0, veil)
 		env.fog_depth_end = lerpf(130.0, 80.0, weather.gale if weather else 0.0)
 		env.fog_depth_curve = 0.8
-		env.fog_density = lerpf(0.55, 0.85, weather.gale if weather else 0.0) * veil
+		env.fog_density = lerpf(0.55, 0.85, weather.gale if weather else 0.0) * veil + 0.42 * dawn + 0.26 * dusk
 	if houses.cozy():      # salas com a luz junto dos lampioes: o resto fica mais na penumbra
 		sun.light_energy *= 0.45
 		env.ambient_light_energy *= 0.8

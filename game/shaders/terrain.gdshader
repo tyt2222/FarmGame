@@ -149,7 +149,10 @@ void fragment() {
 				float after = smoothstep(0.36, 0.44, t);
 				// brilho escuro que seca aos poucos, ate a proxima chegar
 				float damp = max(step(here, top) * after * (1.0 - 0.55 * smoothstep(0.5, 1.0, t)), step(here, last) * 0.45 * (1.0 - smoothstep(0.0, 0.8, t)));
-				c *= mix(vec3(1.0), vec3(0.80, 0.79, 0.84), damp);
+				c *= mix(vec3(1.0), vec3(0.62, 0.63, 0.72), damp);
+				// a pelicula de agua que a onda deixa: um brilho claro que escorre atras dela e some
+				float film = step(here, top) * smoothstep(0.38, 0.50, t) * (1.0 - smoothstep(0.55, 0.92, t + 0.35 * (noise(q * 2.4 + floor(b)) - 0.5) + 1.1 * max(here, 0.0)));
+				c = mix(c, vec3(0.70, 0.72, 0.66), 0.24 * film * smoothstep(0.32, 0.62, noise(q * vec2(1.7, 1.7) + 11.0)));
 				// fio de espuma esquecido onde ela parou
 				float left = 1.0 - smoothstep(0.004, 0.011, abs(here - top + 0.008 + 0.012 * noise(q * 2.2)));
 				left *= after * (1.0 - smoothstep(0.55, 0.95, t)) * smoothstep(0.30 + 0.45 * t, 0.42 + 0.45 * t, noise(q * 3.3 + floor(b)));

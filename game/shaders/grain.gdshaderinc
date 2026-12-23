@@ -23,7 +23,12 @@ float cloud_noise(vec2 p) {
 
 // 0 = sol, 1 = debaixo de nuvem; anda devagar com o vento
 float cloud_at(vec2 at, float time) {
-	vec2 p = (floor(at * 7.0) / 7.0 - vec2(1.1, 0.6) * time) / 15.0;
-	return smoothstep(0.52, 0.68, cloud_noise(p) * 0.7 + cloud_noise(p * 2.7 + 9.0) * 0.3);
+	vec2 p = (floor(at * 7.0) / 7.0 - vec2(1.9, 1.0) * time) / 15.0;
+	return smoothstep(0.51, 0.60, cloud_noise(p) * 0.78 + cloud_noise(p * 2.3 + 9.0) * 0.22);
+}
+
+// quanto do sol passa pelas nuvens
+float sun_through(vec2 at, float time) {
+	return 1.0 - 0.60 * cloud_at(at, time);
 }
 #endif

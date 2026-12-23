@@ -37,6 +37,9 @@ func run() -> void:
 	if "vulto" in args:
 		await _shadows(f, s)
 		return
+	if "agua" in args:
+		await _water(f, s)
+		return
 	if "luta" in args:
 		await _fights(f, s)
 		return
@@ -306,3 +309,47 @@ func _carry() -> void:
 	held.queue_free()
 	player.set_physics_process(true)
 	player.set_process(true)
+
+
+## pesca/agua --fotos: de perto, a espuma e os respingos da briga, a linha no limite e o peixe saindo do mar.
+func _water(f: Fishing, s) -> void:
+	world.camera.yaw = 270.0
+	_school(f, s, "sardinha", false, Vector3(8.0, 0, -0.5))
+	f._catch = f._choose("atum")
+	f._enter(f.S.FIGHT)
+	await wait(0.6)
+	var near := func(name: String) -> void:
+		var at: Vector3 = f._bob_at
+		await photo(name, at + Vector3(2.0, 2.2, 2.6), at, 45.0)
+	var peak := 0.0
+	for i in 4:
+		f._mood = "age"
+		f._act = "corre"
+		f._mood_t = 5.0
+		f._run = f._flight(false)
+		f.tension = 0.95 if i % 2 else 0.4
+		f._over = 0.0
+		f._dist = 7.0
+		await wait(0.5)
+		peak = maxf(peak, f.thrash)
+		await near.call("briga_%d" % i)
+	check(peak > 0.8, "na arrancada ele bate na agua (%.2f)" % peak)
+	f._mood = "cansou"
+	f._mood_t = 5.0
+	f._run = Vector3.ZERO
+	f._dist = 6.0
+	await wait(1.5)
+	check(f.thrash < 0.3, "cansado, sossega (%.2f)" % f.thrash)
+	await near.call("cansado")
+	var out_: Vector3 = f._bob_at
+	f._enter(f.S.LAND)
+	for i in 4:
+		await wait(0.02)
+		await photo("sai_%d" % i, out_ + Vector3(2.4, 2.0, 3.0), out_ + Vector3(0, 0.6, 0), 50.0)
+	await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
+	check(f.thrash == 0.0 and f.hooked.w == 0.0, "a espuma acaba quando ele sai")
+	await wait(0.4)
+	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+	await photo("pinga", t * Vector3(0.6, 1.5, 2.6), t * Vector3(0, 1.1, 0), 45.0)
+	await wait(1.2)
+	check(f.find_children("*", "Splash", true, false).is_empty(), "os respingos somem")

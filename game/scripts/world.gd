@@ -223,6 +223,7 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("rings", fishing.rings)
 	sea_material.set_shader_parameter("hooked", fishing.hooked)
 	sea_material.set_shader_parameter("hooked_look", fishing.hooked_look)
+	sea_material.set_shader_parameter("thrash", fishing.thrash)
 	if fishing.hooked.w > 0.0:
 		sea_material.set_shader_parameter("hooked_cell", Fishing.shade_cell(fishing.shade_id()))
 	sea_material.set_shader_parameter("fish_cells", spots.cells())

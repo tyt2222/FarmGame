@@ -27,6 +27,7 @@ uniform vec2 fish_sizes[6];      // comprimento do vulto (m) e quantos nadam
 
 uniform vec4 hooked;             // peixe na linha ou rondando a boia: x, z, rumo, comprimento
 uniform vec4 hooked_cell;
+uniform float thrash = 0.0;      // o quanto ele se debate: espuma em volta e um rastro atras
 uniform vec2 hooked_look = vec2(1.0); // quanto aparece e quao gordo esta
 uniform sampler2D fish_shade : filter_nearest, repeat_disable, hint_default_black; // os vultos, um por especie (make_textures.py)
 
@@ -170,7 +171,7 @@ float hug(vec3 p) {
 vec3 bask(vec3 at, vec3 n) {
 	float w = clamp((dot(n, sun_dir) + 0.55) / 1.55, 0.0, 1.0);
 	w = mix(w, smoothstep(0.10, 0.80, w), 0.35);
-	vec3 sum = sky_light + sun_light * w * (1.0 - 0.5 * cloud_at(at.xz, TIME));
+	vec3 sum = sky_light + sun_light * w * sun_through(at.xz, TIME);
 	for (int i = 0; i < 6; i++) {
 		float reach_ = lamps_at[i].w;
 		if (reach_ <= 0.0) {
@@ -377,6 +378,16 @@ void fragment() {
 		}
 		q.y /= hooked_look.y;
 		shade = max(shade, fish_shape(q, hooked_cell) * hooked_look.x);
+		// a briga: agua batida em volta da boca e do rabo, e dois riscos que se abrem para tras
+		float gone = -dot(d2, ahead), beside_ = abs(dot(d2, vec2(-ahead.y, ahead.x)));
+		if (thrash > 0.0 && abs(gone) < 3.4 && beside_ < 2.0) {
+			float froth_ = noise(fp * 5.5 + vec2(TIME * 1.7, -TIME * 1.3)) * 0.6 + lace * 0.4;
+			float boil = 1.0 - smoothstep(0.20, 0.40 + 0.55 * thrash, length(d2 + ahead * 0.15) + 0.22 * (lace - 0.5));
+			float streak = 1.0 - smoothstep(0.03, 0.11 + 0.05 * max(gone, 0.0), abs(beside_ - 0.10 - 0.30 * max(gone, 0.0)));
+			streak *= smoothstep(-0.05, 0.25, gone) * (1.0 - smoothstep(0.6 + 1.0 * thrash, 1.2 + 2.0 * thrash, gone));
+			foam = max(foam, boil * smoothstep(0.66 - 0.34 * thrash, 0.78 - 0.32 * thrash, froth_) * 0.90);
+			foam = max(foam, streak * smoothstep(0.34, 0.52, froth_) * (0.25 + 0.55 * thrash));
+		}
 	}
 	for (int i = 0; i < 3; i++) {
 		float r = abs(distance(fp, rings[i].xy) - rings[i].z);
@@ -500,8 +511,28 @@ void fragment() {
 	// lamina rasa quase transparente sobre a areia
 	ALPHA = max(mix(0.25, 1.0, smoothstep(0.0, 1.2, d)) * smoothstep(0.0, 0.02, d), foam);
 	ALPHA = max(ALPHA, max(shade, school));
+	vec3 bright = ALBEDO * bask(world, face);
+	// sol baixo: o mar pega a cor do ceu e um caminho de lascas douradas vai ate ele
+	float low = (1.0 - smoothstep(0.16, 0.46, sun_dir.y)) * smoothstep(0.02, 0.25, max(sun_light.r, sun_light.g)) * (1.0 - rain);
+	if (low > 0.0) {
+		vec3 look_ = world - CAMERA_POSITION_WORLD;
+		float far_ = length(look_.xz);
+		vec2 to_sun = normalize(sun_dir.xz);
+		float graze = far_ / max(length(look_), 0.01);                       // deitada, a agua espelha mais
+		float ahead_ = dot(look_.xz, to_sun) / max(far_, 0.01);
+		float clear = low * smoothstep(0.15, 0.9, d) * (1.0 - foam) * (1.0 - shade);
+		bright = mix(bright, haze * 0.85, clear * (0.06 + 0.24 * graze * graze) * smoothstep(-0.6, 1.0, ahead_));
+		vec2 lane = vec2(dot(p, vec2(-to_sun.y, to_sun.x)), dot(p, to_sun));  // atravessado e no rumo do sol
+		// longe, lascas maiores: nada de chuvisco. Duas medidas que se trocam aos poucos, cada uma parada no lugar
+		float chip = noise(lane * vec2(1.1, 3.4) + vec2(TIME * 0.30, -TIME * 0.55)) * 0.6 + noise(lane * vec2(2.3, 5.9) - vec2(TIME * 0.42, TIME * 0.35)) * 0.4;
+		float wide_ = noise(lane * vec2(0.23, 0.62) + vec2(TIME * 0.16, -TIME * 0.24)) * 0.6 + noise(lane * vec2(0.51, 1.3) - vec2(TIME * 0.21, TIME * 0.17)) * 0.4;
+		chip = mix(chip, wide_, smoothstep(26.0, 60.0, far_));
+		float path_ = smoothstep(0.86, 1.0, ahead_ + 0.05 * (noise(lane * 0.25) - 0.5));
+		float need = mix(0.78, 0.50, path_ * graze);
+		bright += sun_light * vec3(1.0, 0.86, 0.62) * smoothstep(need, need + 0.07, chip) * clear * mix(0.10, 0.62, path_) * sun_through(world.xz, TIME);
+	}
 	// ao longe o mar clareia ate encontrar o ceu
 	float mist = smoothstep(60.0, 650.0, distance(world.xz, CAMERA_POSITION_WORLD.xz));
 	mist = 0.88 * sqrt(mist);
-	ALBEDO = ALBEDO * bask(world, face) * (1.0 - mist) + haze * mist;
+	ALBEDO = bright * (1.0 - mist) + haze * mist;
 }

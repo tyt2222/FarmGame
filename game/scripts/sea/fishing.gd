@@ -128,6 +128,7 @@ var _mouse_from := Vector2.ZERO            # onde ele volta a aparecer
 var _tilt := Vector2.ZERO                  # quanto o corpo cai: para a esquerda dele e para tras
 var _head := 0.0                           # rumo do vulto
 var _no_chest := false                     # acabou de sair um bau
+var thrash := 0.0                          # o quanto o peixe bate na agua: 0 so ronda, 1 na arrancada
 var hooked_look := Vector2(1, 1)           # quanto o vulto aparece e quao gordo esta
 var _line_mat := StandardMaterial3D.new()
 var _reel := AudioStreamPlayer.new()
@@ -318,7 +319,7 @@ func follow(r: PackedFloat32Array, fish: String) -> void:
 	var next: S = clampi(int(r[0]), 0, S.size() - 1) as S if not r.is_empty() else S.AWAY
 	if next != state:
 		if state == S.CAST and next == S.WAIT or next in [S.BITE, S.LAND]:
-			Boat.splash_at(self, _bob_at, true)
+			Splash.at(self, _bob_at, 1.0)
 		if next == S.LAND:
 			_from = _bob_at
 		state = next
@@ -504,7 +505,7 @@ func _enter(next: S) -> void:
 			_drag = Vector3(cos(away), 0, sin(away)) * 0.45  # o peixe leva a boia um pouco
 			Sfx.play(self, "fisgada")
 			_wave_at(_bob_at)
-			Boat.splash_at(self, _bob_at, true)
+			Splash.at(self, _bob_at, 1.0)
 		S.FIGHT:
 			ui.alert = 0.0
 			Sfx.play(self, "puxada")
@@ -525,16 +526,17 @@ func _enter(next: S) -> void:
 			_run = Vector3.ZERO
 			_mood_t = randf_range(0.8, 1.6)
 			_no_chest = _catch.id == CHEST.id
-			Boat.splash_at(self, _bob_at, true)
+			Splash.at(self, _bob_at, 1.0)
 		S.LAND:
 			look.play("pescar_fisgar", 0.8, 0.1)
 			spots.take(_spot)
 			_release_spot()
 			_fish_mesh = make_catch(_catch.id)
 			add_child(_fish_mesh)
+			Splash.drip(_fish_mesh)
 			_from = _bob_at
 			_wave_at(_bob_at)
-			Boat.splash_at(self, _bob_at, true)
+			Splash.at(self, _bob_at, clampf(0.8 + _catch.size * 0.009, 0.9, 2.0))
 		S.SHOW:
 			look.play("pescar_mostrar", 1.0, 0.2)
 			Sfx.play(self, "coleta")
@@ -698,7 +700,7 @@ func _fly(delta: float) -> void:
 		_say("A boia precisa cair na água")
 		_enter(S.REEL)
 		return
-	Boat.splash_at(self, _to, true)
+	Splash.at(self, _to, 1.0)
 	Sfx.play(self, "boia")
 	_wave_at(_to)
 	_dip = 0.16
@@ -775,7 +777,7 @@ func _temper(delta: float) -> void:
 			"aviso":
 				_mood = "age"
 				_mood_t = BURST[_act]
-				Boat.splash_at(self, _bob_at, true)
+				Splash.at(self, _bob_at, 1.0)
 				Sfx.play(self, "boia")
 			"age":
 				_mood = "cansou" if way != "treme" else ""
@@ -874,9 +876,11 @@ func _fight(delta: float) -> void:
 	player.look.anim.speed_scale = 1.0
 	if _t >= 0.5:
 		player.look.play("pescar_puxar", 1.3 if _holding else 0.45, 0.2)
-	if fmod(_t, 0.42 if _holding else 0.7) < delta:
-		var at := Vector3(_bob_at.x, level, _bob_at.z)
-		Boat.splash_at(self, at, false)
+	var wild := _mood == "age" and _act != "mergulha"
+	thrash = lerpf(thrash, 0.0 if _catch.way == "pesa" else 1.0 if wild else 0.15 if _mood in ["age", "cansou"] else 0.45, 1.0 - exp(-5.0 * delta))
+	if fmod(_t, 0.24 if wild else 0.42 if _holding else 0.7) < delta:
+		var at := Vector3(_bob_at.x + randf_range(-0.12, 0.12), level, _bob_at.z + randf_range(-0.12, 0.12))
+		Splash.at(self, at, randf_range(0.6, 0.95) if wild else randf_range(0.3, 0.45))
 		_wave_at(at)
 
 	if _over >= SNAP_TIME:
@@ -894,6 +898,7 @@ func _sound_reel() -> void:
 	var on := Music.sfx_level > 0.0 and (state == S.REEL or (state == S.FIGHT and _holding))
 	if state != S.FIGHT and (not state in [S.WAIT, S.BITE] or _spot.is_empty()):
 		hooked.w = 0.0
+		thrash = 0.0
 	if state != S.FIGHT:
 		_run = Vector3.ZERO
 		_lean = Vector2.ZERO
@@ -1217,6 +1222,7 @@ func _draw_line() -> void:
 			p += Vector3.UP * 0.10 * a.distance_to(b) * hump
 		else:
 			p += Vector3.DOWN * sag * hump + side * slack * 0.05 * run * sin(PI * k) * gust
+		p += side * 0.022 * smoothstep(0.55, 1.0, tight) * sin(PI * 3.0 * k) * sin(Time.get_ticks_msec() * 0.075)      # no limite, a linha vibra
 		var wide := (b - a).cross(eye - p).normalized() * 0.0007 * thick * maxf(6.0, eye.distance_to(p))
 		im.surface_add_vertex(p - wide)
 		im.surface_add_vertex(p + wide)
