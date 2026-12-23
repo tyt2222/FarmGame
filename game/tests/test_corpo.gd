@@ -1,6 +1,6 @@
 extends "res://tests/test.gd"
 ## Moradores e visuais prontos em fila, na luz da ilha, para conferir o corpo com roupa, cabelo, barba e chapeu.
-## "corpo/rook" mostra so quem tem "rook" no nome. Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
+## "corpo/rook" mostra so quem tem "rook" no nome; "corpo/cabelos" e "corpo/chapeus" mostram as cabecas de perto. Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
 
 const ANIMS := ["parado", "andar", "correr", "acenar", "sentado"]
 const ROW := 5
@@ -19,6 +19,9 @@ func start() -> void:
 
 func run() -> void:
 	_stage()
+	if "cabelos" in args or "chapeus" in args:
+		await _heads()
+		return
 	var cast: Dictionary = Residents.ALL.merged(CharacterPresets.ALL)
 	var who := cast.keys()
 	var asked := Array(args).filter(func(a: String) -> bool: return a not in ["corpo", "aberto"] and "/" not in a)
@@ -45,6 +48,41 @@ func run() -> void:
 			s.queue_free()
 		stand.clear()
 		heroes.clear()
+
+
+## Cada cabelo e cada barba de perto, em volta da cabeca; "chapeus": todos os cabelos com cada chapeu.
+func _heads() -> void:
+	var base: Dictionary = CharacterPresets.ALL["Trilha"].duplicate(true)
+	base.shape = {"altura": 1.0}
+	var tests := []
+	if "chapeus" in args:
+		for hat: String in ModularCharacter.options("chapeu"):
+			for id: String in ModularCharacter.options("cabelo"):
+				tests.append([hat + " " + id, {"cabelo": {"id": id}, "chapeu": {"id": hat}}])
+	else:
+		for id: String in ModularCharacter.options("cabelo"):
+			tests.append([id, {"cabelo": {"id": id}}])
+		for id: String in ModularCharacter.options("barba"):
+			tests.append([id, {"cabelo": {"id": "curto"}, "barba": {"id": id}}])
+	var paint := ["#a585cf", "#7a4a2c", "#d9a35c", "#b8553a"]
+	_far = 2.1
+	_high = 1.13
+	_eye.fov = 40.0
+	for start_ in range(0, tests.size(), 4):
+		for i in mini(4, tests.size() - start_):
+			var cfg := base.duplicate(true)
+			cfg.parts.merge(tests[start_ + i][1], true)
+			cfg.colors.cabelo = paint[i]
+			_put(cfg, (i - 1.5) * 0.62, "")
+			print("CABECA %d %s" % [start_ + i, tests[start_ + i][0]])
+		for side: int in ([35, 215] if "chapeus" in args else [0, 35, 90, 150, 180]):
+			_yaw = side
+			await _shot("cabeca%02d_%d" % [start_ / 4, side])
+		for n in stand:
+			n.queue_free()
+		stand.clear()
+		heroes.clear()
+	check(tests.size() > 10, "todos aparecem")
 
 
 func _stage() -> void:
@@ -108,11 +146,11 @@ func _process(_d: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and e.button_mask:
 		_yaw += e.relative.x * 0.4
-		_high = clampf(_high + e.relative.y * 0.002, 0.2, 1.4)
+		_high = clampf(_high + e.relative.y * 0.002, 0.2, 3.2)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 		_far = maxf(_far * 0.9, 1.6)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		_far = minf(_far * 1.1, 9.0)
+		_far = minf(_far * 1.1, 11.0)
 	elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_SPACE:
 		_anim = (_anim + 1) % ANIMS.size()
 		for h in heroes:

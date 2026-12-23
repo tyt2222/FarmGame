@@ -209,18 +209,6 @@ def lock(P, ups, w, th, cuts=3):
     return rs
 
 
-def grooves(cols):
-    """Colunas extras entre as mechas do volume principal, afundadas e um pouco mais curtas."""
-    cols, out = sorted(cols), []
-    for a, b in zip(cols, cols[1:] + [(cols[0][0] + 360, *cols[0][1:])]):
-        out.append((*a[:4], 0))
-        gap = b[0] - a[0]
-        if gap >= 12 and abs(b[1] - a[1]) < .06:
-            m = (a[0] + b[0]) / 2
-            out.append((m - 360 if m > 180 else m, (a[1] + b[1]) / 2 + .010, (a[2] + b[2]) / 2 - .006, (a[3] + b[3]) / 2, .012))
-    return sorted(out)
-
-
 def hair_tone(p):
     """Raiz e pontas mais escuras e um brilho largo no alto: degrade, sem listras."""
     return .74 + .17 * smooth(.98, 1.34, p.z) + .11 * bump(p.z, 1.405, .055)

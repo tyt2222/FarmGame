@@ -132,8 +132,7 @@ def build_fabrics():
     gray("stripes", .66 + .34 * ((yy // 2) % 2))
     gray("dots", .86 + .14 * (((xx + 2 * ((yy // 5) % 2)) % 5 < 2) & (yy % 5 < 2)))
     rng.random(N)  # mantem o sorteio das texturas que vem depois
-    strand = np.array([.985, .985, .97, .97, .98, 1, 1, 1, .975, .975, .99, .99, .97, .97, .985, 1, 1, .98, .98, .99])   # quase lisa: quem faz as mechas e a forma
-    gray("hair", strand[None, :])
+    gray("hair", np.full((1, 20), .985))  # lisa: quem faz as mechas e a forma
     gray("plaid", .64 + .18 * ((xx // 5) % 2) + .18 * ((yy // 5) % 2))
     for _ in range(95): rng.integers(0, 48, 2), rng.integers(3)  # mantem o sorteio das texturas que vem depois
 

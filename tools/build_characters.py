@@ -13,6 +13,7 @@ from rig import *
 import anims
 import reference as ref
 import new_body as nb
+import hair_styles as hs
 
 OUT = os.path.join(ROOT, "..", "game", "assets")
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -169,241 +170,34 @@ def item(slot, id_, label, geo, colors=(), hides=(), shapes=SHAPES, bvh=None, **
 
 
 # ================================================================ cabelos
-def cap(g, bottom, off=.016, mat="hair.hair", tag="head", n=20, levels=6, top_off=None, jag=0):
-    """Touca de cabelo: bottom(theta) = altura da borda."""
-    top_off = off if top_off is None else top_off
-    cols = []
-    for i in range(n):
-        th = 2 * PI * i / n - PI
-        zb = bottom(th) + (jag if i % 2 else 0)
-        col = [head_pt(th, zb + .006, -.012)]
-        for j in range(levels):
-            t = (j / (levels - 1)) ** .85
-            z = zb + (1.462 - zb) * t
-            o = off * (.55 if j == 0 else 1) * (1 - t) + top_off * t
-            col.append(head_pt(th, z, o) + V((0, 0, o * t)))
-        cols.append(col)
-    g.rings([[c[j] for c in cols] for j in range(levels + 1)], mat, tag, cap=(0, -(.012 + top_off * .4)))
-
-
-def lock(g, pts, w, mat="hair.hair", tag="head", th=.5, n=6, up=None):
-    """Mecha: larguras w ao longo de pts, achatada, voltada para fora da cabeca."""
-    pts = [V(p) for p in pts]
-    ups = [V((p.x, p.y, (p.z - 1.25) * .6)).normalized() for p in pts] if up is None else up
-    g.tube(pts, [(x, x * th) for x in w], mat, tag, n=n, up=ups)
-
-
-def H(th_deg, z, off): return head_pt(math.radians(th_deg), z, off)
-
-
-def hairline(front, side, back, w=.62):
-    """Altura da borda do cabelo em funcao do angulo."""
-    def f(th):
-        a = abs(th) / PI
-        if a < .30: return front + (side - front) * smooth(.16, .30, a)
-        return side + (back - side) * smooth(.36, w, a)
-    return f
-
-
 def hair(id_, label, g, hat_fn=under_hat, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=hat_fn, bvh=SKULL, sharp=50, grad=nb.hair_tone, **kw)  # pontas mais escuras
 
 
-def strand_pt(th, z, off):
-    """Superficie do cabelo: segue a cabeca e, abaixo dela, cai reta."""
-    p = head_pt(th, max(z, 1.235), off)
-    if z < 1.235:
-        k = min(1, (1.235 - z) / .40)
-        p.x *= 1 - .16 * k * k
-        p.y += .010 * k
-        p.z = z
-    return p
-
-
-def mop(g, cols, top=.030, thick=.020, crown=(0, 0)):
-    """Cabelo em um volume unico e facetado.
-    cols: (angulo, altura da ponta, volume na ponta, volume no meio); crown desloca o redemoinho."""
-    cols = nb.grooves(cols)
-    inner, rows = [[], []], [[] for _ in range(6)]
-    for a, z, o0, o1, dip in cols:
-        th = math.radians(a)
-        inner[0].append(strand_pt(th, max(z + .02, 1.215), -.034))
-        inner[1].append(strand_pt(th, z + .012, o0 - thick))
-        for j, t in enumerate((0, .22, .48, .74, .92, 1)):
-            h = z + (1.458 - z) * t
-            o = o0 + (o1 - o0) * min(1, t / .48) if t < .48 else o1 + (top - o1) * (t - .48) / .52
-            o -= dip * (1 - t ** 3)
-            p = strand_pt(th, h, o) + V((0, 0, top * t * t))
-            rows[j].append(p + V((crown[0], crown[1], 0)) * t ** 3)
-    mid = sum(rows[-1], V()) / len(cols)
-    for k, up in ((.66, .016), (.30, .026)):  # cupula
-        rows.append([V((mid.x + (p.x - mid.x) * k, mid.y + (p.y - mid.y) * k, p.z + up)) for p in rows[5]])
-    tag = ["hair" if abs(c[0]) > 100 else "head" for c in cols] * 10 + ["head", "head"]
-    g.rings(inner + rows, "hair.hair", tag, cap=(0, .003))
-
-
-def back(zs, o0=.016, o1=.034, start=118):
-    """Colunas da nuca, espelhadas. zs: alturas da ponta, da lateral para o centro."""
-    out = []
-    for i, z in enumerate(zs):
-        a = start + (180 - start) * i / (len(zs) - 1)
-        out += [(a, z, o0, o1)] + ([(-a, z, o0, o1)] if a < 179 else [])
-    return out
-
-
-def both(*cols): return [(s * a, z, o0, o1) for a, z, o0, o1 in cols for s in (1, -1)]
-
-
-def clump(g, pts, w, th=.42, n=5):
-    """Mecha grande e facetada colada na cabeca. pts: (angulo, altura, distancia); w: larguras, a ultima fecha a ponta."""
-    P = [strand_pt(math.radians(a), z, o) for a, z, o in pts]
-    ups = [V((p.x, p.y, max(0, p.z - 1.36) * 2.2)).normalized() for p in P]
-    g.rings(nb.lock(P, ups, w, th), "hair.hair", "hair" if abs(pts[-1][0]) > 100 else "head")
-
-
-def bangs(g, locks, part, z0=1.448, o=.030):
-    """Franja: cada mecha sai do repartido (angulo part) e cai ate (angulo, altura, largura)."""
-    o0 = o
-    for a, z, w in locks:
-        o = o0 * (1 - .55 * min(1, abs(a) / 56) ** 2)  # assenta nas temporas
-        m = part + (a - part) * .62
-        clump(g, [(part + (a - part) * .25, z0, o - .006), (m, 1.405, o + .012), (a, z + (1.405 - z) * .45, o + .014), (a + (a - part) * .06, z, o - .004)],
-              [w * .70, w, w * .86, .003])
-
-
-def shag(g, angs, z0, z1, w, o=.036, flick=.012, step=.012):
-    """Fileira de mechas que desce pela cabeca, com as pontas em alturas alternadas."""
-    for i, a in enumerate(angs):
-        z = z1 + step * (i % 2)
-        clump(g, [(a, z0, o - .016), (a, z0 + (z - z0) * .45, o), (a, z + (z0 - z) * .18, o), (a, z, o + flick)], [w * .75, w, w * .80, .003])
-
-
-EAR = both((68, 1.240, .014, .030), (75, 1.178, .010, .030), (83, 1.186, .010, .031), (90, 1.256, .014, .032), (101, 1.264, .014, .034), (112, 1.258, .014, .034))  # costeleta e contorno da orelha
-
-
 def build_hair():
-    sides = lambda *a: [x * k for x in a for k in (1, -1)]
-    g = Geo()  # curto e cheio, franja jogada para o lado
-    mop(g, [(-60, 1.300, .016, .028), (-46, 1.352, .020, .032), (-30, 1.392, .020, .032), (-16, 1.392, .026, .036), (2, 1.372, .030, .038),
-            (20, 1.352, .030, .038), (38, 1.322, .028, .036), (56, 1.272, .022, .032)] + EAR + back([1.175, 1.150, 1.135, 1.128], .010, .032), top=.032, crown=(-.010, 0))
-    bangs(g, [(-52, 1.300, .034), (-38, 1.335, .040), (-6, 1.338, .046), (14, 1.318, .050), (34, 1.296, .050), (54, 1.250, .042)], -24)
-    shag(g, [122, 141, 160, 179, -160, -141, -122], 1.36, 1.190, .052)
-    shag(g, [126, 148, 170, -170, -148, -126], 1.25, 1.112, .046, .022, .016)
-    for x, y, a in ((-.030, .010, -.030), (.028, .020, .034), (0, .050, 0)):  # topo baguncado, deitado para tras
-        g.tube([(x, y - .070, 1.478), (x + a * .6, y, 1.508), (x + a, y + .070, 1.482)], [(.030, .012), (.038, .016), (.003, .002)], "hair.hair", "head", n=5)
-    hair("curto", "Curto penteado", g)
-
-    g = Geo()  # rabo de cavalo alto com elastico
-    mop(g, [(-56, 1.300, .014, .022), (-40, 1.352, .018, .026), (-24, 1.395, .020, .028), (-8, 1.415, .020, .028), (8, 1.402, .022, .028),
-            (26, 1.372, .022, .028), (44, 1.322, .020, .026), (58, 1.275, .016, .024)] + EAR + back([1.185, 1.165, 1.155, 1.150], .008, .022), top=.026, crown=(0, .030))
-    bangs(g, [(-50, 1.268, .036), (-30, 1.330, .040), (12, 1.325, .046), (32, 1.300, .046), (52, 1.256, .038)], -12, o=.022)
-    for s in (1, -1): clump(g, [(62 * s, 1.31, .022), (66 * s, 1.24, .026), (64 * s, 1.16, .020), (60 * s, 1.095, .012)], [.022, .028, .022, .003])
-    g.tube([(0, .150, 1.420), (0, .190, 1.450), (0, .218, 1.466)], [.046, .038, .040], "hair.hair", "tail", n=8)
-    g.tube([(0, .192, 1.450), (0, .222, 1.468)], [.050, .050], "t0.plain", "tail", n=8)
-    for x, w, zt in ((0, 1.0, 1.030), (.034, .66, 1.105), (-.034, .66, 1.085)):
-        g.tube([(x * .3, .212, 1.466), (x * .8, .278, 1.486), (x * 1.1, .332, 1.420), (x * 1.3, .345, 1.310), (x * 1.3, .322, 1.190), (x, .285, zt)],
-               [(.034 * w, .034 * w), (.066 * w, .054 * w), (.084 * w, .062 * w), (.080 * w, .056 * w), (.056 * w, .040 * w), (.003, .003)], "hair.hair", "tail", n=6, up=V((1, 0, 0)))
-    hair("rabo_de_cavalo", "Rabo de cavalo", g, colors=["#3f7fc4"],
-         hat_fn=lambda p, tag: V((p.x, p.y - .012, 1.285 + (p.z - 1.46) * .74)) if tag == "tail" else under_hat(p, tag))  # com chapeu o rabo desce para baixo da aba
-
-    g = Geo()  # longo em camadas, mechas na frente das orelhas
-    ends = [.985, .965, .955, .950]
-    mop(g, [(-58, 1.297, .018, .030), (-44, 1.364, .022, .032), (-30, 1.375, .024, .032), (-15, 1.385, .026, .034), (0, 1.385, .026, .034),
-            (15, 1.385, .026, .034), (30, 1.375, .024, .032), (44, 1.362, .022, .032), (58, 1.297, .018, .030)] + EAR + back(ends, .014, .034), top=.030)
-    bangs(g, [(-50, 1.275, .040), (-32, 1.318, .042), (-15, 1.335, .040), (2, 1.320, .040), (18, 1.336, .040), (34, 1.316, .042), (51, 1.275, .040)], 0)
-    for s in (1, -1): clump(g, [(64 * s, 1.34, .022), (68 * s, 1.24, .030), (66 * s, 1.12, .026), (60 * s, 1.00, .014)], [.028, .036, .030, .003])
-    shag(g, [120, 139, 159, -179, -159, -139, -120], 1.20, .900, .058, .026, .010, .026)
-    shag(g, [124, 147, 169, -169, -147, -124], 1.36, 1.040, .052, .038, .010, .030)
-    hair("longo", "Longo", g)
-
-    g = Geo()  # franja para o lado e rabo baixo
-    mop(g, [(-60, 1.265, .018, .030), (-44, 1.320, .026, .034), (-28, 1.345, .030, .036), (-10, 1.372, .030, .036), (8, 1.395, .026, .034),
-            (22, 1.402, .020, .032), (38, 1.360, .020, .032), (56, 1.280, .016, .028)] + EAR + back([1.165, 1.140, 1.125, 1.120], .010, .030), top=.030, crown=(.010, .010))
-    bangs(g, [(54, 1.268, .036), (40, 1.318, .040), (4, 1.330, .046), (-16, 1.312, .050), (-36, 1.290, .050), (-55, 1.244, .042)], 24)
-    shag(g, [122, 141, 161, -161, -141, -122], 1.34, 1.165, .052, .032, .004)
-    g.tube([(0, .170, 1.196), (0, .222, 1.178)], [.052, .038], "hair.hair", "tail", n=8, up=V((1, 0, 0)))
-    g.tube([(0, .214, 1.182), (0, .242, 1.170)], [.046, .046], "t0.plain", "tail", n=8, up=V((1, 0, 0)))
-    for x, w, zt in ((0, 1.0, .945), (.026, .68, 1.005), (-.026, .68, .990)):
-        g.tube([(x * .3, .234, 1.172), (x, .288, 1.135), (x * 1.3, .302, 1.060), (x, .276, zt)], [(.032 * w, .032 * w), (.058 * w, .062 * w), (.050 * w, .058 * w), (.003, .004)], "hair.hair", "tail", n=6, up=V((1, 0, 0)))
-    hair("rabo_baixo", "Rabo baixo", g, colors=["#2f8a68"])
-
-    g = Geo()  # chanel: franja reta e pontas viradas para dentro
-    mop(g, [(a, 1.345, .026, .034) for a in range(-42, 43, 14)]
-        + both((55, 1.200, .026, .040), (68, 1.100, .020, .050), (84, 1.085, .020, .054), (100, 1.085, .020, .054)) + back([1.085, 1.085, 1.085, 1.085], .010, .048, 118), top=.032, thick=.026)
-    bangs(g, [(-46, 1.292, .038), (-30, 1.300, .040), (-15, 1.304, .040), (0, 1.300, .040), (15, 1.304, .040), (30, 1.300, .040), (46, 1.292, .038)], 0)
-    for a in (62, 82, 104, 128, 153, 178, -153, -128, -104, -82, -62):
-        clump(g, [(a, 1.35, .030), (a, 1.22, .058), (a, 1.115, .054), (a * .99, 1.062, .020)], [.044, .060, .054, .032])
-    hair("chanel", "Chanel", g, hides=("orelha",))
-
-    g = Geo()  # cachos presos em coque
-    line = hairline(1.385, 1.235, 1.135)
-    cap(g, lambda th: 1.264 if 83 < abs(math.degrees(th)) < 114 else line(th), .020)  # deixa a orelha livre
-    for a, z, r in ((-64, 1.305, .044), (-50, 1.365, .052), (-28, 1.405, .058), (-2, 1.418, .060), (24, 1.405, .058), (48, 1.362, .052), (64, 1.305, .044),
-                    (14, 1.470, .058), (-16, 1.470, .058), (84, 1.375, .056), (-84, 1.375, .056), (110, 1.40, .058), (-110, 1.40, .058)):
-        g.ball(H(a, z, .020), r, "hair.hair", "head", n=6, m=4)
-    for a in (72, -72): g.ball(H(a, 1.235, .012), .028, "hair.hair", "head", n=6, m=4)
-    c = V((0, .225, 1.330))
-    g.tube([(0, .150, 1.330), (0, .210, 1.330)], [.062, .062], "t0.plain", "head.coque", n=8, up=V((1, 0, 0)))
-    g.ball(c + V((0, .030, 0)), .064, "hair.hair", "head.coque", n=6, m=4)
-    for k in range(6):
-        r = 2 * PI * k / 6
-        g.ball(c + V((.060 * math.sin(r), .018, .060 * math.cos(r))), .046, "hair.hair", "head.coque", n=6, m=4)
-    hair("cachos", "Cachos presos", g, colors=["#d97a94"])
-
-    g = Geo()  # calvo: faixa que contorna a orelha e some no alto da cabeca
-    side = [(63, 1.268), (69, 1.205), (77, 1.182), (83, 1.196), (87, 1.264), (100, 1.268), (112, 1.262), (118, 1.165), (132, 1.140), (148, 1.150), (164, 1.128)]
-    rs = []
-    for a, z in side + [(180, 1.140)] + [(360 - a, z) for a, z in reversed(side)]:
-        th, top = math.radians(a), 1.330 - .012 * math.cos(math.radians(a) * 6)
-        rs.append([head_pt(th, z, -.012), head_pt(th, z, .010), head_pt(th, z + (top - z) * .45, .022), head_pt(th, top - .012, .014), head_pt(th, top, -.004)])
-    g.rings(rs, "hair.hair", "head")
-    shag(g, [126, 146, 167, -167, -146, -126], 1.300, 1.112, .044, .016, .006, .014)
-    hair("calvo", "Calvo com laterais", g)
-
-    g = Geo()  # trancas
-    mop(g, both((10, 1.400, .022, .028), (26, 1.362, .026, .030), (42, 1.322, .024, .030), (58, 1.275, .016, .026)) + [(0, 1.425, .010, .022)]
-        + EAR + back([1.175, 1.150, 1.140, 1.135], .010, .026), top=.026)
-    for s in (1, -1):
-        for a, z, w in ((18, 1.345, .040), (36, 1.305, .046), (54, 1.255, .040)):
-            clump(g, [(3 * s, 1.448, .022), (a * .6 * s, 1.408, .034), (a * s, 1.375 + (z - 1.345) * .5, .036), ((a + 4) * s, z, .022)], [w * .7, w, w * .86, .003])
-        # sai de tras da orelha, passa por baixo dela e cai pela frente do ombro
-        pts = [V((s * x, y, z)) for x, y, z in ((.150, .098, 1.128), (.170, .030, 1.074), (.176, -.060, 1.056), (.168, -.140, 1.012), (.158, -.192, .940), (.150, -.208, .860))]
-        pts = [V(p) for p in spline([tuple(p) for p in pts], 12)]
-        walk, keep = 0, [pts[0]]
-        for p, q in zip(pts, pts[1:]):  # gomos a cada 3 cm, bem encaixados
-            walk += (q - p).length
-            if walk > .031: walk, keep = 0, keep + [q]
-        pts = keep
-        g.tube([(s * .135, .110, 1.215), (s * .150, .112, 1.165), pts[0]], [.030, .034, .036], "hair.hair", "head", n=6, up=V((0, 1, 0)))
-        for i, p in enumerate(pts): g.ball(p, .044 - .0012 * i, "hair.hair", "head", n=6, m=4, squash=(1.10 if i % 2 else .92, .92 if i % 2 else 1.10, .80))
-        e = pts[-1]
-        g.tube([e + V((0, 0, -.022)), e + V((0, 0, -.044))], [.026, .026], "t0.plain", "head", n=6, up=V((0, 1, 0)))
-        g.tube([e + V((0, 0, -.040)), e + V((0, 0, -.070)), e + V((0, 0, -.110))], [.018, .034, .004], "hair.hair", "head", n=6, up=V((0, 1, 0)))
-    hair("trancas", "Tranças", g, colors=["#c8473f"])
+    def add(id_, label, fn, *a, **kw):
+        g = Geo()
+        fn(g, *a)
+        hair(id_, label, g, **kw)
+    add("curto", "Curto penteado", hs.short)
+    add("rabo_de_cavalo", "Rabo de cavalo", hs.ponytail, colors=["#3f7fc4"],
+        hat_fn=lambda p, tag: V((p.x, p.y - .012, 1.285 + (p.z - 1.46) * .74)) if tag == "tail" else under_hat(p, tag))  # com chapeu o rabo desce para baixo da aba
+    add("longo", "Longo", hs.long_)
+    add("rabo_baixo", "Rabo baixo", hs.low_tail, colors=["#2f8a68"])
+    add("chanel", "Chanel", hs.bob, hides=("orelha",))
+    add("cachos", "Cachos presos", hs.curls, colors=["#d97a94"])
+    add("calvo", "Calvo com laterais", hs.bald)
+    add("trancas", "Tranças", hs.braids, spline, colors=["#c8473f"])
+    add("para_tras", "Penteado para trás", hs.back_swept)
+    add("raspado", "Raspado dos lados", hs.undercut)
+    add("ondulado", "Ondulado médio", hs.wavy)
+    add("baguncado", "Bagunçado", hs.messy)
 
 
 def build_beards():
-    b = lambda id_, label, g: item("barba", id_, label, g, shapes=(), bvh=SKULL, sharp=62)
-    H_ = lambda a, z, o: head_pt(math.radians(a), z, o)
-    def stache(g, w=1.0):  # deitado sobre o labio, cai pelos cantos da boca
-        for s in (1, -1):
-            g.tube([H_(s * 1, 1.170, .006), H_(s * 11, 1.170, .009), H_(s * 23, 1.158, .008), H_(s * 32, 1.134, .005), H_(s * 35, 1.108, .001)],
-                   [(.011 * w, .010), (.016 * w, .013), (.015 * w, .012), (.011 * w, .010), (.004, .004)], "hair.hair", "head", n=6, up=[H_(s * a, 1.16, .1) - H_(s * a, 1.16, 0) for a in (1, 11, 23, 32, 35)])
-    def beard(g, drop, full):
-        """Barba cheia: nasce na costeleta, desce na frente da orelha, contorna a boca e fecha no queixo."""
-        edge = [(0, 1.112), (14, 1.112), (25, 1.128), (36, 1.160), (48, 1.172), (60, 1.192), (70, 1.236), (77, 1.262), (82, 1.262)]
-        jaw = [(0, 1.066), (25, 1.066), (48, 1.070), (60, 1.082), (70, 1.104), (77, 1.128), (82, 1.150)]
-        at = lambda t, a: next(p + (q - p) * (a - x) / (y - x) for (x, p), (y, q) in zip(t, t[1:]) if x <= a <= y)
-        rs = []
-        for i, a in enumerate((82, 77, 70, 62, 54, 45, 36, 27, 18, 9, 0, -9, -18, -27, -36, -45, -54, -62, -70, -77, -82)):
-            t, j, c = at(edge, abs(a)), at(jaw, abs(a)), math.cos(math.radians(a))
-            thin = 1 - .75 * smooth(62, 82, abs(a))  # na costeleta quase encosta na pele
-            tip = H_(a, j, .010 * thin) + V((0, -.012 * c * full, -(drop * c ** 3 + .010 * thin) * (1 if i % 2 else .72)))
-            rs.append([H_(a, t, -.010), H_(a, t, .003), H_(a, t - (t - j) * .28, .003 + .013 * thin), H_(a, t - (t - j) * .70, .003 + .017 * thin), H_(a, j, .003 + .013 * thin) + V((0, -.006 * c * full, 0)),
-                       tip, H_(a, max(j, 1.066), -.014)])
-        g.rings(rs, "hair.hair", "head")
-    g = Geo(); stache(g, 1.25); b("bigode", "Bigode", g)
-    g = Geo(); beard(g, .022, .4); stache(g, .85); b("barba_curta", "Barba curta", g)
-    g = Geo(); beard(g, .125, 1.0); stache(g, 1.1); b("barba_longa", "Barba longa", g)
+    b = lambda id_, label, g: item("barba", id_, label, g, shapes=(), bvh=SKULL, sharp=62, grad=nb.hair_tone)
+    g = Geo(); hs.mustache(g, SKULL, 1.35, .020); b("bigode", "Bigode", g)
+    g = Geo(); hs.beard(g, SKULL); b("barba_curta", "Barba curta", g)
+    g = Geo(); hs.beard(g, SKULL, full=.034, long=.105, stache=1.15); b("barba_longa", "Barba longa", g)
 
 
 # ================================================================ chapeus
