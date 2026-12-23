@@ -105,20 +105,21 @@ const FALLS := {
 const SHAPES := {"folha": [0.42, 0.22, 0.35, 0.10, 0.62, 0.42], "fita": [0.60, 0.13, 0.45, 0.16, 0.72, 0.30], "petala": [0.27, 0.24, 0.55, 0.05, 0.42, 0.34]}
 const WIND := Vector2(0.80, 0.60)      # para onde o vento leva (o mesmo de plant.gdshaderinc)
 var _leaf_meshes := {}
+var _woods := {}      # malha da arvore -> so tronco, galhos e raizes, para as folhas nao passarem por dentro
 
 
 ## Folhas e petalas que se soltam das arvores perto do jogador, balancam como um pendulo ate o chao e descansam ali um pouco.
 ## Sao sempre as mesmas, reaproveitadas.
 func _falling() -> void:
 	var mat := _material("foliage", 0.0, 1.0)
-	for i in 60:
+	for i in 14:
 		var m := MeshInstance3D.new()
 		m.material_override = mat
 		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visible = false
 		add_child(m)
-		_leaves.append({"node": m, "wait": randf() * 7.0})
+		_leaves.append({"node": m, "wait": randf() * 20.0})
 
 
 ## Folha dobrada na nervura e curvada para a ponta, com o meio na origem.
@@ -159,23 +160,11 @@ func _drop_leaves(delta: float) -> void:
 						tree = other
 				_let_go(l, tree)
 			continue
-		l.t += delta
-		var gust := 0.6 + 0.4 * sin(l.t * 0.9 + l.phase)
+		var p := _fall(l, delta)
 		var high: float = l.at.y - l.floor
-		# solta devagar, e perto do chao para de balancar
-		var loose := smoothstep(0.0, 0.9, l.t) * smoothstep(0.0, 0.55, high)
-		if high > 0.0:
-			l.at += Vector3(WIND.x, 0, WIND.y) * delta * l.drift * gust * smoothstep(0.0, 0.8, l.t)
-			l.swing += delta * l.pace
-			# desce depressa no meio do balanco e quase para nas pontas
-			l.at.y -= delta * l.fall * smoothstep(-0.2, 0.7, l.t) * (0.55 + 0.9 * cos(l.swing) * cos(l.swing))
-			l.floor = maxf(ground.call(l.at.x, l.at.z), 0.0) + 0.02
-			l.turn += delta * l.spin * loose
-		else:
+		var loose: float = l.loose
+		if high <= 0.0:
 			l.rest += delta
-		var side := Vector3(cos(l.way), 0, sin(l.way))
-		var p: Vector3 = l.at + side * sin(l.swing) * l.wide * loose
-		p.y = maxf(p.y, l.floor)
 		# inclina para o lado do balanco, como presa a um fio; no chao, deita na ladeira
 		var tip := Basis(Vector3(0, 0, 1).rotated(Vector3.UP, -l.way), sin(l.swing) * 0.95 * loose)
 		var flat := _lean(Vector2(p.x, p.z)) if high < 0.6 and l.floor > 0.03 else Basis.IDENTITY
@@ -186,11 +175,86 @@ func _drop_leaves(delta: float) -> void:
 		m.transform = Transform3D(b.scaled(Vector3.ONE * l.size * (1.0 - 0.6 * gone)), p + Vector3.DOWN * 0.06 * gone)
 		if gone >= 1.0:
 			m.visible = false
-			l.wait = randf_range(0.2, 4.0)
+			l.wait = randf_range(3.0, 14.0)
+
+
+## Um passo da queda; devolve onde a folha esta.
+func _fall(l: Dictionary, delta: float) -> Vector3:
+	l.t += delta
+	var gust := 0.6 + 0.4 * sin(l.t * 0.9 + l.phase)
+	var high: float = l.at.y - l.floor
+	# solta devagar, e perto do chao para de balancar
+	l.loose = smoothstep(0.0, 0.9, l.t) * smoothstep(0.0, 0.55, high)
+	if high > 0.0:
+		l.at += Vector3(WIND.x, 0, WIND.y) * delta * l.drift * gust * smoothstep(0.0, 0.8, l.t)
+		l.swing += delta * l.pace
+		# desce depressa no meio do balanco e quase para nas pontas
+		l.at.y -= delta * l.fall * smoothstep(-0.2, 0.7, l.t) * (0.55 + 0.9 * cos(l.swing) * cos(l.swing))
+		l.floor = maxf(ground.call(l.at.x, l.at.z), 0.0) + 0.02
+		l.turn += delta * l.spin * l.loose
+	var p: Vector3 = l.at + Vector3(cos(l.way), 0, sin(l.way)) * sin(l.swing) * l.wide * l.loose
+	p.y = maxf(p.y, l.floor)
+	return p
+
+
+## So a madeira da arvore: as fileiras 2 e 3 da textura (no coqueiro, a 2).
+func _wood(tree: MeshInstance3D) -> TriangleMesh:
+	if not _woods.has(tree.mesh):
+		var last := 0.375 if str(tree.get_meta("prop")).begins_with("palmeira") else 0.5
+		var faces := PackedVector3Array()
+		for k in tree.mesh.get_surface_count():
+			var a := tree.mesh.surface_get_arrays(k)
+			var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+			var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for t in range(0, index.size(), 3):
+				var v := (uv[index[t]].y + uv[index[t + 1]].y + uv[index[t + 2]].y) / 3.0
+				if v > 0.25 and v < last:
+					for n in 3:
+						faces.append(at[index[t + n]])
+		var wood := TriangleMesh.new()
+		wood.create_from_faces(faces)
+		_woods[tree.mesh] = wood
+	return _woods[tree.mesh]
+
+
+## Ensaia a queda desta folha antes de solta-la, "steps" passos por chamada para nao pesar num quadro so. "room" = folga em volta dela (m).
+## Devolve 1 se chegou ao chao com o caminho livre, -1 se encostou em tronco, galho ou raiz, 0 se ainda falta.
+func _rehearse(l: Dictionary, steps: int, room: float) -> int:
+	if l.get("trial") == null:
+		l.trial = l.duplicate()
+		l.trial.trees = _crowns.filter(func(c: MeshInstance3D) -> bool: return Vector2(c.position.x - l.at.x, c.position.z - l.at.z).length() < 6.0).map(
+			func(c: MeshInstance3D) -> Array: return [_wood(c), c.global_transform.affine_inverse()])
+	var t: Dictionary = l.trial
+	var before: Vector3 = t.at
+	var x := Vector3(room, 0, 0)
+	var z := Vector3(0, 0, room)
+	for k in steps:
+		var p := _fall(t, 1.0 / 60.0)
+		for c: Array in t.trees:
+			var wood: TriangleMesh = c[0]
+			var into: Transform3D = c[1]
+			var at := into * p
+			if not (wood.intersect_segment(into * before, at).is_empty() and wood.intersect_segment(at - into.basis * x, at + into.basis * x).is_empty()
+					and wood.intersect_segment(at - into.basis * z, at + into.basis * z).is_empty()):
+				l.trial = null
+				return -1
+		before = p
+		if t.at.y <= t.floor:
+			l.trial = null
+			return 1
+	return 0
+
+
+## Solta uma folha por um caminho livre: escolhe um ponto da copa, ensaia a queda e, se nao serve, tenta outro.
+func _let_go(l: Dictionary, tree: MeshInstance3D) -> void:
+	if l.get("trial") == null:
+		_pick_leaf(l, tree)
+	(l.node as MeshInstance3D).visible = _rehearse(l, 12, 0.25) == 1
 
 
 ## Uma folha sai de dentro da copa.
-func _let_go(l: Dictionary, tree: MeshInstance3D) -> void:
+func _pick_leaf(l: Dictionary, tree: MeshInstance3D) -> void:
 	var kind: String = str(tree.get_meta("prop")).get_slice("_", 0)
 	var what: Array = (FALLS[kind] as Array).pick_random()
 	var s: Array = SHAPES[what[0]]
@@ -213,7 +277,6 @@ func _let_go(l: Dictionary, tree: MeshInstance3D) -> void:
 	l.spin = randf_range(-1.3, 1.3)
 	l.size = randf_range(0.85, 1.2)
 	(l.node as MeshInstance3D).mesh = _leaf_mesh(what[0], what[1])
-	(l.node as MeshInstance3D).visible = true
 
 
 ## As plantas abrem em volta do personagem, sao levadas para onde ele vai e, quando ele sai, voltam balancando como mola.

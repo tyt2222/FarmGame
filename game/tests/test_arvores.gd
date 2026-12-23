@@ -141,5 +141,31 @@ func _leaves() -> void:
 		await wait(7.0)
 		await photo("%s_chao" % d[1], at + Vector3(1.0, 2.0, 5.0), at + Vector3(0.3, 0.1, 0.6), 50.0)
 	var all: Array = f._leaves.filter(func(l: Dictionary) -> bool: return l.node.visible)
-	check(all.size() > 8, "ha folhas no ar e no chao (%d)" % all.size())
+	check(all.size() >= 2 and all.size() <= 14, "poucas folhas no ar e no chao (%d)" % all.size())
+	# a queda de muitas folhas de cada arvore, quadro a quadro, contra tronco, galhos e raizes
+	var one := {"node": MeshInstance3D.new(), "wait": 0.0}
+	for i: int in [0, Flora.PALMS.size(), Flora.PALMS.size() + 4, Flora.PALMS.size() + 5]:
+		var tree: MeshInstance3D = f._crowns[i]
+		var loose := 0
+		var bad := 0
+		var went := 0
+		var tries := 0
+		var slow := 0.0
+		for k in 40:
+			f._pick_leaf(one, tree)
+			one.trial = null
+			loose += int(f._rehearse(one, 2000, 0.12) < 0)
+			one.node.visible = false
+			for again in 2000:
+				var began := Time.get_ticks_usec()
+				f._let_go(one, tree)
+				slow = maxf(slow, (Time.get_ticks_usec() - began) / 1000.0)
+				tries += 1
+				if one.node.visible:
+					break
+			if one.node.visible:
+				went += 1
+				bad += int(f._rehearse(one, 2000, 0.12) < 0)
+		check(bad == 0 and went >= 30, "%s: %d de %d folhas batem na madeira (sem escolher o caminho, %d de 40); %d quadros de ensaio, o mais lento %.1f ms" % [tree.get_meta("prop"), bad, went, loose, tries, slow])
+	one.node.free()
 	check(all.all(func(l: Dictionary) -> bool: return l.node.position.y > world.height(l.node.position.x, l.node.position.z) - 0.1), "nenhuma atravessa o chao")
