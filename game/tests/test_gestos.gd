@@ -16,6 +16,7 @@ func run() -> void:
 	if args.is_empty() or args.has("martelo"):
 		await _work("martelar", 1.0, 6)
 		await _ben()
+		await _ben_walks()
 		await _ben_listens()
 		await _on_the_job("Ross Barlow", "consertar_a_ponte")
 		await _on_the_job("Otto Brandt", "forja")
@@ -95,6 +96,22 @@ func _ben() -> void:
 		c._pose_hammer([0.0, 0.25, 0.56, 0.72, 0.78, 0.82][i], true)
 		await wait(0.05)
 		await _shoot("ben%d" % i, ["f", "l"], c.look.global_position, c.look.global_rotation.y)
+
+
+## O Ben indo de um ponto ao outro, com o martelo pendurado na mao.
+func _ben_walks() -> void:
+	var c: Carpenter = world.shipyard.carpenter
+	var trunk := _torso(c.look)
+	c.set_process(true)
+	c._go(1)
+	await wait(1.2)
+	var inside := 0.0
+	for i in 4:
+		for j in 9:
+			await get_tree().process_frame
+			inside = maxf(inside, _depth(c._grip.fists.R, trunk))
+		await _shoot("anda%d" % i, ["f", "l"], c.look.global_position, c.look.global_rotation.y)
+	check(c._walking and inside <= 0.0, "andando, a mao com o martelo balanca livre (%.3f)" % inside)
 
 
 ## O Ben ouvindo alguem, martelo ao lado do corpo; e de noite, parado.

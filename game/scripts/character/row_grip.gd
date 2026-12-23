@@ -5,10 +5,12 @@ extends SkeletonModifier3D
 const PALM := 0.045  # do pulso ao centro do punho fechado
 const HOLLOW := Vector2(0.065, 0.054)  # com "grasp": do pulso ao vao da mao fechada, para os dedos e para a palma (HOLLOW de new_body.py)
 
-## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
+## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?, slant? (rad que o cabo pode passar torto pela mao, para nao quebrar o pulso), fist? (quanto fecha, mesmo sem peso)} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
 ## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele) ou Vector3 (e quanto cai para a direita dele), em graus. Os ossos de cima acompanham
 var body := func() -> Dictionary: return {}
+## Depois de cada mao: lado, onde ela estaria com peso 1 e onde ficou, no espaco global. Para prender uma ferramenta nela.
+var held := Callable()
 var _closed := {}         # lado -> quanto a mao esta fechada
 var fists := {}          # lado -> centro do punho no espaco do peito em repouso, para testes
 var turned := {}         # lado -> giro da mao, para testes
@@ -52,24 +54,37 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var to := toward.slide(axis).normalized()
 		var grasp := float(all[side].get("grasp", 0.0))
 		var hollow := to * PALM
-		if grasp > 0.0:      # com thumb a largura da mao segue axis, e a palma fica certa
-			hollow = to * HOLLOW.x + to.cross(axis) * HOLLOW.y * lerpf(0.4, 1.0, grasp) * (1.0 if side == "L" else -1.0)
-		var wrist := point - hollow
-		var dir := wrist - a.origin
-		var lack := minf(dir.length() - (la + lb - 0.002), all[side].get("shrug", 0.0) * all[side].get("weight", 1.0))
-		if lack > 0.0:      # o ombro sobe com o braco
-			a.origin += dir.normalized() * lack
-			sk.set_bone_global_pose(up, a)
-			b = sk.get_bone_global_pose(fore)
+		var slant: float = all[side].get("slant", 0.0)
+		var straight := to
+		var dir := Vector3.ZERO
+		var d := 0.0
+		var elbow := Vector3.ZERO
+		for round in 3 if slant > 0.0 else 1:
+			if round > 0:      # a mao cede para o lado do antebraco, e o cabo passa inclinado por ela
+				var arm_dir := (a.origin + dir * d - elbow).normalized()
+				var bent := straight.angle_to(arm_dir)
+				to = straight.slerp(arm_dir, minf(1.0, slant / maxf(bent, 0.001)))
+				axis = axis.slide(to).normalized()
+			if grasp > 0.0:      # com thumb a largura da mao segue axis, e a palma fica certa
+				hollow = to * HOLLOW.x + to.cross(axis) * HOLLOW.y * lerpf(0.4, 1.0, grasp) * (1.0 if side == "L" else -1.0)
+			var wrist := point - hollow
 			dir = wrist - a.origin
-		var d := clampf(dir.length(), absf(la - lb) + 0.01, la + lb - 0.002)
-		reach_error = maxf(reach_error, dir.length() - d)
-		dir = dir.normalized()
-		# cotovelo para baixo e para fora
-		var out := 1.0 if side == "L" else -1.0
-		var pole := Vector3(out * 0.75, -1.0, -0.25).slide(dir).normalized()
-		var k := (la * la - lb * lb + d * d) / (2.0 * d)
-		var elbow := a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
+			var lack := minf(dir.length() - (la + lb - 0.002), all[side].get("shrug", 0.0) * all[side].get("weight", 1.0))
+			if lack > 0.0:      # o ombro sobe com o braco
+				a.origin += dir.normalized() * lack
+				sk.set_bone_global_pose(up, a)
+				b = sk.get_bone_global_pose(fore)
+				dir = wrist - a.origin
+			d = clampf(dir.length(), absf(la - lb) + 0.01, la + lb - 0.002)
+			lack = dir.length() - d
+			dir = dir.normalized()
+			# cotovelo para baixo e para fora
+			var out := 1.0 if side == "L" else -1.0
+			var pole := Vector3(out * 0.75, -1.0, -0.25).slide(dir).normalized()
+			var k := (la * la - lb * lb + d * d) / (2.0 * d)
+			elbow = a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
+			if slant == 0.0 or round == 2:
+				reach_error = maxf(reach_error, lack * all[side].get("weight", 1.0))
 		var end := a.origin + dir * d
 		fists[side] = to_rest * (end + hollow)
 		a.basis = _aim(a.basis, b.origin - a.origin, elbow - a.origin)
@@ -89,11 +104,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 		turned[side] = c.basis.get_rotation_quaternion()
 		var weight: float = all[side].get("weight", 1.0)
 		if grasp > 0.0:
-			_close(sk, side, weight * grasp)
+			_close(sk, side, all[side].get("fist", weight * grasp))
+		var firm := sk.get_bone_global_pose(hand)
 		if weight < 1.0:
 			for i in 3:
 				var bone: int = [up, fore, hand][i]
 				sk.set_bone_pose_rotation(bone, (free[i] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), weight))
+			var loose := sk.get_bone_global_pose(hand)
+			fists[side] = to_rest * (loose.origin + loose.basis.y.normalized() * PALM)
+		if held.is_valid():
+			held.call(side, (sk.global_transform * firm).orthonormalized(), (sk.global_transform * sk.get_bone_global_pose(hand)).orthonormalized())
 
 
 ## Fecha a mao do corpo (chave de forma punho_L ou punho_R).

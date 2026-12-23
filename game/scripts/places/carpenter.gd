@@ -14,6 +14,8 @@ const HIT := 0.70            # em que ponto dela o martelo bate
 const WALK := 1.0
 const LANE := 2.3           # corredor em volta do barco, por fora das escoras
 const REACH := 0.40         # do punho ao meio da cabeca do martelo
+const TILT := 0.20          # na batida a cabeca do martelo fica um pouco mais alta que a mao (rad)
+const SLANT := 0.55         # quanto o cabo passa torto pela mao, em vez de quebrar o pulso (rad)
 const FACE := 0.105         # do meio da cabeca a face de bater
 
 var yard := Transform3D.IDENTITY
@@ -52,6 +54,8 @@ func _ready() -> void:
 	_hammer.material_override = hammer_mat
 	add_child(_hammer)
 	_grip.grips = _hands
+	_grip.held = _keep
+	_carry = _carried()
 	_grip.body = func() -> Dictionary: return _bend
 	look.skeleton.add_child(_grip)
 	var r := AudioStreamRandomizer.new()
@@ -127,7 +131,7 @@ func _stand() -> Transform3D:
 	var f := _forward()
 	var b := Basis.looking_at(-f, Vector3.UP)  # o personagem olha para +Z
 	var a := _strike_arm()
-	var s := _strike.origin - f * (REACH + _arm * cos(a))
+	var s := _strike.origin - f * (REACH * cos(TILT) + _arm * cos(a))
 	var p := s - b * Vector3(_shoulder.x, 0, _shoulder.z)
 	p.y = ground.call(p.x, p.z)
 	return Transform3D(b, p)
@@ -142,7 +146,7 @@ func _forward() -> Vector3:
 ## Angulo do braco (acima da horizontal) na batida: o martelo deitado, com a face na borda
 func _strike_arm() -> float:
 	var g: float = ground.call(_strike.origin.x, _strike.origin.z)
-	return asin(clampf((_strike.origin.y + FACE - g - _shoulder.y) / _arm, -0.95, 0.4))
+	return asin(clampf((_strike.origin.y + FACE - REACH * sin(TILT) - g - _shoulder.y) / _arm, -0.95, 0.4))
 
 
 func _place(t: Transform3D) -> void:
@@ -247,7 +251,7 @@ static func lift_at(t: float) -> float:
 ## b: base do corpo, frente em +Z; low: angulo do braco na batida; reach: do ombro ao punho nela.
 static func swing_pose(lift: float, shoulder: Vector3, b: Basis, low: float, reach: float) -> Dictionary:
 	var a := lerpf(low, deg_to_rad(48.0), lift)
-	var h := lerpf(0.0, deg_to_rad(118.0), pow(lift, 0.7))
+	var h := lerpf(TILT, deg_to_rad(118.0), pow(lift, 0.7))
 	var arm := b.z * cos(a) + b.y * sin(a)
 	var handle := (b.z * cos(h) + b.y * sin(h) - b.x * 0.24 * lift).normalized()
 	return {"grip": shoulder + arm * reach * lerpf(1.0, 0.78, lift) - b.x * reach * 0.48 * lift, "handle": handle,
@@ -263,41 +267,51 @@ static func swing_bend(lift: float) -> Dictionary:
 
 func _pose_hammer(t: float, working: bool) -> void:
 	_raised = move_toward(_raised, 1.0 if working else 0.0, get_process_delta_time() * 2.5)
-	var k := smoothstep(0.0, 1.0, _raised)
-	# ao lado do corpo, por fora do quadril
-	var side := look.transform * Vector3(-0.33, 0.78, 0.12)
-	var ahead := (look.transform.basis * Vector3(0, -0.15, 1)).normalized()
-	if k <= 0.0:
-		_set_hammer(side, ahead, (look.transform.basis * Vector3.DOWN).slide(ahead).normalized(), ahead.cross(-look.transform.basis.x))
-		_bend = {}
-		return
-	var lift := lift_at(t)
-	var stand := _stand()
+	_firm = smoothstep(0.0, 1.0, _raised)
 	if working:
-		look.transform = stand
+		look.transform = _stand()
 		look.play("pescar_espera")      # de pe, joelhos soltos
-	var p := swing_pose(lift, stand * _shoulder, stand.basis, _strike_arm(), _arm)
-	var handle := ahead.slerp(p.handle, k)
-	_set_hammer(side.lerp(p.grip, k), handle, (look.transform.basis * Vector3.DOWN).lerp(p.down, k).slide(handle).normalized(), handle.cross(-look.transform.basis.x))
+	var lift := lift_at(t)
+	var p := swing_pose(lift, look.transform * _shoulder, look.transform.basis, _strike_arm(), _arm)
+	_pose = {"R": hammer_grip(p).merged({"weight": _firm, "fist": 1.0})}
+	_want = hammer_at(p)
 	_bend = swing_bend(lift)
 	for part: String in _bend:
-		_bend[part] *= k
+		_bend[part] *= _firm
 
 
-func _set_hammer(grip: Vector3, handle: Vector3, down: Vector3, fingers: Vector3) -> void:
-	var y := down
-	var z := -handle
-	_hammer.transform = Transform3D(Basis(y.cross(z).normalized(), y, z), grip)
-	_grip_point = grip
-	_grip_axis = handle
-	_fingers = fingers
+static func hammer_at(p: Dictionary) -> Transform3D:
+	var z: Vector3 = -p.handle
+	return Transform3D(Basis((p.down as Vector3).cross(z).normalized(), p.down, z), p.grip)
 
 
-var _grip_point := Vector3.ZERO
-var _grip_axis := Vector3.FORWARD
-var _fingers := Vector3.FORWARD
+static func hammer_grip(p: Dictionary) -> Dictionary:
+	return {"point": p.grip, "axis": p.handle, "thumb": true, "grasp": true, "slant": SLANT, "fingers": p.fingers}
+
+
+## O martelo vai sempre com a mao: batendo, como a pose manda; andando, pendurado no punho que balanca.
+func _keep(_side: String, firm: Transform3D, now: Transform3D) -> void:
+	_hammer.global_transform = now * _carry.interpolate_with(firm.affine_inverse() * _want, _firm)
+
+
+## O martelo no punho direito com o braco solto, no espaco da mao: cabo para a frente, a cabeca um pouco caida.
+func _carried() -> Transform3D:
+	var sk := look.skeleton
+	var bone := sk.find_bone("hand.R") if sk.find_bone("hand.R") >= 0 else sk.find_bone("hand_R")
+	var rest := sk.get_bone_global_rest(bone).basis.orthonormalized()
+	var fingers := rest.y
+	var thumb := Vector3.BACK.slide(fingers).normalized()
+	var handle := (thumb + fingers * 0.45).normalized()
+	var at := hammer_at({"handle": handle, "down": fingers.slide(handle).normalized(), "grip": fingers * RowGrip.HOLLOW.x - fingers.cross(thumb) * RowGrip.HOLLOW.y})
+	return Transform3D(rest.inverse(), Vector3.ZERO) * at
+
+
+var _pose := {}
+var _want := Transform3D.IDENTITY
+var _carry := Transform3D.IDENTITY
+var _firm := 0.0             # quanto o braco obedece a martelada; 0: solto, com a animacao
 var _bend := {}
 
 
 func _hands() -> Dictionary:
-	return {"R": {"point": _grip_point, "axis": _grip_axis, "thumb": true, "grasp": true, "fingers": _fingers}}
+	return _pose
