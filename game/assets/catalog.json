@@ -26,7 +26,7 @@
    "label": "Curto penteado",
    "colors": [],
    "hide": 0,
-   "tris": 1390
+   "tris": 3190
   },
   {
    "slot": "cabelo",
@@ -36,7 +36,7 @@
     "#3f7fc4"
    ],
    "hide": 0,
-   "tris": 1116
+   "tris": 1936
   },
   {
    "slot": "cabelo",
@@ -44,7 +44,7 @@
    "label": "Longo",
    "colors": [],
    "hide": 0,
-   "tris": 1440
+   "tris": 3440
   },
   {
    "slot": "cabelo",
@@ -54,7 +54,7 @@
     "#2f8a68"
    ],
    "hide": 0,
-   "tris": 1228
+   "tris": 2448
   },
   {
    "slot": "cabelo",
@@ -62,7 +62,7 @@
    "label": "Chanel",
    "colors": [],
    "hide": 1024,
-   "tris": 1160
+   "tris": 2960
   },
   {
    "slot": "cabelo",
@@ -80,7 +80,7 @@
    "label": "Calvo com laterais",
    "colors": [],
    "hide": 0,
-   "tris": 470
+   "tris": 950
   },
   {
    "slot": "cabelo",
@@ -90,7 +90,7 @@
     "#c8473f"
    ],
    "hide": 0,
-   "tris": 2240
+   "tris": 2960
   },
   {
    "slot": "barba",
@@ -228,7 +228,7 @@
     "#a35c6b"
    ],
    "hide": 0,
-   "tris": 864
+   "tris": 1184
   },
   {
    "slot": "cima",

@@ -12,6 +12,7 @@ sys.path.insert(0, ROOT)
 from rig import *
 import anims
 import reference as ref
+import new_body as nb
 
 OUT = os.path.join(ROOT, "..", "game", "assets")
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -78,42 +79,30 @@ def tuck_armpit(p):
 
 
 def build_body():
-    """Corpo de referencia (Base_body.obj), com a panturrilha reta, encaixado no esqueleto."""
-    g = Geo()
+    """Corpo de new_body.py; o tronco usa a malha de referencia (Base_body.obj) como molde."""
     parts = ref.load("Base_body")
-    lo = lambda q, k: min(p[k] for p in q[0])
-    right = [q for q in parts if lo(q, 0) > 0 and len(q[1]) in (16, 60, 134, 168)]  # o esquerdo e espelhado; sem a pulseira
-    arm, leg, foot, hnd = (next(q for q in right if len(q[1]) == n) for n in (168, 134, 60, 16))
-    turn = lambda c, s=1: lambda p: math.atan2((p.x - c) * s, -p.y) / (2 * PI)
-    Z = V((0, 0, 1))
-    px = lambda x, y: (x / 128, 1 - y / 96)  # telas pintadas: ver Paint em make_textures.py
-    clamp = lambda a: min(.999, max(.001, a))  # nao invade o desenho vizinho na tela
-    def add(verts, faces, planes, place, s, tag, mat, group, ang, height, uv):
-        verts, faces = ref.cut([place(p) for p in verts], faces, planes)
-        if tag == "arm":
-            verts, faces = ref.cut(verts, faces, [(SHOULDER + ARM_DIR * (ELBOW_T + d), ARM_DIR) for d in (-.03, 0, .03)], tri=True)
-        if tag == "leg":  # tres aneis no joelho, cortados na proporcao final para nao mudar a silhueta
-            knee = [(V((0, 0, warp(V((LEG_X, 0, KNEE_Z + d)), "leg").z)), Z) for d in (.035, 0, -.035)]
-            verts, faces = ref.cut([warp(p, "leg") for p in verts], faces, knee, tri=True)
-            verts = [ref.unwarp(p, "leg") for p in verts]
-        uvs = ref.wrap_uv(verts, faces, ang, height, uv)
-        g.add([mirror(p, s) for p in verts], faces, uvs, mat, tag, group)
-    for q, zs in ((max((q for q in parts if abs(lo(q, 0)) < .2 and len(q[1]) == 120), key=lambda q: lo(q, 2)), (.585, .64, .805, .865, .91, .945)),
-                  (next(q for q in ref.load("Head_Male_001") if len(q[1]) == 64), (1.03,))):  # tronco e pescoco
-        add(*q, [(V((0, 0, z)), Z) for z in zs], tuck_armpit, 1, "torso", "skin.p_pele", "corpo",
-            lambda p: turn(0)(p) + .5, lambda p: p.z, lambda a, z: px(72 * clamp(a), (1.10 - z) * 80))
+    g, skin = Geo(), "skin.p_pele"
+    g.weld = .0015
+    lo = lambda q: min(p.z for p in q[0])
+    old = max((q for q in parts if abs(min(p.x for p in q[0])) < .2 and len(q[1]) == 120), key=lo)
+    neck = next(q for q in ref.load("Head_Male_001") if len(q[1]) == 64)
+    px = lambda x, y: (x / 128, 1 - y / 96)
+    clamp = lambda a: min(.999, max(.001, a))
+    turn = lambda c: lambda p: math.atan2(p.x - c, -p.y) / (2 * PI)
     u = V((-ARM_DIR.z, 0, ARM_DIR.x))
-    along = lambda p: (p - SHOULDER).dot(ARM_DIR)
-    round_arm = lambda p: math.atan2((p - SHOULDER).dot(u), -(p.y - SHOULDER.y)) / (2 * PI)
+    vs, fs = nb.trunk(*(([tuck_armpit(p) for p in q[0]], q[1]) for q in (old, neck)))
+    g.add(vs, fs, ref.wrap_uv(vs, fs, lambda p: turn(0)(p) + .5, lambda p: p.z, lambda a, z: px(72 * clamp(a), (1.10 - z) * 80)), skin, "torso", "corpo")
     for s in (1, -1):
-        add(*arm, [(SHOULDER + ARM_DIR * t, ARM_DIR) for t in (.115, .30)], ref.place_limb("arm"), s, "arm", "skin.p_pele", "corpo",
-            lambda p: round_arm(p) + .5, along, lambda a, t: px(80 + 32 * clamp(a), min(40, max(0, t) * 80)))
-        add(*leg, [(V((0, 0, z)), Z) for z in (.43, .395, .20)], ref.place_leg, s, "leg", "skin.p_pele", "corpo",
-            lambda p: turn(LEG_X)(p) + .125, lambda p: p.z, lambda a, z: px(40 * clamp(a), 48 + (.50 - z) * 96))
-        add(*foot, [], ref.place_foot, s, "foot", "skin", "corpo", turn(LEG_X), lambda p: p.z, lambda a, z: (a, z / TILE))
-        vs, fs = [ref.place_limb("hand")(p) for p in hnd[0]], hnd[1]
-        g.add([mirror(p, s) for p in vs], fs, ref.hand_uv(vs, fs), "skin.p_mao", "hand.*")
-    finish(g, "base__corpo", rig, region_fn=body_region, sharp=80)
+        vs, fs, tags, mats, uvs = nb.arm()
+        g.add([mirror(p, s) for p in vs], fs, uvs, mats, tags, "corpo")
+        for vs, fs, uvs in nb.thumb():
+            g.add([mirror(p, s) for p in vs], fs, uvs, "skin.p_mao", "hand.*", "corpo")
+        vs, fs = nb.leg()
+        g.add([mirror(p, s) for p in vs], fs, ref.wrap_uv(vs, fs, lambda p: turn(LEG_X)(p) + .125, lambda p: p.z, lambda a, z: px(40 * clamp(a), 48 + (.50 - z) * 96)), skin, "leg", "corpo")
+        vs, fs, uvs = nb.foot()
+        g.add([mirror(p, s) for p in vs], fs, uvs, "skin.p_pe", "foot", "corpo")
+    g.melts = [("leg", "foot", .035, 8)]   # partes, alcance, passadas
+    finish(g, "base__corpo", rig, region_fn=body_region, sharp=42)
 
 
 def build_head(src, name):
@@ -122,6 +111,7 @@ def build_head(src, name):
     parts = ref.load(src)
     skull = next(q for q in parts if len(q[1]) == 188)
     verts = [ref.place_head(p) for p in skull[0]]
+    verts, skull = (lambda q: (q[0], q))(nb.head((verts, skull[1]), "Female" in src))
     g.add(verts, skull[1], [tuple((verts[i].x / TILE, verts[i].z / TILE) for i in f) for f in skull[1]], "skin", "head")
     for q in (q for q in parts if len(q[1]) == 2):  # a orelha e um plano: ganha espessura
         vs = [ref.place_head(p) for p in q[0]]
@@ -129,11 +119,9 @@ def build_head(src, name):
         ring = [next(i for i in a if i not in b)]
         rest = [i for i in a if i in b]
         ring = [ring[0], rest[0], next(i for i in b if i not in a), rest[1]]
-        back = [V((p.x * .99, p.y + .016, p.z)) for p in vs]
-        fs = [tuple(ring), tuple(i + 4 for i in reversed(ring))] + [(ring[k], ring[(k + 1) % 4], ring[(k + 1) % 4] + 4, ring[k] + 4) for k in range(4)]
-        allv = vs + back
-        g.add(allv, fs, [tuple((allv[i].x / TILE, allv[i].z / TILE) for i in f) for f in fs], "skin", "orelha", flat=True)
-    ob = finish(g, name, rig, shapes=(), sharp=80, region_fn=body_region)
+        allv, fs = nb.ear([vs[i] for i in ring], 1)
+        g.add(allv, fs, [tuple((allv[i].x / TILE, allv[i].z / TILE) for i in f) for f in fs], "skin", "orelha")
+    ob = finish(g, name, rig, shapes=(), sharp=36, region_fn=body_region)
     # frente da cabeca usa o material "face": UV planar 0.42 x 0.42 m
     me = ob.data
     me.materials.append(material("face"))
@@ -217,7 +205,7 @@ def hairline(front, side, back, w=.62):
     return f
 
 
-def hair(id_, label, g, hat_fn=under_hat, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=hat_fn, bvh=SKULL, sharp=50, grad=lambda p: .80 + .20 * smooth(1.00, 1.36, p.z), **kw)  # pontas mais escuras
+def hair(id_, label, g, hat_fn=under_hat, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=hat_fn, bvh=SKULL, sharp=50, grad=nb.hair_tone, **kw)  # pontas mais escuras
 
 
 def strand_pt(th, z, off):
@@ -234,15 +222,16 @@ def strand_pt(th, z, off):
 def mop(g, cols, top=.030, thick=.020, crown=(0, 0)):
     """Cabelo em um volume unico e facetado.
     cols: (angulo, altura da ponta, volume na ponta, volume no meio); crown desloca o redemoinho."""
-    cols = sorted(cols)
+    cols = nb.grooves(cols)
     inner, rows = [[], []], [[] for _ in range(6)]
-    for a, z, o0, o1 in cols:
+    for a, z, o0, o1, dip in cols:
         th = math.radians(a)
         inner[0].append(strand_pt(th, max(z + .02, 1.215), -.034))
         inner[1].append(strand_pt(th, z + .012, o0 - thick))
         for j, t in enumerate((0, .22, .48, .74, .92, 1)):
             h = z + (1.458 - z) * t
             o = o0 + (o1 - o0) * min(1, t / .48) if t < .48 else o1 + (top - o1) * (t - .48) / .52
+            o -= dip * (1 - t ** 3)
             p = strand_pt(th, h, o) + V((0, 0, top * t * t))
             rows[j].append(p + V((crown[0], crown[1], 0)) * t ** 3)
     mid = sum(rows[-1], V()) / len(cols)
@@ -268,7 +257,7 @@ def clump(g, pts, w, th=.42, n=5):
     """Mecha grande e facetada colada na cabeca. pts: (angulo, altura, distancia); w: larguras, a ultima fecha a ponta."""
     P = [strand_pt(math.radians(a), z, o) for a, z, o in pts]
     ups = [V((p.x, p.y, max(0, p.z - 1.36) * 2.2)).normalized() for p in P]
-    g.tube(P, [(x, x * th) for x in w], "hair.hair", "hair" if abs(pts[-1][0]) > 100 else "head", n=n, up=ups)
+    g.rings(nb.lock(P, ups, w, th), "hair.hair", "hair" if abs(pts[-1][0]) > 100 else "head")
 
 
 def bangs(g, locks, part, z0=1.448, o=.030):
@@ -677,7 +666,7 @@ def build_tops():
     top("blusa", "Blusa bufante", g, ["#fbf6ec", "#f6ead4"], T + ("braco_alto", "ombro"))
 
     g = Geo()  # nasce da propria pele: tecido fino, sem volume sobrando
-    g.surf(skin_pt, [(.765, .002), (.772, .007), (.805, .007), (.835, .007), (.850, .008), (.865, .008), (.880, .008), (.895, .007), (.925, .007), (.932, .002)], "t0.knit", "cling", n=24)
+    g.surf(skin_pt, [(.765, .002), (.772, .007), (.805, .007), (.835, .007), (.850, .008), (.865, .008), (.880, .008), (.895, .007), (.925, .007), (.932, .002)], "t0.knit", "cling", n=40)
     g.surf(skin_pt, [(.758, .002), (.764, .010), (.784, .010), (.790, .002)], "t1.cloth", "cling", n=24)
     g.surf(skin_pt, [(.912, .002), (.916, .010), (.934, .010), (.938, .002)], "t1.cloth", "cling", n=24)
     top("faixa", "Top faixa", g, ["#b9707c", "#a35c6b"], ())
@@ -925,7 +914,7 @@ def build_shoes():
     g = Geo()  # tiras moldadas no pe
     for s in (1, -1): sole(g, s, .012, .018, "t0.leather")
     def foot_band(s, y0, y1, mat, h=.009):  # tira que abraca o pe: segue as mesmas secoes do sapato
-        rs = []
+        rs, FOOT = [], nb.BAND
         for y, o in ((y0, -.004), (y0, h - .002), ((y0 + y1) / 2, h), (y1, h - .002), (y1, -.004)):
             k = next(i for i in range(len(FOOT) - 1) if FOOT[i + 1][0] <= y <= FOOT[i][0])
             t = (FOOT[k][0] - y) / (FOOT[k][0] - FOOT[k + 1][0])
@@ -933,11 +922,12 @@ def build_shoes():
             rs.append([on_foot(s, x, y, z) for x, z in ((-w * .94, .006), (-w, top * .5), (-w * .60, top * .96), (0, top + .004), (w * .60, top * .96), (w, top * .5), (w * .94, .006))])
         g.rings(rs, mat, "foot")
     for s in (1, -1):
-        foot_band(s, -.118, -.158, "t1.leather")
+        foot_band(s, -.104, -.138, "t1.leather")
         foot_band(s, -.050, -.082, "t1.leather")
     for s in (1, -1):  # tornozeleira
-        g.surf(LEGS[s], [(.126, .004), (.129, .018), (.147, .018), (.150, .004)], "t1.leather", "foot", n=8)
-        button(g, LEGS[s](1.2 * s, .138, .019), "t0.plain", .007, "foot", V((s, 0, 0)))
+        o = .012  # o tornozelo e mais fino que a perna
+        g.surf(LEGS[s], [(.126, .004 - o), (.129, .018 - o), (.147, .018 - o), (.150, .004 - o)], "t1.leather", "foot", n=8)
+        button(g, LEGS[s](1.2 * s, .138, .019 - o), "t0.plain", .007, "foot", V((s, 0, 0)))
     sh("sandalias", "Sandálias", g, ["#4a3630", "#5c443c"], ())
 
     g = Geo()  # tenis de lona: biqueira e sola de borracha, lingueta, cadarco cruzado

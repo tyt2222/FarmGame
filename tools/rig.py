@@ -484,7 +484,7 @@ def _solid_object(s, tags, mats):
     for d, t in zip(at.data, s["tags"]): d.value = tags.index(t)
     fl = me.attributes.new("flat", "INT", "FACE")
     for d in fl.data: d.value = int(s["flat"])
-    for p in me.polygons: p.material_index = mats.index(s["mat"])
+    for i, p in enumerate(me.polygons): p.material_index = mats.index(s["mat"][i] if isinstance(s["mat"], list) else s["mat"])
     bm = bmesh.new()
     bm.from_mesh(me)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -495,10 +495,26 @@ def _solid_object(s, tags, mats):
     return ob
 
 
+def melt(bm, kind, pair, reach, times):
+    """Derrete a emenda entre duas partes do corpo: alisa os vertices em volta dela. Devolve a zona, que fica sem quina."""
+    a, b = pair
+    seam = [v.co.copy() for v in bm.verts if v[kind] in pair and any(e.other_vert(v)[kind] in pair and e.other_vert(v)[kind] != v[kind] for e in v.link_edges)]
+    if not seam: return set()
+    kd = KDTree(len(seam))
+    for i, p in enumerate(seam): kd.insert(p, i)
+    kd.balance()
+    zone = {v: max(0, 1 - kd.find(v.co)[2] / reach) for v in bm.verts if v[kind] in pair}
+    zone = {v: k for v, k in zone.items() if k > 0}
+    for _ in range(times):
+        new = {v: v.co.lerp(sum((e.other_vert(v).co for e in v.link_edges), V()) / len(v.link_edges), .5 * min(1, k * 1.6)) for v, k in zone.items()}
+        for v, p in new.items(): v.co = p
+    return set(zone)
+
+
 def realize(geo, name, sharp=48, weld=0):
     """Une solidos do mesmo grupo com boolean (normais continuas nas juntas) e junta o resto."""
     tags = sorted({t for s in geo.solids for t in s["tags"]})
-    mats = sorted({s["mat"] for s in geo.solids})
+    mats = sorted({m for s in geo.solids for m in (s["mat"] if isinstance(s["mat"], list) else [s["mat"]])})
     groups, loose, src = {}, [], {}
     for s in geo.solids:
         ob = _solid_object(s, tags, mats)
@@ -539,12 +555,16 @@ def realize(geo, name, sharp=48, weld=0):
     if weld:  # tira as lascas que o boolean deixa nas emendas
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.0008)
+    soft = set()
+    for x, y, reach, times in getattr(geo, "melts", ()):
+        soft |= melt(bm, bm.verts.layers.int["tag"], (tags.index(x), tags.index(y)), reach, times)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     for f in bm.faces: f.smooth = True
     for e in bm.edges:
         if len(e.link_faces) == 2:
             lim = 20 if flat and all(f[flat] for f in e.link_faces) else sharp  # solidos "flat" ficam facetados
             e.smooth = e.calc_face_angle(0) < math.radians(lim) and mats[e.link_faces[0].material_index].split(".")[0] == mats[e.link_faces[1].material_index].split(".")[0]
+            if e.verts[0] in soft and e.verts[1] in soft: e.smooth = True
     bm.to_mesh(me)
     bm.free()
     return ob, tags
@@ -586,7 +606,7 @@ def cling(p, src=None):
 
 def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn=None, sharp=48, grad=None, extra=()):
     """Aplica pesos, AO em cor de vertice, regioes (UV2) e shape keys."""
-    ob, tags = realize(geo, name, sharp, .006 if name == "base__corpo" else 0)
+    ob, tags = realize(geo, name, sharp, getattr(geo, "weld", .006) if name == "base__corpo" else 0)
     me = ob.data
     tag = [tags[min(max(d.value, 0), len(tags) - 1)] for d in me.attributes["tag"].data]
     near = {v.index: cling(v.co) for v in me.vertices if tag[v.index] == "cling"}

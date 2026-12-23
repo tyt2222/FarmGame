@@ -131,8 +131,9 @@ def build_fabrics():
     gray("rope", .76 + .24 * (((xx + yy) % 5) < 3))
     gray("stripes", .66 + .34 * ((yy // 2) % 2))
     gray("dots", .86 + .14 * (((xx + 2 * ((yy // 5) % 2)) % 5 < 2) & (yy % 5 < 2)))
-    cols = rng.random(N)
-    gray("hair", .90 + .10 * steps(np.repeat(cols[::2], 2), 2)[None, :])
+    rng.random(N)  # mantem o sorteio das texturas que vem depois
+    strand = np.array([.985, .985, .97, .97, .98, 1, 1, 1, .975, .975, .99, .99, .97, .97, .985, 1, 1, .98, .98, .99])   # quase lisa: quem faz as mechas e a forma
+    gray("hair", strand[None, :])
     gray("plaid", .64 + .18 * ((xx // 5) % 2) + .18 * ((yy // 5) % 2))
     for _ in range(95): rng.integers(0, 48, 2), rng.integers(3)  # mantem o sorteio das texturas que vem depois
 
@@ -219,22 +220,43 @@ class Cloth(Paint):
 SH = {"#": .68, "+": .82, "-": .91, "o": .50, "*": 1.10}
 
 
-def build_painted():
-    # pele: multiplicadores avermelhados em vez de cinza
-    sk = {"#": (.88, .74, .68), "+": (.94, .85, .80), "-": (.975, .93, .91)}
-    p = Paint(.985, .012)
-    p.art(29, 8, ["--.........--", ".--+.....+--.", "....-...-...."], sk)  # claviculas
-    p.art(35, 33, [".-", "+-"], sk)  # umbigo
+def build_skin():
+    """Pele do corpo (tools/new_body.py): cor quente nas juntas e sombra pintada, em poucos tons."""
+    yy, xx = np.mgrid[0:96, 0:128] + .5
+    p = Paint(.965, .03)
+    wrap = lambda c, x0, w: np.minimum(np.abs(xx - x0 - c), w - np.abs(xx - x0 - c))   # distancia em volta do membro
+    def blot(area, dx, y, rx, ry, col, n=4):
+        k = np.clip(1.35 - np.hypot(dx / rx, (yy - y) / ry), 0, 1) * area
+        p.a *= 1 - .5 * steps(k, n)[..., None] * (1 - np.array(col))
+    body, arm, leg = (yy < 48) & (xx < 72), (yy < 48) & (xx >= 80) & (xx < 112), (yy >= 48) & (xx < 40)
+    warm, shade = (1.0, .80, .72), (.86, .70, .66)
+    blot(body, wrap(36, 0, 72), 3.5, 15, 3, (.92, .80, .76))                                  # sob o queixo
+    blot(body, wrap(36, 0, 72), 9, 13, 2.2, (.95, .84, .79))                # claviculas
+    blot(body, wrap(0, 0, 72), 22, 2.2, 15, (.92, .79, .74))                # sulco das costas
+    for c in (18, 54): blot(body, wrap(c, 0, 72), 16, 5, 7, shade)          # axila
+    blot(body, wrap(36, 0, 72), 34, 1.6, 1.8, (.80, .62, .56))              # umbigo
+    blot(arm, wrap(0, 80, 32), 14.5, 6.5, 3.6, warm)                        # cotovelo
+    blot(arm, wrap(16, 80, 32), 14.5, 7, 1.7, (.92, .79, .74))              # dobra do braco
+    blot(arm, wrap(24, 80, 32), 2.5, 9, 4, (1.0, .88, .82))                 # ombro queimado de sol
+    blot(leg, wrap(5, 0, 40), 66.5, 6.5, 4.2, warm)                         # joelho
+    blot(leg, wrap(5, 0, 40), 71.5, 6.5, 1.4, (.90, .74, .68))              # sombra embaixo dele
+    blot(leg, wrap(25, 0, 40), 67, 7, 2.2, (.90, .75, .69))                 # dobra atras do joelho
+    for area, a, b in ((arm, 19, 24), (leg, 74, 80), (body, 11, 7)):   # perto da mao, do pe e da cabeca chega ao tom delas: sem emenda
+        k = np.clip((yy - a) / (b - a), 0, 1) * area
+        p.a += (.99 - p.a) * steps(k, 5)[..., None]
     p.save("p_pele")
-
-    # mao: 64x32, pulso em cima (ver hand_uv em reference.py). Tres linhas separam os quatro dedos
-    m = Paint.__new__(Paint)
+    m = Paint.__new__(Paint)   # dedos separados por um risco mais claro e quente
     m.a = np.ones((32, 64, 3)) * .99
-    for k, x in enumerate((8, 16, 24)):
-        m.mul(slice(18 + (k != 1), 32), slice(x - 1, x + 1), np.array((.84, .70, .63)))
-        m.mul(slice(17 + (k != 1), 18 + (k != 1)), slice(x - 1, x + 1), np.array((.93, .86, .82)))
+    for k, x in enumerate((8, 16, 24)): m.mul(slice(18 + (k != 1), 32), slice(x - 1, x + 1), np.array((.93, .82, .76)))
     m.save("p_mao")
+    m = Paint.__new__(Paint)   # dedos do pe: as mesmas divisoes, por cima e pela frente do bloco
+    m.a = np.ones((32, 64, 3)) * .99
+    for x in (21, 33, 44, 55): m.mul(slice(8, 32), slice(x - 1, x + 1), np.array((.93, .82, .76)))
+    m.save("p_pe")
 
+
+def build_painted():
+    build_skin()
     p = Paint()  # camiseta
     p.rect(0, 6, 72, 2, .84)
     p.rect(80, 8, 32, 1, .88)
