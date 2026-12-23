@@ -154,15 +154,6 @@ def abel_stacks(m):
             tex(m, "telhas").tube([q, q + Z * .3], [.12, .1], 2, n=9)
 
 
-def lamp_post(o, mt, c, side):
-    """Poste de ferro com o lampiao num braco."""
-    mt.tube([c - Z * .3, c + Z * .08, c + Z * .16, c + Z * 2.35], [.1, .1, .05, .04], 0, n=8)
-    top = c + Z * 2.35
-    mt.tube([top - Z * .02, top + Z * .1 + side * .1, top + Z * .1 + side * .34, top + side * .38], .022, 0, n=6)
-    mt.tube([top, top + Z * .07, top + Z * .12], [.05, .06, .01], 4, n=8)
-    lantern(o, top + side * .38, .03)
-
-
 def topiary(o, wd, c):
     """Buxinho aparado em duas bolas, num vaso quadrado branco."""
     wd.beam([c, c + Z * .42], (.46, .46), 4, up=Y)
@@ -194,7 +185,6 @@ def abel_dress(m, rnd):
     mt.tube([q + Z * z for z in (2.68, 2.72, 2.8, 2.86)], [.02, .07, .07, .015], 4, n=9)
     for s in (-1, 1):
         topiary(o, wd, P(s * 1.32, -.42, G))
-        lamp_post(o, mt, P(s * 1.45, -1.85, G), X * -s)
         # canteiro florido na frente da varanda
         a, b = sorted((s * 1.85, s * 3.5))
         floor(so, a, b, -.95, -.24, G + .09)

@@ -21,6 +21,7 @@ const GATE := Vector2(-0.8, 22.6)      # portal, em cima da trilha que vem do pi
 const SIGN := Vector2(3.0, 19.35)     # placa de direcoes, na esquina da rua da ponte
 const CLEAR := [Vector3(-0.7, -5.6, 1.2), Vector3(3.6, -5.4, 1.2), Vector3(4.3, 7.6, 0.3)]      # cantos sem planta: x, z, raio
 const POSTS := [Vector2(5.9, 2.1), Vector2(-3.5, 2.1), Vector2(5.9, -2.1), Vector2(-3.5, -2.1)]   # os da praca, com as bandeirinhas
+const DOOR_POSTS := [Vector2(-0.45, -7.6), Vector2(2.85, -7.6)]      # dos lados da escada do casarao
 ## [peca, lugar, giro em graus (0 = de frente para o sul)]
 const PLACES := [
 	["fonte", Vector2(1.2, 0.0), 0.0], ["portal", GATE, 0.0], ["seta", SIGN, 0.0], ["carroca", Vector2(10.6, 4.9), 200.0],
@@ -84,7 +85,7 @@ func build(houses: Houses) -> void:
 		_put(p[0], p[1], deg_to_rad(p[2]))
 	for a: float in BENCHES:
 		_put("banco", _bench(a), atan2(-cos(deg_to_rad(a)), -sin(deg_to_rad(a))))
-	for p: Vector2 in POSTS:
+	for p: Vector2 in POSTS + DOOR_POSTS:
 		_put("poste", p, 0.0)
 	for i in 2:    # bandeirinhas de poste a poste, dos dois lados da fonte
 		var a: Vector2 = POSTS[i * 2]
