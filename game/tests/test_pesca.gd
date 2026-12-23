@@ -90,8 +90,8 @@ func _prize(f: Fishing, tag := "") -> void:
 
 
 ## Cardume parado na frente do pier, com a boia nele.
-func _school(f: Fishing, s, kind: String, deep := false) -> Vector3:
-	var goal: Vector3 = s._pier * Vector3(0, 0, s.END + 5.0)
+func _school(f: Fishing, s, kind: String, deep := false, at := Vector3(0, 0, 5.0)) -> Vector3:
+	var goal: Vector3 = s._pier * (at + Vector3(0, 0, s.END))
 	world.spots.spots[0].merge({"pos": Vector2(goal.x, goal.z), "life": 90.0, "show": 1.0, "fish": 9, "wait": 0.0, "deep": deep, "kind": kind}, true)
 	f._to = Vector3(goal.x, f.sea_level.call(goal.x, goal.z), goal.z)
 	f._bob_at = f._to
@@ -123,28 +123,47 @@ func _shadows(f: Fishing, s) -> void:
 	f._enter(f.S.AWAY)
 
 
+const KEYS := {"W": "cima", "A": "esquerda", "S": "baixo", "D": "direita"}
+
+
 func _fights(f: Fishing, s) -> void:
-	world.camera.yaw = 180.0
+	var runs := {}
+	world.camera.yaw = 270.0
+	var open := Vector3(8.0, 0, -0.5)      # ao lado do pier, longe da traineira
+	_school(f, s, "robalo", false, open)
+	f._enter(f.S.WAIT)
+	f._plan_bite()
+	f._bite_in = 9.0
+	f._nibbles.clear()
+	f._face(f._bob_at - player.look.global_position, 1.0, 50.0)
+	await wait(3.0)
+	await photo("linha")
 	for id: String in ["sardinha", "robalo", "baiacu", "atum", "espada", "bau"]:
-		_school(f, s, "sardinha")
+		_school(f, s, "sardinha", false, open)
 		var coins := Bag.coins
 		f._catch = f._choose(id)
 		f._enter(f.S.FIGHT)
 		var seen := false
+		var shot := {}
 		var time := 0.0
 		while f.state == f.S.FIGHT and time < 60.0:
 			var age: bool = f._mood == "age"
-			var way: String = f._catch.way
+			var way: String = f._act
 			hold("pescar", f.tension < (0.62 if f._holding else 0.35) and not (age and way in ["incha", "mergulha", "salta"]))
-			var side: float = f._lean_goal() if age and way == "corre" else 0.0
-			hold("direita", side > 0.0)
-			hold("esquerda", side < 0.0)
+			var keys: PackedStringArray = f.pull_keys()
+			for k: String in KEYS:
+				hold(KEYS[k], k in keys)
+			if not keys.is_empty() and age:
+				runs[" + ".join(keys)] = true
+				if f._mood_t < 0.5 and not shot.has(keys.size()):
+					shot[keys.size()] = true
+					await photo("seta_%s_%d" % [id, keys.size()])
 			if age and not seen and f._mood_t < f.BURST[way] * 0.55:
 				seen = true
 				await photo("luta_" + id)
 			time += get_process_delta_time()
 			await get_tree().process_frame
-		for a: String in ["pescar", "direita", "esquerda"]:
+		for a: String in ["pescar"] + KEYS.values():
 			hold(a, false)
 		check(f.state == f.S.LAND and f._clean, "%s: vem sem a linha avermelhar, em %.0f s" % [id, time])
 		check(await until(func() -> bool: return f.state == f.S.SHOW, 4.0), "e chega na mao")
@@ -156,6 +175,8 @@ func _fights(f: Fishing, s) -> void:
 			check(Bag.coins > coins, "o bau da moedas (%d)" % (Bag.coins - coins))
 		else:
 			check(Bag.slots.any(func(x: Dictionary) -> bool: return x.get("id", "") == id and x.stars > 0), "com estrela na mochila")
+	print("PUXOU ", runs.keys())
+	check(runs.keys().any(func(x: String) -> bool: return "+" in x), "alguem fugiu na diagonal")
 
 
 ## Todas as especies e o bau, de lado, na frente do pier.

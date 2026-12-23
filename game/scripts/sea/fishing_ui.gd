@@ -7,7 +7,8 @@ const WOOD_DARK := Color("#4d2a1e")
 const CREAM := Color("#f6ead2")
 var camera: Camera3D
 var target: Node3D           # o personagem, para as coisas aparecerem ao lado dele
-var lean := 0.0              # para que lado puxar: seta na tela
+var keys := PackedStringArray()   # as teclas para puxar, na ponta da seta que fica na agua
+var keys_at := Vector3.ZERO
 var alert := 0.0             # tempo restante do "!"
 var _time := 0.0
 var _card := {}
@@ -46,8 +47,8 @@ func _draw() -> void:
 	var head := camera.unproject_position(target.get_global_transform_interpolated().origin + Vector3.UP * 1.65).round()
 	if alert > 0.0:
 		_draw_alert(head)
-	if lean != 0.0:
-		_draw_lean(head)
+	if not keys.is_empty():
+		_draw_keys()
 	if not _card.is_empty():
 		_draw_card()
 
@@ -70,17 +71,18 @@ func _draw_alert(head: Vector2) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## Seta grande ao lado da cabeca, com a tecla: puxe para la.
-func _draw_lean(head: Vector2) -> void:
-	var c := head + Vector2(lean * (78.0 + 7.0 * sin(_time * 11.0)), -6.0)
-	var shape := func(k: float) -> PackedVector2Array:
-		var pts := PackedVector2Array()
-		for p: Vector2 in [Vector2(-24, -11), Vector2(2, -11), Vector2(2, -24), Vector2(30, 0), Vector2(2, 24), Vector2(2, 11), Vector2(-24, 11)]:
-			pts.append(c + Vector2(p.x * lean, p.y) + Vector2(signf(p.x - 1.0) * lean, signf(p.y)) * k)
-		return pts
-	draw_colored_polygon(shape.call(4.0), WOOD_DARK)
-	draw_colored_polygon(shape.call(0.0), Color("#ffd54f"))
-	draw_string(get_theme_default_font(), c + Vector2(-14 + lean * 2.0, 7), "D" if lean > 0.0 else "A", HORIZONTAL_ALIGNMENT_CENTER, 28, 20, WOOD_DARK)
+func _draw_keys() -> void:
+	var c := camera.unproject_position(keys_at)
+	var box := StyleBoxFlat.new()
+	box.bg_color = CREAM
+	box.border_color = WOOD_DARK
+	box.set_border_width_all(3)
+	box.border_width_bottom = 6
+	box.set_corner_radius_all(8)
+	for i in keys.size():
+		var r := Rect2(c + Vector2((i - keys.size() * 0.5) * 38.0 + 2.0, -17), Vector2(34, 36))
+		draw_style_box(box, r)
+		draw_string(get_theme_default_font(), r.position + Vector2(0, 24), keys[i], HORIZONTAL_ALIGNMENT_CENTER, 34, 20, WOOD_DARK)
 
 
 ## O nome e o peso em letras grandes, na cor da especie; em volta do peixe, uns brilhos.
@@ -131,7 +133,7 @@ func _draw_card() -> void:
 
 ## Estrelinha de quatro pontas.
 func _spark(p: Vector2, r: float, color: Color) -> void:
-	if r < 0.8:
+	if r < 1.5 or not get_rect().grow(50.0).has_point(p):      # sumindo, ou atras da camera
 		return
 	var pts := PackedVector2Array()
 	for i in 8:
