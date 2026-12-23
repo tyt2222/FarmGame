@@ -83,6 +83,10 @@ func _heads() -> void:
 		stand.clear()
 		heroes.clear()
 	check(tests.size() > 10, "todos aparecem")
+	var old := ModularCharacter.new()
+	old.apply_config({"parts": {"cabelo": {"id": "trancas"}}})
+	check(old.parts.cabelo.id == "semi_preso", "save antigo com trancas ganha o cabelo novo")
+	old.free()
 
 
 func _stage() -> void:

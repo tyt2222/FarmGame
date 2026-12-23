@@ -18,7 +18,7 @@ const ALL := {
 		"face": {"eyes": "gentil", "brows": "grossa", "mouth": "neutro", "marks": "rugas"},
 		"shape": {"robusto": 0.45}},
 	"Vovó": {
-		"parts": {"cabelo": {"id": "cachos"}, "chapeu": {"id": "lenco"}, "cima": {"id": "blusa"}, "baixo": {"id": "saia_avental"},
+		"parts": {"cabelo": {"id": "coque"}, "chapeu": {"id": "lenco"}, "cima": {"id": "blusa"}, "baixo": {"id": "saia_avental"},
 			"pes": {"id": "tamancos"}, "pescoco": {"id": "laco"}},
 		"colors": {"pele": "#f6cfae", "cabelo": "#f3dc9a", "olhos": "#6b8fb0"},
 		"face": {"eyes": "gentil", "brows": "fina", "mouth": "sorriso", "marks": "corado"},

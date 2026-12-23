@@ -14,6 +14,7 @@ import anims
 import reference as ref
 import new_body as nb
 import hair_styles as hs
+from mathutils.kdtree import KDTree
 
 OUT = os.path.join(ROOT, "..", "game", "assets")
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -170,7 +171,15 @@ def item(slot, id_, label, geo, colors=(), hides=(), shapes=SHAPES, bvh=None, **
 
 
 # ================================================================ cabelos
-def hair(id_, label, g, hat_fn=under_hat, **kw): item("cabelo", id_, label, g, shapes=(), hat_fn=hat_fn, bvh=SKULL, sharp=50, grad=nb.hair_tone, **kw)  # pontas mais escuras
+def hair(id_, label, g, hat_fn=under_hat, **kw):
+    dark = getattr(g, "shade", [])   # camada de baixo na sombra
+    near = KDTree(len(dark))
+    for i, (p, _) in enumerate(dark): near.insert(p, i)
+    near.balance()
+    def tone(p):   # pontas mais escuras
+        _, i, d = near.find(p) if dark else (0, 0, 1)
+        return nb.hair_tone(p) * (dark[i][1] if d < 1e-4 else 1)
+    item("cabelo", id_, label, g, shapes=(), hat_fn=hat_fn, bvh=SKULL, sharp=50, grad=tone, **kw)
 
 
 def build_hair():
@@ -184,13 +193,18 @@ def build_hair():
     add("longo", "Longo", hs.long_)
     add("rabo_baixo", "Rabo baixo", hs.low_tail, colors=["#2f8a68"])
     add("chanel", "Chanel", hs.bob, hides=("orelha",))
-    add("cachos", "Cachos presos", hs.curls, colors=["#d97a94"])
+    add("coque", "Coque solto", hs.bun, colors=["#d97a94"])
     add("calvo", "Calvo com laterais", hs.bald)
-    add("trancas", "Tranças", hs.braids, spline, colors=["#c8473f"])
+    add("semi_preso", "Semi-preso", hs.half_up, colors=["#c8473f"])
     add("para_tras", "Penteado para trás", hs.back_swept)
     add("raspado", "Raspado dos lados", hs.undercut)
     add("ondulado", "Ondulado médio", hs.wavy)
     add("baguncado", "Bagunçado", hs.messy)
+    add("volumoso", "Volumoso", hs.fluffy, hides=("orelha",),
+        hat_fn=lambda p, tag: under_hat(p, tag) - V((0, .050 * nb.bump(p.z, 1.255, .075) * smooth(.05, .13, p.y), 0)))  # abre lugar para o laco do lenco
+    add("ondas", "Longo ondulado", hs.long_waves)
+    add("repartido", "Repartido no meio", hs.curtains)
+    add("espetado", "Espetado", hs.spiky)
 
 
 def build_beards():

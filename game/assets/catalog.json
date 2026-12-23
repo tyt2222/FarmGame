@@ -66,13 +66,13 @@
   },
   {
    "slot": "cabelo",
-   "id": "cachos",
-   "label": "Cachos presos",
+   "id": "coque",
+   "label": "Coque solto",
    "colors": [
     "#d97a94"
    ],
    "hide": 0,
-   "tris": 5930
+   "tris": 4240
   },
   {
    "slot": "cabelo",
@@ -84,13 +84,13 @@
   },
   {
    "slot": "cabelo",
-   "id": "trancas",
-   "label": "Tranças",
+   "id": "semi_preso",
+   "label": "Semi-preso",
    "colors": [
     "#c8473f"
    ],
    "hide": 0,
-   "tris": 5042
+   "tris": 4408
   },
   {
    "slot": "cabelo",
@@ -122,7 +122,39 @@
    "label": "Bagunçado",
    "colors": [],
    "hide": 0,
-   "tris": 4172
+   "tris": 4532
+  },
+  {
+   "slot": "cabelo",
+   "id": "volumoso",
+   "label": "Volumoso",
+   "colors": [],
+   "hide": 1024,
+   "tris": 3950
+  },
+  {
+   "slot": "cabelo",
+   "id": "ondas",
+   "label": "Longo ondulado",
+   "colors": [],
+   "hide": 0,
+   "tris": 4748
+  },
+  {
+   "slot": "cabelo",
+   "id": "repartido",
+   "label": "Repartido no meio",
+   "colors": [],
+   "hide": 0,
+   "tris": 4188
+  },
+  {
+   "slot": "cabelo",
+   "id": "espetado",
+   "label": "Espetado",
+   "colors": [],
+   "hide": 0,
+   "tris": 4888
   },
   {
    "slot": "barba",

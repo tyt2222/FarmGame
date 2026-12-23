@@ -8,6 +8,7 @@ extends Node3D
 ##   p.play("andar")
 ## O visual inteiro cabe em um Dictionary (get_config/apply_config), pronto para salvar em JSON.
 
+const RENAMED := {"cachos": "coque", "trancas": "semi_preso"}   ## pecas que sairam: saves antigos usam a nova
 const LIBRARY := "res://assets/character_library.glb"
 const TEX := "res://assets/textures/%s.png"
 const SLOTS: PackedStringArray = ["cabelo", "chapeu", "barba", "rosto", "pescoco", "cima", "baixo", "cintura", "pes", "costas"]
@@ -180,14 +181,15 @@ func apply_config(cfg: Dictionary) -> void:
 	shape.merge(cfg.get("shape", {}), true)
 	var wanted: Dictionary = cfg.get("parts", {})
 	for slot: String in wanted:
-		var info := item_info(slot, wanted[slot].id)
+		var id: String = RENAMED.get(wanted[slot].id, wanted[slot].id)
+		var info := item_info(slot, id)
 		if info.is_empty():
 			continue
 		var c: Array = info.colors.duplicate()
 		var given: Array = wanted[slot].get("colors", [])
 		for i in mini(c.size(), given.size()):
 			c[i] = given[i]
-		parts[slot] = {"id": wanted[slot].id, "colors": c}
+		parts[slot] = {"id": id, "colors": c}
 	if is_node_ready():
 		_rebuild()
 
