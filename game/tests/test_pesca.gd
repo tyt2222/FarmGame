@@ -220,6 +220,7 @@ func _family(s) -> void:
 
 
 func _rod(f: Fishing, s) -> void:
+	await _shoulder(f)
 	world.camera.yaw = 270.0
 	var open := Vector3(8.0, 0, -0.5)
 	for step: Array in [["pronta", f.S.READY, Vector2.ZERO], ["espera", f.S.WAIT, Vector2.ZERO], ["puxa", f.S.FIGHT, Vector2.ZERO], ["puxa_esquerda", f.S.FIGHT, Vector2.LEFT],
@@ -247,6 +248,32 @@ func _rod(f: Fishing, s) -> void:
 		await photo("frente_%s" % step[0], t * Vector3(0.7, 1.2, 2.5), t * Vector3(0, 0.85, 0.2), 42.0)
 		if step[1] == f.S.FIGHT:
 			await photo("corpo_%s" % step[0], t * Vector3(0.3, 1.9, -2.9), t * Vector3(0, 0.95, 0.3), 45.0)
+
+
+## A vara no ombro, parado, andando e correndo: encosta nele e a mao balanca com o passo.
+func _shoulder(f: Fishing) -> void:
+	f._enter(f.S.READY)
+	player.set_physics_process(false)
+	player.set_process(false)
+	for pace: String in ["parado", "andar", "correr"]:
+		player.look.play(pace, 1.0, 0.0)
+		await wait(0.6)
+		var low := INF
+		var high := -INF
+		var wrist := 0.0
+		for i in 60:
+			await get_tree().process_frame
+			low = minf(low, f._grip.fists.R.y)
+			high = maxf(high, f._grip.fists.R.y)
+			wrist = maxf(wrist, f._grip.wrist_bend.R)
+			if i in [5, 12, 19, 26]:
+				var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+				await photo("ombro_%s%d_l" % [pace, i], t * Vector3(-2.0, 1.4, 0.9), t * Vector3(0, 0.95, 0), 42.0)
+				await photo("ombro_%s%d_f" % [pace, i], t * Vector3(0.4, 1.3, 2.3), t * Vector3(0, 0.95, 0), 42.0)
+				await photo("ombro_%s%d_c" % [pace, i], t * Vector3(-0.9, 1.8, -1.9), t * Vector3(0, 0.95, 0), 42.0)
+		check((high - low > 0.02) == (pace != "parado") and f._grip.reach_error < 0.02 and wrist < 1.0, "%s com a vara no ombro: a mao balanca %.3f, faltou %.3f, pulso %.2f" % [pace, high - low, f._grip.reach_error, wrist])
+	player.set_physics_process(true)
+	player.set_process(true)
 
 
 ## Com o peixe da mochila na mao: as maos nao largam o peixe nem viram no meio do passo.

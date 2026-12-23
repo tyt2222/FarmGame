@@ -250,11 +250,11 @@ static func lift_at(t: float) -> float:
 ## Onde ficam a mao e o martelo. Armado, ele sobe por fora da cabeca, com o cotovelo dobrado e o cabo para tras.
 ## b: base do corpo, frente em +Z; low: angulo do braco na batida; reach: do ombro ao punho nela.
 static func swing_pose(lift: float, shoulder: Vector3, b: Basis, low: float, reach: float) -> Dictionary:
-	var a := lerpf(low, deg_to_rad(48.0), lift)
-	var h := lerpf(TILT, deg_to_rad(118.0), pow(lift, 0.7))
+	var a := lerpf(low, deg_to_rad(74.0), lift)
+	var h := lerpf(TILT, deg_to_rad(132.0), pow(lift, 0.8))
 	var arm := b.z * cos(a) + b.y * sin(a)
 	var handle := (b.z * cos(h) + b.y * sin(h) - b.x * 0.24 * lift).normalized()
-	return {"grip": shoulder + arm * reach * lerpf(BENT, 0.78, lift) - b.x * reach * lerpf(0.16, 0.48, lift), "handle": handle, "pole": Vector3(0.9, 0.35, -0.2).lerp(Vector3(0.75, -1.0, -0.25), smoothstep(0.1, 0.8, lift)),
+	return {"grip": shoulder + arm * reach * lerpf(BENT, 0.80, lift) - b.x * reach * lerpf(0.16, 0.48, lift), "handle": handle, "pole": Vector3(0.9, 0.35, -0.2).lerp(Vector3(0.9, -0.5, 0.35), smoothstep(0.1, 0.8, lift)),
 		"down": (b.z * sin(h) - b.y * cos(h)).slide(handle).normalized(), "fingers": handle.cross(-b.x)}
 
 

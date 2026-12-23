@@ -82,7 +82,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 			# cotovelo para baixo e para fora
 			var out := 1.0 if side == "L" else -1.0
 			var bow: Vector3 = all[side].get("pole", Vector3(0.75, -1.0, -0.25))
-			var pole := Vector3(out * bow.x, bow.y, bow.z).slide(dir).normalized()
+			var aside := Vector3(out * bow.x, bow.y, bow.z)
+			var pole := (to_rest.basis.inverse() * aside if all[side].has("pole") else aside).slide(dir).normalized()
 			var k := (la * la - lb * lb + d * d) / (2.0 * d)
 			elbow = a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
 			if slant == 0.0 or round == 2:

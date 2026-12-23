@@ -85,6 +85,7 @@ var _pitch := -0.6                         # 0 = em pe, + = para a frente
 var _roll := 0.3
 var _bend := 0.0
 var _bend_v := 0.0
+var _pace := 0.0                           # com a vara no ombro: 0.5 andando, 1 correndo
 var _left := 0.0                           # quanto a mao esquerda segue a vara (ou o peixe)
 var _spin := 0.0
 var _target := Vector3.ZERO                 # onde o mouse aponta, ja dentro do alcance
@@ -335,6 +336,7 @@ func _mirror(delta: float) -> void:
 	_rod.visible = _shown > 0.0
 	_grip.active = _shown > 0.0
 	_bob.visible = _shown > 0.5 and not state in [S.LAND, S.SHOW]
+	_find_pace(delta)
 	if not _told.is_empty():
 		var k := 1.0 - exp(-22.0 * delta)
 		_pos = _pos.lerp(Vector3(_told[1], _told[2], _told[3]), k)
@@ -906,9 +908,22 @@ func _sound_reel() -> void:
 
 
 # ------------------------------------------------------------------ vara
+## Apoiada no ombro ela balanca com o passo: a mao sobe e desce, e a vara gira em cima dele.
+func _step() -> float:
+	var anim := player.look.anim
+	if not anim.is_playing():
+		return 0.0
+	return _pace * sin(TAU * 2.0 * anim.current_animation_position / anim.current_animation_length)
+
+
+func _find_pace(delta: float) -> void:
+	var gait: String = player.look.anim.current_animation if state == S.READY else ""
+	_pace = move_toward(_pace, 1.0 if gait.begins_with("correr") else 0.5 if gait.begins_with("andar") else 0.0, delta * 5.0)
+
+
 ## Para onde a vara vai em cada momento.
 func _rod_goal() -> Dictionary:
-	var shoulder := {"pos": Vector3(-0.24, 0.79, 0.22), "pitch": 0.10, "roll": 0.12, "bend": 0.05, "rate": 9.0, "left": 0.0}
+	var shoulder := {"pos": Vector3(-0.13, 0.87, 0.19), "pitch": -0.80, "roll": 0.28, "bend": 0.05, "rate": 9.0, "left": 0.0}
 	var front := {"pos": Vector3(-0.12, 0.77, 0.24), "pitch": 0.70, "roll": 0.0, "bend": 0.10, "rate": 9.0, "left": 1.0}
 	match state:
 		S.AWAY, S.RISING, S.SITTING:
@@ -961,6 +976,7 @@ func _move_rod(delta: float) -> void:
 	var drag := _on_ground(_lean) if state == S.FIGHT else Vector3.ZERO      # do ponto de vista de quem pesca
 	var facing := player.look.global_basis.orthonormalized()
 	_tilt = _tilt.lerp(Vector2(drag.dot(facing.x), -drag.dot(facing.z)), 1.0 - exp(-10.0 * delta))
+	_find_pace(delta)
 	var goal := _rod_goal()
 	var k := 1.0 - exp(-goal.rate * delta) if had else 1.0      # sai da mochila ja na mao
 	var before := _pitch
@@ -995,7 +1011,8 @@ func _hold() -> Dictionary:
 	var sk := player.look.skeleton
 	var moved := _chest()
 	var up := smoothstep(0.0, RAISE, _t) if state == S.SHOW and _lifts() else 0.0      # erguendo o peixe com as duas maos: a vara some
-	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch)).scaled(Vector3.ONE * (1.0 if up <= 0.0 else 0.01)), moved * _pos)
+	var step := _step()
+	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch + 0.10 * step)).scaled(Vector3.ONE * (1.0 if up <= 0.0 else 0.01)), moved * (_pos + Vector3(0, 0.022, 0.018) * step))
 	if state == S.SHOW and _lifts():
 		var both := lift_grips(sk, _catch.id, _lift_size())
 		for hand: String in both:
@@ -1005,7 +1022,10 @@ func _hold() -> Dictionary:
 	var t := _rod.global_transform
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
-	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": shaft.cross(-face.x)}}
+	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": shaft.cross(-(face * moved.basis.orthonormalized()).x)}}
+	if state in [S.READY, S.SHOW]:      # vara no ombro: o cotovelo vai para tras, e o antebraco sobe reto ate o cabo
+		out.R.pole = Vector3(0.45, -1.0, -1.1)
+		out.R.slant = 0.3 * _pace
 	if _left > 0.0:
 		if state in [S.LAND, S.SHOW]:
 			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left, "thumb": true, "grasp": true, "fingers": face * Vector3(-0.5, 0.1, 1)}

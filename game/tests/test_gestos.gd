@@ -92,11 +92,15 @@ func _ben() -> void:
 	c.set_working(true)
 	c.set_process(false)
 	c._raised = 1.0
-	for i in 6:
-		c._pose_hammer([0.0, 0.25, 0.56, 0.72, 0.78, 0.82][i], true)
+	var wrist := 0.0
+	for i in 10:
+		c._pose_hammer([0.0, 0.25, 0.56, 0.72, 0.78, 0.82, 0.12, 0.18, 0.32, 0.62][i], true)
 		await wait(0.05)
 		await _shoot("ben%d" % i, ["f", "l"], c.look.global_position, c.look.global_rotation.y)
-		await _near("ben%d" % i, c)
+		wrist = maxf(wrist, c._grip.wrist_bend.R)
+		var t := Transform3D(c.look.global_basis.orthonormalized(), c.look.global_position)
+		await photo("ben%d_alto" % i, t * Vector3(-1.9, 2.2, 0.7), t * Vector3(0, 0.8, 0.1), 42.0)
+	check(wrist < 1.0, "batendo, o pulso do Ben nao quebra (%.2f)" % wrist)
 
 
 ## O Ben indo de um ponto ao outro, com o martelo pendurado na mao.
