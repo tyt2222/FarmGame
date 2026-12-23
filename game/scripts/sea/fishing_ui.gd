@@ -7,8 +7,6 @@ const WOOD_DARK := Color("#4d2a1e")
 const CREAM := Color("#f6ead2")
 var camera: Camera3D
 var target: Node3D           # o personagem, para as coisas aparecerem ao lado dele
-var keys := PackedStringArray()   # as teclas para puxar, na ponta da seta que fica na agua
-var keys_at := Vector3.ZERO
 var alert := 0.0             # tempo restante do "!"
 var _time := 0.0
 var _card := {}
@@ -47,8 +45,6 @@ func _draw() -> void:
 	var head := camera.unproject_position(target.get_global_transform_interpolated().origin + Vector3.UP * 1.65).round()
 	if alert > 0.0:
 		_draw_alert(head)
-	if not keys.is_empty():
-		_draw_keys()
 	if not _card.is_empty():
 		_draw_card()
 
@@ -69,20 +65,6 @@ func _draw_alert(head: Vector2) -> void:
 	_box(Vector2.ZERO, -3, 18, 6, 6, Color("#ffd54f"))
 	_box(Vector2.ZERO, -2, 1, 1, 8, CREAM)
 	draw_set_transform(Vector2.ZERO)
-
-
-func _draw_keys() -> void:
-	var c := camera.unproject_position(keys_at)
-	var box := StyleBoxFlat.new()
-	box.bg_color = CREAM
-	box.border_color = WOOD_DARK
-	box.set_border_width_all(3)
-	box.border_width_bottom = 6
-	box.set_corner_radius_all(8)
-	for i in keys.size():
-		var r := Rect2(c + Vector2((i - keys.size() * 0.5) * 38.0 + 2.0, -17), Vector2(34, 36))
-		draw_style_box(box, r)
-		draw_string(get_theme_default_font(), r.position + Vector2(0, 24), keys[i], HORIZONTAL_ALIGNMENT_CENTER, 34, 20, WOOD_DARK)
 
 
 ## O nome e o peso em letras grandes, na cor da especie; em volta do peixe, uns brilhos.

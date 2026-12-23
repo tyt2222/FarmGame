@@ -104,7 +104,9 @@ def build_body():
         vs, fs, uvs = nb.foot()
         g.add([mirror(p, s) for p in vs], fs, uvs, "skin.p_pe", "foot", "corpo")
     g.melts = [("leg", "foot", .035, 8)]   # partes, alcance, passadas
-    finish(g, "base__corpo", rig, region_fn=body_region, sharp=42)
+    finish(g, "base__corpo", rig, region_fn=body_region, sharp=42, extra={"punho_" + k: fn for k, fn in nb.closing(mirror).items()})
+    c = nb.SHOULDER + ARM_DIR * nb.HOLLOW[0] + nb.UP * nb.HOLLOW[1]
+    print("PUNHO", warp(c, "hand.L"), rig.data.bones["hand.L"].head_local, warp(nb.SHOULDER + ARM_DIR * .352, "hand.L"))
 
 
 def build_head(src, name):

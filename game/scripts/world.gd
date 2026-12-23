@@ -1074,6 +1074,7 @@ func _hud() -> void:
 	hotbar.fishing = fishing
 	hotbar.player = player
 	hotbar.backpack = backpack
+	fishing.mouse_needed = func() -> bool: return backpack.open
 	layer.add_child(hotbar)
 	layer.add_child(clock)
 	layer.add_child(purse)

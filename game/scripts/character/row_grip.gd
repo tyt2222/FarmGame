@@ -3,11 +3,13 @@ extends SkeletonModifier3D
 ## Leva as maos ate os cabos dos remos, qualquer que seja a altura do personagem.
 
 const PALM := 0.045  # do pulso ao centro do punho fechado
+const HOLLOW := Vector2(0.065, 0.054)  # com "grasp": do pulso ao vao da mao fechada, para os dedos e para a palma (HOLLOW de new_body.py)
 
-## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
+## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo), thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
-## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele), em graus. Os ossos de cima acompanham
+## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele) ou Vector3 (e quanto cai para a direita dele), em graus. Os ossos de cima acompanham
 var body := func() -> Dictionary: return {}
+var _closed := {}         # lado -> quanto a mao esta fechada
 var fists := {}          # lado -> centro do punho no espaco do peito em repouso, para testes
 var reach_error := 0.0  # quanto faltou para alcancar o cabo (m), para testes
 
@@ -20,12 +22,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if bend.has(part):
 			var i := sk.find_bone(part)
 			var p := sk.get_bone_global_pose(i)
-			p.basis = Basis(Vector3.UP, deg_to_rad(bend[part].y)) * Basis(Vector3.RIGHT, deg_to_rad(bend[part].x)) * p.basis
+			var side: float = bend[part].z if bend[part] is Vector3 else 0.0
+			p.basis = Basis(Vector3.BACK, deg_to_rad(side)) * Basis(Vector3.UP, deg_to_rad(bend[part].y)) * Basis(Vector3.RIGHT, deg_to_rad(bend[part].x)) * p.basis
 			sk.set_bone_global_pose(i, p)
 	var chest := sk.find_bone("chest")
 	var to_rest := sk.get_bone_global_rest(chest) * sk.get_bone_global_pose(chest).affine_inverse()
 	var all: Dictionary = grips.call()
 	reach_error = 0.0
+	for side: String in _closed.keys():
+		if not all.get(side, {}).get("grasp", false):
+			_close(sk, side, 0.0)
 	for side: String in all:
 		var up := _bone(sk, "upperarm", side)
 		var fore := _bone(sk, "forearm", side)
@@ -43,7 +49,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if toward.normalized().slide(axis).length() < 0.05:   # dedos ao longo do cabo nao dizem para onde a palma vira
 			toward = point - a.origin
 		var to := toward.slide(axis).normalized()
-		var wrist := point - to * PALM
+		var grasp: bool = all[side].get("grasp", false)
+		var hollow := to * PALM
+		if grasp:      # com thumb a largura da mao segue axis, e a palma fica certa
+			hollow = to * HOLLOW.x + to.cross(axis) * HOLLOW.y * (1.0 if side == "L" else -1.0)
+		var wrist := point - hollow
 		var dir := wrist - a.origin
 		var lack := minf(dir.length() - (la + lb - 0.002), all[side].get("shrug", 0.0) * all[side].get("weight", 1.0))
 		if lack > 0.0:      # o ombro sobe com o braco
@@ -60,7 +70,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var k := (la * la - lb * lb + d * d) / (2.0 * d)
 		var elbow := a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
 		var end := a.origin + dir * d
-		fists[side] = to_rest * (end + to * PALM)
+		fists[side] = to_rest * (end + hollow)
 		a.basis = _aim(a.basis, b.origin - a.origin, elbow - a.origin)
 		sk.set_bone_global_pose(up, a)
 		b = sk.get_bone_global_pose(fore)
@@ -76,10 +86,25 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var arm := sk.get_bone_global_pose(sk.get_bone_parent(hand)).basis.get_rotation_quaternion()
 		sk.set_bone_pose_rotation(hand, arm.inverse() * c.basis.get_rotation_quaternion())
 		var weight: float = all[side].get("weight", 1.0)
+		if grasp:
+			_close(sk, side, weight)
 		if weight < 1.0:
 			for i in 3:
 				var bone: int = [up, fore, hand][i]
 				sk.set_bone_pose_rotation(bone, (free[i] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), weight))
+
+
+## Fecha a mao do corpo (chave de forma punho_L ou punho_R).
+func _close(sk: Skeleton3D, side: String, k: float) -> void:
+	k = 0.0 if k < 0.15 else k
+	if is_equal_approx(_closed.get(side, 0.0), k):
+		return
+	_closed[side] = k
+	for m in sk.get_children():
+		if m is MeshInstance3D:
+			var i: int = m.find_blend_shape_by_name("punho_" + side)
+			if i >= 0:
+				m.set_blend_shape_value(i, k)
 
 
 func _bone(sk: Skeleton3D, part: String, side: String) -> int:

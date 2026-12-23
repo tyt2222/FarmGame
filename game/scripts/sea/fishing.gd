@@ -53,6 +53,7 @@ const TIRED := 1.5                # depois dela cansa: hora de puxar
 
 signal landed(id: String, kg: float)   # o peixe foi para a mochila
 
+const MOUSE_REACH := 150.0       # pixels do meio ate a inclinacao toda
 const TOLD := 15                # quantos numeros o tell() manda
 
 var puppet := false             # a pesca de um amigo: so desenha o que o follow() contou
@@ -64,6 +65,7 @@ var sea_level := func(_x: float, _z: float) -> float: return 0.0
 var ground := func(_x: float, _z: float) -> float: return -2.0
 var open_sea := func(_x: float, _z: float) -> float: return 0.0
 var film := func(_eye: Callable, _aim: Callable) -> void: pass   # leva a camera para o peixe erguido (Story.film)
+var mouse_needed := func() -> bool: return false      # a mochila esta aberta (World)
 var unfilm := func() -> void: pass
 var state := S.AWAY
 var rings: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]  # mira e ondinhas, para o water.gdshader
@@ -115,7 +117,11 @@ var _turn := 1.0                           # para que lado corre
 var _way0 := 0.0                           # a direcao no comeco da luta
 var _act := ""                             # o que ele faz nesta arrancada: "corre" ou o jeito da especie
 var _run := Vector3.ZERO                   # para onde foge, no chao; zero: nao foge
-var _lean := Vector2.ZERO                  # para onde a vara e puxada na tela (W, A, S, D)
+var _lean := Vector2.ZERO                  # para onde a vara e puxada na tela, seguindo o mouse
+var _mouse := Vector2.ZERO                 # quanto o mouse andou desde o meio, de 0 a 1
+var _caught := false                       # o mouse esta preso na luta, sem cursor
+var _mouse_from := Vector2.ZERO            # onde ele volta a aparecer
+var _tilt := Vector2.ZERO                  # quanto o corpo cai: para a esquerda dele e para tras
 var _arrow := MeshInstance3D.new()         # na agua, atras do rabo: para onde puxar
 var _arrow_mat := StandardMaterial3D.new()
 var _clean := true                         # a linha nao ficou vermelha nenhuma vez
@@ -240,6 +246,7 @@ func _ready() -> void:
 	add_child(_reel)
 	_grip = RowGrip.new()
 	_grip.grips = _hold
+	_grip.body = _sway
 	_grip.active = false
 	player.look.skeleton.add_child(_grip)
 	ui.camera = camera
@@ -294,6 +301,7 @@ func _mirror(delta: float) -> void:
 		_spin = lerpf(_spin, _told[8], k)
 		tension = _told[9]
 		_holding = _told[10] > 0.5
+		_tilt = Vector2(clampf(-_roll / 0.75, -1.0, 1.0) if state == S.FIGHT else 0.0, 0.0)
 		var there := Vector3(_told[11], _told[12], _told[13])
 		if _told[14] < 0.5:      # pendurada na vara
 			there = _tip() + Vector3.DOWN * DANGLE
@@ -310,6 +318,45 @@ func _mirror(delta: float) -> void:
 # ------------------------------------------------------------------ comandos
 func busy() -> bool:
 	return state != S.AWAY and state != S.READY
+
+
+func _input(e: InputEvent) -> void:      # na luta o mouse e a vara; com o botao direito, gira a camera
+	if _caught and e is InputEventMouseMotion and not camera.turning:
+		_mouse = (_mouse + e.screen_relative / MOUSE_REACH).limit_length(1.0)
+
+
+## O cursor some na luta e volta onde estava. Com um menu ou a mochila abertos ele fica livre.
+func _catch_mouse() -> void:
+	var want: bool = state == S.FIGHT and not Music.busy() and get_window().has_focus() and not mouse_needed.call()
+	if want == _caught and (not want or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
+		return
+	if want and not _caught:
+		_mouse_from = get_viewport().get_mouse_position()
+	if want:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_free_mouse()
+	_caught = want
+
+
+func _free_mouse() -> void:
+	if _caught and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if is_inside_tree():
+			get_viewport().warp_mouse(_mouse_from)
+	_caught = false
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED, NOTIFICATION_EXIT_TREE, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_free_mouse()
+
+
+## O corpo cai para onde a vara puxa (RowGrip.body).
+func _sway() -> Dictionary:
+	if _tilt.length() < 0.01:
+		return {}
+	return {"spine": Vector3(-9.0 * _tilt.y, 6.0 * _tilt.x, -13.0 * _tilt.x), "chest": Vector3(-7.0 * _tilt.y, 8.0 * _tilt.x, -12.0 * _tilt.x), "head": Vector3(8.0 * _tilt.y, -8.0 * _tilt.x, 14.0 * _tilt.x)}
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -373,7 +420,7 @@ func hint_text() -> String:
 
 func _fight_hint() -> String:
 	if _run != Vector3.ZERO:
-		return "Está fugindo! Segure  %s  e puxe" % " + ".join(pull_keys())
+		return "Está fugindo! Incline com o mouse para o lado da seta"
 	if tension >= RED:
 		return "Solte!"
 	match _mood:
@@ -543,6 +590,7 @@ func _process(delta: float) -> void:
 	_move_fish()
 	_draw_line()
 	_place_arrow()
+	_catch_mouse()
 	_update_rings(delta)
 	_sound_reel()
 
@@ -723,7 +771,7 @@ func _flight(side: bool) -> Vector3:
 	var out: float = 0.0 if side else [0.0, 1.0, 1.0, 3.0].pick_random()
 	var want := (across + away * out).normalized()
 	var on := _on_screen(want)
-	return _on_ground(Vector2.from_angle(snappedf(on.angle(), PI * (0.5 if side else 0.25))))
+	return _on_ground(Vector2.from_angle(snappedf(on.angle(), PI * 0.5)) if side else on)
 
 
 func _on_ground(v: Vector2) -> Vector3:
@@ -736,19 +784,9 @@ func _on_screen(v: Vector3) -> Vector2:
 	return Vector2(v.dot(right), v.dot(right.cross(Vector3.UP)))
 
 
-## Para onde puxar na tela: o contrario da fuga, no passo das teclas.
+## Para onde puxar na tela: o contrario da fuga, do jeito que a camera esta vendo agora.
 func pull_goal() -> Vector2:
-	return Vector2.ZERO if _run == Vector3.ZERO else Vector2.from_angle(snappedf(_on_screen(-_run).angle(), PI * 0.25))
-
-
-func pull_keys() -> PackedStringArray:
-	var v := pull_goal()
-	var out := PackedStringArray()
-	if absf(v.y) > 0.3:
-		out.append("S" if v.y > 0.0 else "W")
-	if absf(v.x) > 0.3:
-		out.append("D" if v.x > 0.0 else "A")
-	return out
+	return Vector2.ZERO if _run == Vector3.ZERO else _on_screen(-_run).normalized()
 
 
 ## Seta chata, de ponta para +Z, com contorno.
@@ -778,15 +816,13 @@ func _make_arrow() -> void:
 
 func _place_arrow() -> void:
 	_arrow.visible = state == S.FIGHT and _run != Vector3.ZERO
-	ui.keys = pull_keys() if _arrow.visible else PackedStringArray()
 	if not _arrow.visible:
 		return
 	var to := _on_ground(pull_goal())
 	var gap := hooked.w + 0.12 + 0.07 * sin(_t * 11.0)
 	var at := Vector3(_bob_at.x, sea_level.call(_bob_at.x, _bob_at.z) + 0.06, _bob_at.z) + to * gap
 	_arrow.global_transform = Transform3D(Basis(Vector3.UP, atan2(to.x, to.z)).scaled(Vector3.ONE * 1.15), at)
-	_arrow_mat.albedo_color = Color("#8fe36a") if _lean.dot(pull_goal()) > 0.85 else Color("#ffd54f")
-	ui.keys_at = at + to * 1.3
+	_arrow_mat.albedo_color = Color("#8fe36a") if _lean.dot(pull_goal()) > 0.7 else Color("#ffd54f")
 
 
 ## Segurar puxa e estica a linha; soltar alivia, e o peixe aproveita para se afastar.
@@ -797,7 +833,7 @@ func _fight(delta: float) -> void:
 	var tight := 1.0      # quanto a linha estica, o peixe vem e o peixe foge, no jeito de agora
 	var come := 1.0
 	var flee := 1.0
-	_lean = _lean.move_toward(Input.get_vector("esquerda", "direita", "cima", "baixo"), delta * 7.0)
+	_lean = _lean.lerp(_mouse, 1.0 - exp(-14.0 * delta))
 	if _mood == "cansou":
 		tight = 0.5
 		come = 1.7
@@ -805,7 +841,7 @@ func _fight(delta: float) -> void:
 	elif _mood == "age":
 		match _act:
 			"corre", "treme":
-				var good := smoothstep(0.35, 0.9, _lean.dot(pull_goal()))      # uma tecla so, na diagonal, ajuda pela metade
+				var good := smoothstep(0.15, 0.75, _lean.dot(pull_goal()))      # nao precisa ser exato
 				tight = lerpf(1.8, 0.6, good)
 				come = lerpf(0.4, 1.35, good)
 				flee = lerpf(1.6, 0.6, good)
@@ -889,6 +925,7 @@ func _sound_reel() -> void:
 	if state != S.FIGHT:
 		_run = Vector3.ZERO
 		_lean = Vector2.ZERO
+		_mouse = Vector2.ZERO
 		_land_leap()
 	if on != _reel.playing:
 		if on:
@@ -926,11 +963,10 @@ func _rod_goal() -> Dictionary:
 			front.bend = 0.55
 			front.rate = 16.0
 		S.FIGHT:
-			var drag := _on_ground(_lean)      # a vara vai para onde se puxa
 			front.pos = Vector3(-0.05, 0.83, 0.18)
 			front.pitch = 0.30 + 0.10 * sin(_t * 5.7) if _t > 0.35 else -0.05
-			front.roll = 0.16 * sin(_t * 1.7) + 0.55 * drag.dot(player.look.global_basis.x.normalized())
-			front.pitch -= 0.22 * maxf(0.0, -drag.dot(player.look.global_basis.z.normalized()))
+			front.roll = 0.16 * sin(_t * 1.7) - 0.75 * _tilt.x
+			front.pitch -= 0.25 * _tilt.y
 			front.bend = 0.3 + 0.65 * tension + (0.07 * sin(_t * 40.0) if tension >= RED else 0.0)
 			front.rate = 14.0
 		S.LAND:
@@ -953,6 +989,9 @@ func _move_rod(delta: float) -> void:
 	_grip.active = _shown > 0.0
 	if _shown <= 0.0:
 		return
+	var drag := _on_ground(_lean) if state == S.FIGHT else Vector3.ZERO      # do ponto de vista de quem pesca
+	var facing := player.look.global_basis.orthonormalized()
+	_tilt = _tilt.lerp(Vector2(drag.dot(facing.x), -drag.dot(facing.z)), 1.0 - exp(-10.0 * delta))
 	var goal := _rod_goal()
 	var k := 1.0 - exp(-goal.rate * delta)
 	var before := _pitch
@@ -999,13 +1038,13 @@ func _hold() -> Dictionary:
 	var t := _rod.global_transform
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
-	var out := {"R": {"point": t.origin, "axis": shaft, "weight": grow, "thumb": true, "fingers": shaft.cross(-face.x)}}
+	var out := {"R": {"point": t.origin, "axis": shaft, "weight": grow, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": shaft.cross(-face.x)}}
 	if _left > 0.0:
 		if state in [S.LAND, S.SHOW]:
 			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.z if _lifts() else face.y, "weight": _left * grow, "fingers": face * Vector3(-0.5, 0.1, 1)}
 		else:
 			var c := _crank.global_transform
-			out["L"] = {"point": c * KNOB, "axis": -c.basis.x.normalized(), "weight": _left * grow, "thumb": true, "fingers": face.z}
+			out["L"] = {"point": c * KNOB, "axis": -c.basis.x.normalized(), "weight": _left * grow, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": face.z}
 	return out
 
 

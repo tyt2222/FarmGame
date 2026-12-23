@@ -350,8 +350,8 @@ func _hands() -> Dictionary:
 			(tool.get_node("linha") as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled_local(Vector3(1, d.length(), 1)), (tip + bob) * 0.5)
 			var shaft := rod.global_transform.basis.y.normalized()
 			var c := rod.global_transform * Transform3D(Basis.IDENTITY, Fishing.CRANK)
-			return {"R": {"point": rod.global_position, "axis": shaft, "thumb": true, "fingers": shaft.cross(-b.x)},
-				"L": {"point": c * Fishing.KNOB, "axis": -c.basis.x.normalized(), "thumb": true, "fingers": b.z}}
+			return {"R": {"point": rod.global_position, "axis": shaft, "thumb": true, "grasp": true, "fingers": shaft.cross(-b.x)},
+				"L": {"point": c * Fishing.KNOB, "axis": -c.basis.x.normalized(), "thumb": true, "grasp": true, "fingers": b.z}}
 	return {}
 
 

@@ -24,6 +24,7 @@ var lead := Vector3.ZERO  # desvio do foco, para enquadrar tambem a boia na pesc
 var _lead_now := Vector3.ZERO
 var closeness := 1.0      # multiplica a distancia por um momento, sem mexer no zoom escolhido
 var _press_pos := Vector2.ZERO
+var turning := false      # com o botao direito apertado
 
 
 func _ready() -> void:
@@ -39,13 +40,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		if e.pressed:
 			_press_pos = e.position
+			turning = true
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
 			_release()
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var k := 1.0 / zoom_step if e.button_index == MOUSE_BUTTON_WHEEL_UP else zoom_step
 		distance = clampf(distance * k, distance_min, distance_max)
-	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif e is InputEventMouseMotion and turning:
 		yaw -= e.screen_relative.x * degrees_per_pixel
 		pitch = clampf(pitch + e.screen_relative.y * degrees_per_pixel, pitch_min, pitch_max)
 
@@ -56,6 +58,9 @@ func _notification(what: int) -> void:
 
 
 func _release() -> void:
+	if not turning:
+		return
+	turning = false
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if is_inside_tree():

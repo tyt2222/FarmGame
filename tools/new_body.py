@@ -142,8 +142,14 @@ PALM = [(.352, .001, 0, .048, .046), (.378, .003, 2, .058, .048), (.406, .004, 8
         (.462, -.012, 38, .068, .045), (.481, -.031, 56, .064, .040), (.490, -.051, 72, .058, .034)]
 THUMB = [(.366, -.008, -.032, .026), (.388, -.022, -.064, .029), (.412, -.038, -.081, .028), (.434, -.052, -.083, .025), (.450, -.062, -.077, .015)]   # t, u, y, raio
 
+# a mesma mao fechada em volta de um cabo atravessado na palma, com o centro em HOLLOW (t, u): os dedos dao a volta e o polegar fecha por baixo
+HOLLOW = (.412, -.060)
+FIST = [(.352, .001, 0, .048, .046), (.378, .003, 2, .057, .047), (.408, .003, 8, .067, .042), (.450, -.014, 40, .069, .036),
+        (.468, -.055, 88, .067, .032), (.442, -.103, 145, .063, .029), (.400, -.108, 195, .056, .022)]
+FIST_THUMB = [(.362, -.008, -.034, .026), (.354, -.038, -.058, .029), (.354, -.074, -.066, .028), (.372, -.108, -.062, .025), (.398, -.130, -.052, .016)]
 
-def arm():
+
+def arm(palm=PALM):
     """Braco e mao numa malha so, do ombro a ponta dos dedos: (vertices, faces, regra de cada vertice, material e uv de cada face).
     A mao e relaxada: palma e quatro dedos num bloco dobrado; a largura corre em Y, com o polegar para a frente."""
     put = lambda t, u, y: SHOULDER + ARM_DIR * t + UP * u + V((0, y, 0))
@@ -157,7 +163,7 @@ def arm():
             c, s = math.cos(a), math.sin(a)
             r.append(put(t, s * u, SHOULDER.y * 0 + c * (f if c < 0 else b)))
         rs.append(r)
-    for j, (t, u, bend, w, h) in enumerate(PALM):
+    for j, (t, u, bend, w, h) in enumerate(palm):
         a, r = math.radians(bend), []
         for y, z in ys:
             short = .016 * max(0, j - 2) / 4 * max(0, y) ** 2   # o mindinho termina antes
@@ -178,16 +184,33 @@ def arm():
     return vs, fs, tags, ["skin.p_mao" if o else "skin.p_pele" for o in own], uvs
 
 
-def thumb():
+def thumb(path=THUMB):
     put, out = lambda t, u, y: SHOULDER + ARM_DIR * t + UP * u + V((0, y, 0)), []
-    P, rs = [put(*p[:3]) for p in THUMB], []
+    P, rs = [put(*p[:3]) for p in path], []
     for i, p in enumerate(P):
         d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
         x = d.cross(V((0, 1, 0))).normalized()
         y = x.cross(d)
-        rs.append([p + (x * math.cos(PI * (k + .5) / 4) * 1.05 + y * math.sin(PI * (k + .5) / 4) * .92) * THUMB[i][3] for k in range(8)])
+        rs.append([p + (x * math.cos(PI * (k + .5) / 4) * 1.05 + y * math.sin(PI * (k + .5) / 4) * .92) * path[i][3] for k in range(8)])
     vs, fs = loft(rs, (0, .006))
     return out + [(vs, fs, [((.75, .7),) * len(f) for f in fs])]
+
+
+def closing(mirror):
+    """Quanto cada ponto da mao anda ao fechar: {lado: funcao(ponto, regra)}, para as chaves de forma do corpo."""
+    from mathutils.kdtree import KDTree
+    out = {}
+    for name, s in (("L", 1), ("R", -1)):
+        ends = [(mirror(p, s), mirror(q, s)) for p, q in zip(arm()[0] + thumb()[0][0], arm(FIST)[0] + thumb(FIST_THUMB)[0][0])]
+        tree = KDTree(len(ends))
+        for i, (p, _) in enumerate(ends): tree.insert(p, i)
+        tree.balance()
+        def move(p, tag, tree=tree, ends=ends, s=s):
+            if p.x * s <= 0: return V()
+            _, i, d = tree.find(p)
+            return ends[i][1] - ends[i][0] if d < .02 else V()
+        out[name] = move
+    return out
 
 
 # ---------------------------------------------------------------- cabelo

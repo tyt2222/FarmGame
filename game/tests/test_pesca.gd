@@ -1,6 +1,7 @@
 extends "res://tests/test.gd"
 ## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e mostra o peixe. pesca/peixe: direto no peixe na mao;
-## pesca/vulto: a sombra de cada especie; pesca/luta: o jeito de cada peixe e o bau; pesca/familia: todas as especies juntas.
+## pesca/vulto: a sombra de cada especie; pesca/luta: o jeito de cada peixe e o bau; pesca/familia: todas as especies juntas;
+## pesca/vara: a pegada de perto, parado, esperando e puxando para cada lado.
 
 
 func run() -> void:
@@ -22,6 +23,9 @@ func run() -> void:
 			f._enter(f.S.LAND)
 			await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
 			await _prize(f, id)
+		return
+	if "vara" in args:
+		await _rod(f, s)
 		return
 	if "familia" in args:
 		await _family(s)
@@ -123,9 +127,6 @@ func _shadows(f: Fishing, s) -> void:
 	f._enter(f.S.AWAY)
 
 
-const KEYS := {"W": "cima", "A": "esquerda", "S": "baixo", "D": "direita"}
-
-
 func _fights(f: Fishing, s) -> void:
 	var runs := {}
 	world.camera.yaw = 270.0
@@ -150,20 +151,20 @@ func _fights(f: Fishing, s) -> void:
 			var age: bool = f._mood == "age"
 			var way: String = f._act
 			hold("pescar", f.tension < (0.62 if f._holding else 0.35) and not (age and way in ["incha", "mergulha", "salta"]))
-			var keys: PackedStringArray = f.pull_keys()
-			for k: String in KEYS:
-				hold(KEYS[k], k in keys)
-			if not keys.is_empty() and age:
-				runs[" + ".join(keys)] = true
-				if f._mood_t < 0.5 and not shot.has(keys.size()):
-					shot[keys.size()] = true
-					await photo("seta_%s_%d" % [id, keys.size()])
+			var goal: Vector2 = f.pull_goal()
+			f._mouse = goal
+			if goal != Vector2.ZERO and age:
+				var slant := absf(goal.x) > 0.3 and absf(goal.y) > 0.3
+				runs[slant] = true
+				if f._mood_t < 0.5 and not shot.has(slant):
+					shot[slant] = true
+					await photo("seta_%s_%d" % [id, int(slant)])
 			if age and not seen and f._mood_t < f.BURST[way] * 0.55:
 				seen = true
 				await photo("luta_" + id)
 			time += get_process_delta_time()
 			await get_tree().process_frame
-		for a: String in ["pescar"] + KEYS.values():
+		for a: String in ["pescar"]:
 			hold(a, false)
 		check(f.state == f.S.LAND and f._clean, "%s: vem sem a linha avermelhar, em %.0f s" % [id, time])
 		check(await until(func() -> bool: return f.state == f.S.SHOW, 4.0), "e chega na mao")
@@ -175,8 +176,25 @@ func _fights(f: Fishing, s) -> void:
 			check(Bag.coins > coins, "o bau da moedas (%d)" % (Bag.coins - coins))
 		else:
 			check(Bag.slots.any(func(x: Dictionary) -> bool: return x.get("id", "") == id and x.stars > 0), "com estrela na mochila")
-	print("PUXOU ", runs.keys())
-	check(runs.keys().any(func(x: String) -> bool: return "+" in x), "alguem fugiu na diagonal")
+	check(runs.has(true), "alguem fugiu na diagonal")
+	# a camera gira no meio da fuga: o lado certo na tela muda junto
+	_school(f, s, "sardinha", false, open)
+	f._catch = f._choose("robalo")
+	f._enter(f.S.FIGHT)
+	f._run = f._on_ground(Vector2.RIGHT)
+	check(f.pull_goal().distance_to(Vector2.LEFT) < 0.01, "foge para a direita: puxa para a esquerda")
+	var move := InputEventMouseMotion.new()
+	move.screen_relative = Vector2(-400, 0)
+	f._mouse = Vector2.ZERO
+	f._caught = true
+	f._input(move)
+	check(f._mouse.distance_to(Vector2.LEFT) < 0.01, "mouse para a esquerda inclina ate o fim")
+	world.camera.yaw += 90.0
+	await wait(1.0)
+	f._run = f._run if f._run != Vector3.ZERO else Vector3(0, 0, 1)
+	var seen: Vector2 = f.pull_goal()
+	check(absf(seen.x) < 0.2 and absf(seen.y) > 0.9, "camera girada um quarto: agora e para cima ou para baixo (%s)" % seen)
+	f._enter(f.S.AWAY)
 
 
 ## Todas as especies e o bau, de lado, na frente do pier.
@@ -194,3 +212,30 @@ func _family(s) -> void:
 		m.global_transform = Transform3D(spin.scaled(Vector3.ONE * size), spot) * Transform3D(Basis.IDENTITY, -m.get_aabb().get_center())
 		i += 1
 	await photo("familia", at + Vector3(0, 0.75, 4.2), at + Vector3(0, 0.35, 0), 34.0)
+
+
+func _rod(f: Fishing, s) -> void:
+	world.camera.yaw = 270.0
+	var open := Vector3(8.0, 0, -0.5)
+	for step: Array in [["pronta", f.S.READY, Vector2.ZERO], ["espera", f.S.WAIT, Vector2.ZERO], ["puxa", f.S.FIGHT, Vector2.ZERO], ["puxa_esquerda", f.S.FIGHT, Vector2.LEFT],
+			["puxa_direita", f.S.FIGHT, Vector2.RIGHT], ["puxa_tras", f.S.FIGHT, Vector2.DOWN]]:
+		_school(f, s, "robalo", false, open)
+		f._thrown = step[1] != f.S.READY
+		f._catch = f._choose("robalo")
+		f._bite_in = 60.0
+		f._nibbles.clear()
+		f._enter(step[1])
+		f._mood_t = 60.0
+		f._face(f._bob_at - player.look.global_position, 1.0, 50.0)
+		var frames := 90
+		while frames > 0:
+			frames -= 1
+			f._mouse = step[2]
+			await get_tree().process_frame
+		var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+		var r: Vector3 = t.affine_inverse() * f._rod.global_position
+		check(f._grip.reach_error < 0.02, "%s: a mao alcanca a vara (%.3f)" % [step[0], f._grip.reach_error])
+		await photo("mao_%s" % step[0], t * (r + Vector3(-0.55, 0.15, 0.45)), t * r, 38.0)
+		await photo("dentro_%s" % step[0], t * (r + Vector3(0.35, 0.35, 0.65)), t * r, 38.0)
+		if step[1] == f.S.FIGHT:
+			await photo("corpo_%s" % step[0], t * Vector3(0.3, 1.9, -2.9), t * Vector3(0, 0.95, 0.3), 45.0)
