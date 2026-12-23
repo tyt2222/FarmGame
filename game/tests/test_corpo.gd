@@ -19,6 +19,9 @@ func start() -> void:
 
 func run() -> void:
 	_stage()
+	if "previa" in args:
+		await _versus()
+		return
 	if "cabelos" in args or "chapeus" in args:
 		await _heads()
 		return
@@ -85,8 +88,29 @@ func _heads() -> void:
 	check(tests.size() > 10, "todos aparecem")
 	var old := ModularCharacter.new()
 	old.apply_config({"parts": {"cabelo": {"id": "trancas"}}})
-	check(old.parts.cabelo.id == "semi_preso", "save antigo com trancas ganha o cabelo novo")
+	check(old.parts.cabelo.id == "tranca", "save antigo com trancas ganha o cabelo novo")
 	old.free()
+
+
+## Cabelos lado a lado na mesma cor: "corpo/previa/liso/jogado".
+func _versus() -> void:
+	var base: Dictionary = CharacterPresets.ALL["Trilha"].duplicate(true)
+	base.shape = {"altura": 1.0}
+	var ids := Array(args).filter(func(a: String) -> bool: return a in ModularCharacter.options("cabelo"))
+	_far = 2.9
+	_high = 1.2
+	_eye.fov = 40.0
+	for i in ids.size():
+		var cfg := base.duplicate(true)
+		cfg.parts.cabelo = {"id": ids[i]}
+		cfg.colors.cabelo = "#b84656"
+		_put(cfg, (i - (ids.size() - 1) / 2.0) * 0.8, ids[i].replace("_", " "))
+	check(not ids.is_empty(), "achou os cabelos")
+	while "aberto" in args:
+		await get_tree().process_frame
+	for side: int in [0, 35, 90, 180, 270, 325]:
+		_yaw = side
+		await _shot("previa_%d" % side)
 
 
 func _stage() -> void:

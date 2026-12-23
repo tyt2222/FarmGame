@@ -145,18 +145,15 @@ BODY, SKULL = PRE["base__corpo"], PRE["base__cabeca"]
 
 # ================================================================ registro
 def under_hat(p, tag):
-    """Achata o cabelo contra a cabeca acima da linha do chapeu."""
+    """Encosta o cabelo na cabeca acima da linha do chapeu e na nuca, onde fica o laco do lenco."""
     if tag == "head.coque": return p.lerp(V((0, .10, 1.32)), .8)  # o coque some dentro do chapeu
-    k = smooth(1.29, 1.345, p.z)
-    if k <= 0: return p
     z = min(p.z, 1.472)
     rx, ry, cy = lerp_profile(HEAD, z)
-    c = V((0, cy, z))
-    d = V((p.x, p.y - cy, 0))
-    r = math.sqrt((d.x / (rx + .010)) ** 2 + (d.y / (ry + .010)) ** 2)
-    q = c + (d / r if r > 1 else d)
-    q.z = min(p.z, 1.486)
-    return p.lerp(q, k)
+    def near(o):
+        r = (abs(p.x / (rx + o)) ** 2.5 + abs((p.y - cy) / (ry + o)) ** 2.5) ** .4
+        return V((p.x / max(r, 1), cy + (p.y - cy) / max(r, 1), min(p.z, 1.486)))
+    q = p.lerp(near(.020), nb.bump(p.z, 1.255, .095) * smooth(.05, .13, p.y))
+    return q.lerp(near(.015), smooth(1.28, 1.335, p.z))
 
 
 NO_FLATTEN = ("laco",)
@@ -178,7 +175,7 @@ def hair(id_, label, g, hat_fn=under_hat, **kw):
     near.balance()
     def tone(p):   # pontas mais escuras
         _, i, d = near.find(p) if dark else (0, 0, 1)
-        return nb.hair_tone(p) * (dark[i][1] if d < 1e-4 else 1)
+        return (.96 if getattr(g, "even", False) else nb.hair_tone(p)) * (dark[i][1] if d < 1e-4 else 1)
     item("cabelo", id_, label, g, shapes=(), hat_fn=hat_fn, bvh=SKULL, sharp=50, grad=tone, **kw)
 
 
@@ -187,24 +184,25 @@ def build_hair():
         g = Geo()
         fn(g, *a)
         hair(id_, label, g, **kw)
-    add("curto", "Curto penteado", hs.short)
+    add("curto", "Curto com pontinha", hs.short)
+    add("liso", "Curto de lado", hs.combed)
+    add("jogado", "Topete", hs.quiff)
+    add("para_tras", "Penteado para trás", hs.slick)
+    add("raspado", "Rente com entradas", hs.receding)
+    add("calvo", "Calvo com laterais", hs.bald)
+    add("repartido", "Tigela repartida", hs.bowl)
+    add("repicado", "Repicado", hs.ragged, hides=("orelha",))
+    add("ondulado", "Médio para trás", hs.swept_back, hides=("orelha",))
+    add("camadas", "Médio em camadas", hs.layered, hides=("orelha",))
+    add("chanel", "Chanel reto", hs.bob, hides=("orelha",))
+    add("volumoso", "Chanel ondulado", hs.wavy_bob, hides=("orelha",))
+    add("longo", "Longo liso", hs.long_)
+    add("ondas", "Longo solto", hs.loose, hides=("orelha",))
+    add("rabo_baixo", "Rabo baixo", hs.low_tail, colors=["#2f8a68"])
     add("rabo_de_cavalo", "Rabo de cavalo", hs.ponytail, colors=["#3f7fc4"],
         hat_fn=lambda p, tag: V((p.x, p.y - .012, 1.285 + (p.z - 1.46) * .74)) if tag == "tail" else under_hat(p, tag))  # com chapeu o rabo desce para baixo da aba
-    add("longo", "Longo", hs.long_)
-    add("rabo_baixo", "Rabo baixo", hs.low_tail, colors=["#2f8a68"])
-    add("chanel", "Chanel", hs.bob, hides=("orelha",))
-    add("coque", "Coque solto", hs.bun, colors=["#d97a94"])
-    add("calvo", "Calvo com laterais", hs.bald)
-    add("semi_preso", "Semi-preso", hs.half_up, colors=["#c8473f"])
-    add("para_tras", "Penteado para trás", hs.back_swept)
-    add("raspado", "Raspado dos lados", hs.undercut)
-    add("ondulado", "Ondulado médio", hs.wavy)
-    add("baguncado", "Bagunçado", hs.messy)
-    add("volumoso", "Volumoso", hs.fluffy, hides=("orelha",),
-        hat_fn=lambda p, tag: under_hat(p, tag) - V((0, .050 * nb.bump(p.z, 1.255, .075) * smooth(.05, .13, p.y), 0)))  # abre lugar para o laco do lenco
-    add("ondas", "Longo ondulado", hs.long_waves)
-    add("repartido", "Repartido no meio", hs.curtains)
-    add("espetado", "Espetado", hs.spiky)
+    add("coque", "Coque com mechas", hs.bun, colors=["#d97a94"])
+    add("tranca", "Trança", hs.braid, colors=["#c8473f"])
 
 
 def build_beards():

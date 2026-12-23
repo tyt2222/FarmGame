@@ -8,7 +8,7 @@ extends Node3D
 ##   p.play("andar")
 ## O visual inteiro cabe em um Dictionary (get_config/apply_config), pronto para salvar em JSON.
 
-const RENAMED := {"cachos": "coque", "trancas": "semi_preso"}   ## pecas que sairam: saves antigos usam a nova
+const RENAMED := {"cachos": "coque", "trancas": "tranca", "semi_preso": "tranca", "espetado": "curto", "baguncado": "curto"}   ## pecas que sairam: saves antigos usam a nova
 const LIBRARY := "res://assets/character_library.glb"
 const TEX := "res://assets/textures/%s.png"
 const SLOTS: PackedStringArray = ["cabelo", "chapeu", "barba", "rosto", "pescoco", "cima", "baixo", "cintura", "pes", "costas"]

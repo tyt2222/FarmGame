@@ -34,7 +34,7 @@ const ALL := {
 		"face": {"eyes": "cilios", "brows": "fina", "mouth": "batom", "marks": "corado"},
 		"shape": {"feminino": 1.0, "altura": 1.03}},
 	"Aventureiro": {
-		"parts": {"cabelo": {"id": "curto"}, "cima": {"id": "sueter"}, "baixo": {"id": "bermuda"}, "pes": {"id": "tenis"}, "costas": {"id": "mochila"}, "cintura": {"id": "cinto"}},
+		"parts": {"cabelo": {"id": "liso"}, "cima": {"id": "sueter"}, "baixo": {"id": "bermuda"}, "pes": {"id": "tenis"}, "costas": {"id": "mochila"}, "cintura": {"id": "cinto"}},
 		"colors": {"pele": "#a8683f", "cabelo": "#3a2723", "olhos": "#6b4526"},
 		"face": {"eyes": "redondo", "brows": "grossa", "mouth": "aberto", "marks": "nenhuma"}},
 	"Estudante": {

@@ -23,56 +23,42 @@
   {
    "slot": "cabelo",
    "id": "curto",
-   "label": "Curto penteado",
+   "label": "Curto com pontinha",
    "colors": [],
    "hide": 0,
-   "tris": 3208
+   "tris": 1604
   },
   {
    "slot": "cabelo",
-   "id": "rabo_de_cavalo",
-   "label": "Rabo de cavalo",
-   "colors": [
-    "#3f7fc4"
-   ],
-   "hide": 0,
-   "tris": 3428
-  },
-  {
-   "slot": "cabelo",
-   "id": "longo",
-   "label": "Longo",
+   "id": "liso",
+   "label": "Curto de lado",
    "colors": [],
    "hide": 0,
-   "tris": 3294
+   "tris": 1428
   },
   {
    "slot": "cabelo",
-   "id": "rabo_baixo",
-   "label": "Rabo baixo",
-   "colors": [
-    "#2f8a68"
-   ],
-   "hide": 0,
-   "tris": 3400
-  },
-  {
-   "slot": "cabelo",
-   "id": "chanel",
-   "label": "Chanel",
+   "id": "jogado",
+   "label": "Topete",
    "colors": [],
-   "hide": 1024,
-   "tris": 2232
+   "hide": 0,
+   "tris": 1520
   },
   {
    "slot": "cabelo",
-   "id": "coque",
-   "label": "Coque solto",
-   "colors": [
-    "#d97a94"
-   ],
+   "id": "para_tras",
+   "label": "Penteado para trás",
+   "colors": [],
    "hide": 0,
-   "tris": 4240
+   "tris": 1520
+  },
+  {
+   "slot": "cabelo",
+   "id": "raspado",
+   "label": "Rente com entradas",
+   "colors": [],
+   "hide": 0,
+   "tris": 1344
   },
   {
    "slot": "cabelo",
@@ -84,77 +70,107 @@
   },
   {
    "slot": "cabelo",
-   "id": "semi_preso",
-   "label": "Semi-preso",
-   "colors": [
-    "#c8473f"
-   ],
+   "id": "repartido",
+   "label": "Tigela repartida",
+   "colors": [],
    "hide": 0,
-   "tris": 4408
+   "tris": 2632
   },
   {
    "slot": "cabelo",
-   "id": "para_tras",
-   "label": "Penteado para trás",
+   "id": "repicado",
+   "label": "Repicado",
    "colors": [],
-   "hide": 0,
-   "tris": 3060
-  },
-  {
-   "slot": "cabelo",
-   "id": "raspado",
-   "label": "Raspado dos lados",
-   "colors": [],
-   "hide": 0,
-   "tris": 2736
+   "hide": 1024,
+   "tris": 1456
   },
   {
    "slot": "cabelo",
    "id": "ondulado",
-   "label": "Ondulado médio",
+   "label": "Médio para trás",
    "colors": [],
-   "hide": 0,
-   "tris": 2882
+   "hide": 1024,
+   "tris": 1344
   },
   {
    "slot": "cabelo",
-   "id": "baguncado",
-   "label": "Bagunçado",
+   "id": "camadas",
+   "label": "Médio em camadas",
    "colors": [],
-   "hide": 0,
-   "tris": 4532
+   "hide": 1024,
+   "tris": 1760
+  },
+  {
+   "slot": "cabelo",
+   "id": "chanel",
+   "label": "Chanel reto",
+   "colors": [],
+   "hide": 1024,
+   "tris": 1372
   },
   {
    "slot": "cabelo",
    "id": "volumoso",
-   "label": "Volumoso",
+   "label": "Chanel ondulado",
    "colors": [],
    "hide": 1024,
-   "tris": 3950
+   "tris": 1344
+  },
+  {
+   "slot": "cabelo",
+   "id": "longo",
+   "label": "Longo liso",
+   "colors": [],
+   "hide": 0,
+   "tris": 1780
   },
   {
    "slot": "cabelo",
    "id": "ondas",
-   "label": "Longo ondulado",
+   "label": "Longo solto",
    "colors": [],
-   "hide": 0,
-   "tris": 4748
+   "hide": 1024,
+   "tris": 1316
   },
   {
    "slot": "cabelo",
-   "id": "repartido",
-   "label": "Repartido no meio",
-   "colors": [],
+   "id": "rabo_baixo",
+   "label": "Rabo baixo",
+   "colors": [
+    "#2f8a68"
+   ],
    "hide": 0,
-   "tris": 4188
+   "tris": 1996
   },
   {
    "slot": "cabelo",
-   "id": "espetado",
-   "label": "Espetado",
-   "colors": [],
+   "id": "rabo_de_cavalo",
+   "label": "Rabo de cavalo",
+   "colors": [
+    "#3f7fc4"
+   ],
    "hide": 0,
-   "tris": 4888
+   "tris": 1720
+  },
+  {
+   "slot": "cabelo",
+   "id": "coque",
+   "label": "Coque com mechas",
+   "colors": [
+    "#d97a94"
+   ],
+   "hide": 0,
+   "tris": 1850
+  },
+  {
+   "slot": "cabelo",
+   "id": "tranca",
+   "label": "Trança",
+   "colors": [
+    "#c8473f"
+   ],
+   "hide": 0,
+   "tris": 2804
   },
   {
    "slot": "barba",
