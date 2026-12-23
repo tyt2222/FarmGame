@@ -59,7 +59,7 @@ func run() -> void:
 				most = maxf(most, world._path(c[1].x + s.x, c[1].y + s.y))
 			check(most < 0.35, "floreira em %s fora da trilha (%.2f)" % [c[1], most])
 	await photo("portal", Vector3(-0.8, 11.0, 32.0), Vector3(-0.8, 0.5, 23.0), 45.0)
-	check(world.mail.at.size() == world.houses.HOMES.size(), "uma caixa por casa")
+	check(world.mail.at.size() == world.houses.HOMES.size() - 2 and not world.mail.at.has("jo") and not world.mail.at.has("abel"), "uma caixa por casa, menos a taverna e o casarao")
 	for name: String in world.mail.at:
 		var o: Vector3 = world.mail.at[name].origin
 		var p := Vector2(o.x, o.z)

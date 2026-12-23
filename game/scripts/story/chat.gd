@@ -104,7 +104,7 @@ func talk(name: String) -> void:
 		await _shop(turn)
 	elif name == "Ben Hale" and _working(name) and Story.step == Story.FREE:
 		await _yard(turn)
-	elif Lines.asks(DayNight.day).has(name) and int(served.get(name, -1)) != DayNight.day:
+	elif Lines.asks(DayNight.day).has(name) and not done(name):
 		await _asked(turn, first)
 	else:
 		await _line(turn, _next(first))
@@ -382,17 +382,36 @@ func _furniture(turn: int) -> bool:
 
 # ------------------------------------------------------------------ pedidos
 func _asked(turn: int, first: bool) -> void:
-	var id: String = Lines.asks(DayNight.day)[who]
-	var fish: String = str(Bag.kind(id).name).to_lower()
-	var text: String = (Lines.greeting() + " " if first else "") + str(Lines.ASKS[who]) % fish
-	if Bag.count(id) == 0:
+	var ask: Dictionary = Lines.asks(DayNight.day)[who]
+	var text: String = (Lines.greeting() + " " if first else "") + str(Lines.ASKS[who]) % Lines.wish(ask)
+	if Bag.count(ask.id) < ask.n:
 		if await _line(turn, text):
 			await _line(turn, _next())
 		return
-	if await _ask(turn, text, [{"text": "Entregar um %s" % fish}, {"text": "Agora não"}]) == 0:
-		var sum := ceili(Bag.give(id) * Lines.EXTRA)
+	if await _ask(turn, text, [{"text": "Entregar %s" % Lines.wish(ask), "note": "paga", "coins": _pays(ask)}, {"text": "Agora não"}]) == 0:
+		var sum := _pays(ask)
+		for i in ask.n:
+			Bag.give(ask.id)
 		Bag.coins += sum
 		served[who] = DayNight.day
 		bonds[who] = int(bonds.get(who, 0)) + 2
 		_pay(sum)
 		await _line(turn, "Era disso que eu precisava! Tome, *%d moedas*. Muito obrigad%s!" % [sum, "o" if str(Lines.ALL[who].com).begins_with("o ") else "a"])
+
+
+## O prometido no quadro, ou mais se os peixes forem grandes. Vao os menores.
+func _pays(ask: Dictionary) -> int:
+	var kgs := []
+	for s: Dictionary in Bag.slots:
+		if s.get("id", "") == ask.id:
+			kgs.append_array(s.kgs)
+	kgs.sort()
+	var worth := 0
+	for kg: float in kgs.slice(0, ask.n):
+		worth += Bag.price(ask.id, kg)
+	return maxi(Lines.reward(ask), ceili(worth * Lines.LEAST))
+
+
+## Ja entregou hoje o que esta pessoa pediu?
+static func done(name: String) -> bool:
+	return int(served.get(name, -1)) == DayNight.day

@@ -174,16 +174,11 @@ def topiary(o, wd, c):
 
 
 def notice_board(m, c):
-    """Mural de avisos da vila, com telhadinho."""
-    g, o, wd = m["estrutura"], m["objetos"], tex(m, "madeiras")
+    """Quadro de pedidos da vila, com telhadinho. Os papeis sao do jogo (notice_board.gd)."""
+    g, wd = m["estrutura"], tex(m, "madeiras")
     for s in (-1, 1): g.beam([c + P(s * .68, 0, -.4), c + P(s * .68, 0, 1.72)], (.1, .1), 3, up=Y)
     for k in range(4): wd.beam([c + P(-.66, 0, .72 + .21 * k), c + P(.66, 0, .72 + .21 * k)], (.204, .05), 1, up=Y)
     for s in (-1, 1): m["telhado"].beam([c + P(-.86, s * .13, 1.735 + .003 * s), c + P(.86, s * .13, 1.735 + .003 * s)], (.32, .05), ROOF[0], up=P(0, s * .5, .86))
-    for x, z, w, h, row, a in ((-.42, 1.22, .3, .38, 0, .05), (-.05, 1.12, .28, .3, 3, -.06), (.36, 1.24, .34, .3, 0, .03), (.3, .86, .28, .26, 5, -.04), (-.36, .84, .26, .2, 4, .04)):
-        u = P(math.sin(a), 0, math.cos(a))
-        q = c + P(x, -.034, z)
-        o.beam([q - u * h / 2, q + u * h / 2], (w, .012), row, up=Y)
-        o.tube([q + u * (h / 2 - .04) - Y * .006, q + u * (h / 2 - .04) - Y * .026], .018, 4 if row != 4 else 3, n=6)
 
 
 def abel_things(g, o, rnd):

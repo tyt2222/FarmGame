@@ -53,6 +53,7 @@ var purse := Purse.new()
 var compass := Compass.new()
 var held := HeldFish.new()
 var chat := Chat.new()
+var board := NoticeBoard.new()
 var day := DayNight.new()
 var weather := Weather.new()
 var lightning := Lightning.new()
@@ -115,6 +116,8 @@ func _ready() -> void:
 	add_child(story)
 	chat.world = self
 	add_child(chat)
+	board.world = self
+	add_child(board)
 	fishing.film = story.film
 	fishing.unfilm = story.unfilm
 	fishing.landed.connect(func(_id: String, _kg: float) -> void:
@@ -922,6 +925,8 @@ func _boat_hint() -> void:
 		text = story.hint
 	elif chat.talking or chat.hint != "":
 		text = chat.hint
+	elif board.hint != "":
+		text = board.hint
 	elif skipper.hint != "" and (ship.steering or fishing.state == Fishing.S.AWAY):
 		text = skipper.hint
 		if sitting.hint != "":

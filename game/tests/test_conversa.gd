@@ -147,8 +147,10 @@ func _favor(c: Chat) -> void:
 			var body: ModularCharacter = world.story._body(who)
 			if not body.is_visible_in_tree():
 				continue
-			var id: String = Lines.asks(d)[who]
-			Bag.add(id, 1.0)
+			var ask: Dictionary = Lines.asks(d)[who]
+			var id: String = ask.id
+			for i in ask.n:
+				Bag.add(id, 1.0)
 			await _meet(body, 1.4)
 			if c.who != who or c.hint == "":
 				continue
@@ -158,7 +160,7 @@ func _favor(c: Chat) -> void:
 			check(c.choices.visible, "%s pede %s" % [who, id])
 			await photo("pedido")
 			await press("acenar")
-			check(Bag.coins - had > Bag.price(id, 1.0) and Bag.count(id) == 0, "e paga acima da peixaria")
+			check(Bag.coins - had > Bag.price(id, 1.0) * ask.n and Bag.coins - had >= Lines.reward(ask) and Bag.count(id) == 0, "e paga acima da peixaria")
 			await press("acenar")
 			await press("acenar")
 			return

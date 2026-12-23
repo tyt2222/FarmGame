@@ -100,7 +100,7 @@ const ALL := {
 		"noite": ["De noite eu pinto de memória. Por isso a lua sai sempre grande."],
 		"amizade": ["Pintei você no píer. Ficou de costas, mas dá para saber quem é."]},
 	"Mayor Abel Thorne": {"nome": "Prefeito Abel", "com": "o prefeito Abel", "tint": "#3b5f94",
-		"geral": ["A *festa do mar* vem aí e eu ainda não achei as bandeirinhas!", "Já se acostumou com a vila? Qualquer coisa, a prefeitura é a casa da bandeira.", "Um porto movimentado é uma vila feliz. Anotei isso num discurso."],
+		"geral": ["A *festa do mar* vem aí e eu ainda não achei as bandeirinhas!", "Já se acostumou com a vila? Qualquer coisa, a prefeitura é a casa da bandeira.", "Um porto movimentado é uma vila feliz. Anotei isso num discurso.", "Os pedidos da vila ficam no *quadro* aqui na frente do casarão. Dê uma olhada!"],
 		"chuva": ["Chuva no dia da festa, não. Eu já mandei uma carta para o céu."],
 		"noite": ["Boa hora para revisar o discurso. São só quatorze páginas."],
 		"amizade": ["Trazer você para cá foi a melhor carta que eu já escrevi."]},
@@ -111,18 +111,23 @@ const ALL := {
 		"amizade": ["Fiz um saquinho de sal fino para você. Do cristal mais branquinho."]},
 }
 
-## Quem pede peixe de vez em quando, o que pede e a fala. %s: o nome do peixe.
+## Quem pede peixe de vez em quando e a fala. %s: o que pede ("3 sardinhas", "um robalo").
 const ASKS := {
-	"Jo Marsh": "Hoje o ensopado pede um *%s*. Se pescar um, eu pago *melhor que a Lorraine*!",
-	"Tess Smokewell": "Sobrou lenha boa e faltou peixe. Me arruma um *%s*? Pago bem!",
-	"Dra. Helen Moss": "Preciso de um *%s* para a minha pesquisa. Eu pago acima do preço!",
-	"Granny Cecily": "Que vontade de comer *%s*... Se trouxer um, tenho umas moedinhas a mais.",
-	"Clara Barlow": "Queria fazer um *%s* assado para a família. Pago um pouco mais, se trouxer!",
-	"Mayor Abel Thorne": "Um jantar importante e nenhum *%s*! Traga um e a prefeitura agradece em moedas.",
-	"Father Ignatius": "A sopa de domingo ficaria ótima com um *%s*. Junto umas moedas a mais, claro.",
-	"Bea Salter": "Tenho sal para curar um *%s* inteiro, só falta ele! Pago mais que o preço.",
+	"Jo Marsh": "Hoje o ensopado pede *%s*. Se trouxer, eu pago *melhor que a Lorraine*!",
+	"Tess Smokewell": "Sobrou lenha boa e faltou peixe. Me arruma *%s*? Pago bem!",
+	"Dra. Helen Moss": "Preciso de *%s* para a minha pesquisa. Eu pago acima do preço!",
+	"Granny Cecily": "Que vontade de comer *%s*... Se trouxer, tenho umas moedinhas a mais.",
+	"Clara Barlow": "Queria assar *%s* para a família. Pago um pouco mais, se trouxer!",
+	"Mayor Abel Thorne": "Um jantar importante e me falta *%s*! Traga e a prefeitura agradece em moedas.",
+	"Father Ignatius": "A sopa de domingo ficaria ótima com *%s*. Junto umas moedas a mais, claro.",
+	"Bea Salter": "Tenho sal para curar *%s*, só falta o peixe! Pago mais que o preço.",
+	"Toby Wren": "Noite longa no farol pede *%s* na brasa. Me traz? Pago bem!",
+	"Otto Brandt": "Com fome eu não acerto o martelo. Troco *%s* por um bom punhado de moedas!",
+	"Lia Hart": "Quero pintar *%s* antes que vire jantar. Se trouxer, pago mais que a peixaria!",
 }
-const EXTRA := 1.7             # quanto o pedido paga a mais que a peixaria
+const WANTED := ["sardinha", "sardinha", "pargo", "pargo", "robalo", "robalo", "baiacu", "atum"]      # o atum, so de vez em quando
+const EXTRA := 1.7             # quanto o pedido paga a mais que a peixaria, por peixes medios
+const LEAST := 1.2             # e, com peixes grandes, no minimo isto acima do que eles valem la
 
 
 static func greeting() -> String:
@@ -153,11 +158,32 @@ static func pick(who: String, rain: bool, bond: int, said: Array) -> String:
 	return mine.geral[0]
 
 
-## Os pedidos do dia: dois moradores, sempre os mesmos para o mesmo dia. {quem: id do peixe}
+## Os pedidos do dia: tres moradores, cada um um peixe, sempre os mesmos para o mesmo dia. {quem: {id, n: quantos}}
 static func asks(day: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("pedidos %d" % day)
 	var out := {}
-	while out.size() < 2:
-		out[ASKS.keys()[rng.randi() % ASKS.size()]] = ["pargo", "robalo", "baiacu"][rng.randi() % 3]
+	var fish := []
+	while out.size() < 3:
+		var who: String = ASKS.keys()[rng.randi() % ASKS.size()]
+		var id: String = WANTED[rng.randi() % WANTED.size()]
+		if out.has(who) or id in fish:
+			continue
+		fish.append(id)
+		out[who] = {"id": id, "n": 1 if id == "atum" else rng.randi_range(2, 4) if id == "sardinha" else rng.randi_range(1, 2)}
 	return out
+
+
+## "3 sardinhas", "um robalo".
+static func wish(ask: Dictionary) -> String:
+	var name := str(Bag.kind(ask.id).name).to_lower()
+	if ask.n == 1:
+		return ("uma " if name.ends_with("a") else "um ") + name
+	return "%d %s" % [ask.n, name.trim_suffix("m") + "ns" if name.ends_with("m") else name + "s"]
+
+
+## As moedas prometidas no quadro.
+static func reward(ask: Dictionary) -> int:
+	var f := Bag.kind(ask.id)
+	var kg: float = f.fat * pow((f.cm[0] + f.cm[1]) * 0.005, 3.0)
+	return ceili(ask.n * Bag.price(ask.id, kg) * EXTRA / 5.0) * 5
