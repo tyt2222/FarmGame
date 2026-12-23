@@ -355,7 +355,8 @@ def w_foot(p):
     return {"foot." + s: 1 - a, "shin." + s: a}
 
 
-RULES = dict(ombro=w_shoulder, orelha=lambda p: {"head": 1}, torso=w_torso, arm=w_arm, leg=w_leg, skirt=w_skirt, hair=w_hair, **{"head.coque": lambda p: {"head": 1}}, tail=w_tail, foot=w_foot)
+BUCKLE = V((0, -.112, .678))  # a fivela anda inteira com este ponto do cinto: nao estica nem entorta com a barriga
+RULES = dict(fivela=lambda p: w_torso(BUCKLE), ombro=w_shoulder, orelha=lambda p: {"head": 1}, torso=w_torso, arm=w_arm, leg=w_leg, skirt=w_skirt, hair=w_hair, **{"head.coque": lambda p: {"head": 1}}, tail=w_tail, foot=w_foot)
 
 
 def weights(p, tag):
@@ -678,7 +679,7 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
                 elif i in worn:
                     off = sum((shape_offset(MOLD["v"][j], MOLD["w"][j], k) * f for j, f in worn[i]), V())
                 else:
-                    off = shape_offset(src[i], {"pelvis": 1} if tag[i] == "skirt" else W[i], k)  # saia alarga com o quadril, nao com a coxa
+                    off = shape_offset(BUCKLE if tag[i] == "fivela" else src[i], {"pelvis": 1} if tag[i] == "skirt" else W[i], k)  # saia alarga com o quadril, nao com a coxa
                 sk.data[i].co = place(src[i] + off, i)
         for k, fn in dict(extra).items():  # ajustes que o jogo liga conforme o resto da roupa
             sk = ob.shape_key_add(name=k)

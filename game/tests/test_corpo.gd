@@ -1,6 +1,6 @@
 extends "res://tests/test.gd"
 ## Moradores e visuais prontos em fila, na luz da ilha, para conferir o corpo com roupa, cabelo, barba e chapeu.
-## "corpo/rook" mostra so quem tem "rook" no nome; "corpo/cabelos" e "corpo/chapeus" mostram as cabecas de perto; "corpo/roupas", cada peca de cima e de baixo ("corpo/roupas/cima": so elas). Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
+## "corpo/rook" mostra so quem tem "rook" no nome; "corpo/cabelos" e "corpo/chapeus" mostram as cabecas de perto; "corpo/camadas", cada blusa com cada peca de baixo; "corpo/roupas", cada peca de cima e de baixo ("corpo/roupas/cima": so elas). Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
 
 const ANIMS := ["parado", "andar", "correr", "acenar", "sentado"]
 const ROW := 5
@@ -21,6 +21,9 @@ func run() -> void:
 	_stage()
 	if "previa" in args:
 		await _versus()
+		return
+	if "camadas" in args:
+		await _layers()
 		return
 	if "roupas" in args:
 		await _clothes()
@@ -128,6 +131,36 @@ func _clothes() -> void:
 		stand.clear()
 		heroes.clear()
 	check(tests.size() > 5, "todas as roupas aparecem")
+
+
+## Cada blusa com cada peca de baixo, trocando corpo, sapato e cinto: nenhuma peca pode furar a outra.
+func _layers() -> void:
+	_far = 3.3
+	_high = 0.66
+	var shoes := ModularCharacter.options("pes")
+	var n := 0
+	for low: String in ModularCharacter.options("baixo"):
+		var tops := ModularCharacter.options("cima")
+		for start_ in range(0, tops.size(), 4):
+			for i in 4:
+				var parts := {"cabelo": {"id": "curto"}, "cima": {"id": tops[start_ + i]}, "baixo": {"id": low, "colors": ["#5b8fcf", "#e8d9a0", "#a8424a"]}, "pes": {"id": shoes[(n + i) % shoes.size()]}}
+				if (n + i) % 3 == 0:
+					parts.cintura = {"id": "cinto"}
+				_put({"parts": parts, "colors": {"pele": "#f2c39b", "cabelo": "#8a4b2a"}, "shape": [{"feminino": 1.0}, {"robusto": 1.0}, {}, {"feminino": 0.8, "robusto": 0.55}][(i + n) % 4]}, (i - 1.5) * 0.76, "")
+			n += 1
+			for side: int in [15, 200]:
+				_yaw = side
+				await _shot("camada_%s_%d_%d" % [low, start_ / 4, side])
+			_yaw = 60.0
+			for h in heroes:
+				h.play("correr", 1.0, 0.0)
+			await wait(0.3)
+			await _shot("camada_%s_%d_correr" % [low, start_ / 4])
+			for s in stand:
+				s.queue_free()
+			stand.clear()
+			heroes.clear()
+	check(n == 16, "todas as combinacoes aparecem")
 
 
 ## Cabelos lado a lado na mesma cor: "corpo/previa/liso/jogado".

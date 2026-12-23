@@ -22,6 +22,7 @@ static var _faces := {}       # eyes/brows/mouth/marks -> Array de nomes
 static var _meshes := {}      # "slot__id" -> {mesh, skin}
 
 const SLEEVELESS := ["regata", "regata_lisa", "faixa"]  # sem manga, a alca de mochila e macacao desce ate a pele
+const TUCKED := ["macacao", "saia_avental", "saia_floral", "saia_pregas"]  # a blusa entra por dentro destas pecas
 const ONCE := ["levantar", "pescar_lancar", "pescar_fisgar", "pescar_triste"]  # tocam uma vez e param no fim
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
@@ -282,6 +283,8 @@ func _update_shared() -> void:
 			_blend(n, s, shape[s])
 		_blend(n, "sob_chapeu", 1.0 if flatten else 0.0)
 		_blend(n, "sobre_pele", 0.0 if parts.has("cima") and not parts.cima.id in SLEEVELESS else 1.0)
+		for key: String in ["por_dentro", "sobre_saia"]:
+			_blend(n, key, 1.0 if parts.has("baixo") and parts.baixo.id in TUCKED else 0.0)
 		_blend(n, "com_cinto", 1.0 if parts.has("cintura") else 0.0)
 	skeleton.get_parent().scale = Vector3.ONE * float(shape.altura)
 	skeleton.set_bone_pose_scale(skeleton.find_bone("head"), Vector3.ONE * float(shape.cabeca))

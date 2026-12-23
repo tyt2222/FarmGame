@@ -17,7 +17,9 @@
   "ombro",
   "coxa_alta",
   "tornozelo",
-  "sola"
+  "sola",
+  "cos",
+  "cinto"
  ],
  "items": [
   {
@@ -318,7 +320,7 @@
     "#4f8a8b",
     "#f0dfbf"
    ],
-   "hide": 24638,
+   "hide": 811070,
    "tris": 1024
   },
   {
@@ -340,7 +342,7 @@
     "#e9dfbf",
     "#f4ead0"
    ],
-   "hide": 24588,
+   "hide": 286732,
    "tris": 1294
   },
   {
@@ -437,11 +439,10 @@
    "label": "Saia de pregas",
    "colors": [
     "#a8424a",
-    "#5a2730",
-    "#e2b64c"
+    "#5a2730"
    ],
    "hide": 36866,
-   "tris": 1056
+   "tris": 960
   },
   {
    "slot": "pes",
@@ -453,7 +454,7 @@
     "#dfe6ea"
    ],
    "hide": 197120,
-   "tris": 1034
+   "tris": 1042
   },
   {
    "slot": "pes",
@@ -486,7 +487,7 @@
     "#f4efe4"
    ],
    "hide": 131584,
-   "tris": 1146
+   "tris": 1188
   },
   {
    "slot": "pescoco",
@@ -528,7 +529,7 @@
     "#e2b64c"
    ],
    "hide": 0,
-   "tris": 248
+   "tris": 240
   },
   {
    "slot": "cintura",
@@ -540,7 +541,7 @@
     "#e0c48c"
    ],
    "hide": 0,
-   "tris": 630
+   "tris": 622
   },
   {
    "slot": "rosto",
