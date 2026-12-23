@@ -160,7 +160,7 @@ def lorraine_things(g, o, rnd):
     fish_counter(g, o, rnd, 1.06, 2.5, ((5, 0), (3, 0), (4, 0), (1, 0), (3, 0)))
     scale(o, P(-1.25, .52, FLOOR2 - .19), .3)
     for k in range(3):
-        hung_fish(o, P(-2.2 + .32 * k, .62, FLOOR2 - .19), 1.0, (1, 5, 1)[k], X)
+        dried_fish({"objetos": o, "t_fish": FISH_MESH}, P(-2.2 + .32 * k, .62, FLOOR2 - .19), 1.0, ("cavala", "sardinha", "pargo")[k], X)
     lantern(o, P(0, .78, FLOOR2 - .19), .06)
     # a placa: peixe branco na tabua ocre, em cima do toldo
     c = P(0, YU - .088, FLOOR2 + .34)

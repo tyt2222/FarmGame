@@ -10,7 +10,8 @@ from mathutils import Vector as V
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_boat as B
-from fish_shapes import FISH, SHEET, at, cell, fins
+from fish_model import fish
+from fish_shapes import FISH
 
 TIP = 1.10                                   # altura da ponta
 REEL = V((0, -.088, .135))                   # centro da carretilha
@@ -70,35 +71,6 @@ def bobber():
     ring((-.080, -.094), [.011, .011], LINE, 6)
     hook = [V((0, 0, -.092)), V((0, 0, -.135))] + [V((0, -.022 + .022 * math.cos(a), -.135 - .024 * math.sin(a))) for a in (.8, 1.57, 2.4, 3.14)] + [V((0, -.042, -.118))]
     g.tube(hook, [.005, .006, .006, .006, .006, .005, .002], IRON, n=4)
-    return g
-
-
-def fish(k, f):
-    g = B.Mesh()
-    L = f["length"]
-    cx, cy, W, H = cell(k, f)
-    uv = lambda p: ((cx + .5 + (W - 1) * B.clamp(0, 1, -p.z / L)) / SHEET[0], 1 - (cy + B.clamp(.5, H - .5, H / 2 - p.x / L * W)) / SHEET[1])
-    def solid(vs, fs): g.solid(vs, fs, [tuple(uv(vs[i]) for i in q) for q in fs])
-    ts, n = f.get("ts", (0, .05, .13, .24, .36, .50, .64, f["top"][-1][0])), 8
-    vs = []
-    for t in ts:
-        a, b = at(f["top"], t) * L, at(f["bottom"], t) * L
-        for i in range(n):
-            w = 2 * math.pi * i / n
-            vs.append(V(((a if math.cos(w) > 0 else b) * math.cos(w), (a + b) / 2 * f["thick"] * math.sin(w) * (1 - .55 * t), -t * L)))
-    fs = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(ts) - 1) for i in range(n)]
-    solid(vs, fs + [tuple(range(n)), tuple((len(ts) - 1) * n + i for i in range(n))])
-    for poly in fins(f):                                                                      # laminas finas
-        m = len(poly)
-        # a cauda bifurcada e concava: vira um leque a partir do entalhe
-        tris = [(3, 0, 1, 2), (3, 4, 5, 6), (3, 6, 0)] if m == 7 else [tuple(range(m))]
-        vs = [V((y * L, s * .005, -t * L)) for s in (1, -1) for t, y in poly]
-        solid(vs, [q for q in tris] + [tuple(i + m for i in q) for q in tris] + [(i, (i + 1) % m, (i + 1) % m + m, i + m) for i in range(m)])
-    for s in (1, -1) if f.get("pec", True) else ():                                           # nadadeira do peito
-        t = f.get("pec", .30)
-        y = f["thick"] * at(f["bottom"], t) * .80
-        vs = [V((-.02 * L, s * y * L, -t * L)), V((-.07 * L, s * y * L, -t * L)), V((-.11 * L, s * (y + .07) * L, -(t + .15) * L)), V((-.05 * L, s * (y + .06) * L, -(t + .17) * L))]
-        g.solid(vs + [v + V((.004, s * .004, 0)) for v in vs], [(0, 1, 2, 3), (4, 5, 6, 7)], [(uv(V((at(f["top"], (f["dorsal"][0] + f["dorsal"][1]) / 2) * L + .5 * f["dorsal"][2] * L, 0, -(f["dorsal"][0] + .4 * (f["dorsal"][1] - f["dorsal"][0])) * L)) if "tail_fin" in f else V((0, 0, -.97 * L))),) * 4] * 2)
     return g
 
 
@@ -170,7 +142,7 @@ B.finish(chest_lid(), "bau_tampa").location = V((0, CD / 2, CH))
 B.finish(chest_gold(), "bau_ouro")
 B.MAT = bpy.data.materials.new("fish")
 for k, (name, f) in enumerate(FISH.items()):
-    morph(B.finish(fish(k, f), "peixe_" + name), "nado", lambda co: V((0, .30 * f["length"] * (co.z / f["length"]) ** 2, 0)))
+    morph(B.finish(fish(B.Mesh(), k, f), "peixe_" + name), "nado", lambda co: V((0, .30 * f["length"] * (co.z / f["length"]) ** 2, 0)))
 tip = V((0, bow(TIP) - .016, TIP))
 print("PONTA", tuple(round(x, 3) for x in tip), tuple(round(x, 3) for x in tip + flex(tip)))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B.ROOT, "fishing.blend"), compress=True)

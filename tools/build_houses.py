@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector as V
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fish_shapes import PIKE, PIKE_FINS
+import fish_model
 import build_boat as B
 import build_shore as S
 import build_town as T
@@ -126,6 +127,7 @@ def house(name, rnd, things):
     g = m["estrutura"]
     globals()["LEAF"] = m["porta"]
     globals()["DARK"] = m["escuro"] = S.Mesh()
+    globals()["FISH_MESH"] = m["t_fish"] = S.Mesh()
     if KIND == "cottage":
         foundation(m["pedra"], rnd)
         front_steps(m["pedra"], rnd)

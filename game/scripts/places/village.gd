@@ -111,6 +111,7 @@ func build(houses: Houses) -> void:
 			mat.shader = load("res://shaders/fountain.gdshader")
 			mat.set_shader_parameter("falling", kind == "jato")
 			mat.set_shader_parameter("center", Market.CENTER)
+			mat.set_shader_parameter("rim", (ground.call(Market.CENTER.x, Market.CENTER.y) as float) + 0.9)
 			m.material_override = mat
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:

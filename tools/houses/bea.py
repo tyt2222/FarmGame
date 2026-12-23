@@ -135,13 +135,60 @@ def salt_pans(m, rnd):
                 g.beam([P(x, y, G - .1), P(x, y, G + (.24 if y == y0 else .245))], (.11, .11), 3, up=X)
         q = [P(x0 + .03, y0 + .03, G + .08), P(x1 - .03, y0 + .03, G + .08), P(x1 - .03, y1 - .03, G + .08), P(x0 + .03, y1 - .03, G + .08)]
         slab(o if stage == 2 else m["agua"], q)
-        if stage == 1:                 # crosta de sal crescendo a partir do canto
+        if stage < 2: slab(o, [p - Z * .045 for p in q])     # o fundo de sal, que se ve pela agua
+        if stage == 1:                 # ilhas de sal crescendo a partir do canto
+            own = random.Random(7)
             for k, (fx, fy, r) in enumerate(((.24, .26, .4), (.7, .2, .3), (.2, .68, .32), (.62, .56, .24), (.8, .84, .15))):
-                e = P(x0 + wx * fx, y0 + wy * fy, G + .094 + .003 * k)
-                pts = [e + P(math.cos(a), math.sin(a), 0) * r * rnd.uniform(.78, 1.08) for a in (j * 2 * math.pi / 11 for j in range(11))]
-                slab(o, pts, .012)
+                mound(o, own, P(x0 + wx * fx, y0 + wy * fy, G + .066), r * .8, .05 + r * .22, P(.4, (-1) ** k * .3, 0))
         if stage == 2:                 # sal ja puxado para o canto
             mound(o, rnd, P(x0 + .72, y1 - .74, G + .1), .42, .36, P(.5, -.35, 0))
+
+
+def barrow(g, o, c, d):
+    """Carrinho de mao de tabuas, cheio de sal: roda de raios na frente, entre os varais. c: no chao; d: para onde anda."""
+    u = d.cross(Z)
+    at = lambda q, r, z: c + d * q + u * r + Z * z
+    for s in (-1, 1):
+        g.beam([at(.68, s * .1, .2), at(-.2, s * .23, .345), at(-.88, s * .3, .5)], (.06, .06), 3, up=u)       # varais
+        g.beam([at(-.26, s * .27, .38), at(-.34, s * .3, 0)], (.065, .06), 3, up=u)                            # pernas
+    g.beam([at(-.3, -.27, .17), at(-.3, .27, .17)], (.05, .04), 3, up=d)
+    # roda: aro de madeira com cinta de ferro, cubo e raios
+    w = at(.6, 0, .2)
+    spin = [w + (d * math.cos(a) + Z * math.sin(a)) * .165 for a in (k * math.pi / 6 for k in range(12))]
+    for k in range(12):
+        g.beam([spin[k], spin[(k + 1) % 12]], (.07 + .008 * (k % 2), .05), 1, up=(spin[k] + spin[(k + 1) % 12] - w * 2).normalized())
+        a, b = ((p - w) * 1.17 + w for p in (spin[k], spin[(k + 1) % 12]))
+        o.beam([a, b], (.06 - .008 * (k % 2), .014), 2, up=(a + b - w * 2).normalized())
+    for k in range(3):
+        a = k * math.pi / 3 + .26
+        e = (d * math.cos(a) + Z * math.sin(a)) * .16
+        g.beam([w - e, w + e], (.035, .034 - .004 * k), 3, up=u)
+    g.tube([w - u * .06, w + u * .06], .045, 1, n=8)
+    o.tube([w - u * .125, w + u * .125], .018, 2, n=6)
+    # caixa: duas tabuas por lado, abrindo para cima
+    lo = [at(q, r, .385) for q, r in ((-.3, -.2), (.24, -.2), (.24, .2), (-.3, .2))]
+    hi = [at(q, r, .66) for q, r in ((-.42, -.31), (.4, -.31), (.4, .31), (-.42, .31))]
+    g.beam([(lo[0] + lo[3]) / 2, (lo[1] + lo[2]) / 2], (.4, .03), 4, up=Z)
+    for i in range(4):
+        j = (i + 1) % 4
+        along = (lo[j] - lo[i]).normalized()
+        n = along.cross(hi[i] - lo[i]).normalized()
+        tall = (hi[i] - lo[i] - along * along.dot(hi[i] - lo[i])).length
+        for k, t in enumerate((.25, .75)):
+            g.beam([lo[i].lerp(hi[i], t), lo[j].lerp(hi[j], t)], (tall / 2 - .006, .03 + .008 * (i % 2) + .004 * k), (1, 4, 0, 1)[(i + 2 * k) % 4], up=n)
+        g.beam([lo[i] - Z * .02, hi[i] + (hi[i] - lo[i]) * .06], (.055, .055), 3, up=u)
+    # sal ate a borda, amontoado no meio
+    N = 7
+    own = random.Random(3)
+    pts = []
+    for i in range(N + 1):
+        for j in range(N + 1):
+            a, b = i / N * 2 - 1, j / N * 2 - 1
+            z = .575 + .235 * (1 - a * a) * (1 - b * b) + (own.uniform(-.014, .014) if max(abs(a), abs(b)) < 1 else 0)
+            pts.append(at(-.01 + a * .375, b * .275, z))
+    faces = [(i * (N + 1) + j, (i + 1) * (N + 1) + j, (i + 1) * (N + 1) + j + 1, i * (N + 1) + j + 1) for i in range(N) for j in range(N)]
+    if (pts[faces[0][1]] - pts[0]).cross(pts[faces[0][3]] - pts[0]).z < 0: faces = [f[::-1] for f in faces]
+    SALT.solid(pts, faces, [[(pts[k].x / B.TILE, pts[k].y / B.TILE) for k in f] for f in faces])
 
 
 def bea_things(g, o, rnd):
@@ -153,18 +200,7 @@ def bea_things(g, o, rnd):
     # pa fincada no monte
     a = P(3.65, -2.95, G + .5)
     g.tube([a, a + P(-.34, -.3, 1.0)], .022, 3, n=6)
-    # carrinho de mao com sal, no patio
-    c = P(1.75, -4.3, G)
-    d = P(.25, .97, 0).normalized()
-    u = d.cross(Z)
-    for s in (-1, 1):
-        g.beam([c + u * s * .2 + d * .48 + Z * .2, c + u * s * .25 - d * .2 + Z * .34, c + u * s * .3 - d * .85 + Z * .5], (.05, .05), 3, up=u)
-        g.beam([c + u * s * .24 - d * .3 + Z * .34, c + u * s * .27 - d * .34], (.05, .05), 3, up=u)
-        o.tube([c + d * .52 + u * s * .035 + Z * .17, c + d * .52 + u * s * .001 + Z * .17], .17, 2, n=12)
-    lo = [c + d * q + u * r + Z * .33 for q, r in ((-.32, -.2), (.3, -.2), (.3, .2), (-.32, .2))]
-    hi = [c + d * q + u * r + Z * .6 for q, r in ((-.42, -.31), (.42, -.31), (.42, .31), (-.42, .31))]
-    g.loft([lo, hi], 1)
-    salt(SALT, c + Z * .57, .3, .24, 9)
+    barrow(g, o, P(1.75, -4.25, G), P(.25, .97, 0).normalized())     # no patio
     # sacos na varanda e o rodo de puxar sal encostado na parede
     sack(o, P(-1.95, Y0 - .32, 0), X)
     sack(o, P(-2.38, Y0 - .28, 0), X, .9, full=False)
@@ -185,10 +221,67 @@ def bea_dress(o, rnd):
     pot(o, rnd, P(2.55, .36, 0))
 
 
-def dried_fish(cl, top, s, row, d):
-    """Peixe aberto secando, pendurado pelo rabo. d: para onde a chapa olha."""
-    cl.beam([top, top - Z * .07 * s, top - Z * .12 * s, top - Z * .25 * s, top - Z * .4 * s, top - Z * .47 * s],
-            [(.13 * s, .015), (.07 * s, .015), (.04 * s, .02), (.16 * s, .03), (.12 * s, .03), (.03, .02)], row, up=d)
+def dried_fish(m, top, s, kind, d):
+    """Um peixe do jogo (FISH) pendurado pelo rabo num cordao. d: para onde olha o lado dele."""
+    f = fish_model.FISH[kind]
+    L, u = f["length"] * s, d.cross(Z)
+    fish_model.fish(tex(m, "fish"), list(fish_model.FISH).index(kind), f, lambda p: top + u * p.x * s + d * p.y * s - Z * (L + p.z * s + .05))
+    knot = top - Z * (.05 + .19 * L)
+    m["objetos" if "objetos" in m else "pano"].tube([top + Z * .02, knot + d * .018, knot - Z * .02], .008, 7, n=4)
+    m["objetos" if "objetos" in m else "pano"].tube([knot - Z * .014, knot + Z * .014], .034 * s, 7, n=7)
+
+
+def oven(m, c):
+    """Forno de barro caiado: base de tijolo com laje, cupula lisa, boca em arco e a chamine de tijolo atras. O fogo e do jogo (fire_in)."""
+    br, pl, st = tex(m, "tijolo"), tex(m, "reboco"), m["pedra"]
+    block(br, c + P(-.7, -.7, 0), c + P(.7, .72, .77), "-z+z")
+    st.beam([c + P(-.76, 0, .8), c + P(.76, 0, .8)], (1.5, .09), 0, up=Z)
+    block(br, c + P(-.2, .4, .845), c + P(.2, .755, RH + .2), "-z+z")
+    # cupula: a textura abre a partir do alto, sem emenda
+    top, R, H_, n, rows = c + P(0, .15, .84), .59, .66, 16, 6
+    ring = lambda k, i: (math.cos(2 * math.pi * i / n) * math.sin(k / rows * math.pi / 2), math.sin(2 * math.pi * i / n) * math.sin(k / rows * math.pi / 2), math.cos(k / rows * math.pi / 2))
+    far = lambda k, i: (math.cos(2 * math.pi * i / n) * k / rows * R * 1.57 / B.TILE, math.sin(2 * math.pi * i / n) * k / rows * R * 1.57 / B.TILE)
+    pts, uvs = [top + Z * H_], [(0, 0)]
+    for k in range(1, rows + 1):
+        for i in range(n):
+            x, y, z = ring(k, i)
+            pts.append(top + P(x * R, y * R, z * H_))
+            uvs.append(far(k, i))
+    k_ = lambda k, i: 1 + (k - 1) * n + i % n
+    faces = [(0, k_(1, i), k_(1, i + 1)) for i in range(n)] + [(k_(k, i), k_(k + 1, i), k_(k + 1, i + 1), k_(k, i + 1)) for k in range(1, rows) for i in range(n)]
+    pl.solid(pts, faces, [[uvs[j] for j in f] for f in faces])
+    # boca: arco de tijolo saindo da cupula, escuro por dentro
+    y0, y1, foot = -.74, -.3, c + Z * .845
+    path = [(1, 0), (1, .14)] + [(math.cos(a), .14 + math.sin(a) * .2) for a in (math.pi * k / 8 for k in range(1, 8))] + [(-1, .14), (-1, 0)]
+    edge = lambda r, i, y: foot + P(path[i][0] * r, y, path[i][1] * (1 if r < .3 else 1.0) + (max(0, path[i][1] - .14) / .2) * (r - .22))
+    run = 0
+    for i in range(len(path) - 1):
+        a, b = edge(.34, i, y0), edge(.34, i + 1, y0)
+        nxt = run + (b - a).length
+        v0, v1, d = run / B.TILE, nxt / B.TILE, .12 / B.TILE
+        depth = (y1 - y0) / B.TILE
+        for quad, uv in (((edge(.22, i, y0), a, b, edge(.22, i + 1, y0)), ((0, v0), (d, v0), (d, v1), (0, v1))),
+                         ((a, edge(.34, i, y1), edge(.34, i + 1, y1), b), ((0, v0), (depth, v0), (depth, v1), (0, v1)))):
+            nrm = (quad[1] - quad[0]).cross(quad[2] - quad[0])
+            out = -Y if quad[0].y == quad[1].y else (a + b) / 2 - (foot + P(0, y0, .12))
+            order = (0, 1, 2, 3) if nrm.dot(out) > 0 else (3, 2, 1, 0)
+            vs = [br.bm.verts.new(quad[j]) for j in order]
+            face = br.bm.faces.new(vs)
+            for l, j in zip(face.loops, order): l[br.uv].uv = uv[j]
+        dark = [edge(.22, i, y0), edge(.22, i + 1, y0), edge(.22, i + 1, y1), edge(.22, i, y1)]
+        mid = (dark[0] + dark[2]) / 2
+        if (dark[1] - dark[0]).cross(dark[2] - dark[0]).dot(foot + P(0, mid.y, .12) - mid) < 0: dark = dark[::-1]
+        soot = m["pano"]
+        face = soot.bm.faces.new([soot.bm.verts.new(p) for p in dark])
+        for l in face.loops: l[soot.uv].uv = (.3, 1 - 2.5 / 8)
+        run = nxt
+    back = [edge(.22, i, y0 + .28) for i in range(len(path))]
+    face = m["pano"].bm.faces.new([m["pano"].bm.verts.new(p) for p in back[::-1]])
+    face.normal_update()
+    if face.normal.y > 0: face.normal_flip()
+    for l in face.loops: l[m["pano"].uv].uv = (.3, 1 - 2.5 / 8)
+    for s in (-1, 1):            # lenha em cruz, debaixo do fogo
+        m["moveis"].tube([foot + P(-.15, -.56 + s * .05, .03 + .025 * (s > 0)), foot + P(.15, -.56 - s * .05, .03 + .025 * (s > 0))], .032, 3, n=6)
 
 
 def bea_inside(rnd):
@@ -198,22 +291,7 @@ def bea_inside(rnd):
     room(m, rnd, [(-.7, .38), (1.0, .38)], 1.0, 1.35)
     # forno no canto do fundo, a esquerda
     c = P(-RW + .78, RD - .78, 0)
-    for k in range(3):
-        for s in (-1, 1):
-            e = .02 * (k % 2)
-            st.beam([c + P(-.72, s * (.36 + e / 2), .14 + k * .245), c + P(.68 + e, s * (.36 + e / 2), .14 + k * .245)], (.235, .7 + e), (0, 2, 4)[(k + (s > 0)) % 3], up=Y)
-    st.beam([c + P(-.76, 0, .8), c + P(.76, 0, .8)], (1.5, .09), 0, up=Z)
-    cl.tube([c + Z * h for h in (.84, 1.05, 1.28, 1.46, 1.56)], [.66, .64, .5, .28, .05], 0, n=16)
-    cl.tube([c + P(-.2, .2, 1.3), c + P(-.2, .2, RH + .2)], .13, 0, n=10)
-    q = c + P(.0, -.6, .86)          # boca, virada para a sala
-    cl.beam([q + Z * .0, q + Z * .2, q + Z * .32], [(.42, .16), (.4, .16), (.2, .16)], 2, up=-Y)
-    for k in range(7):
-        a0, a1 = math.pi * k / 7, math.pi * (k + 1) / 7
-        ring = lambda a, r: q + P(math.cos(a) * r, -.09, math.sin(a) * r * 1.15 + .02)
-        st.loft([[ring(a, .22), ring(a, .31), ring(a, .31) + Y * .16, ring(a, .22) + Y * .16] for a in (a0 + .03, a1 - .03)], (0, 2, 4)[k % 3])
-    for dx, h, row in ((-.08, .16, 4), (.02, .23, 3), (.1, .14, 4)):
-        f = q + P(dx, -.085, .01)
-        cl.tube([f, f + Z * h * .4, f + Z * h], [.03, .045, .005], row, n=6)
+    oven(m, c)
     for k in range(5):   # lenha
         fu.tube([P(-RW + 1.72 + .17 * (k % 3) + .085 * (k // 3), RD - .52, .08 + .145 * (k // 3)), P(-RW + 1.72 + .17 * (k % 3) + .085 * (k // 3), RD - .08, .08 + .145 * (k // 3))], .078, (3, 1)[k % 2], n=7)
     # mesa comprida de ensacar no meio
@@ -253,7 +331,7 @@ def bea_inside(rnd):
             jar(m, P(-RW + .13, 1.88 + k * .185, z + .018), (4, 0, 6, 3, 0, 4, 5, 3)[(k + 3 * i) % 8], 1.25 if (k + i) % 3 else 1.0)
     fu.beam([P(-RW + .09, 1.75, .98), P(-RW + .09, 3.3, .98)], (.04, .04), 3, up=Z)
     for k in range(6):
-        dried_fish(cl, P(-RW + .1, 1.92 + k * .24, .96), 1.1 + .12 * (k % 2), (1, 3, 1)[k % 3], X)
+        dried_fish(m, P(-RW + .1, 1.92 + k * .24, .96), (1.3, 1.25, 1.05)[k % 3], ("pargo", "cavala", "robalo")[k % 3], X)
     # cama e bau no canto do fundo, a direita; tapete trancado
     bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_bea"))
     ch = P(RW - .68, RD - 2.38, 0)

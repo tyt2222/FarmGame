@@ -171,6 +171,7 @@ const HOMES := {
 			[Vector3(0.35, 0.25, -3.2), Vector3(0.36, 0.5, 0.36)], [Vector3(-1.97, 0.25, -2.58), Vector3(0.4, 0.5, 0.86)],
 			[Vector3(-3.45, 0.8, -2.52), Vector3(0.3, 1.6, 1.6)], [Vector3(2.92, 0.45, -3.95), Vector3(1.26, 0.9, 2.0)],
 			[Vector3(2.92, 0.25, -2.62), Vector3(0.88, 0.5, 0.46)], [Vector3(3.3, 0.45, -1.35), Vector3(0.56, 0.9, 1.02)]],
+		"fire_in": [[Vector3(-2.82, 0.88, -3.68), 0.3]],
 		"porch": [[Vector3(7.45, -0.2, 5.15), Vector3(1.9, 0.7, 2.2)], [Vector3(7.45, -0.2, 2.15), Vector3(1.9, 0.7, 2.2)], [Vector3(7.45, -0.2, -0.85), Vector3(1.9, 0.7, 2.2)],   # tanques
 			[Vector3(4.2, 0.0, 2.5), Vector3(2.1, 1.2, 2.1)], [Vector3(3.8, 0.0, 5.85), Vector3(1.8, 1.0, 1.8)], [Vector3(4.95, 0.0, -2.8), Vector3(1.5, 1.0, 1.6)],   # montes de sal
 			[Vector3(1.75, -0.1, 4.3), Vector3(0.75, 0.8, 1.3)],
@@ -249,9 +250,7 @@ const HOMES := {
 		"deck": Vector2(2.6, 5.4), "body": Vector3(2.6, 1.3, 5.4), "room": Vector3(3.6, 6.2, 2.7),
 		"wood": Color(1.0, 0.95, 0.88), "roof_moss": 0.2, "walls": Color(0.74, 0.98, 0.88),
 		"smoke": [[Vector3(-1.2, 7.1, -4.3), 0.6]],
-		"tanks": [[Vector3(3.45, 1.0, -2.22), Vector3(0.95, 0.52, 0.45), ["pargo", "sardinha", "sardinha", "pargo"]],
-			[Vector3(4.5, 0.94, -2.22), Vector3(0.69, 0.4, 0.41), ["sardinha", "sardinha", "sardinha"]],
-			[Vector3(3.85, 0.85, -4.54), Vector3(1.65, 0.9, 0.57), ["atum", "pargo", "sardinha", "pargo", "sardinha"]]],
+		"tanks": [[Vector3(3.86, 1.23, -3.375), Vector3(2.3, 1.2, 3.12), ["pargo", "cirurgiao", "sardinha", "palhaco", "cavala", "cirurgiao", "sardinha", "palhaco"]]],
 		"lights": [[Vector3(-1.7, 2.1, -1.9), 1.0, 6.0], [Vector3(2.2, 2.1, -1.6), 1.0, 6.0], [Vector3(-2.2, 1.9, -4.0), 0.6, 4.5],
 			[Vector3(1.6, 1.9, -4.4), 0.6, 5.0], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
 		"inside": [[Vector3(-2.7, 1.35, -5.68), Vector3(1.82, 2.7, 1.06)], [Vector3(-1.32, 1.6, -5.17), Vector3(0.94, 3.2, 0.08)],
@@ -594,6 +593,13 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 		var leaf := _part(model, name + "_int_porta", _weathered(h.get("leaf", "props"), 0.0, Color(1, 1, 1), -100000.0), Transform3D.IDENTITY, room)
 		_inner[name] = [leaf, leaf.transform, Transform3D(leaf.transform.basis.rotated(Vector3.UP, deg_to_rad(-100.0)), leaf.transform.origin), _doorway(room)]
 	_drinks(model, name + "_int_", Transform3D.IDENTITY, room)
+	if model.find_child(name + "_int_agua"):   # a agua das bacias
+		var wash := ShaderMaterial.new()
+		wash.shader = load("res://shaders/fountain.gdshader")
+		wash.set_shader_parameter("still", true)
+		wash.set_shader_parameter("indoor", true)
+		wash.set_shader_parameter("grain", 5.0)
+		_part(model, name + "_int_agua", wash, Transform3D.IDENTITY, room)
 	if model.find_child(name + "_int_chama"):
 		LampFlame.candles(room, (model.find_child(name + "_int_chama") as MeshInstance3D).mesh)
 	for s: Array in h.get("tanks_in", []):
@@ -1015,6 +1021,8 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 		var mat: Material = _weathered(tex, 0.0, Color(1, 1, 1), foot)
 		if tex in ["lucio", "comidas", "objetos", "cartazes"]:   # desenho miudo: precisa de todos os pixels
 			(mat as ShaderMaterial).set_shader_parameter("chunk", 1.0)
+		if tex == "fish":   # folha mais alta que as outras
+			(mat as ShaderMaterial).set_shader_parameter("chunk", 0.5)
 		if tex == "vitral" and parent != self:   # de dentro o vitral brilha com a luz de fora
 			var glow := StandardMaterial3D.new()
 			glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -89,12 +89,6 @@ def ridge_vent(m):
     rf.tube([c + P(0, -.27, 1.1), c + P(0, .27, 1.1)], .06, ROOF[0], n=8)
 
 
-def hung_fish(o, top, s, row, d):
-    """Peixe defumado pendurado pelo rabo num cordao."""
-    o.tube([top, top - Z * .1], .006, 7, n=4)
-    dried_fish(o, top - Z * .08, s, row, d)
-
-
 def logs(g, rnd, c, along_, out, n, layers, length=.46, r=.075):
     """Pilha de lenha encostada: as pontas olham para out."""
     for k in range(layers):
@@ -138,7 +132,7 @@ def fish_shed(m, rnd):
         g.tube([P(x, y0 - .12, 1.235), P(x, y1 + .12, 1.235)], .026, 1, n=6)
         n = 8
         for k in range(n):
-            hung_fish(o, P(x, y0 + .2 + (y1 - y0 - .4) * (k + .35 * i) / (n - .65), 1.23), rnd.uniform(1.15, 1.35), (3, 1, 3, 4)[(k + i) % 4], X)
+            dried_fish(m, P(x, y0 + .2 + (y1 - y0 - .4) * (k + .35 * i) / (n - .65), 1.23), rnd.uniform(1.0, 1.15), ("robalo", "cavala", "garoupa", "pargo")[(k + i) % 4], X)
 
 
 def tess_things(g, o, rnd):
@@ -149,7 +143,7 @@ def tess_things(g, o, rnd):
     # varal de ganchos ao lado da porta, com a lenha embaixo
     g.beam([P(-1.8, Y0 - .075, 1.72), P(-.82, Y0 - .075, 1.72)], (.1, .05), 3, up=-Y)
     for k in range(4):
-        hung_fish(o, P(-1.68 + k * .245, Y0 - .13, 1.72), 1.15, (3, 1, 4, 3)[k], -Y)
+        dried_fish({"objetos": o, "t_fish": FISH_MESH}, P(-1.68 + k * .245, Y0 - .13, 1.72), 1.1, ("robalo", "cavala", "pargo", "robalo")[k], -Y)
         g.tube([P(-1.68 + k * .245, Y0 - .09, 1.73), P(-1.68 + k * .245, Y0 - .15, 1.735)], .013, 2, n=5)
     logs(g, rnd, P(-1.32, Y0 - .33, 0), X, -Y, 6, 3, .4, .072)
     # machado no cepo, do lado da chamine
@@ -196,7 +190,7 @@ def smoke_hearth(m, rnd, fy):
     for i, x in enumerate((x0 + .36, x0 + .7)):      # varas e peixes
         fu.tube([P(x, fy - w + .28, 1.6), P(x, fy + w - .28, 1.6)], .018, 1, n=6)
         for k in range(5):
-            hung_fish(cl, P(x, fy - .62 + k * .29 + .08 * i, 1.6), 1.15, (3, 4, 3, 1)[(k + 2 * i) % 4], X)
+            dried_fish(m, P(x, fy - .62 + k * .29 + .08 * i, 1.6), 1.1, ("robalo", "pargo", "garoupa", "cavala")[(k + 2 * i) % 4], X)
     for k in range(7):           # brasa: lenha em cruz e chamas baixas
         a = k * .9
         q = P(x0 + .52, fy + (k - 3) * .19, .44)

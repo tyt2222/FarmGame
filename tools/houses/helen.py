@@ -139,27 +139,21 @@ def tank(o, c, u, w, d, h, rnd):
 
 
 def lab(m, rnd):
-    """Laboratorio envidracado: mureta de tabua, caixilhos brancos, teto de vidro e os aquarios la dentro."""
-    st, fl, paint, wl, g, o = m["pedra"], m["piso"], m["janela"], m["paredes"], m["estrutura"], m["objetos"]
+    """O viveiro da Helen: um aquario do tamanho de um comodo, encostado na casa. Mureta de tabua, caixilhos brancos, teto de
+    vidro e, dentro, areia, pedras e corais: da para ver que e agua, nao sala."""
+    st, paint, wl, o = m["pedra"], m["janela"], m["paredes"], m["objetos"]
     vd = m["vidro"] = S.Mesh()
     lx, ya, yb, za, zb = LAB
     zt = lambda x: za + (zb - za) * (x - W) / (lx - W)
     stones(st, rnd, P(W + .21, ya, 0), P(lx + .2, ya, 0), -Y)
     stones(st, rnd, P(lx + .04, ya - .16, 0), P(lx + .04, yb + .2, 0), X)
     stones(st, rnd, P(lx + .2, yb + .04, 0), P(W + .21, yb + .04, 0), Y)
-    y = ya + .02
-    while y < yb:
-        w = min(rnd.uniform(.2, .26), yb + .01 - y)
-        fl.beam([P(W + .1, y + w / 2, -.035), P(lx - .02, y + w / 2, -.035)], (w - .012, .07), rnd.choice((0, 1, 2, 4)))
-        y += w
-    runs = ((P(W + .1, ya, 0), P(lx, ya, 0), -Y, 4), (P(lx, ya, 0), P(lx, yb, 0), X, 5), (P(W + .1, yb, 0), P(lx, yb, 0), Y, 4))
+    runs = ((P(W + .1, ya, 0), P(lx, ya, 0), -Y, 2), (P(lx, ya, 0), P(lx, yb, 0), X, 3), (P(W + .1, yb, 0), P(lx, yb, 0), Y, 2))
     for j, (a, b, out, n) in enumerate(runs):
         e = .006 * (j == 1)
         for k in range(3):
             wl.beam([a + Z * (.1 + k * .2 - e), b + Z * (.1 + k * .2 - e)], (.195, .05 + .004 * (k % 2)), 0, up=out)
         paint.beam([a + out * .01 + Z * (.63 - e), b + out * .01 + Z * (.63 - e)], (.16, .06), 0, up=Z)
-        mid = Z * (1.36 - e)
-        paint.beam([a + mid, b + mid], (.05, .045), 0, up=out)
         for k in range(n + 1):
             q = a.lerp(b, k / n)
             if j == 1 and k in (0, n): continue
@@ -175,17 +169,23 @@ def lab(m, rnd):
     x = (W + lx) / 2
     paint.beam([P(x, ya, zt(x) - .004), P(x, yb, zt(x) - .004)], (.05, .05), 0, up=Z)
     vd.solid([P(W + .1, ya, za + .012), P(lx + .1, ya, zt(lx + .1) + .012), P(lx + .1, yb, zt(lx + .1) + .012), P(W + .1, yb, za + .012)], [(0, 1, 2, 3)], [[(0, 0)] * 4])
-    # mesa junto do vidro da frente, com dois aquarios, e o grande no fundo
-    for x in (W + .4, lx - .3):
-        for y in (ya + .22, ya + .72):
-            g.beam([P(x, y, 0), P(x, y, .62)], (.09, .09), 3, up=X)
-    g.beam([P(W + .24, ya + .47, .65), P(lx - .16, ya + .47, .65)], (.72, .06), 1, up=Z)
-    tank(o, P(3.45, ya + .47, .68), X, 1.0, .5, .62, rnd)
-    tank(o, P(4.5, ya + .47, .68), X, .74, .46, .5, rnd)
-    for x in (3.15, 4.55):
-        g.beam([P(x, yb - .74, .15), P(x, yb - .18, .15)], (.1, .3), 3, up=Z)
-    g.beam([P(2.95, yb - .46, .33), P(4.75, yb - .46, .33)], (.7, .06), 1, up=Z)
-    tank(o, P(3.85, yb - .46, .36), X, 1.7, .62, 1.0, rnd)
+    # o fundo: areia clara em ondas, pedras, corais e algas (a agua e os peixes sao do jogo: tanks)
+    own = random.Random(11)
+    nx, ny = 8, 11
+    x0, x1, y0, y1 = W + .1, lx - .03, ya + .03, yb - .03
+    pts = [P(x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny, .64 + .05 * math.sin(i * .9 + j * .7) + own.uniform(0, .03)) for i in range(nx + 1) for j in range(ny + 1)]
+    faces = [(i * (ny + 1) + j, (i + 1) * (ny + 1) + j, (i + 1) * (ny + 1) + j + 1, i * (ny + 1) + j + 1) for i in range(nx) for j in range(ny)]
+    tex(m, "sal").solid(pts, faces, [[(pts[k].x / B.TILE, pts[k].y / B.TILE) for k in f] for f in faces])
+    for x, y, r in ((3.15, 2.3, .3), (3.5, 2.55, .2), (3.2, 4.4, .36), (3.75, 4.55, .22), (4.45, 3.5, .2)):
+        q = P(x, y, .6)
+        o.tube([q, q + P(.02, .01, r * .55), q + P(-.03, .02, r * .95), q + P(-.02, .03, r * 1.15)], [r, r * .92, r * .6, r * .15], 1, n=8)
+    for x, y, s, row in ((4.55, 2.15, .55, 4), (3.9, 2.2, .4, 3), (3.1, 3.4, .6, 4), (4.6, 4.5, .6, 3), (4.1, 4.15, .4, 4), (4.65, 3.1, .42, 4)):
+        coral(o, P(x, y, .66), s, row, own)
+    for x, y in ((3.6, 1.98), (4.8, 2.7), (4.8, 3.9), (3.3, 3.9), (4.2, 4.75), (2.95, 2.8)):
+        for k in range(4):
+            q = P(x + own.uniform(-.12, .12), y + own.uniform(-.12, .12), .63)
+            t = own.uniform(.5, .95)
+            o.beam([q, q + Z * t * .5 + X * .05, q + Z * t - X * .04], [(.07, .012), (.09, .012), (.015, .012)], 6, up=Y if k % 2 else X)
 
 
 def cross_sign(o, c, n, s=1.0):

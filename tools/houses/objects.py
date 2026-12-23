@@ -205,7 +205,8 @@ def basin(m, c, glaze=FLORAL, r=.2):
     lathe(g, c, [(r * .5, 0), (r * .85, .04), (r, .11)], tira(GLAZE, glaze), 12)
     lathe(g, c, [(r * .80, .055), (r * .94, .11)], tira(PAPER, 0), 12, inside=True)
     lathe(g, c, [(r, .11), (r * .94, .1101)], tira(PAPER, 0), 12)
-    top_(g, c + Z * .082, r * .87, hue(5), 12)
+    ring = [c + Z * .088 + P(math.cos(k * math.pi / 6), math.sin(k * math.pi / 6), 0) * r * .885 for k in range(12)]     # a agua e do jogo (fountain.gdshader)
+    m.setdefault("agua", S.Mesh()).solid(ring, [tuple(range(12))], [[(0, 0)] * 12])
 
 
 def ball(m, c, r, row):
