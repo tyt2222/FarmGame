@@ -711,6 +711,36 @@ def build_foliage():
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f"{OUT}/foliage.png")
 
 
+
+def build_trees():
+    """Arvores: 0 folha, 1 folha clara, 2-3 casca em manchas largas no comprimento (sem aneis nem riscos), 6 flor ou folha velha, 7 fruta."""
+    from PIL import ImageFilter
+
+    def fade(base, tip):
+        t = np.floor(np.linspace(0, 1, 128) * 10) / 10
+        d = np.abs(np.arange(16) - 7.5) / 7.5
+        k = np.where(d < .12, 1.14, np.where(d > .8, .93, 1.0))
+        base, tip = np.array(base, float), np.array(tip, float)
+        return (base + (tip - base) * t[:, None])[None] * k[:, None, None]
+
+    for name, leaf, light, bark, warm, fruit in (
+            ("amendoeira", ((72, 126, 52), (142, 194, 84)), ((74, 130, 50), (166, 204, 90)), (176, 148, 122), ((168, 70, 46), (232, 140, 72)), (206, 150, 60)),
+            ("flamboyant", ((78, 132, 50), (152, 200, 84)), ((80, 136, 50), (172, 206, 92)), (172, 138, 110), ((176, 42, 40), (244, 112, 66)), (200, 90, 60)),
+            ("mangueira", ((62, 118, 56), (122, 184, 84)), ((84, 146, 58), (164, 208, 94)), (160, 122, 94), ((150, 160, 60), (190, 200, 90)), (236, 152, 58)),
+            ("pinheiro", ((58, 116, 86), (112, 174, 124)), ((76, 136, 92), (150, 200, 136)), (170, 116, 88), ((90, 130, 90), (120, 150, 100)), (150, 100, 60))):
+        r = np.random.default_rng(4)
+        n = r.random((7, 14))
+        im = Image.fromarray((np.concatenate([n, n], 1) * 255).astype(np.uint8)).resize((256, 32), Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.4))
+        v = np.asarray(im).astype(float)[:, :128]
+        a = np.zeros((128, 128, 3))
+        a[0:16], a[16:32] = fade(*leaf), fade(*light)
+        a[32:64] = np.array(bark, float) * np.array([.86, .95, 1.03, 1.10])[np.digitize((v - v.mean()) / v.std(), [-.9, -.1, .8])][..., None]
+        a[64:96] = a[0:32]
+        a[96:112] = fade(*warm)
+        a[112:] = np.array(fruit, float) * np.linspace(1.12, .86, 16)[:, None, None]
+        Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f"{OUT}/arvore_{name}.png")
+
+
 build_faces()
 build_fabrics()
 build_painted()
@@ -720,5 +750,6 @@ build_fish()
 build_pike()
 build_stone()
 build_foliage()
+build_trees()
 build_clothes()
 print("ok")

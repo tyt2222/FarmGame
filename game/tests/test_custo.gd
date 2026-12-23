@@ -7,6 +7,7 @@ const PLACES := {
 	"vila": [Vector3(0, 0, 4), 13.0, 0.0, 45.0, 0.0, 0.0],      # onde, hora, giro, inclinacao, chuva, tempestade
 	"vila_chuva": [Vector3(0, 0, 4), 13.0, 0.0, 45.0, 1.0, 0.0],
 	"vila_noite": [Vector3(0, 0, 4), 22.0, 180.0, 32.0, 0.0, 0.0],
+	"gramado": [Vector3(1, 0, -22), 13.0, 180.0, 40.0, 0.0, 0.0],
 	"praia": [Vector3(0, 0, 32), 13.0, 180.0, 32.0, 0.0, 0.0],
 	"porto_noite": [Vector3(5, 0, 41), 21.0, 160.0, 36.0, 0.0, 0.0],
 	"mar": [Vector3(0, 0, 190), 13.0, 0.0, 32.0, 0.0, 0.0],
@@ -97,6 +98,7 @@ func _parts(view: RID, all: Array) -> void:
 		"mar": func(on: bool) -> void: _show(world._seas, on),
 		"chao": func(on: bool) -> void: world.ground.visible = on,
 		"plantas": func(on: bool) -> void: world.flora.visible = on,
+		"arvores": func(on: bool) -> void: _show(world.flora._crowns.slice(Flora.PALMS.size()), on),
 		"casas": func(on: bool) -> void: world.houses.visible = on,
 		"vila": func(on: bool) -> void: world.village.visible = on,
 		"moradores": func(on: bool) -> void: world.villagers.visible = on,

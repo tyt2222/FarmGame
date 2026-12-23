@@ -34,6 +34,7 @@ MODELS = {
     "traineira/correio": ("build_trawler.py", "mailboat", []),
     "pesca": ("build_fishing.py", "fishing", ["--variants", "peixe_", "--apart", "bau"]),
     "praia": ("build_shore.py", "shore", []),
+    "arvores": ("build_trees.py", None, []),      # sem conferir: folha encostada em folha nao e defeito
     "menu": ("build_menu.py", "menu", ["--apart", "letra_"]),
     "estaleiro": ("build_town.py", "town", []),
     "mercado": ("build_market.py", "market", []),

@@ -14,6 +14,20 @@ const PALMS := [
 	# em volta do estaleiro (e onde mais se marcar o lugar): [posicao, giro (graus), modelo, tamanho]
 	[Vector2(-21.9, 30.2), 5.0, 1, 0.89], [Vector2(-9.45, 27.88), -142.5, 0, 1.14], [Vector2(-1.7, 38.0), 55.0, 2, 1.05],
 ]
+## Arvores: lugar, especie (tools/build_trees.py), tamanho, giro (graus). O "pinheiro" tambem esta pronto, guardado para depois.
+const TREES := [
+	# em volta da praca
+	[Vector2(4.6, 15.8), "flamboyant", 0.95, 20.0], [Vector2(15.6, -6.0), "flamboyant", 0.88, 200.0],
+	# gramado atras do casarao
+	[Vector2(-13.0, -27.0), "amendoeira", 1.08, 70.0], [Vector2(-6.5, -24.2), "mangueira", 1.0, 150.0], [Vector2(1.5, -28.4), "amendoeira", 1.15, 300.0],
+	[Vector2(8.6, -25.0), "mangueira", 1.12, 20.0], [Vector2(15.8, -28.0), "amendoeira", 1.0, 190.0],
+	# quintais do leste e do oeste
+	[Vector2(24.4, 1.4), "mangueira", 0.98, 250.0], [Vector2(28.2, 6.0), "amendoeira", 1.05, 40.0], [Vector2(26.4, -9.6), "mangueira", 0.86, 100.0],
+	[Vector2(-27.4, 5.4), "amendoeira", 1.12, 130.0], [Vector2(-23.0, 3.4), "mangueira", 0.94, 320.0], [Vector2(-25.4, -12.8), "amendoeira", 0.92, 10.0],
+	# gramado do sul
+	[Vector2(9.4, 25.6), "mangueira", 1.0, 60.0],
+]
+const TREE_FAR := 24.0      # dali em diante (m), a versao leve
 const MOVED := [[Vector2(5.339, 11.012), Vector2(5.530, 10.480)]]      # do gramado, arrumadas a mao (F3): [de, para]
 const GARDENS := 34         # canteiros em volta da ilha
 const SHALLOW := -0.46      # faixa de fundo onde crescem: alem dela a agua ja nao deixa ver
@@ -39,6 +53,7 @@ var player: Node3D
 var palms: Array[Vector3] = []
 var counts := {}
 var _palm_mat: ShaderMaterial
+var _hiding: Array[ShaderMaterial] = []  # somem em pontilhado na frente do personagem
 var _grass: Array[ShaderMaterial] = []   # capins que abrem quando o personagem passa
 var _steps: Array[Vector4] = []          # x, y, z e ha quanto tempo ele saiu dali (s)
 var _ways: Array[Vector2] = []           # para onde ia em cada passo
@@ -55,6 +70,7 @@ func _ready() -> void:
 	var model: Node3D = load("res://assets/shore.glb").instantiate()
 	_palm_mat = _material("plants", 0.16, 1.0)
 	_palm_mat.shader = load("res://shaders/plant_see_through.gdshader")
+	_hiding.append(_palm_mat)
 	for p: Array in PALMS:
 		_palm(model, p)
 	_reef(model)
@@ -62,14 +78,16 @@ func _ready() -> void:
 	_meadow(model)
 	_crabs(model)
 	model.free()
+	_trees()
 	_falling()
 
 
 func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and player:
-		_palm_mat.set_shader_parameter("eye", cam.global_position)
-		_palm_mat.set_shader_parameter("hero", player.get_global_transform_interpolated().origin + Vector3.UP * 0.8)
+		for mat in _hiding:
+			mat.set_shader_parameter("eye", cam.global_position)
+			mat.set_shader_parameter("hero", player.get_global_transform_interpolated().origin + Vector3.UP * 0.8)
 	if player:
 		_brush_grass(player.get_global_transform_interpolated().origin, delta)
 		_drop_leaves(delta)
@@ -297,6 +315,55 @@ func _palm(model: Node3D, d: Array) -> void:
 	c.position.y = 0.9
 	body.add_child(c)
 	m.add_child(body)
+
+
+func _trees() -> void:
+	var model: Node3D = load("res://assets/trees.glb").instantiate()
+	var mats := {}
+	for d: Array in TREES:
+		var kind: String = d[1]
+		if not mats.has(kind):
+			mats[kind] = _material("arvore_" + kind, 0.14, 1.0)
+			mats[kind].shader = load("res://shaders/plant_see_through.gdshader")
+			_hiding.append(mats[kind])
+		var p: Vector2 = d[0]
+		var near := MeshInstance3D.new()
+		near.mesh = (model.find_child(kind) as MeshInstance3D).mesh
+		near.position = Vector3(p.x, ground.call(p.x, p.y), p.y)
+		near.rotation.y = deg_to_rad(d[3])
+		near.scale = Vector3.ONE * float(d[2])
+		near.visibility_range_end = TREE_FAR
+		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # de perto, a sombra e a da versao leve
+		var light: Mesh = (model.find_child(kind + "_longe") as MeshInstance3D).mesh
+		var shade := MeshInstance3D.new()
+		shade.visibility_range_end = TREE_FAR
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var far := MeshInstance3D.new()
+		far.visibility_range_begin = TREE_FAR
+		for m: MeshInstance3D in [shade, far]:
+			m.mesh = light
+			near.add_child(m)
+		for m: MeshInstance3D in [near, shade, far]:
+			m.material_override = mats[kind]
+		add_child(near)
+		near.add_to_group("prop")
+		near.set_meta("prop", kind)
+		_crowns.append(near)
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.32
+		shape.height = 2.0
+		var c := CollisionShape3D.new()
+		c.shape = shape
+		c.position.y = 0.9
+		var body := StaticBody3D.new()
+		body.add_child(c)
+		near.add_child(body)
+	model.free()
+
+
+## No pe de uma arvore: nem moita nem flor nascem dentro do tronco e das raizes.
+func _by_tree(p: Vector2, gap: float) -> bool:
+	return TREES.any(func(d: Array) -> bool: return p.distance_to(d[0]) < gap * float(d[2]))
 
 
 ## Canteiros com um tema cada: capinzal, algas, recife de coral ou misto.
@@ -633,9 +700,9 @@ func _meadow(model: Node3D) -> void:
 	blades.set_shader_parameter("part_way", 0.42)
 	_grass.append(blades)
 	var stones := _material("stone", 0.0, 1.0)
-	bushes_at = bushes_at.filter(func(b: Vector3) -> bool: return not bare.call(Vector2(b.x, b.y)))
+	bushes_at = bushes_at.filter(func(b: Vector3) -> bool: return not bare.call(Vector2(b.x, b.y)) and not _by_tree(Vector2(b.x, b.y), 1.3))
 	for part: String in lists:
-		lists[part] = lists[part].filter(func(e: Array) -> bool: return not bare.call(Vector2(e[0].origin.x, e[0].origin.z)))
+		lists[part] = lists[part].filter(func(e: Array) -> bool: return not bare.call(Vector2(e[0].origin.x, e[0].origin.z)) and not _by_tree(Vector2(e[0].origin.x, e[0].origin.z), 1.3 if part.begins_with("moita") else 0.8))
 		for e: Array in lists[part]:
 			for m: Array in MOVED:
 				if Vector2(e[0].origin.x, e[0].origin.z).distance_to(m[0]) < 0.02:
