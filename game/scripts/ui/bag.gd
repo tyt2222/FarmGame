@@ -5,10 +5,9 @@ extends RefCounted
 
 const BAR := 8
 const SLOTS := BAR + 24
-const STAR := 0.25             # quanto vale a mais o peixe de uma pescaria perfeita
 
 static var coins := 0
-static var slots: Array = _empty()     # {} ou {id, kgs: pesos, stars: quantos vieram perfeitos}
+static var slots: Array = _empty()     # {} ou {id, kgs: pesos}
 static var hand := -1                  # espaco do peixe que esta na mao, ou -1
 static var records := {}               # especie -> maior peso
 static var icons := {}                 # especie, ou "vara" -> textura (Backpack)
@@ -41,19 +40,18 @@ static func price(id: String, kg: float) -> int:
 
 # ------------------------------------------------------------------ peixes
 ## Guarda e devolve se foi o maior da especie. Sem lugar, o peixe volta para o mar (nao acontece: ha mais espacos que especies).
-static func add(id: String, kg: float, star := false) -> bool:
+static func add(id: String, kg: float) -> bool:
 	var best: bool = kg > float(records.get(id, 0.0))
 	records[id] = maxf(kg, float(records.get(id, 0.0)))
 	var free := -1
 	for i in range(1, SLOTS):
 		if slots[i].get("id", "") == id:
 			slots[i].kgs.append(kg)
-			slots[i].stars = int(slots[i].get("stars", 0)) + int(star)
 			return best
 		if free < 0 and slots[i].is_empty():
 			free = i
 	if free > 0:
-		slots[free] = {"id": id, "kgs": [kg], "stars": int(star)}
+		slots[free] = {"id": id, "kgs": [kg]}
 	return best
 
 
@@ -69,7 +67,7 @@ static func worth(i: int) -> int:
 	var sum := 0
 	for kg: float in slots[i].get("kgs", []):
 		sum += price(slots[i].id, kg)
-	return sum + (roundi(STAR * sum * int(slots[i].get("stars", 0)) / slots[i].kgs.size()) if sum > 0 else 0)
+	return sum
 
 
 static func worth_all() -> int:
@@ -96,7 +94,6 @@ static func give(id: String) -> int:
 		if slots[i].get("id", "") == id:
 			var kg: float = slots[i].kgs.min()
 			slots[i].kgs.erase(kg)
-			slots[i].stars = mini(int(slots[i].get("stars", 0)), slots[i].kgs.size())
 			if slots[i].kgs.is_empty():
 				slots[i] = {}
 			return price(id, kg)
@@ -136,4 +133,4 @@ static func restore(from: Dictionary) -> void:
 	var all: Array = from.get("espacos", [])
 	for i in mini(all.size(), SLOTS):
 		if not kind(str(all[i].get("id", ""))).is_empty() and all[i].get("kgs") is Array and not all[i].kgs.is_empty():
-			slots[i] = {"id": all[i].id, "kgs": all[i].kgs, "stars": clampi(int(all[i].get("stars", 0)), 0, all[i].kgs.size())}
+			slots[i] = {"id": all[i].id, "kgs": all[i].kgs}

@@ -103,13 +103,9 @@ func _draw_card() -> void:
 			else:
 				draw_string(font, part[0], part[1], HORIZONTAL_ALIGNMENT_LEFT, -1, part[2], part[3])
 	var under := "%d cm%s" % [_card.size, "   ·   o maior até agora!" if _card.record else ""] if not _card.has("coins") else "moedas do fundo do mar"
-	if _card.get("star", false):
-		under = "Pescaria perfeita!   ·   " + under
 	var c := font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	draw_string_outline(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 8, dark)
-	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record or _card.get("star", false) or _card.has("coins") else CREAM)
-	if _card.get("star", false):
-		Hotbar.star(self, Vector2(-c * 0.5 - 22.0, 25), 11.0)
+	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record or _card.has("coins") else CREAM)
 	draw_set_transform(Vector2.ZERO)
 
 

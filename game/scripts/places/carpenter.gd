@@ -251,7 +251,7 @@ static func swing_pose(lift: float, shoulder: Vector3, b: Basis, low: float, rea
 	var arm := b.z * cos(a) + b.y * sin(a)
 	var handle := (b.z * cos(h) + b.y * sin(h) - b.x * 0.24 * lift).normalized()
 	return {"grip": shoulder + arm * reach * lerpf(1.0, 0.78, lift) - b.x * reach * 0.48 * lift, "handle": handle,
-		"down": (b.z * sin(h) - b.y * cos(h)).slide(handle).normalized(), "fingers": arm}
+		"down": (b.z * sin(h) - b.y * cos(h)).slide(handle).normalized(), "fingers": handle.cross(-b.x)}
 
 
 ## O corpo ajuda: arma girando para tras e cai para a frente com o golpe; a cabeca nao tira os olhos da peca.
@@ -265,10 +265,10 @@ func _pose_hammer(t: float, working: bool) -> void:
 	_raised = move_toward(_raised, 1.0 if working else 0.0, get_process_delta_time() * 2.5)
 	var k := smoothstep(0.0, 1.0, _raised)
 	# ao lado do corpo, por fora do quadril
-	var side := look.transform * Vector3(-0.34, 0.74, 0.10)
+	var side := look.transform * Vector3(-0.33, 0.78, 0.12)
 	var ahead := (look.transform.basis * Vector3(0, -0.15, 1)).normalized()
 	if k <= 0.0:
-		_set_hammer(side, ahead, (look.transform.basis * Vector3.DOWN).slide(ahead).normalized(), ahead)
+		_set_hammer(side, ahead, (look.transform.basis * Vector3.DOWN).slide(ahead).normalized(), ahead.cross(-look.transform.basis.x))
 		_bend = {}
 		return
 	var lift := lift_at(t)
@@ -278,7 +278,7 @@ func _pose_hammer(t: float, working: bool) -> void:
 		look.play("pescar_espera")      # de pe, joelhos soltos
 	var p := swing_pose(lift, stand * _shoulder, stand.basis, _strike_arm(), _arm)
 	var handle := ahead.slerp(p.handle, k)
-	_set_hammer(side.lerp(p.grip, k), handle, (look.transform.basis * Vector3.DOWN).lerp(p.down, k).slide(handle).normalized(), ahead.lerp(p.fingers, k))
+	_set_hammer(side.lerp(p.grip, k), handle, (look.transform.basis * Vector3.DOWN).lerp(p.down, k).slide(handle).normalized(), handle.cross(-look.transform.basis.x))
 	_bend = swing_bend(lift)
 	for part: String in _bend:
 		_bend[part] *= k
@@ -300,4 +300,4 @@ var _bend := {}
 
 
 func _hands() -> Dictionary:
-	return {"R": {"point": _grip_point, "axis": _grip_axis, "fingers": _fingers}}
+	return {"R": {"point": _grip_point, "axis": _grip_axis, "thumb": true, "grasp": true, "fingers": _fingers}}

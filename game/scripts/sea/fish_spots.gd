@@ -1,7 +1,7 @@
 class_name FishSpots
 extends Node3D
-## Cardumes: pontos do mar com bolhas, sombras nadando e um circulo de espuma. So neles ha peixe.
-## Bolhas, espuma e sombras sao desenhadas no water.gdshader (fish_spots); aqui ficam os saltos e o sorteio.
+## Cardumes: pontos do mar com bolhas, sombras nadando e um circulo de espuma. So neles ha peixe, e a sombra nao conta qual.
+## Bolhas, espuma e sombras sao desenhadas no water.gdshader (fish_spots); aqui fica o sorteio.
 
 const COUNT := 6
 const NEAR_SHORE := 3      # quantos ficam ao alcance de quem pesca da praia
@@ -15,17 +15,11 @@ var ground := func(_x: float, _z: float) -> float: return -2.0
 var to_shore := func(_x: float, _z: float) -> float: return 99.0   # metros ate a beira
 var player: Node3D
 var spots: Array[Dictionary] = []   # {pos, radius, life, show, fish, held, wait, deep, kind: a especie}
-var _jumper: MeshInstance3D
-var _jump := {}                     # {from, to, t}
-var _jump_wait := 3.0
 
 
 func _ready() -> void:
 	for i in COUNT:
 		spots.append({"pos": Vector2.ZERO, "radius": 1.0, "life": 0.0, "show": 0.0, "fish": 0, "held": false, "wait": i * 0.2, "deep": false, "kind": "sardinha"})
-	_jumper = Fishing.make_part("peixe_sardinha")
-	_jumper.visible = false
-	add_child(_jumper)
 
 
 ## O cardume que cobre este ponto, ou vazio.
@@ -56,7 +50,6 @@ func _process(delta: float) -> void:
 			s.wait -= delta
 			if s.wait <= 0.0:
 				s.wait = randf_range(2.0, 6.0) if _place(s, i < NEAR_SHORE) else 0.5
-	_leap(delta)
 
 
 func _place(s: Dictionary, shore: bool) -> bool:
@@ -95,42 +88,6 @@ func _open_water(p: Vector2) -> bool:
 	return true
 
 
-## De vez em quando um peixe pula para fora.
-func _leap(delta: float) -> void:
-	if _jump.is_empty():
-		_jump_wait -= delta
-		if _jump_wait > 0.0:
-			return
-		_jump_wait = randf_range(2.0, 5.0)
-		var alive := spots.filter(func(s: Dictionary) -> bool: return s.show > 0.9 and not s.held)
-		if alive.is_empty():
-			return
-		var s: Dictionary = alive.pick_random()
-		var side: Vector2 = Vector2.from_angle(randf() * TAU) * s.radius * 0.6
-		var leaper := Fishing.make_part("peixe_" + str(s.kind))      # pula um dos que estao ali
-		_jumper.mesh = leaper.mesh
-		leaper.free()
-		_jump = {"from": s.pos - side, "to": s.pos + side, "t": 0.0}
-		Boat.splash_at(self, _on_water(_jump.from), true)
-	_jump.t += delta / 0.75
-	var t: float = _jump.t
-	_jumper.visible = t < 1.0
-	if t >= 1.0:
-		Boat.splash_at(self, _on_water(_jump.to), true)
-		_jump = {}
-		return
-	var p: Vector2 = (_jump.from as Vector2).lerp(_jump.to, t)
-	var run: Vector2 = _jump.to - _jump.from
-	var dir := Vector3(run.x, 0.55 * 4.0 * (1.0 - 2.0 * t), run.y).normalized()
-	_jumper.basis = Fishing.swim_basis(dir)
-	_jumper.position = _on_water(p) + Vector3.UP * (0.55 * 4.0 * t * (1.0 - t) - 0.08) + dir * 0.17
-	_jumper.set_blend_shape_value(0, sin(t * 26.0) * 0.7)
-
-
-func _on_water(p: Vector2) -> Vector3:
-	return Vector3(p.x, sea_level.call(p.x, p.y), p.y)
-
-
 ## Para o water.gdshader: x, z, raio, forca (+2 no de alto-mar).
 func for_shader() -> Array[Vector4]:
 	var out: Array[Vector4] = []
@@ -139,13 +96,10 @@ func for_shader() -> Array[Vector4]:
 	return out
 
 
-## O vulto de cada cardume: o recorte da especie em fish_shade.png, e o comprimento e quantos nadam.
+## O vulto dos cardumes, igual para toda especie: o recorte em fish_shade.png, e o comprimento e quantos nadam.
 func cells() -> PackedVector4Array:
-	return PackedVector4Array(spots.map(func(s: Dictionary) -> Vector4: return Fishing.shade_cell(s.kind)))
+	return PackedVector4Array(spots.map(func(_s: Dictionary) -> Vector4: return Fishing.shade_cell(Fishing.ANY)))
 
 
 func sizes() -> PackedVector2Array:
-	return PackedVector2Array(spots.map(func(s: Dictionary) -> Vector2:
-		var cm: Array = Bag.kind(s.kind).cm
-		var mid: float = (cm[0] + cm[1]) * 0.5
-		return Vector2(minf(Fishing.shade_long(mid) * 0.85, s.radius * 1.15), 5.0 if mid < 45.0 else 3.0 if mid < 100.0 else 2.0)))
+	return PackedVector2Array(spots.map(func(s: Dictionary) -> Vector2: return Vector2(1.1, 3.0) if s.deep else Vector2(0.75, 4.0)))

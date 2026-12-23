@@ -389,4 +389,4 @@ func _swing_hammer(tool: Node3D, b: Basis) -> Dictionary:
 	var p := Carpenter.swing_pose(Carpenter.lift_at(t), shoulder, b, low, arm_length)
 	var z: Vector3 = -p.handle
 	tool.global_transform = Transform3D(Basis((p.down as Vector3).cross(z).normalized(), p.down, z), p.grip)
-	return {"point": p.grip, "axis": p.handle, "fingers": p.fingers}
+	return {"point": p.grip, "axis": p.handle, "thumb": true, "grasp": true, "fingers": p.fingers}

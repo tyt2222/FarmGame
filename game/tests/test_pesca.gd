@@ -1,7 +1,7 @@
 extends "res://tests/test.gd"
 ## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e mostra o peixe. pesca/peixe: direto no peixe na mao;
 ## pesca/vulto: a sombra de cada especie; pesca/luta: o jeito de cada peixe e o bau; pesca/familia: todas as especies juntas;
-## pesca/vara: a pegada de perto, parado, esperando e puxando para cada lado.
+## pesca/carrega: parado, andando e correndo com o peixe na mao; pesca/vara: a pegada de perto, parado, esperando e puxando para cada lado.
 
 
 func run() -> void:
@@ -23,6 +23,10 @@ func run() -> void:
 			f._enter(f.S.LAND)
 			await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
 			await _prize(f, id)
+		return
+	if "carrega" in args:
+		await press("vara")
+		await _carry()
 		return
 	if "vara" in args:
 		await _rod(f, s)
@@ -150,7 +154,7 @@ func _fights(f: Fishing, s) -> void:
 		while f.state == f.S.FIGHT and time < 60.0:
 			var age: bool = f._mood == "age"
 			var way: String = f._act
-			hold("pescar", f.tension < (0.62 if f._holding else 0.35) and not (age and way in ["incha", "mergulha", "salta"]))
+			hold("pescar", f.tension < (0.62 if f._holding else 0.35) and not (age and way in ["incha", "mergulha"]))
 			var goal: Vector2 = f.pull_goal()
 			f._mouse = goal
 			if goal != Vector2.ZERO and age:
@@ -158,7 +162,7 @@ func _fights(f: Fishing, s) -> void:
 				runs[slant] = true
 				if f._mood_t < 0.5 and not shot.has(slant):
 					shot[slant] = true
-					await photo("seta_%s_%d" % [id, int(slant)])
+					await photo("fuga_%s_%d" % [id, int(slant)])
 			if age and not seen and f._mood_t < f.BURST[way] * 0.55:
 				seen = true
 				await photo("luta_" + id)
@@ -166,7 +170,7 @@ func _fights(f: Fishing, s) -> void:
 			await get_tree().process_frame
 		for a: String in ["pescar"]:
 			hold(a, false)
-		check(f.state == f.S.LAND and f._clean, "%s: vem sem a linha avermelhar, em %.0f s" % [id, time])
+		check(f.state == f.S.LAND, "%s: vem, em %.0f s" % [id, time])
 		check(await until(func() -> bool: return f.state == f.S.SHOW, 4.0), "e chega na mao")
 		await wait(1.6)
 		await photo("fim_" + id)
@@ -175,7 +179,7 @@ func _fights(f: Fishing, s) -> void:
 		if id == "bau":
 			check(Bag.coins > coins, "o bau da moedas (%d)" % (Bag.coins - coins))
 		else:
-			check(Bag.slots.any(func(x: Dictionary) -> bool: return x.get("id", "") == id and x.stars > 0), "com estrela na mochila")
+			check(Bag.slots.any(func(x: Dictionary) -> bool: return x.get("id", "") == id), "na mochila")
 	check(runs.has(true), "alguem fugiu na diagonal")
 	# a camera gira no meio da fuga: o lado certo na tela muda junto
 	_school(f, s, "sardinha", false, open)
@@ -239,3 +243,35 @@ func _rod(f: Fishing, s) -> void:
 		await photo("dentro_%s" % step[0], t * (r + Vector3(0.35, 0.35, 0.65)), t * r, 38.0)
 		if step[1] == f.S.FIGHT:
 			await photo("corpo_%s" % step[0], t * Vector3(0.3, 1.9, -2.9), t * Vector3(0, 0.95, 0.3), 45.0)
+
+
+## Com o peixe da mochila na mao: as maos nao largam o peixe nem viram no meio do passo.
+func _carry() -> void:
+	var held := HeldFish.new()
+	held.look = player.look
+	player.look.add_child(held)
+	player.set_physics_process(false)
+	player.set_process(false)
+	for id: String in ["sardinha", "robalo", "baiacu", "atum", "garoupa", "moreia", "dourado", "espada"]:
+		held.hold(id)
+		await wait(0.4)
+		for pace: Array in [["parado", 1.0], ["andar", 1.0], ["correr", 1.0]]:
+			player.look.play(pace[0], pace[1], 0.0)
+			var last := {}
+			var turn := 0.0
+			var miss := 0.0
+			for i in 40:
+				await get_tree().process_frame
+				miss = maxf(miss, held._grip.reach_error)
+				for side: String in ["L", "R"] if held._lifts() else ["R"]:
+					var now: Quaternion = held._grip.turned[side]
+					turn = maxf(turn, now.angle_to(last.get(side, now)))
+					last[side] = now
+				if i in [10, 25] and pace[0] != "parado" or i == 10:
+					var t: Transform3D = Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+					var c := Vector3(0, 1.35, 0.1) if held._lifts() else Vector3(-0.3, 0.85, 0.15)
+					await photo("%s_%s%d" % [id, pace[0], i], t * (c + Vector3(-0.5, 0.05, 1.7) * (1.0 if held._lifts() else 0.7)), t * c, 50.0)
+			check(miss < 0.02 and turn < 0.5, "%s, %s: a mao fica no peixe (faltou %.3f, girou %.2f num quadro)" % [id, pace[0], miss, turn])
+	held.queue_free()
+	player.set_physics_process(true)
+	player.set_process(true)

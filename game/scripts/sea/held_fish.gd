@@ -49,20 +49,22 @@ func _lifts() -> bool:
 
 
 func _place() -> void:
-	var sk := look.skeleton
 	var size := smoothstep(0.0, 1.0, _grow) * 0.95 + 0.1
 	if _lifts():
-		var lying := Fishing.swim_basis(Vector3(-1, 0.02 * sin(_t * 2.0), 0).normalized()).scaled(Vector3.ONE * size)
-		_mesh.transform = Transform3D(lying, Fishing.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
+		var lying := Fishing.laid(id, size, 0.02 * sin(_t * 2.0)).scaled(Vector3.ONE * size)
+		_mesh.transform = _body() * Transform3D(lying, Fishing.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
 		return
-	_mesh.transform = Fishing.by_tail(_mesh, _tail_hand(), Basis.IDENTITY, 0.10 * sin(_t * 4.2), size * Fishing.hang_size(_mesh))
+	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.10 * sin(_t * 4.2), size * Fishing.hang_size(_mesh))
 
 
-## A mao direita, que vai com o tronco.
-func _tail_hand() -> Vector3:
+## Quanto o tronco se mexeu: o peixe vai com ele, mas gira so a metade.
+func _body() -> Transform3D:
 	var sk := look.skeleton
 	var i := sk.find_bone("chest")
-	return sk.get_bone_global_pose(i) * sk.get_bone_global_rest(i).affine_inverse() * AT
+	var rest := sk.get_bone_global_rest(i)
+	var now := sk.get_bone_global_pose(i)
+	var turn := (now.basis * rest.basis.inverse()).get_rotation_quaternion()
+	return Transform3D(Basis(Quaternion.IDENTITY.slerp(turn, 0.5)), now.origin) * Transform3D(Basis.IDENTITY, -rest.origin)
 
 
 ## Depois da animacao: o peixe vai com o corpo, e as maos com ele.
@@ -72,8 +74,8 @@ func _hands() -> Dictionary:
 	_place()
 	var t := look.skeleton.global_transform
 	if not _lifts():
-		return {"R": {"point": t * _tail_hand(), "axis": t.basis.y.normalized(), "weight": _grow, "fingers": t.basis * Vector3(0.5, 0.1, 1)}}
-	var out := Fishing.lift_grips(look.skeleton, id, 1.0)
+		return {"R": {"point": t * (_body() * AT), "axis": t.basis.y.normalized(), "weight": _grow, "thumb": true, "grasp": true, "fingers": t.basis * Vector3(0.5, 0.1, 1)}}
+	var out := Fishing.lift_grips(look.skeleton, id, 1.05, _body())
 	for hand: String in out:
 		out[hand].weight = _grow
 	return out
