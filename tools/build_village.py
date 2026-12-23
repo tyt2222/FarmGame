@@ -83,16 +83,19 @@ def poste(m, rnd):
 
 
 def banco(m, rnd):
-    """Banco de praca: ripas de madeira em dois pes de ferro. Senta-se olhando para -Y."""
-    mt, wd = H.tex(m, "metais"), H.tex(m, "madeiras")
-    for x in (-.62, .62):
-        mt.beam([P(x, -.22, 0), P(x, -.2, .42)], (.05, .05), 0, up=X)
-        mt.beam([P(x, .2, 0), P(x, .17, .43), P(x, .3, .92)], (.05, .04), 0, up=X)
-        mt.beam([P(x, -.23, .405), P(x, .19, .405)], (.06, .04), 0, up=Z)
-        mt.beam([P(x + .004, -.22, .62), P(x + .004, .22, .64)], (.06, .035), 0, up=Z)
-        mt.beam([P(x, -.21, .4), P(x, -.2, .62)], (.038, .03), 0, up=X)
-    for k in range(4): wd.beam([P(-.78, -.2 + .125 * k, .445), P(.78, -.2 + .125 * k, .445)], (.11, .04), (2, 1, 2, 2)[k], up=Z)
-    for k in range(3): wd.beam([P(-.78, .175 + .045 * k, .56 + .145 * k), P(.78, .175 + .045 * k, .56 + .145 * k)], (.125, .035), (2, 2, 1)[k], up=P(0, -.95, .3))
+    """Banco de praca: madeira grossa, bracos largos e encosto com o alto em arco. Senta-se olhando para -Y."""
+    wd, wax = H.tex(m, "madeiras"), H.tex(m, "pintadas")
+    for x in (-.69, .69):
+        wd.beam([P(x, -.2, 0), P(x, -.2, .65)], (.1, .1), 6, up=X)
+        wd.beam([P(x, .2, 0), P(x, .19, .43), P(x, .3, .9)], (.1, .096), 6, up=X)
+        wd.beam([P(x, -.16, .385), P(x, .15, .385)], (.088, .07), 6, up=Z)
+        wd.beam([P(x, -.16, .13), P(x, .16, .13)], (.07, .06), 6, up=Z)
+        wax.beam([P(x, -.33, .645), P(x, -.25, .678), P(x, .22, .678)], (.15, .06), 6, up=Z)
+    wd.beam([P(-.645, -.19, .345), P(.645, -.19, .345)], (.1, .05), 6, up=Y)
+    for y in (-.135, .1): wax.beam([P(-.636, y, .43), P(.636, y, .43)], (.228, .07), 6, up=Z)
+    n = P(0, -.974, .228)
+    wax.beam([P(-.735, .158, .6), P(.735, .158, .6)], (.17, .05), 6, up=n)
+    wax.beam([P(.76 * t, .214 + .045 * (1 - t * t), .8 + .1 * (1 - t * t)) for t in (-1, -.75, -.45, -.15, .15, .45, .75, 1)], (.19, .054), 6, up=n)
 
 
 def canteiro(m, rnd):
@@ -176,7 +179,7 @@ def seta(m, rnd):
     g, o, wd, mt = m["estrutura"], m["objetos"], H.tex(m, "madeiras"), H.tex(m, "metais")
     g.beam([P(0, 0, -.3), P(0, 0, 2.2)], (.13, .13), 3, up=Y)
     mt.tube([P(0, 0, z) for z in (2.2, 2.25, 2.33, 2.4)], [.09, .09, .07, .01], 1, n=8)
-    for k, (d, row) in enumerate(((-math.pi / 2, 5), (math.radians(142), 4), (math.radians(-28), 6))):    # em graus do Blender
+    for k, (d, row) in enumerate(((-math.pi / 2, 5), (math.radians(119), 4), (math.radians(-7), 6))):    # em graus do Blender
         z = 1.95 - .33 * k
         u = P(math.cos(d), math.sin(d), 0)
         n = Z.cross(u)

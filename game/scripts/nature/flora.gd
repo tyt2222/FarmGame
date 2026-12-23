@@ -14,6 +14,7 @@ const PALMS := [
 	# em volta do estaleiro (e onde mais se marcar o lugar): [posicao, giro (graus), modelo, tamanho]
 	[Vector2(-21.9, 30.2), 5.0, 1, 0.89], [Vector2(-9.45, 27.88), -142.5, 0, 1.14], [Vector2(-1.7, 38.0), 55.0, 2, 1.05],
 ]
+const MOVED := [[Vector2(5.339, 11.012), Vector2(5.530, 10.480)]]      # do gramado, arrumadas a mao (F3): [de, para]
 const GARDENS := 34         # canteiros em volta da ilha
 const SHALLOW := -0.46      # faixa de fundo onde crescem: alem dela a agua ja nao deixa ver
 const DEEP := -0.85
@@ -30,6 +31,7 @@ var trail := func(_x: float, _z: float) -> float: return 0.0
 var edge := func(_x: float, _z: float) -> float: return 0.0     # trilha que leva pedrinhas na beira
 var meadow := func(_x: float, _z: float) -> float: return 0.0   # quanto o chao e gramado
 var clear_of := func(p: Vector2, _r: float) -> Vector2: return p      # afasta a moita das cercas (Village)
+var bare := func(_p: Vector2) -> bool: return false              # tira a planta depois do sorteio, sem mudar as outras de lugar
 var bushes_at: Array[Vector3] = []     # x, z e raio das moitas do gramado, para os testes
 var keep_out := func(_p: Vector2) -> bool: return false   # predios: nada de enfeite em cima
 var shore: Shore
@@ -631,7 +633,13 @@ func _meadow(model: Node3D) -> void:
 	blades.set_shader_parameter("part_way", 0.42)
 	_grass.append(blades)
 	var stones := _material("stone", 0.0, 1.0)
+	bushes_at = bushes_at.filter(func(b: Vector3) -> bool: return not bare.call(Vector2(b.x, b.y)))
 	for part: String in lists:
+		lists[part] = lists[part].filter(func(e: Array) -> bool: return not bare.call(Vector2(e[0].origin.x, e[0].origin.z)))
+		for e: Array in lists[part]:
+			for m: Array in MOVED:
+				if Vector2(e[0].origin.x, e[0].origin.z).distance_to(m[0]) < 0.02:
+					e[0].origin = Vector3(m[1].x, _floor(m[1]) - 0.01, m[1].y)
 		var mat: Material = bush if part.begins_with("moita") or part.begins_with("muda") else blades if part.begins_with("tufo") else stones if part.begins_with("laje") or part.begins_with("seixo") else soft
 		_spread(model, part + "@gramado", lists[part], mat, not part.begins_with("tufo"))
 

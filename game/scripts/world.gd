@@ -447,7 +447,15 @@ var _ramals := []
 
 
 func _path(x: float, z: float) -> float:  # qualquer trilha: nada de planta em cima
-	return maxf(_road(x, z), _beach_trail(x, z))
+	return maxf(maxf(_road(x, z), _beach_trail(x, z)), _forecourt(x, z))
+
+
+## O calcamento na frente do quadro de pedidos, entre a rua do casarao e a do nordeste.
+const FORECOURT := [[Vector2(1.6, -7.0), Vector2(4.4, -7.0), Vector2(6.0, -6.0)], [Vector2(2.2, -5.4), Vector2(5.0, -5.4)]]
+
+
+func _forecourt(x: float, z: float) -> float:
+	return 1.0 - smoothstep(0.8, 1.5, _trail_distance(FORECOURT, x, z))
 
 
 ## Caminho das palafitas: estreito e fraco (marcado de tanto passar), e some antes de chegar na agua.
@@ -523,7 +531,7 @@ func _terrain() -> void:
 			for k in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
 				var x := float(i + k[0]) - SIZE / 2.0
 				var z := float(j + k[1]) - SIZE / 2.0
-				st.set_color(Color(_grass(x, z), _road(x, z), _beach_trail(x, z), _junction(x, z)))
+				st.set_color(Color(_grass(x, z), _road(x, z), maxf(_beach_trail(x, z), _forecourt(x, z)), _junction(x, z)))
 				st.set_uv(Vector2(_town(x, z), 0.0))
 				st.add_vertex(Vector3(x, height(x, z), z))
 	st.index()
@@ -628,7 +636,8 @@ func _decorate() -> void:
 	sea_material.set_shader_parameter("foam_map", shore.foam_map)
 	flora.ground = height
 	flora.shore = shore
-	flora.trail = _path
+	flora.trail = func(x: float, z: float) -> float: return maxf(_road(x, z), _beach_trail(x, z))
+	flora.bare = func(p: Vector2) -> bool: return _forecourt(p.x, p.y) > 0.01 or p.distance_to(Village.SIGN) < 0.8
 	flora.clear_of = village.clear_of
 	flora.edge = _road   # pedrinhas so na beira da trilha principal
 	flora.meadow = _grass

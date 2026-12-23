@@ -18,15 +18,17 @@ const SOLID := {
 	"varal": [[Vector3(-1.7, 0.8, 0), Vector3(0.14, 2.0, 0.6)], [Vector3(1.7, 0.8, 0), Vector3(0.14, 2.0, 0.6)]], "horta": [[Vector3(0, 0.1, 0), Vector3(2.1, 0.5, 1.0)]],
 }
 const GATE := Vector2(-0.8, 22.6)      # portal, em cima da trilha que vem do pier
+const SIGN := Vector2(3.0, 19.35)     # placa de direcoes, na esquina da rua da ponte
+const CLEAR := [Vector3(-0.7, -5.6, 1.2), Vector3(3.6, -5.4, 1.2), Vector3(4.3, 7.6, 0.3)]      # cantos sem planta: x, z, raio
 const POSTS := [Vector2(5.9, 2.1), Vector2(-3.5, 2.1), Vector2(5.9, -2.1), Vector2(-3.5, -2.1)]   # os da praca, com as bandeirinhas
 ## [peca, lugar, giro em graus (0 = de frente para o sul)]
 const PLACES := [
-	["fonte", Vector2(1.2, 0.0), 0.0], ["portal", GATE, 0.0], ["seta", Vector2(4.3, 7.6), 0.0], ["carroca", Vector2(10.6, 4.9), 200.0],
+	["fonte", Vector2(1.2, 0.0), 0.0], ["portal", GATE, 0.0], ["seta", SIGN, 0.0], ["carroca", Vector2(10.6, 4.9), 200.0],
 	["poste", Vector2(1.0, 8.5), 0.0], ["poste", Vector2(4.6, 11.5), 0.0], ["poste", Vector2(-1.4, 15.0), 0.0], ["poste", Vector2(1.9, 18.6), 0.0],
 	["poste", Vector2(-6.9, -9.9), 0.0], ["poste", Vector2(-15.0, -9.0), 0.0], ["poste", Vector2(10.6, -6.4), 0.0], ["poste", Vector2(18.6, -6.9), 0.0],
 	["poste", Vector2(8.6, 20.2), 0.0], ["poste", Vector2(16.8, 21.9), 0.0], ["poste", Vector2(-13.0, 23.0), 0.0], ["poste", Vector2(-17.9, 4.0), 0.0],
 	["poste", Vector2(20.4, 4.6), 0.0],
-	["canteiro", Vector2(-3.6, 23.35), 0.0], ["canteiro", Vector2(2.0, 23.35), 0.0], ["canteiro", Vector2(-0.7, -5.6), 45.0], ["canteiro", Vector2(3.6, -5.4), -45.0],
+	["canteiro", Vector2(-3.6, 23.35), 0.0], ["canteiro", Vector2(2.0, 23.35), 0.0],
 	["horta", Vector2(-5.2, 11.6), 0.0], ["horta", Vector2(-5.2, 13.3), 0.0], ["varal", Vector2(-5.2, 16.6), 90.0],
 	["horta", Vector2(10.4, 9.0), 0.0], ["horta", Vector2(12.9, 9.0), 0.0],
 ]
@@ -52,22 +54,25 @@ var _lines: Array = []              # cercas: [de, ate]
 
 
 func _init() -> void:
+	_spots.append_array(CLEAR)
 	for p: Array in PLACES:
-		_spots.append(Vector3(p[1].x, p[1].y, {"fonte": 1.6, "portal": 0.0, "poste": 0.3, "seta": 0.3}.get(p[0], 1.2)))
+		if p[0] == "seta":      # quem tira as plantas dela e o Flora.bare
+			continue
+		_spots.append(Vector3(p[1].x, p[1].y, {"fonte": 1.6, "portal": 0.0, "poste": 0.3}.get(p[0], 1.2)))
 	for s: float in [-1.85, 1.85]:
 		_spots.append(Vector3(GATE.x + s, GATE.y, 0.5))
 	for p: Vector2 in POSTS:
 		_spots.append(Vector3(p.x, p.y, 0.3))
 	for a: float in BENCHES:
-		var p := _bench(a)
+		var p := _bench(a, 5.3)      # a grama logo atras fica limpa
 		_spots.append(Vector3(p.x, p.y, 0.9))
 	for run: Array in FENCES + WALLS:
 		for i in run.size() - 1:
 			_lines.append([run[i], run[i + 1]])
 
 
-func _bench(angle: float) -> Vector2:
-	return Market.CENTER + Vector2.from_angle(deg_to_rad(angle)) * 5.3
+func _bench(angle: float, far := 4.6) -> Vector2:
+	return Market.CENTER + Vector2.from_angle(deg_to_rad(angle)) * far
 
 
 func build(houses: Houses) -> void:
