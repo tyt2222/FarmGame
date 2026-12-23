@@ -1,6 +1,6 @@
 extends "res://tests/test.gd"
 ## Moradores e visuais prontos em fila, na luz da ilha, para conferir o corpo com roupa, cabelo, barba e chapeu.
-## "corpo/rook" mostra so quem tem "rook" no nome; "corpo/cabelos" e "corpo/chapeus" mostram as cabecas de perto; "corpo/camadas", cada blusa com cada peca de baixo; "corpo/roupas", cada peca de cima e de baixo ("corpo/roupas/cima": so elas). Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
+## "corpo/rook" mostra so quem tem "rook" no nome ("corpo/rook/perto": o rosto e o pescoco); "corpo/cabelos" e "corpo/chapeus" mostram as cabecas de perto; "corpo/camadas", cada blusa com cada peca de baixo; "corpo/roupas", cada peca de cima e de baixo ("corpo/roupas/cima": so elas). Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
 
 const ANIMS := ["parado", "andar", "correr", "acenar", "sentado"]
 const ROW := 5
@@ -33,10 +33,14 @@ func run() -> void:
 		return
 	var cast: Dictionary = Residents.ALL.merged(CharacterPresets.ALL)
 	var who := cast.keys()
-	var asked := Array(args).filter(func(a: String) -> bool: return a not in ["corpo", "aberto"] and "/" not in a)
+	var asked := Array(args).filter(func(a: String) -> bool: return a not in ["corpo", "aberto", "perto"] and "/" not in a)
 	if not asked.is_empty():
 		who = who.filter(func(k: String) -> bool: return asked.any(func(a: String) -> bool: return a.to_lower() in k.to_lower()))
 	check(not who.is_empty(), "achou quem mostrar")
+	if "perto" in args:
+		_far = 1.3
+		_high = 1.08
+		_eye.fov = 30.0
 	for start_ in range(0, who.size(), ROW):
 		var row := who.slice(start_, start_ + ROW)
 		for i in row.size():

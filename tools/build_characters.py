@@ -38,7 +38,7 @@ def body_region(p, tag):
     if tag == "orelha": return 10
     if tag == "torso" and p.z > .80 and abs(p.x) > .146: return 3  # axila: acompanha o braco
     if tag == "torso" and p.z >= .865:  # so o pescoco nunca some
-        return 0 if p.z > 1 and math.hypot(p.x, p.y) < .060 else 13 if p.z < .945 else 14
+        return 0 if p.z > 1.03 or p.z > 1 and math.hypot(p.x, p.y) < .066 else 13 if p.z < .945 else 14
     if p.z < .865 and tag in ("leg", "torso"):
         return 2 if p.z > .64 else 1 if p.z > .43 else 15 if p.z > .395 else 7 if p.z > .28 else 8 if p.z > .20 else 16 if p.z > .15 else 9
     return 0
@@ -441,20 +441,20 @@ def build_tops():
     def cuffs(g, t, o, mat, wide=.018):  # barra da manga virada, com espessura
         sleeves(g, [(t - .004, o - .005), (t, o + .0035), (t + wide, o + .0045), (t + wide + .003, o - .005)], mat, None, cap=(0, .025))
     def rib(g, mat, o=.012):  # gola careca
-        g.surf(torso_pt, [(1.008, o - .002), (1.020, o + .005), (1.034, o + .006), (1.041, o - .002)], mat, "torso", n=16)
+        g.surf(torso_pt, [(1.008, o - .004), (1.012, o + .006), (1.034, o + .009), (1.042, o - .002)], mat, "torso", n=12)  # mesmos angulos da camisa: borda sem serrilha
     def pocket(g, c, z0, z1, w, o, mat, flap=None, dz=.003):
         panel(g, torso_pt, ((c - w, z0 + dz), (c + w * .9, z0 - dz), (c + w, z1), (c - w * 1.05, z1 + dz)), o, mat, "torso", n=2)
         if flap: panel(g, torso_pt, ((c - w * 1.15, z1 - .018), (c + w * 1.12, z1 - .021), (c + w * 1.12, z1 + .005), (c - w * 1.15, z1 + .008)), o + .004, flap, "torso", thick=.012, n=2)
 
     g = Geo()  # camiseta: gola careca e manga aberta com barra
-    g.trunk(base(.013) + [(1.030, .010)], "t0.p_camiseta2", sleeve=[(ARM_T0, .016), (.112, .017), (.142, .019)])
+    g.trunk(base(.013) + [(1.030, .010), (1.020, -.016)], "t0.p_camiseta2", sleeve=[(ARM_T0, .016), (.112, .017), (.142, .019)])
     shape(g, loose)
     cuffs(g, .134, .018, "t1.cloth", .012)
     rib(g, "t1.cloth")
     top("camiseta", "Camiseta", g, ["#f4efe4", "#e3dccb"], T + ("braco_alto", "ombro"))
 
     g = Geo()  # camisa de explorador: dois bolsos com aba, ombreiras e manga dobrada
-    g.trunk(base(.015) + [(1.030, .011)], "t0.p_explorador", sleeve=[(ARM_T0, .017), (.112, .019), (.146, .021)])
+    g.trunk(base(.015) + [(1.030, .011), (1.020, -.016)], "t0.p_explorador", sleeve=[(ARM_T0, .017), (.112, .019), (.146, .021)])
     shape(g, loose)
     cuffs(g, .134, .020, "t1.cloth", .022)
     front(g, .11, .70, 1.004, "t0.cloth", .008)
@@ -466,7 +466,7 @@ def build_tops():
     top("explorador", "Camisa de explorador", g, ["#c98a4b", "#f0e2c0", "#6b4128"], T + ("braco_alto", "ombro"), tuck=.009)
 
     g = Geo()  # blusa: manga bufante franzida no punho e gola redonda
-    g.trunk(base(.013) + [(1.030, .010)], "t0.p_blusa", cap=.01, sleeve=[(ARM_T0, .020), (.100, .028), (.118, .030), (.136, .022), (.146, .013)])
+    g.trunk(base(.013) + [(1.030, .010), (1.020, -.016)], "t0.p_blusa", cap=.01, sleeve=[(ARM_T0, .020), (.100, .028), (.118, .030), (.136, .022), (.146, .013)])
     shape(g, lambda p, t: loose(p, t) if t == "torso" else V((0, .0035 * math.sin(p.y * 160 + p.z * 60), .0035 * math.sin(p.y * 210))) if t == "arm" else (0, 0, 0))
     cuffs(g, .144, .014, "t1.cloth", .012)
     front(g, .07, .70, 1.004, "t0.cloth", .005)
@@ -507,12 +507,12 @@ def build_tops():
     top("regata", "Regata marinheira", g, ["#f3e9d6"], T)
 
     g = Geo()  # polo usada para fora da calca: larga na barra, mangas abertas
-    g.trunk([(.592, .022), (.602, .026), (.632, .026), (.655, .0255), (.680, .0245), (.705, .0225), (.735, .019), (.78, .015), (.825, .014), *((z, .014) for z in HOLE), (1.01, .012), (1.030, .008)],
+    g.trunk([(.592, .022), (.602, .026), (.632, .026), (.655, .0255), (.680, .0245), (.705, .0225), (.735, .019), (.78, .015), (.825, .014), *((z, .014) for z in HOLE), (1.01, .012), (1.030, .008), (1.020, -.016)],
             "t0.p_polo", cap=.05, sleeve=[(ARM_T0, .016), (.112, .018), (.146, .021)])
     shape(g, lambda p, t: swell(p, (38, .66, 26, .05, .006), (-30, .70, 22, .05, .005), (150, .66, 30, .06, .007), (-160, .72, 24, .05, .005))
           + V((0, 0, (.007 * math.sin(3 * math.atan2(p.x, -p.y) + .6) - .006 * smooth(0, .1, p.y)) * smooth(.64, .60, p.z))) if t == "torso" else (0, 0, 0))
     cuffs(g, .140, .020, "t1.cloth")
-    front(g, .13, .867, 1.004, "t0.cloth")
+    front(g, .06, .867, .985, "t0.cloth")
     for z in (.942, .910, .880): button(g, torso_pt(.02, z, .0195), "t2.plain")
     pocket(g, .43, .836, .918, .18, .0225, "t0.cloth")
     panel(g, torso_pt, ((.23, .906), (.63, .900), (.63, .921), (.23, .928)), .0255, "t0.cloth", "torso", thick=.012, n=2)
