@@ -7,6 +7,7 @@ const WOOD_DARK := Color("#4d2a1e")
 const CREAM := Color("#f6ead2")
 var camera: Camera3D
 var target: Node3D           # o personagem, para as coisas aparecerem ao lado dele
+var lean := 0.0              # para que lado puxar: seta na tela
 var alert := 0.0             # tempo restante do "!"
 var _time := 0.0
 var _card := {}
@@ -45,6 +46,8 @@ func _draw() -> void:
 	var head := camera.unproject_position(target.get_global_transform_interpolated().origin + Vector3.UP * 1.65).round()
 	if alert > 0.0:
 		_draw_alert(head)
+	if lean != 0.0:
+		_draw_lean(head)
 	if not _card.is_empty():
 		_draw_card()
 
@@ -67,6 +70,19 @@ func _draw_alert(head: Vector2) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+## Seta grande ao lado da cabeca, com a tecla: puxe para la.
+func _draw_lean(head: Vector2) -> void:
+	var c := head + Vector2(lean * (78.0 + 7.0 * sin(_time * 11.0)), -6.0)
+	var shape := func(k: float) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		for p: Vector2 in [Vector2(-24, -11), Vector2(2, -11), Vector2(2, -24), Vector2(30, 0), Vector2(2, 24), Vector2(2, 11), Vector2(-24, 11)]:
+			pts.append(c + Vector2(p.x * lean, p.y) + Vector2(signf(p.x - 1.0) * lean, signf(p.y)) * k)
+		return pts
+	draw_colored_polygon(shape.call(4.0), WOOD_DARK)
+	draw_colored_polygon(shape.call(0.0), Color("#ffd54f"))
+	draw_string(get_theme_default_font(), c + Vector2(-14 + lean * 2.0, 7), "D" if lean > 0.0 else "A", HORIZONTAL_ALIGNMENT_CENTER, 28, 20, WOOD_DARK)
+
+
 ## O nome e o peso em letras grandes, na cor da especie; em volta do peixe, uns brilhos.
 func _draw_card() -> void:
 	var room := get_viewport_rect().size
@@ -86,8 +102,12 @@ func _draw_card() -> void:
 	var kg: float = _card.kg * clampf((_card_t - 0.25) / 0.6, 0.0, 1.0)
 	var name: String = _card.name
 	var weight := "  " + Bag.weigh(kg if _card_t < 0.85 else _card.kg)
+	var full := "  " + Bag.weigh(_card.kg)
+	if _card.has("coins"):
+		full = "  +%d" % _card.coins
+		weight = "  +%d" % roundi(_card.coins * clampf((_card_t - 0.7) / 0.7, 0.0, 1.0))
 	var a := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 50).x
-	var b := font.get_string_size("  " + Bag.weigh(_card.kg), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	var b := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 	draw_set_transform(Vector2(room.x * 0.5, room.y * 0.19), 0.0, Vector2.ONE * maxf(pop, 0.01))
 	var dark := Color("#2a1a18")
 	var at := Vector2(-(a + b) * 0.5, 0)
@@ -98,10 +118,14 @@ func _draw_card() -> void:
 				draw_string_outline(font, part[0] + Vector2(0, 2), part[1], HORIZONTAL_ALIGNMENT_LEFT, -1, part[2], 14, dark)
 			else:
 				draw_string(font, part[0], part[1], HORIZONTAL_ALIGNMENT_LEFT, -1, part[2], part[3])
-	var under := "%d cm%s" % [_card.size, "   ·   o maior até agora!" if _card.record else ""]
+	var under := "%d cm%s" % [_card.size, "   ·   o maior até agora!" if _card.record else ""] if not _card.has("coins") else "moedas do fundo do mar"
+	if _card.get("star", false):
+		under = "Pescaria perfeita!   ·   " + under
 	var c := font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	draw_string_outline(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 8, dark)
-	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record else CREAM)
+	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record or _card.get("star", false) or _card.has("coins") else CREAM)
+	if _card.get("star", false):
+		Hotbar.star(self, Vector2(-c * 0.5 - 22.0, 25), 11.0)
 	draw_set_transform(Vector2.ZERO)
 
 

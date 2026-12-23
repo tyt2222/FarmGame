@@ -2796,6 +2796,11 @@
   "FRESTA backpack.glb: entre corpo e rolo em (-0.22, 0.08, 0.83), ~1 cm de largura, vista 3 vezes, olhando para (-0.0, -1.0)"
  ],
  "pesca": [
+  "ZFIGHT fishing.glb [bau*]: bau_tampa / bau_tampa em (0.09, 0.17, 0.24), 3 cm2",
+  "ZFIGHT fishing.glb [bau*]: bau_tampa / bau_tampa em (0.08, 0.14, 0.31), 3 cm2",
+  "ZFIGHT fishing.glb [bau*]: bau_tampa / bau_tampa em (0.08, -0.14, 0.30), 2 cm2",
+  "ZFIGHT fishing.glb [bau*]: bau_tampa / bau_tampa em (-0.08, -0.14, 0.31), 3 cm2",
+  "ZFIGHT fishing.glb [bau*]: bau_tampa / bau_tampa em (-0.09, -0.17, 0.24), 6 cm2",
   "FRESTA fishing.glb: entre peixe_atum e peixe_atum em (-0.02, 0.06, -0.28), ~3 cm de largura, vista 4 vezes, olhando para (1.0, 0.0)",
   "FRESTA fishing.glb: entre vara e vara em (-0.03, -0.04, 0.08), ~3 cm de largura, vista 4 vezes, olhando para (1.0, 0.0)",
   "FRESTA fishing.glb: entre vara e vara em (-0.00, -0.04, 0.24), ~3 cm de largura, vista 4 vezes, olhando para (1.0, 0.0)",

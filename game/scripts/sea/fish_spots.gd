@@ -14,7 +14,7 @@ var sea_level := func(_x: float, _z: float) -> float: return 0.0
 var ground := func(_x: float, _z: float) -> float: return -2.0
 var to_shore := func(_x: float, _z: float) -> float: return 99.0   # metros ate a beira
 var player: Node3D
-var spots: Array[Dictionary] = []   # {pos, radius, life, show, fish, held, wait, deep}
+var spots: Array[Dictionary] = []   # {pos, radius, life, show, fish, held, wait, deep, kind: a especie}
 var _jumper: MeshInstance3D
 var _jump := {}                     # {from, to, t}
 var _jump_wait := 3.0
@@ -22,7 +22,7 @@ var _jump_wait := 3.0
 
 func _ready() -> void:
 	for i in COUNT:
-		spots.append({"pos": Vector2.ZERO, "radius": 1.0, "life": 0.0, "show": 0.0, "fish": 0, "held": false, "wait": i * 0.2, "deep": false})
+		spots.append({"pos": Vector2.ZERO, "radius": 1.0, "life": 0.0, "show": 0.0, "fish": 0, "held": false, "wait": i * 0.2, "deep": false, "kind": "sardinha"})
 	_jumper = Fishing.make_part("peixe_sardinha")
 	_jumper.visible = false
 	add_child(_jumper)
@@ -78,6 +78,7 @@ func _place(s: Dictionary, shore: bool) -> bool:
 		if ok:
 			s.pos = p
 			s.deep = to_shore.call(p.x, p.y) > DEEP
+			s.kind = Fishing.draw(s.deep)
 			s.radius = randf_range(1.45, 1.85) if s.deep else randf_range(0.85, 1.15)
 			s.life = randf_range(60.0, 120.0)
 			s.fish = randi_range(3, 5) if s.deep else randi_range(2, 4)
@@ -106,6 +107,9 @@ func _leap(delta: float) -> void:
 			return
 		var s: Dictionary = alive.pick_random()
 		var side: Vector2 = Vector2.from_angle(randf() * TAU) * s.radius * 0.6
+		var leaper := Fishing.make_part("peixe_" + str(s.kind))      # pula um dos que estao ali
+		_jumper.mesh = leaper.mesh
+		leaper.free()
 		_jump = {"from": s.pos - side, "to": s.pos + side, "t": 0.0}
 		Boat.splash_at(self, _on_water(_jump.from), true)
 	_jump.t += delta / 0.75
@@ -133,3 +137,15 @@ func for_shader() -> Array[Vector4]:
 	for s in spots:
 		out.append(Vector4(s.pos.x, s.pos.y, s.radius, smoothstep(0.0, 1.0, s.show) + (2.0 if s.deep else 0.0)))
 	return out
+
+
+## O vulto de cada cardume: o recorte da especie em fish_shade.png, e o comprimento e quantos nadam.
+func cells() -> PackedVector4Array:
+	return PackedVector4Array(spots.map(func(s: Dictionary) -> Vector4: return Fishing.shade_cell(s.kind)))
+
+
+func sizes() -> PackedVector2Array:
+	return PackedVector2Array(spots.map(func(s: Dictionary) -> Vector2:
+		var cm: Array = Bag.kind(s.kind).cm
+		var mid: float = (cm[0] + cm[1]) * 0.5
+		return Vector2(minf(Fishing.shade_long(mid) * 0.85, s.radius * 1.15), 5.0 if mid < 45.0 else 3.0 if mid < 100.0 else 2.0)))

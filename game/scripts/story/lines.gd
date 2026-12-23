@@ -125,7 +125,7 @@ const ASKS := {
 	"Otto Brandt": "Com fome eu não acerto o martelo. Troco *%s* por um bom punhado de moedas!",
 	"Lia Hart": "Quero pintar *%s* antes que vire jantar. Se trouxer, pago mais que a peixaria!",
 }
-const WANTED := ["sardinha", "sardinha", "pargo", "pargo", "robalo", "robalo", "baiacu", "atum"]      # o atum, so de vez em quando
+const WANTED := ["sardinha", "sardinha", "cavala", "cavala", "pargo", "pargo", "robalo", "robalo", "baiacu", "garoupa", "atum", "dourado"]      # os grandes, so de vez em quando
 const EXTRA := 1.7             # quanto o pedido paga a mais que a peixaria, por peixes medios
 const LEAST := 1.2             # e, com peixes grandes, no minimo isto acima do que eles valem la
 
@@ -170,7 +170,7 @@ static func asks(day: int) -> Dictionary:
 		if out.has(who) or id in fish:
 			continue
 		fish.append(id)
-		out[who] = {"id": id, "n": 1 if id == "atum" else rng.randi_range(2, 4) if id == "sardinha" else rng.randi_range(1, 2)}
+		out[who] = {"id": id, "n": 1 if id in ["atum", "dourado", "garoupa"] else rng.randi_range(2, 4) if id in ["sardinha", "cavala"] else rng.randi_range(1, 2)}
 	return out
 
 

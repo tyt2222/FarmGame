@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 
 const PALM := 0.045  # do pulso ao centro do punho fechado
 
-## lado ("L"/"R") -> {point, axis, weight?, thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
+## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), thumb?, fingers?} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
 ## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele), em graus. Os ossos de cima acompanham
 var body := func() -> Dictionary: return {}
@@ -45,6 +45,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var to := toward.slide(axis).normalized()
 		var wrist := point - to * PALM
 		var dir := wrist - a.origin
+		var lack := minf(dir.length() - (la + lb - 0.002), all[side].get("shrug", 0.0) * all[side].get("weight", 1.0))
+		if lack > 0.0:      # o ombro sobe com o braco
+			a.origin += dir.normalized() * lack
+			sk.set_bone_global_pose(up, a)
+			b = sk.get_bone_global_pose(fore)
+			dir = wrist - a.origin
 		var d := clampf(dir.length(), absf(la - lb) + 0.01, la + lb - 0.002)
 		reach_error = maxf(reach_error, dir.length() - d)
 		dir = dir.normalized()

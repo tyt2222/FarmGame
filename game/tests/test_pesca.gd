@@ -1,5 +1,6 @@
 extends "res://tests/test.gd"
-## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e mostra o peixe. pesca/peixe: direto no peixe erguido.
+## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e mostra o peixe. pesca/peixe: direto no peixe na mao;
+## pesca/vulto: a sombra de cada especie; pesca/luta: o jeito de cada peixe e o bau; pesca/familia: todas as especies juntas.
 
 
 func run() -> void:
@@ -14,14 +15,22 @@ func run() -> void:
 	await photo("vara_2", t * Vector3(-1.0, 1.2, 1.1), t * Vector3(0, 0.75, 0.2), 40.0)
 	if "peixe" in args:
 		world.camera.yaw = 180.0
-		for id in [4, 0]:
+		for id: String in ["espada", "atum", "sardinha", "palhaco", "robalo", "moreia", "bau"]:
 			f._bob_at = s._pier * Vector3(0, 0, s.END + 3.0)
 			f._spot = world.spots.spots[0]
-			f._catch = f._choose()
-			f._catch = (f.FISH[id] as Dictionary).merged({"big": 0.6, "size": 150 if id == 4 else 18, "kg": 54.3 if id == 4 else 0.08})
+			f._catch = f._choose(id)
 			f._enter(f.S.LAND)
 			await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
-			await _prize(f, str(id))
+			await _prize(f, id)
+		return
+	if "familia" in args:
+		await _family(s)
+		return
+	if "vulto" in args:
+		await _shadows(f, s)
+		return
+	if "luta" in args:
+		await _fights(f, s)
 		return
 	# um cardume bem na frente do pier, para o teste nao depender do sorteio
 	var spot: Dictionary = world.spots.spots[0]
@@ -65,10 +74,102 @@ func _prize(f: Fishing, tag := "") -> void:
 	await wait(1.3)
 	await photo("peixe%s_2" % tag)
 	check(absf(angle_difference(turned, player.look.global_rotation.y)) < 0.01, "ergue o peixe sem virar para a camera")
-	check(not world.camera.current and Bag.count() > 0, "a camera vem ate ele e o peixe vai para a mochila")
-	check(f._grip.fists.L.y > 1.15 and f._grip.fists.R.y > 1.15, "de bracos erguidos (%.2f)" % f._grip.fists.L.y)
+	check(not world.camera.current and (Bag.count() > 0 or f._catch.id == "bau"), "a camera vem ate ele e o peixe vai para a mochila")
+	var look: Transform3D = player.look.global_transform
+	await photo("mao_%s" % tag, look * Vector3(0.5, 1.4, 2.3), look * Vector3(0, 1.25, 0), 45.0)
+	var fists: Dictionary = f._grip.fists
+	if f._lifts():
+		check(fists.L.y > 1.33 and fists.R.y > 1.33, "%s: acima da cabeca, com as duas maos (%.2f)" % [f._catch.id, fists.L.y])
+	else:
+		check(fists.L.y > 0.95 and fists.R.y < 0.95, "%s: pelo rabo, com uma mao so (%.2f)" % [f._catch.id, fists.L.y])
 	await press("pescar")
 	await until(func() -> bool: return f.state == f.S.READY, 4.0)
 	await wait(0.4)
 	await photo("peixe%s_volta" % tag)
 	check(await until(func() -> bool: return world.camera.current, 2.0), "a camera volta")
+
+
+## Cardume parado na frente do pier, com a boia nele.
+func _school(f: Fishing, s, kind: String, deep := false) -> Vector3:
+	var goal: Vector3 = s._pier * Vector3(0, 0, s.END + 5.0)
+	world.spots.spots[0].merge({"pos": Vector2(goal.x, goal.z), "life": 90.0, "show": 1.0, "fish": 9, "wait": 0.0, "deep": deep, "kind": kind}, true)
+	f._to = Vector3(goal.x, f.sea_level.call(goal.x, goal.z), goal.z)
+	f._bob_at = f._to
+	f._from = f._to
+	f._shown = 1.0
+	f._thrown = true
+	f._spot = world.spots.spots[0]
+	f._spot.held = true
+	return goal
+
+
+func _shadows(f: Fishing, s) -> void:
+	var far := _school(f, s, "robalo")
+	for id: String in ["robalo", "espada"]:      # so o cardume
+		_school(f, s, id, id == "espada")
+		f._enter(f.S.READY)
+		await wait(0.5)
+		await photo("cardume_" + id, far + Vector3(0, 4.6, 1.0), far, 40.0)
+	for id: String in ["sardinha", "robalo", "baiacu", "moreia", "atum", "espada", "bau"]:
+		var goal := _school(f, s, id if id != "bau" else "pargo", id in ["atum", "espada"])
+		f._enter(f.S.WAIT)
+		f._plan_bite()
+		f._catch = f._choose(id)
+		f._nibbles.clear()
+		f._bite_in = 6.0
+		await wait(2.4)
+		check(f.hooked.w > 0.4, "%s: o vulto ronda a boia (%.2f m)" % [id, f.hooked.w])
+		await photo("vulto_" + id, goal + Vector3(0, 4.6, 1.0), goal, 40.0)
+	f._enter(f.S.AWAY)
+
+
+func _fights(f: Fishing, s) -> void:
+	world.camera.yaw = 180.0
+	for id: String in ["sardinha", "robalo", "baiacu", "atum", "espada", "bau"]:
+		_school(f, s, "sardinha")
+		var coins := Bag.coins
+		f._catch = f._choose(id)
+		f._enter(f.S.FIGHT)
+		var seen := false
+		var time := 0.0
+		while f.state == f.S.FIGHT and time < 60.0:
+			var age: bool = f._mood == "age"
+			var way: String = f._catch.way
+			hold("pescar", f.tension < (0.62 if f._holding else 0.35) and not (age and way in ["incha", "mergulha", "salta"]))
+			var side: float = f._lean_goal() if age and way == "corre" else 0.0
+			hold("direita", side > 0.0)
+			hold("esquerda", side < 0.0)
+			if age and not seen and f._mood_t < f.BURST[way] * 0.55:
+				seen = true
+				await photo("luta_" + id)
+			time += get_process_delta_time()
+			await get_tree().process_frame
+		for a: String in ["pescar", "direita", "esquerda"]:
+			hold(a, false)
+		check(f.state == f.S.LAND and f._clean, "%s: vem sem a linha avermelhar, em %.0f s" % [id, time])
+		check(await until(func() -> bool: return f.state == f.S.SHOW, 4.0), "e chega na mao")
+		await wait(1.6)
+		await photo("fim_" + id)
+		await press("pescar")
+		await until(func() -> bool: return f.state == f.S.READY, 5.0)
+		if id == "bau":
+			check(Bag.coins > coins, "o bau da moedas (%d)" % (Bag.coins - coins))
+		else:
+			check(Bag.slots.any(func(x: Dictionary) -> bool: return x.get("id", "") == id and x.stars > 0), "com estrela na mochila")
+
+
+## Todas as especies e o bau, de lado, na frente do pier.
+func _family(s) -> void:
+	var at: Vector3 = s._pier * Vector3(0, 2.6, s.END + 2.0)
+	var i := 0
+	for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id) + ["bau"]:
+		var m := Fishing.make_catch(id)
+		world.add_child(m)
+		var size := 0.62 / maxf(m.get_aabb().size.y, 0.5) if id != "bau" else 1.0
+		if id == "bau":
+			(m.get_node("tampa") as Node3D).rotation.x = -1.4
+		var spin := Basis.IDENTITY if id == "bau" else Fishing.swim_basis(Vector3.LEFT)
+		var spot := at + Vector3((i % 4 - 1.5) * 0.8, 1.0 - 0.45 * (i / 4), 0)
+		m.global_transform = Transform3D(spin.scaled(Vector3.ONE * size), spot) * Transform3D(Basis.IDENTITY, -m.get_aabb().get_center())
+		i += 1
+	await photo("familia", at + Vector3(0, 0.75, 4.2), at + Vector3(0, 0.35, 0), 34.0)

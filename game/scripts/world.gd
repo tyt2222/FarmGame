@@ -222,6 +222,11 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("fish_spots", spots.for_shader())
 	sea_material.set_shader_parameter("rings", fishing.rings)
 	sea_material.set_shader_parameter("hooked", fishing.hooked)
+	sea_material.set_shader_parameter("hooked_look", fishing.hooked_look)
+	if fishing.hooked.w > 0.0:
+		sea_material.set_shader_parameter("hooked_cell", Fishing.shade_cell(fishing._catch.id))
+	sea_material.set_shader_parameter("fish_cells", spots.cells())
+	sea_material.set_shader_parameter("fish_sizes", spots.sizes())
 	_light_sea()
 	_share_sea(mid, hits)
 	_show_island(houses.inside == "" and not lighthouse.inside)
@@ -286,7 +291,7 @@ func _share_sea(mid: Vector2, hits: PackedVector4Array) -> void:
 		if f.w > 0.0:
 			busy.append(Vector3(f.x, f.y, f.z + 1.0))
 	if fishing.hooked.w > 0.0:
-		busy.append(Vector3(fishing.hooked.x, fishing.hooked.y, 3.0))
+		busy.append(Vector3(fishing.hooked.x, fishing.hooked.y, 4.0))
 	for h in hits:
 		if h.w > 0.0:
 			busy.append(Vector3(h.x, h.y, 8.0 + 6.5 * h.z))
@@ -634,6 +639,7 @@ func _decorate() -> void:
 	ground_material.set_shader_parameter("blots", blots)
 	ground_material.set_shader_parameter("blot_dirs", dirs)
 	sea_material.set_shader_parameter("foam_map", shore.foam_map)
+	sea_material.set_shader_parameter("fish_shade", load("res://assets/textures/fish_shade.png"))
 	flora.ground = height
 	flora.shore = shore
 	flora.trail = func(x: float, z: float) -> float: return maxf(_road(x, z), _beach_trail(x, z))

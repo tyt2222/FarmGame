@@ -22,7 +22,13 @@ uniform vec4 wake_path[16];              // por onde a proa passou: x, z, idade 
 uniform vec4 fish_spots[6];      // cardumes: x, z, raio, forca (+2 em alto-mar)
 uniform vec4 rings[3];           // circulos finos: mira da boia e ondinhas (x, z, raio, forca)
 
-uniform vec4 hooked;             // peixe na linha: x, z, rumo, comprimento
+uniform vec4 fish_cells[6];      // a especie de cada cardume: recorte do vulto em fish_shade
+uniform vec2 fish_sizes[6];      // comprimento do vulto (m) e quantos nadam
+
+uniform vec4 hooked;             // peixe na linha ou rondando a boia: x, z, rumo, comprimento
+uniform vec4 hooked_cell;
+uniform vec2 hooked_look = vec2(1.0); // quanto aparece e quao gordo esta
+uniform sampler2D fish_shade : filter_nearest, repeat_disable, hint_default_black; // os vultos, um por especie (make_textures.py)
 
 uniform sampler2D foam_map : filter_linear, repeat_disable, hint_default_black; // 1 encostado em pedras e estacas, 0 a 80 cm (shore.gd)
 uniform float foam_span = 140.0;
@@ -181,6 +187,15 @@ vec3 bask(vec3 at, vec3 n) {
 	return sum;
 }
 
+// 1 dentro do vulto. q: 0 na boca a 1 na cauda, e o lado, em comprimentos do peixe
+float fish_shape(vec2 q, vec4 cell) {
+	if (q.x < 0.0 || q.x > 1.0 || abs(q.y) > 0.24) {
+		return 0.0;
+	}
+	return step(0.5, textureLod(fish_shade, cell.xy + cell.zw * vec2(q.x, 0.5 - q.y * 2.0), 0.0).r);
+}
+
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	surge = surge_at(fract(beat(world.xz)));
@@ -298,6 +313,7 @@ void fragment() {
 		float r = length(c), big = fish_spots[i].z;
 		float offshore = step(1.5, fish_spots[i].w);
 		float on = fish_spots[i].w - 2.0 * offshore;
+		float calm = hooked.w > 0.0 && distance(hooked.xy, fish_spots[i].xy) < big + 2.5 ? 0.0 : 1.0; // com um na isca, os outros somem
 		if (on <= 0.0 || r > big + 0.7) {
 			continue;
 		}
@@ -312,9 +328,9 @@ void fragment() {
 		school = max(school, step(band, 0.13) * step(0.66, lace) * 0.30 * on);
 		// fervura: pontinhos que correm pela agua dentro do cardume
 		float boil = noise(fp * 7.0 + vec2(TIME * 0.9, -TIME * 0.7) + fi);
-		school = max(school, step(0.87, boil) * step(r, big * 0.85) * 0.30 * on);
+		school = max(school, step(0.87, boil) * step(r, big * 0.85) * 0.30 * on * calm);
 		// fundo mais escuro, em degraus
-		shade = max(shade, floor((1.0 - smoothstep(0.25, 1.0, r / big)) * 3.0) / 3.0 * mix(0.26, 0.42, offshore) * on);
+		shade = max(shade, floor((1.0 - smoothstep(0.25, 1.0, r / big)) * 3.0) / 3.0 * mix(0.16, 0.24, offshore) * on);
 		// bolhas: nascem, incham e estouram num aro (no pixel da agua)
 		for (int k = 0; k < 7; k++) {
 			float id = float(i * 17 + k);
@@ -328,39 +344,39 @@ void fragment() {
 			float rim = step(abs(e - size), 0.022);
 			float fill = step(e, size) * 0.30 * (1.0 - pop);
 			float fade = step(0.08, t) * (1.0 - step(0.93, t));
-			school = max(school, max(rim * mix(0.75, 0.45, pop), fill) * fade * on);
+			school = max(school, max(rim * mix(0.75, 0.45, pop), fill) * fade * on * mix(0.35, 1.0, calm));
 		}
 		// cardume: os peixes nadam juntos em roda, cada um com seu balanco; de vez em quando um vira e brilha
 		int n = offshore > 0.5 ? 7 : 6;
-		float len = mix(0.15, 0.27, offshore);
+		n = int(fish_sizes[i].y);
+		float len = fish_sizes[i].x;
 		float turn = TIME * mix(0.55, 0.38, offshore) + fi;
 		for (int f = 0; f < 7; f++) {
 			if (f >= n) break;
 			float ff = float(f);
-			float own = turn - ff * 0.62 + 0.15 * sin(TIME * 0.7 + ff * 2.3);
+			float own = turn - ff * TAU / float(n) + 0.15 * sin(TIME * 0.7 + ff * 2.3);
 			float orbit = big * (0.30 + 0.38 * fract(ff * 0.618) + 0.04 * sin(TIME * 0.9 + ff));
 			vec2 pos = vec2(cos(own), sin(own)) * orbit;
 			vec2 ahead = vec2(-sin(own), cos(own));
 			vec2 d2 = c - pos;
-			vec2 q = vec2(dot(d2, ahead), dot(d2, vec2(-ahead.y, ahead.x))) / len;
-			q.y += 0.12 * sin(TIME * 10.0 + ff * 1.7 + q.x * 5.0) * (1.0 - smoothstep(-0.6, 0.2, q.x));
-			float body = length(q / vec2(1.0, 0.36));
-			float tail = q.x < -0.75 && q.x > -1.25 ? abs(q.y) / (0.06 + 0.9 * (-0.75 - q.x)) : 9.0;
-			float fish = step(min(body, tail), 1.0);
-			shade = max(shade, fish * mix(0.62, 0.78, offshore) * on);
-			float flash = step(0.985, sin(TIME * 1.3 + ff * 2.9 + fi)) * step(body, 0.75);
-			school = max(school, flash * 0.85 * on);
+			vec2 q = vec2(0.5 - dot(d2, ahead) / len, dot(d2, vec2(-ahead.y, ahead.x)) / len);
+			q.y += 0.06 * sin(TIME * 10.0 + ff * 1.7 - q.x * 5.0) * smoothstep(0.35, 1.0, q.x);
+			float fish = fish_shape(q, fish_cells[i]);
+			shade = max(shade, fish * mix(0.72, 0.84, offshore) * on * calm);
+			float flash = step(0.985, sin(TIME * 1.3 + ff * 2.9 + fi)) * fish * step(abs(q.x - 0.4), 0.22);
+			school = max(school, flash * 0.85 * on * calm);
 		}
 	}
 	if (hooked.w > 0.0) { // peixe fisgado: sombra presa pela boca, rabo batendo
 		vec2 ahead = vec2(sin(hooked.z), cos(hooked.z));
 		vec2 d2 = fp - hooked.xy;
 		float long = hooked.w;
-		vec2 q = vec2(dot(d2, ahead) / long + 0.42, dot(d2, vec2(-ahead.y, ahead.x)) / long);
-		q.y += 0.09 * sin(TIME * 16.0 + q.x * 7.0) * (1.0 - smoothstep(-0.3, 0.2, q.x));
-		float body = length(q / vec2(0.42, 0.19));
-		float tail = q.x < -0.30 && q.x > -0.58 ? abs(q.y) / (0.04 + 0.55 * (-0.30 - q.x)) : 9.0;
-		shade = max(shade, step(min(body, tail), 1.0) * 0.85);
+		vec2 q = vec2(-dot(d2, ahead), dot(d2, vec2(-ahead.y, ahead.x))) / long;
+		if (hooked_cell.x < 0.4 || hooked_cell.y < 0.6) { // o bau nao abana o rabo
+			q.y += 0.08 * sin(TIME * 12.0 - q.x * 6.0) * smoothstep(0.3, 1.0, q.x);
+		}
+		q.y /= hooked_look.y;
+		shade = max(shade, fish_shape(q, hooked_cell) * hooked_look.x);
 	}
 	for (int i = 0; i < 3; i++) {
 		float r = abs(distance(fp, rings[i].xy) - rings[i].z);

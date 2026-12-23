@@ -528,11 +528,13 @@ def build_fishing():
 
 
 def build_fish():
-    """Peixes de lado, um por celula."""
-    from fish_shapes import FISH, W, H, at, fins, inside
-    sheet = np.zeros((H * 3, W * 2, 4), np.uint8)
+    """Peixes de lado, um por celula, e na mesma ordem os vultos deles para a sombra na agua (fish_shade)."""
+    from fish_shapes import CHEST, FISH, SHEET, at, cell, fins, inside
+    sheet = np.zeros((SHEET[1], SHEET[0], 4), np.uint8)
     for k, f in enumerate(FISH.values()):
         polys = fins(f)
+        cx, cy, W, H = cell(k, f)
+        eye, end = f.get("eye", .11), f["top"][-1][0]
         for j in range(H):
             for i in range(W):
                 t, y = (i + .5) / W, (H / 2 - j - .5) / W
@@ -546,17 +548,33 @@ def build_fish():
                     if f["mark"] == "linha" and abs(h - .12) < .11 and t > .22: c = np.array(f["back"], float) * .70
                     if f["mark"] == "manchas" and h > .05 and (i // 3 * 7 + j // 3 * 5) % 4 == 0 and t > .2: c = c * .66
                     if f["mark"] == "faixa" and abs(h - .40) < .10: c = c * 1.22
+                    if f["mark"] == "ondas" and h > .10 and (i + (j % 4 > 1)) % 4 < 2 and t > .24: c = c * .60
+                    if f["mark"] == "listras":
+                        d = min(abs(t - b) for b in (.23, .49, .76))
+                        c = np.array((250, 246, 234), float) if d < .036 else np.array((58, 36, 38), float) if d < .062 else c
+                    if f["mark"] == "paleta" and t > .28 and (.10 < h < .62 or h >= .62 and t > .62) and not (.40 < t < .56 and h < .40): c = np.array((22, 30, 74), float)
+                    if f["mark"] == "malhas" and t > .16 and (i // 3 * 2 + j // 2 * 7) % 5 == 0: c = c * 1.28
+                    if f["mark"] == "malhas" and t > .16 and (i // 3 * 2 + j // 2 * 7) % 5 == 2: c = c * .74
+                    if f["mark"] == "renda" and t > .09 and ((i + 2 * (j % 3)) % 5 < 2) == (j % 2 == 0): c = c * .52
+                    if f["mark"] == "salpicos" and t > .22 and h < .5 and (i * 5 + j * 7) % 11 == 0: c = np.array((40, 124, 170), float)
+                    if f["mark"] == "espada" and t < .29: c = np.array((58, 64, 92) if y > 0 else (120, 126, 146), float)
+                    if f["mark"] == "espada" and t > .40 and abs(h - .34) < .10: c = c * 1.30
                     if h < -.75: c = c * .88
                     if h > .78: c = c * 1.12
-                    if abs(t - .225) < .013 and abs(h) < .62: c = c * .70      # guelra
+                    if abs(t - eye - .115) < .52 / W and abs(h) < .62 and f["mark"] != "listras": c = c * .70      # guelra
                 else:
-                    c = np.array(f["fin"], float) * (.80 if (i + j) % 3 == 0 else 1.0)
+                    c = np.array(f.get("tail_fin", f["fin"]) if t > end else f["fin"], float) * (.80 if (i + j) % 3 == 0 else 1.0)
                 real = body or any(inside(p, t, y) for p in polys)
-                sheet[k // 2 * H + j, k % 2 * W + i] = (*np.clip(c, 0, 255).astype(int), 255 if real else 0)
-        ex, ey = k % 2 * W + 4, k // 2 * H + H // 2 - max(1, round(at(f["top"], .12) * W * .45))
+                sheet[cy + j, cx + i] = (*np.clip(c, 0, 255).astype(int), 255 if real else 0)
+        ex, ey = cx + int(eye * W), cy + H // 2 - max(1, round(at(f["top"], eye + .01) * W * .45))
         sheet[ey - 1:ey + 1, ex:ex + 2, :3] = (244, 240, 226)
         sheet[ey, ex, :3] = sheet[ey - 1, ex, :3] = (38, 30, 40)
     Image.fromarray(sheet[..., :3]).save(f"{OUT}/fish.png")
+    x, y, w, h = CHEST
+    for j in range(h):
+        for i in range(w):
+            sheet[y + j, x + i, 3] = 255 if abs(i - w / 2 + .5) < 13 - (2 if j < 4 else 0) and 2 < j < h - 2 else 0
+    Image.fromarray(sheet[..., 3]).save(f"{OUT}/fish_shade.png")
 
 
 def build_pike():

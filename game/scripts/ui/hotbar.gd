@@ -157,11 +157,22 @@ static func item(ci: CanvasItem, r: Rect2, i: int, a := 1.0) -> void:
 	if s.is_empty():
 		return
 	ci.draw_texture_rect(Bag.icons[s.id], r.grow(1.0), false, Color(1, 1, 1, a))
+	if int(s.get("stars", 0)) > 0:
+		star(ci, r.position + Vector2(11, 11), 6.5, a)
 	if s.kgs.size() > 1:
 		var font := ThemeDB.get_default_theme().default_font
 		var at := r.position + Vector2(0, r.size.y - 4.0)
 		ci.draw_string_outline(font, at, str(s.kgs.size()), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, 6, Color(Color("#241813"), a))
 		ci.draw_string(font, at, str(s.kgs.size()), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, Color(Color("#ffe08a"), a))
+
+
+## A estrela da pescaria perfeita.
+static func star(ci: CanvasItem, at: Vector2, r: float, a := 1.0) -> void:
+	for part: Array in [[r * 1.42, Color("#5a3416")], [r, Color("#ffd04f")]]:
+		var pts := PackedVector2Array()
+		for i in 10:
+			pts.append(at + Vector2.from_angle(-PI * 0.5 + i * PI / 5.0) * part[0] * (1.0 if i % 2 == 0 else 0.52))
+		ci.draw_colored_polygon(pts, Color(part[1], a))
 
 
 ## Etiqueta com o nome e o peso, em cima do espaco.
