@@ -331,7 +331,7 @@ func follow(r: PackedFloat32Array, fish: String) -> void:
 
 
 func _mirror(delta: float) -> void:
-	_shown = move_toward(_shown, 0.0 if state in [S.AWAY, S.RISING, S.SITTING] else 1.0, delta / 0.28)
+	_shown = 0.0 if state in [S.AWAY, S.RISING, S.SITTING] else 1.0
 	_rod.visible = _shown > 0.0
 	_grip.active = _shown > 0.0
 	_bob.visible = _shown > 0.5 and not state in [S.LAND, S.SHOW]
@@ -648,7 +648,7 @@ func _prize_at() -> Vector3:
 	return _seen(player.look.skeleton.global_transform * (lift_at(_catch.id, _lift_size()) + (Vector3.UP * 0.2 if _catch.id == CHEST.id else Vector3.ZERO)))
 
 
-## O peixe erguido encolhe para dentro da mochila.
+## O peixe erguido vai para a mochila.
 func _drop_fish() -> void:
 	ui.hide_card()
 	unfilm.call()
@@ -658,9 +658,7 @@ func _drop_fish() -> void:
 	landed.emit(_catch.id, _catch.kg)
 	var f := _fish_mesh
 	_fish_mesh = null
-	var tween := f.create_tween()
-	tween.tween_property(f, "scale", Vector3.ONE * 0.01, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
-	tween.tween_callback(f.queue_free)
+	f.queue_free()
 
 
 func _aim_at_mouse() -> void:
@@ -910,8 +908,8 @@ func _sound_reel() -> void:
 # ------------------------------------------------------------------ vara
 ## Para onde a vara vai em cada momento.
 func _rod_goal() -> Dictionary:
-	var shoulder := {"pos": Vector3(-0.19, 0.80, 0.15), "pitch": -0.62, "roll": 0.26, "bend": 0.05, "rate": 9.0, "left": 0.0}
-	var front := {"pos": Vector3(-0.05, 0.80, 0.19), "pitch": 0.92, "roll": 0.0, "bend": 0.10, "rate": 9.0, "left": 1.0}
+	var shoulder := {"pos": Vector3(-0.24, 0.79, 0.22), "pitch": 0.10, "roll": 0.12, "bend": 0.05, "rate": 9.0, "left": 0.0}
+	var front := {"pos": Vector3(-0.12, 0.77, 0.24), "pitch": 0.70, "roll": 0.0, "bend": 0.10, "rate": 9.0, "left": 1.0}
 	match state:
 		S.AWAY, S.RISING, S.SITTING:
 			return {"pos": Vector3(-0.18, 0.84, 0.02), "pitch": -0.9, "roll": 0.5, "bend": 0.0, "rate": 9.0, "left": 0.0}
@@ -929,11 +927,11 @@ func _rod_goal() -> Dictionary:
 			front.pitch += 0.03 * sin(_t * 2.1) + _dip * 0.8
 			front.bend += _dip * 2.5
 		S.BITE:
-			front.pitch = 1.08 + 0.04 * sin(_t * 34.0)
+			front.pitch = 0.88 + 0.04 * sin(_t * 34.0)
 			front.bend = 0.55
 			front.rate = 16.0
 		S.FIGHT:
-			front.pos = Vector3(-0.05, 0.83, 0.18)
+			front.pos = Vector3(-0.08 + 0.05 * minf(0.0, _tilt.x), 0.80, 0.19)
 			front.pitch = 0.30 + 0.10 * sin(_t * 5.7) if _t > 0.35 else -0.05
 			front.roll = 0.16 * sin(_t * 1.7) - 0.75 * _tilt.x
 			front.pitch -= 0.25 * _tilt.y
@@ -954,7 +952,8 @@ func _rod_goal() -> Dictionary:
 
 
 func _move_rod(delta: float) -> void:
-	_shown = move_toward(_shown, 0.0 if state in [S.AWAY, S.RISING, S.SITTING] else 1.0, delta / 0.28)
+	var had := _shown > 0.0
+	_shown = 0.0 if state in [S.AWAY, S.RISING, S.SITTING] else 1.0
 	_rod.visible = _shown > 0.0
 	_grip.active = _shown > 0.0
 	if _shown <= 0.0:
@@ -963,7 +962,7 @@ func _move_rod(delta: float) -> void:
 	var facing := player.look.global_basis.orthonormalized()
 	_tilt = _tilt.lerp(Vector2(drag.dot(facing.x), -drag.dot(facing.z)), 1.0 - exp(-10.0 * delta))
 	var goal := _rod_goal()
-	var k := 1.0 - exp(-goal.rate * delta)
+	var k := 1.0 - exp(-goal.rate * delta) if had else 1.0      # sai da mochila ja na mao
 	var before := _pitch
 	_pos = _pos.lerp(goal.pos, k)
 	_pitch = lerpf(_pitch, goal.pitch, k)
@@ -995,26 +994,24 @@ func _chest() -> Transform3D:
 func _hold() -> Dictionary:
 	var sk := player.look.skeleton
 	var moved := _chest()
-	var grow := smoothstep(0.0, 1.0, _shown)
 	var up := smoothstep(0.0, RAISE, _t) if state == S.SHOW and _lifts() else 0.0      # erguendo o peixe com as duas maos: a vara some
-	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch)).scaled(Vector3.ONE * maxf(grow * (1.0 - up), 0.01)), moved * _pos)
+	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch)).scaled(Vector3.ONE * (1.0 if up <= 0.0 else 0.01)), moved * _pos)
 	if state == S.SHOW and _lifts():
 		var both := lift_grips(sk, _catch.id, _lift_size())
 		for hand: String in both:
 			var low := sk.global_transform * (moved * (_pos if hand == "R" else _fish_hand()))
 			both[hand].point = low.lerp(both[hand].point, up)
-			both[hand].weight = grow
 		return both
 	var t := _rod.global_transform
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
-	var out := {"R": {"point": t.origin, "axis": shaft, "weight": grow, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": shaft.cross(-face.x)}}
+	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": shaft.cross(-face.x)}}
 	if _left > 0.0:
 		if state in [S.LAND, S.SHOW]:
-			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left * grow, "thumb": true, "grasp": true, "fingers": face * Vector3(-0.5, 0.1, 1)}
+			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left, "thumb": true, "grasp": true, "fingers": face * Vector3(-0.5, 0.1, 1)}
 		else:
 			var c := _crank.global_transform
-			out["L"] = {"point": c * KNOB, "axis": -c.basis.x.normalized(), "weight": _left * grow, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": face.z}
+			out["L"] = {"point": c * KNOB, "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "thumb": true, "grasp": true, "fingers": face.z}
 	return out
 
 

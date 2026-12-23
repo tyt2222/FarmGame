@@ -385,7 +385,7 @@ func _swing_hammer(tool: Node3D, b: Basis) -> Dictionary:
 	var rest := func(i: int) -> Vector3: return sk.get_bone_global_rest(i).origin
 	var arm_length: float = (0.9 * (rest.call(up).distance_to(rest.call(up + 1)) + rest.call(up + 1).distance_to(rest.call(up + 2))) + RowGrip.PALM) * tall
 	var shoulder: Vector3 = _p(rest.call(up))
-	var low := asin(clampf((position.y + 0.90 - Carpenter.REACH * sin(Carpenter.TILT) - shoulder.y) / arm_length, -0.95, 0.4))
+	var low := asin(clampf((position.y + 0.90 - Carpenter.REACH * sin(Carpenter.TILT) - shoulder.y) / (arm_length * Carpenter.BENT), -0.95, 0.4))
 	var p := Carpenter.swing_pose(Carpenter.lift_at(t), shoulder, b, low, arm_length)
 	tool.global_transform = Carpenter.hammer_at(p)
 	return Carpenter.hammer_grip(p)

@@ -9,7 +9,6 @@ var look: ModularCharacter
 var id := ""
 var _mesh: MeshInstance3D
 var _grip := RowGrip.new()
-var _grow := 0.0
 var _t := 0.0
 
 
@@ -30,7 +29,6 @@ func hold(fish: String) -> void:
 	if id == "":
 		return
 	_mesh = Fishing.make_part("peixe_" + id)
-	_grow = 0.0
 	look.skeleton.add_child(_mesh)
 	_place()
 
@@ -39,7 +37,6 @@ func _process(delta: float) -> void:
 	if not _mesh:
 		return
 	_t += delta
-	_grow = minf(1.0, _grow + delta / 0.25)
 	# de vez em quando ainda se debate
 	_mesh.set_blend_shape_value(0, sin(_t * 22.0) * 0.7 * maxf(0.0, sin(_t * 1.1) - 0.8) * 5.0)
 
@@ -49,7 +46,7 @@ func _lifts() -> bool:
 
 
 func _place() -> void:
-	var size := smoothstep(0.0, 1.0, _grow) * 0.95 + 0.1
+	var size := 1.05
 	if _lifts():
 		var lying := Fishing.laid(id, size, 0.02 * sin(_t * 2.0)).scaled(Vector3.ONE * size)
 		_mesh.transform = _body() * Transform3D(lying, Fishing.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
@@ -74,8 +71,5 @@ func _hands() -> Dictionary:
 	_place()
 	var t := look.skeleton.global_transform
 	if not _lifts():
-		return {"R": {"point": t * (_body() * AT), "axis": t.basis.y.normalized(), "weight": _grow, "thumb": true, "grasp": true, "fingers": t.basis * Vector3(0.5, 0.1, 1)}}
-	var out := Fishing.lift_grips(look.skeleton, id, 1.05, _body())
-	for hand: String in out:
-		out[hand].weight = _grow
-	return out
+		return {"R": {"point": t * (_body() * AT), "axis": t.basis.y.normalized(), "thumb": true, "grasp": true, "fingers": t.basis * Vector3(0.5, 0.1, 1)}}
+	return Fishing.lift_grips(look.skeleton, id, 1.05, _body())

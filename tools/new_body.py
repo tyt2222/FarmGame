@@ -144,9 +144,9 @@ THUMB = [(.366, -.008, -.032, .026), (.388, -.022, -.064, .029), (.412, -.038, -
 
 # a mesma mao fechada em volta de um cabo atravessado na palma, com o centro em HOLLOW (t, u): os dedos dao a volta e o polegar fecha por baixo
 HOLLOW = (.412, -.060)
-FIST = [(.352, .001, 0, .048, .046), (.378, .003, 2, .057, .047), (.408, .003, 8, .067, .042), (.450, -.014, 40, .069, .036),
-        (.468, -.055, 88, .067, .032), (.442, -.103, 145, .063, .029), (.400, -.108, 195, .056, .022)]
-FIST_THUMB = [(.362, -.008, -.034, .026), (.354, -.038, -.058, .029), (.354, -.074, -.066, .028), (.372, -.108, -.062, .025), (.398, -.130, -.052, .016)]
+FIST = [(.352, .001, 0, .048, .046), (.378, .001, 2, .058, .050), (.408, -.002, 6, .068, .046), (.446, -.016, 38, .070, .040),
+        (.464, -.056, 88, .068, .036), (.440, -.100, 142, .064, .034), (.398, -.106, 188, .058, .030)]
+FIST_THUMB = [(.366, -.010, -.032, .028), (.366, -.044, -.056, .032), (.374, -.082, -.062, .031), (.396, -.112, -.058, .029), (.424, -.128, -.046, .021)]
 
 
 def arm(palm=PALM):
@@ -207,8 +207,8 @@ def closing(mirror):
         tree.balance()
         def move(p, tag, tree=tree, ends=ends, s=s):
             if p.x * s <= 0: return V()
-            _, i, d = tree.find(p)
-            return ends[i][1] - ends[i][0] if d < .02 else V()
+            near = [(i, max(d, 1e-5) ** -2) for _, i, d in tree.find_n(p, 4) if d < .02]   # na emenda do polegar, entre um e outro: sem dobras
+            return sum(((ends[i][1] - ends[i][0]) * w for i, w in near), V()) / sum(w for _, w in near) if near else V()
         out[name] = move
     return out
 

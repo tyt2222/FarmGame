@@ -15,7 +15,7 @@ const WALK := 1.0
 const LANE := 2.3           # corredor em volta do barco, por fora das escoras
 const REACH := 0.40         # do punho ao meio da cabeca do martelo
 const TILT := 0.20          # na batida a cabeca do martelo fica um pouco mais alta que a mao (rad)
-const SLANT := 0.55         # quanto o cabo passa torto pela mao, em vez de quebrar o pulso (rad)
+const BENT := 0.92          # na batida o cotovelo fica alto e dobrado: o antebraco desce e o cabo sai reto da mao
 const FACE := 0.105         # do meio da cabeca a face de bater
 
 var yard := Transform3D.IDENTITY
@@ -131,7 +131,7 @@ func _stand() -> Transform3D:
 	var f := _forward()
 	var b := Basis.looking_at(-f, Vector3.UP)  # o personagem olha para +Z
 	var a := _strike_arm()
-	var s := _strike.origin - f * (REACH * cos(TILT) + _arm * cos(a))
+	var s := _strike.origin - f * (REACH * cos(TILT) + _arm * BENT * cos(a))
 	var p := s - b * Vector3(_shoulder.x, 0, _shoulder.z)
 	p.y = ground.call(p.x, p.z)
 	return Transform3D(b, p)
@@ -146,7 +146,7 @@ func _forward() -> Vector3:
 ## Angulo do braco (acima da horizontal) na batida: o martelo deitado, com a face na borda
 func _strike_arm() -> float:
 	var g: float = ground.call(_strike.origin.x, _strike.origin.z)
-	return asin(clampf((_strike.origin.y + FACE - REACH * sin(TILT) - g - _shoulder.y) / _arm, -0.95, 0.4))
+	return asin(clampf((_strike.origin.y + FACE - REACH * sin(TILT) - g - _shoulder.y) / (_arm * BENT), -0.95, 0.4))
 
 
 func _place(t: Transform3D) -> void:
@@ -254,7 +254,7 @@ static func swing_pose(lift: float, shoulder: Vector3, b: Basis, low: float, rea
 	var h := lerpf(TILT, deg_to_rad(118.0), pow(lift, 0.7))
 	var arm := b.z * cos(a) + b.y * sin(a)
 	var handle := (b.z * cos(h) + b.y * sin(h) - b.x * 0.24 * lift).normalized()
-	return {"grip": shoulder + arm * reach * lerpf(1.0, 0.78, lift) - b.x * reach * 0.48 * lift, "handle": handle,
+	return {"grip": shoulder + arm * reach * lerpf(BENT, 0.78, lift) - b.x * reach * lerpf(0.16, 0.48, lift), "handle": handle, "pole": Vector3(0.9, 0.35, -0.2).lerp(Vector3(0.75, -1.0, -0.25), smoothstep(0.1, 0.8, lift)),
 		"down": (b.z * sin(h) - b.y * cos(h)).slide(handle).normalized(), "fingers": handle.cross(-b.x)}
 
 
@@ -286,7 +286,7 @@ static func hammer_at(p: Dictionary) -> Transform3D:
 
 
 static func hammer_grip(p: Dictionary) -> Dictionary:
-	return {"point": p.grip, "axis": p.handle, "thumb": true, "grasp": true, "slant": SLANT, "fingers": p.fingers}
+	return {"point": p.grip, "axis": p.handle, "thumb": true, "grasp": true, "pole": p.pole, "fingers": p.fingers}
 
 
 ## O martelo vai sempre com a mao: batendo, como a pose manda; andando, pendurado no punho que balanca.
@@ -301,7 +301,7 @@ func _carried() -> Transform3D:
 	var rest := sk.get_bone_global_rest(bone).basis.orthonormalized()
 	var fingers := rest.y
 	var thumb := Vector3.BACK.slide(fingers).normalized()
-	var handle := (thumb + fingers * 0.45).normalized()
+	var handle := thumb
 	var at := hammer_at({"handle": handle, "down": fingers.slide(handle).normalized(), "grip": fingers * RowGrip.HOLLOW.x - fingers.cross(thumb) * RowGrip.HOLLOW.y})
 	return Transform3D(rest.inverse(), Vector3.ZERO) * at
 

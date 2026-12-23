@@ -105,7 +105,6 @@ def build_body():
         g.add([mirror(p, s) for p in vs], fs, uvs, "skin.p_pe", "foot", "corpo")
     g.melts = [("leg", "foot", .035, 8)]   # partes, alcance, passadas
     finish(g, "base__corpo", rig, region_fn=body_region, sharp=42, extra={"punho_" + k: fn for k, fn in nb.closing(mirror).items()})
-    c = nb.SHOULDER + ARM_DIR * nb.HOLLOW[0] + nb.UP * nb.HOLLOW[1]
 
 
 def build_head(src, name):

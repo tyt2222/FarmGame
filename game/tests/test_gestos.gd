@@ -96,6 +96,7 @@ func _ben() -> void:
 		c._pose_hammer([0.0, 0.25, 0.56, 0.72, 0.78, 0.82][i], true)
 		await wait(0.05)
 		await _shoot("ben%d" % i, ["f", "l"], c.look.global_position, c.look.global_rotation.y)
+		await _near("ben%d" % i, c)
 
 
 ## O Ben indo de um ponto ao outro, com o martelo pendurado na mao.
@@ -114,6 +115,16 @@ func _ben_walks() -> void:
 	check(c._walking and inside <= 0.0, "andando, a mao com o martelo balanca livre (%.3f)" % inside)
 
 
+## A mao direita de perto, de quatro lados.
+func _near(name: String, c: Carpenter) -> void:
+	var t := Transform3D(c.look.global_basis.orthonormalized(), c.look.global_position)
+	var at := t.affine_inverse() * c._hammer.global_position
+	var i := 0
+	for from: Vector3 in [Vector3(-0.75, 0.1, 0), Vector3(-0.2, 0.15, 0.75), Vector3(-0.4, 0.6, 0.2), Vector3(-0.4, 0.1, -0.65)]:
+		await photo("%s_mao%d" % [name, i], t * (at + from), t * at, 40.0)
+		i += 1
+
+
 ## O Ben ouvindo alguem, martelo ao lado do corpo; e de noite, parado.
 func _ben_listens() -> void:
 	var c: Carpenter = world.shipyard.carpenter
@@ -128,6 +139,7 @@ func _ben_listens() -> void:
 		inside = maxf(inside, _depth(c._grip.fists.R, trunk))
 	check(inside <= 0.0 and c._grip.reach_error < 0.02, "conversando, o Ben nao enfia a mao no corpo (%.3f, faltou %.3f)" % [inside, c._grip.reach_error])
 	await _shoot("conversa", ["f", "l", "c"], c.look.global_position, c.look.global_rotation.y)
+	await _near("conversa", c)
 	c.listen_to = null
 	await until(func() -> bool: return c._raised >= 1.0, 20.0)
 	check(c._raised >= 1.0, "e volta a martelar")

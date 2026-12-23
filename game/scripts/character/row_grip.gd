@@ -5,7 +5,7 @@ extends SkeletonModifier3D
 const PALM := 0.045  # do pulso ao centro do punho fechado
 const HOLLOW := Vector2(0.065, 0.054)  # com "grasp": do pulso ao vao da mao fechada, para os dedos e para a palma (HOLLOW de new_body.py)
 
-## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?, slant? (rad que o cabo pode passar torto pela mao, para nao quebrar o pulso), fist? (quanto fecha, mesmo sem peso)} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
+## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?, pole? (para onde vai o cotovelo; x: para fora), slant? (rad que o cabo pode passar torto pela mao, para nao quebrar o pulso), fist? (quanto fecha, mesmo sem peso)} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
 ## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele) ou Vector3 (e quanto cai para a direita dele), em graus. Os ossos de cima acompanham
 var body := func() -> Dictionary: return {}
@@ -13,6 +13,7 @@ var body := func() -> Dictionary: return {}
 var held := Callable()
 var _closed := {}         # lado -> quanto a mao esta fechada
 var fists := {}          # lado -> centro do punho no espaco do peito em repouso, para testes
+var wrist_bend := {}     # lado -> quanto o pulso dobra (rad), para testes
 var turned := {}         # lado -> giro da mao, para testes
 var reach_error := 0.0  # quanto faltou para alcancar o cabo (m), para testes
 
@@ -80,7 +81,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 			dir = dir.normalized()
 			# cotovelo para baixo e para fora
 			var out := 1.0 if side == "L" else -1.0
-			var pole := Vector3(out * 0.75, -1.0, -0.25).slide(dir).normalized()
+			var bow: Vector3 = all[side].get("pole", Vector3(0.75, -1.0, -0.25))
+			var pole := Vector3(out * bow.x, bow.y, bow.z).slide(dir).normalized()
 			var k := (la * la - lb * lb + d * d) / (2.0 * d)
 			elbow = a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
 			if slant == 0.0 or round == 2:
@@ -101,6 +103,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		# so o giro: pela pose global, uma sobra minima de arredondamento fazia o Godot recusar o giro da mao naquele quadro
 		var arm := sk.get_bone_global_pose(sk.get_bone_parent(hand)).basis.get_rotation_quaternion()
 		sk.set_bone_pose_rotation(hand, arm.inverse() * c.basis.get_rotation_quaternion())
+		wrist_bend[side] = to.angle_to(end - elbow)
 		turned[side] = c.basis.get_rotation_quaternion()
 		var weight: float = all[side].get("weight", 1.0)
 		if grasp > 0.0:

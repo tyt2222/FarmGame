@@ -193,9 +193,10 @@ func _fights(f: Fishing, s) -> void:
 	f._caught = true
 	f._input(move)
 	check(f._mouse.distance_to(Vector2.LEFT) < 0.01, "mouse para a esquerda inclina ate o fim")
+	var fled: Vector3 = f._run      # o peixe pode sortear outra fuga enquanto a camera gira
 	world.camera.yaw += 90.0
 	await wait(1.0)
-	f._run = f._run if f._run != Vector3.ZERO else Vector3(0, 0, 1)
+	f._run = fled
 	var seen: Vector2 = f.pull_goal()
 	check(absf(seen.x) < 0.2 and absf(seen.y) > 0.9, "camera girada um quarto: agora e para cima ou para baixo (%s)" % seen)
 	f._enter(f.S.AWAY)
@@ -239,8 +240,11 @@ func _rod(f: Fishing, s) -> void:
 		var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
 		var r: Vector3 = t.affine_inverse() * f._rod.global_position
 		check(f._grip.reach_error < 0.02, "%s: a mao alcanca a vara (%.3f)" % [step[0], f._grip.reach_error])
+		check(f._grip.wrist_bend.R < 1.0, "%s: o pulso nao quebra (%.2f)" % [step[0], f._grip.wrist_bend.R])
 		await photo("mao_%s" % step[0], t * (r + Vector3(-0.55, 0.15, 0.45)), t * r, 38.0)
 		await photo("dentro_%s" % step[0], t * (r + Vector3(0.35, 0.35, 0.65)), t * r, 38.0)
+		await photo("lado_%s" % step[0], t * Vector3(-2.2, 1.2, 1.2), t * Vector3(0, 0.85, 0.2), 42.0)
+		await photo("frente_%s" % step[0], t * Vector3(0.7, 1.2, 2.5), t * Vector3(0, 0.85, 0.2), 42.0)
 		if step[1] == f.S.FIGHT:
 			await photo("corpo_%s" % step[0], t * Vector3(0.3, 1.9, -2.9), t * Vector3(0, 0.95, 0.3), 45.0)
 
