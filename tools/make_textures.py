@@ -118,6 +118,23 @@ def gray(name, a):
     Image.fromarray(np.stack([a] * 3, -1)).save(f"{OUT}/{name}.png")
 
 
+def build_strands():
+    """Fios do cabelo: uma volta da cabeca na largura; os escuros nascem na barra (embaixo) e sobem ate alturas diferentes."""
+    r, a = np.random.default_rng(5), np.full((72, 112), .965)
+    x = 1
+    while x < 110:   # reflexos claros, no meio do comprimento
+        y, h = r.integers(14, 30), r.integers(8, 20)
+        a[72 - y - h:72 - y, x:x + 2] = 1
+        x += r.integers(7, 14)
+    x = 0
+    while x < 110:
+        w, h, v = r.choice([1, 2, 2, 3]), r.integers(5, 14) if r.random() < .6 else r.integers(14, 28), r.choice([.86, .89, .92])
+        a[72 - h:, x:x + w] = v
+        a[72 - h - 3:72 - h, x + 1:x + w] = (v + .965) / 2   # a ponta de cima afina
+        x += w + r.integers(2, 5)
+    gray("fios", a)
+
+
 def build_fabrics():
     yy, xx = np.mgrid[0:N, 0:N]
     soft = steps(noise(N, N, 5))
@@ -133,6 +150,7 @@ def build_fabrics():
     gray("dots", .86 + .14 * (((xx + 2 * ((yy // 5) % 2)) % 5 < 2) & (yy % 5 < 2)))
     rng.random(N)  # mantem o sorteio das texturas que vem depois
     gray("hair", np.full((1, 20), .985))  # lisa: quem faz as mechas e a forma
+    build_strands()
     gray("plaid", .64 + .18 * ((xx // 5) % 2) + .18 * ((yy // 5) % 2))
     for _ in range(95): rng.integers(0, 48, 2), rng.integers(3)  # mantem o sorteio das texturas que vem depois
 
