@@ -351,7 +351,7 @@ def build_clothes():
     x = np.arange(72)
     wave = np.where(np.abs(x % 36 - 18) < 4, -1, 0)  # sobem um pouco nas costuras dos lados
     for y in range(15, 48, 5):
-        for i in x: p.rect(i, y + wave[i], 1, 2, (.42, .50, .60))
+        for i in (*x, 72, 127): p.rect(i, y + wave[i % 72 if i < 73 else 0], 1, 2, (.42, .50, .60))  # uma coluna a mais de cada lado: a costura das costas nao abre
     for a in (((24, 13), (27, 21), (26, 32)), ((49, 15), (46, 22), (47, 33)), ((21, 30), (27, 35), (34, 34)), ((6, 14), (9, 22), (7, 34)), ((64, 15), (62, 24), (66, 34))): p.fold(a, 4.0, .11)
     p.save("p_marinheira")
 

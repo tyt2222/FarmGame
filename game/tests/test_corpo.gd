@@ -1,6 +1,6 @@
 extends "res://tests/test.gd"
 ## Moradores e visuais prontos em fila, na luz da ilha, para conferir o corpo com roupa, cabelo, barba e chapeu.
-## "corpo/rook" mostra so quem tem "rook" no nome; "corpo/cabelos" e "corpo/chapeus" mostram as cabecas de perto. Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
+## "corpo/rook" mostra so quem tem "rook" no nome; "corpo/cabelos" e "corpo/chapeus" mostram as cabecas de perto; "corpo/roupas", cada peca de cima e de baixo ("corpo/roupas/cima": so elas). Com "aberto" fica na tela: arrastar gira, rolar aproxima, Espaco troca a animacao.
 
 const ANIMS := ["parado", "andar", "correr", "acenar", "sentado"]
 const ROW := 5
@@ -21,6 +21,9 @@ func run() -> void:
 	_stage()
 	if "previa" in args:
 		await _versus()
+		return
+	if "roupas" in args:
+		await _clothes()
 		return
 	if "cabelos" in args or "chapeus" in args:
 		await _heads()
@@ -90,6 +93,41 @@ func _heads() -> void:
 	old.apply_config({"parts": {"cabelo": {"id": "trancas"}}})
 	check(old.parts.cabelo.id == "tranca", "save antigo com trancas ganha o cabelo novo")
 	old.free()
+
+
+## Cada peca de cima e de baixo no corpo feminino, no masculino e no robusto, parada, correndo e sentada.
+func _clothes() -> void:
+	var tests := []
+	for id: String in ModularCharacter.options("cima") if "baixo" not in args else []:
+		tests.append([id, {"cima": {"id": id}, "baixo": {"id": "short"}}])
+	for id: String in ModularCharacter.options("baixo") if "cima" not in args else []:
+		tests.append([id, {"cima": {"id": "camiseta"}, "baixo": {"id": id}}])
+	_far = 3.3
+	_high = 0.66
+	for t: Array in tests:
+		for i in 4:
+			var look: Dictionary = [{"feminino": 1.0}, {}, {"robusto": 1.0}, {"feminino": 1.0}][i]
+			var parts: Dictionary = t[1].duplicate(true)
+			parts.merge({"cabelo": {"id": "coque"}, "pes": {"id": "botas" if i == 2 else "sandalias"}})
+			if i == 3:
+				parts.costas = {"id": "mochila"}
+			_put({"parts": parts, "colors": {"pele": "#f2c39b", "cabelo": "#8a4b2a"}, "shape": look}, (i - 1.5) * 0.76, "")
+		for side: int in [15, 90, 180]:
+			_yaw = side
+			await _shot("roupa_%s_%d" % [t[0], side])
+		_yaw = 50.0
+		for a: String in ["correr", "sentado"]:
+			for h in heroes:
+				h.play(a, 1.0, 0.0)
+			await wait(0.3)
+			await _shot("roupa_%s_%s" % [t[0], a])
+		_yaw = 130.0
+		await _shot("roupa_%s_sentado_costas" % t[0])
+		for n in stand:
+			n.queue_free()
+		stand.clear()
+		heroes.clear()
+	check(tests.size() > 5, "todas as roupas aparecem")
 
 
 ## Cabelos lado a lado na mesma cor: "corpo/previa/liso/jogado".
