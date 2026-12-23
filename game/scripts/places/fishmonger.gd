@@ -4,7 +4,7 @@ extends Node3D
 ## depois descansa apoiada no balcao e recomeca. Tudo no espaco da banca (stall): balcao em -Z, freguesia em +Z.
 
 const TOP := 0.72
-const STAND := Vector3(-0.12, 0, -0.78)    # de pe atras do balcao
+const STAND := Vector3(-0.12, 0, -0.93)    # de pe atras do balcao
 const BOARD := Vector3(-0.15, TOP + 0.037, -0.38)
 const CRATE := Vector3(0.38, TOP + 0.09, -0.36)
 const BASIN := Vector3(-0.66, TOP + 0.075, -0.36)
@@ -32,6 +32,9 @@ var _step := 0
 var _t := 0.0
 var _hands := {}
 var _length := 0.42
+var _was := []            # onde a faca e a mao esquerda estavam quando a fase comecou: passam de uma a outra sem pular
+var _now := []
+var _mix := 1.0
 
 
 func _ready() -> void:
@@ -101,6 +104,9 @@ func _process(delta: float) -> void:
 	elif _t >= 1.0:
 		_t = 0.0
 		_step = (_step + 1) % STEPS.size()
+		_was = _now
+		_mix = 0.0
+	_mix = minf(1.0, _mix + delta / 0.35)
 	_pose()
 
 
@@ -124,7 +130,7 @@ func _pose() -> void:
 	var t := _t
 	var on_board := BOARD + Vector3(-_length * 0.5, 0.025, 0)          # boca do peixe na tabua
 	var fish := _lying(on_board)
-	var rest_knife := [BOARD + Vector3(-0.30, 0.0, -0.06), Vector3(-0.3, -0.25, 1).normalized(), Vector3.UP]  # ponta, direcao, costas
+	var rest_knife := [BOARD + Vector3(-0.30, 0.0, -0.06), Vector3(0.9, -0.12, 0.6).normalized(), Vector3.UP]  # ponta, direcao, costas
 	var knife_at: Array = rest_knife
 	var left := {}
 	_fish.visible = true
@@ -135,13 +141,13 @@ func _pose() -> void:
 			var k := smoothstep(0.0, 0.6, s) if push else 1.0 - smoothstep(0.6, 1.0, s)
 			var x := lerpf(0.02, -0.26, k)
 			var contact := BOARD + Vector3(x, 0.06 + (0.0 if push else 0.035), 0)
-			var d := Vector3(0, -0.45, 1).normalized()
+			var d := Vector3(0.9, -0.40, 0.7).normalized()
 			knife_at = [contact, d, Vector3(0.6, 0.8, 0).slide(d).normalized()]
 		"cortar":
 			var s := fmod(t * CHOPS, 1.0)
 			var lift := 0.16 * (smoothstep(0.0, 0.4, s) - smoothstep(0.42, 0.55, s)) if s < 0.55 else 0.0
 			var contact := on_board + Vector3(0.06, 0.03 + lift, 0)
-			var d := Vector3(0, -0.15, 1).normalized()
+			var d := Vector3(0.8, -0.15, 0.8).normalized()
 			knife_at = [contact, d, Vector3.UP.slide(d).normalized()]
 		"empurrar":
 			var k := smoothstep(0.0, 0.7, t)
@@ -151,21 +157,26 @@ func _pose() -> void:
 			fish = _lying(p)
 			_fish.visible = t < 0.95
 			var tail := p + Vector3(_length * 0.95, 0.03, 0)
-			var d := Vector3(0, 0, 1)
-			knife_at = [tail, d, Vector3.UP]
+			var d := Vector3(0.9, -0.20, 0.6).normalized()
+			knife_at = [tail, d, Vector3.UP.slide(d).normalized()]
 		"descanso":  # apoiada no balcao, a faca deitada na tabua
 			_fish.visible = false
-			knife_at = [BOARD + Vector3(-0.26, 0.0, -0.07), Vector3(-0.35, -0.12, 1).normalized(), Vector3(0, 1, 0.1)]
+			knife_at = [BOARD + Vector3(-0.26, 0.0, -0.07), Vector3(0.9, -0.12, 0.6).normalized(), Vector3.UP]
 	_fish.transform = stall * fish
 	# mao esquerda: no rabo do peixe enquanto ele esta na tabua ou indo para ela; senao, apoiada no balcao
 	var tail_grip := fish.origin + Vector3(_length * 0.85, 0.04, 0)
 	if name in ["raspar", "cortar"]:
-		left = {"point": stall * tail_grip, "axis": stall.basis * Vector3(0, 0, 1), "fingers": stall.basis * Vector3(0, -1, 0.3).normalized()}
+		left = {"point": stall * tail_grip, "axis": stall.basis * Vector3(-1, 0, 0), "shrug": 0.05, "thumb": true, "grasp": 0.6, "bend": 0.9, "fingers": stall.basis * Vector3(0, 0, 1)}
 	else:
-		left = {"point": stall * Vector3(0.16, TOP + 0.05, -0.47), "axis": stall.basis * Vector3(1, 0, 0), "fingers": stall.basis * Vector3(0, -1, 0.4).normalized()}
+		left = {"point": stall * Vector3(0.16, TOP + 0.05, -0.47), "axis": stall.basis * Vector3(-1, 0, 0), "shrug": 0.05, "thumb": true, "grasp": 0.3, "bend": 0.9, "fingers": stall.basis * Vector3(0, 0, 1)}
+	var soft := smoothstep(0.0, 1.0, _mix)
+	if soft < 1.0 and _was:
+		knife_at = [(_was[0] as Vector3).lerp(knife_at[0], soft) + Vector3.UP * 0.04 * sin(PI * soft), (_was[1] as Vector3).slerp(knife_at[1], soft).normalized(), (_was[2] as Vector3).slerp(knife_at[2], soft).normalized()]
+		left.point = (_was[3] as Vector3).lerp(left.point, soft)
+	_now = [knife_at[0], knife_at[1], knife_at[2], left.point]
 	# faca: a lamina encosta no ponto; o punho fica atras dela
 	var d: Vector3 = stall.basis * (knife_at[1] as Vector3)
 	var spine: Vector3 = (stall.basis * (knife_at[2] as Vector3)).slide(d).normalized()
 	var grip: Vector3 = stall * (knife_at[0] as Vector3) - d * BLADE
 	_knife.transform = Transform3D(Basis(spine.cross(-d).normalized(), spine, -d), grip)
-	_hands = {"R": {"point": grip, "axis": d}, "L": left}
+	_hands = {"R": {"point": grip, "axis": d, "shrug": 0.05, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": stall.basis * Vector3(0.6, 0, 1)}, "L": left}

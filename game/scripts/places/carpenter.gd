@@ -286,7 +286,7 @@ static func hammer_at(p: Dictionary) -> Transform3D:
 
 
 static func hammer_grip(p: Dictionary) -> Dictionary:
-	return {"point": p.grip, "axis": p.handle, "thumb": true, "grasp": true, "pole": p.pole, "fingers": p.fingers}
+	return {"point": p.grip, "axis": p.handle, "thumb": true, "grasp": true, "free": true, "pole": p.pole, "fingers": p.fingers}
 
 
 ## O martelo vai sempre com a mao: batendo, como a pose manda; andando, pendurado no punho que balanca.

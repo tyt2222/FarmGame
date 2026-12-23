@@ -145,7 +145,7 @@ func _greet() -> void:
 	await wait(0.2)
 	var fm = world.market.fishmonger
 	var q: Vector3 = shop.affine_inverse() * fm.look.global_position
-	check(fm.visible and q.distance_to(Vector3(-2.19, 0, -2.54)) < 0.1, "Lorraine atende atras do balcao, dentro da loja %s" % q)
+	check(fm.visible and q.distance_to(Vector3(-2.34, 0, -2.54)) < 0.1, "Lorraine atende atras do balcao, dentro da loja %s" % q)
 
 
 ## Quem chega a taverna entra pela porta e anda ate a mesa; no balcao so a Marina.

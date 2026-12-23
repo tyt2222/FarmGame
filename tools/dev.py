@@ -5,6 +5,7 @@
   python tools/dev.py aceitar casas/cecily              os defeitos de agora passam a ser os conhecidos
   python tools/dev.py testar [casas farol ...] [--fotos]  joga sozinho os testes de game/tests, varios ao mesmo tempo
   python tools/dev.py foto casas/cecily ["x,y,z>x,y,z>fov" ...]   fotos numa folha so: build/testes/<lugar>.png
+  python tools/dev.py folha poses/peixe [x_ robalo ...]   junta as fotos que um teste tirou (x_: so as com defeito)
   python tools/dev.py importar                          so a importacao do Godot
   python tools/dev.py abrir                             abre o jogo de verdade, para quem vai jogar
   python tools/dev.py tudo                              texturas, todos os modelos e importacao
@@ -44,6 +45,7 @@ MODELS = {
 for _h in HOMES:
     MODELS["casas/" + _h] = ("build_houses.py", "houses/" + _h, ["--apart", _h + "_int_", "--apart", _h + "_sotao_"])
 # erros que o Godot sempre da ao fechar, sem relacao com o jogo
+POSES = ["poses/" + g for g in ("oficio", "peixe-mulher", "peixe-homem", "vara-mulher", "vara-homem", "barco", "clipes")]   # o verificador de animacao, um grupo por processo
 NOISE = ("ObjectDB instances", "resources still in use", "leaked at exit", "RID allocations")
 
 
@@ -196,6 +198,8 @@ def play(test, args=(), draw=False, limit=120):
         seen.setdefault((lines[i][:18], place), []).append(lines[i][:220])
     for (_, place), same in seen.items():
         told.append("%s  %s  (%d vezes)" % (same[0], place, len(same)))
+    broken = [l for l in told if "Parse Error" in l and "depended" not in l]
+    told = broken[:3] or told      # erro de escrita: o resto e consequencia dele
     end = re.search(r"^FIM (\d+) (\d+)", text, re.M)
     if not end:
         told.append("nao terminou em %d s; log em %s" % (limit, log))
@@ -216,9 +220,11 @@ def tests(names):
     for n in names:
         if n.split("/")[0] not in every:
             sys.exit("Teste desconhecido: %s. Existem: %s" % (n, ", ".join(every)))
+    names = names or [n for n in every if n not in ("fps", "custo")]
+    names = [m for n in names for m in (POSES if n == "poses" else [n])]
     good = True
     with cf.ThreadPoolExecutor(3) as pool:
-        jobs = {pool.submit(play, n.split("/")[0], n.split("/")[1:], draw): n for n in names or [n for n in every if n not in ("fps", "custo")]}
+        jobs = {pool.submit(play, n.split("/")[0], n.split("/")[1:], draw, 240 if n.startswith("poses") else 120): n for n in names}
         for job in cf.as_completed(jobs):
             ok, took, told, _, count = job.result()
             good = good and ok
@@ -226,6 +232,24 @@ def tests(names):
             for l in told:
                 print("   " + l)
     return good
+
+
+def sheet(folder, words):
+    """Junta as fotos de um teste numa so: folha poses/peixe [palavras que o nome deve ter]. So as com defeito: x_."""
+    from PIL import Image
+    path = os.path.join(OUT, re.sub(r"\W+", "_", folder))
+    shots = sorted(f for f in os.listdir(path) if f.endswith(".png") and f != "folha.png" and (not words or any(w in f for w in words)))[:42]
+    if not shots:
+        sys.exit("Nenhuma foto em " + path)
+    cols, w = min(6, len(shots)), 330
+    out = Image.new("RGB", (w * cols, w * -(-len(shots) // cols)))
+    for i, f in enumerate(shots):
+        m = Image.open(os.path.join(path, f)).convert("RGB")
+        x, half = m.width // 2, m.height // 2
+        out.paste(m.crop((x - half, 0, x + half, m.height)).resize((w, w)), (i % cols * w, i // cols * w))
+    out.save(os.path.join(path, "folha.png"))
+    print("FOLHA   %s: %s" % (os.path.join(path, "folha.png"), ", ".join(f[:-4] for f in shots)))
+    return True
 
 
 def photos(place, views):
@@ -271,6 +295,8 @@ def main(argv):
         return tests(rest)
     if what == "foto":
         return photos(rest[0], rest[1:])
+    if what == "folha":
+        return sheet(rest[0], rest[1:])
     if what == "importar":
         return bring_in()
     if what == "abrir":

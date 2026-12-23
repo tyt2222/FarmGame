@@ -5,12 +5,13 @@ extends SkeletonModifier3D
 const PALM := 0.045  # do pulso ao centro do punho fechado
 const HOLLOW := Vector2(0.065, 0.054)  # com "grasp": do pulso ao vao da mao fechada, para os dedos e para a palma (HOLLOW de new_body.py)
 
-## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?, pole? (para onde vai o cotovelo; x: para fora), slant? (rad que o cabo pode passar torto pela mao, para nao quebrar o pulso), fist? (quanto fecha, mesmo sem peso)} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
+## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?, pole? (para onde vai o cotovelo; x: para fora), free? (a mao gira em volta do cabo ate alinhar com o antebraco), bend? (rad que o pulso pode dobrar; o resto cede como em slant), slant? (rad que o cabo pode passar torto pela mao, para nao quebrar o pulso), fist? (quanto fecha, mesmo sem peso)} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
 ## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele) ou Vector3 (e quanto cai para a direita dele), em graus. Os ossos de cima acompanham
 var body := func() -> Dictionary: return {}
 ## Depois de cada mao: lado, onde ela estaria com peso 1 e onde ficou, no espaco global. Para prender uma ferramenta nela.
 var held := Callable()
+var _twists := {}         # lado -> giro da mao em volta do antebraco no quadro anterior
 var _closed := {}         # lado -> quanto a mao esta fechada
 var fists := {}          # lado -> centro do punho no espaco do peito em repouso, para testes
 var wrist_bend := {}     # lado -> quanto o pulso dobra (rad), para testes
@@ -37,9 +38,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if not all.get(side, {}).has("grasp"):
 			_close(sk, side, 0.0)
 	for side: String in all:
-		var up := _bone(sk, "upperarm", side)
-		var fore := _bone(sk, "forearm", side)
-		var hand := _bone(sk, "hand", side)
+		var up := find(sk, "upperarm", side)
+		var fore := find(sk, "forearm", side)
+		var hand := find(sk, "hand", side)
 		var point: Vector3 = inv * (all[side].point as Vector3)
 		var axis: Vector3 = (inv.basis * (all[side].axis as Vector3)).normalized()
 		var a := sk.get_bone_global_pose(up)
@@ -56,16 +57,22 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var grasp := float(all[side].get("grasp", 0.0))
 		var hollow := to * PALM
 		var slant: float = all[side].get("slant", 0.0)
+		var spins: bool = all[side].get("free", false)
+		var most: float = all[side].get("bend", PI)
+		var again := 4 if spins or slant > 0.0 or most < PI else 1
 		var straight := to
+		var shaft := axis
 		var dir := Vector3.ZERO
 		var d := 0.0
 		var elbow := Vector3.ZERO
-		for round in 3 if slant > 0.0 else 1:
+		for round in again:
 			if round > 0:      # a mao cede para o lado do antebraco, e o cabo passa inclinado por ela
 				var arm_dir := (a.origin + dir * d - elbow).normalized()
+				if spins and arm_dir.slide(shaft).length() > 0.15:      # em volta do cabo, a mao vira para onde o antebraco aponta
+					straight = arm_dir.slide(shaft).normalized()
 				var bent := straight.angle_to(arm_dir)
-				to = straight.slerp(arm_dir, minf(1.0, slant / maxf(bent, 0.001)))
-				axis = axis.slide(to).normalized()
+				to = straight.slerp(arm_dir, clampf(maxf(slant, bent - most) / maxf(bent, 0.001), 0.0, 1.0))
+				axis = shaft.slide(to).normalized()
 			if grasp > 0.0:      # com thumb a largura da mao segue axis, e a palma fica certa
 				hollow = to * HOLLOW.x + to.cross(axis) * HOLLOW.y * lerpf(0.4, 1.0, grasp) * (1.0 if side == "L" else -1.0)
 			var wrist := point - hollow
@@ -86,7 +93,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 			var pole := (to_rest.basis.inverse() * aside if all[side].has("pole") else aside).slide(dir).normalized()
 			var k := (la * la - lb * lb + d * d) / (2.0 * d)
 			elbow = a.origin + dir * k + pole * sqrt(maxf(0.0, la * la - k * k))
-			if slant == 0.0 or round == 2:
+			if round == again - 1:
 				reach_error = maxf(reach_error, lack * all[side].get("weight", 1.0))
 		var end := a.origin + dir * d
 		fists[side] = to_rest * (end + hollow)
@@ -101,6 +108,17 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var along := axis if all[side].get("thumb", false) or (c.basis * rest.inverse() * width).dot(axis) > 0.0 else -axis
 		var from := Basis(rest.y.normalized(), width, rest.y.normalized().cross(width))
 		c.basis = Basis(to, along, to.cross(along)) * from.inverse() * rest
+		# o antebraco gira junto metade do que a mao gira, como de verdade: nada de pulso torcido
+		var pose := sk.get_bone_global_pose(fore)
+		var set_ := (sk.get_bone_global_rest(fore).basis.inverse() * rest).get_rotation_quaternion()
+		var spun := (pose.basis.inverse() * c.basis).get_rotation_quaternion() * set_.inverse()
+		var last: float = _twists.get(side, 0.0)      # perto de meia volta, continua para o lado em que ja estava girando
+		var twist := wrapf(2.0 * atan2(spun.y, spun.w), last - PI, last + PI)
+		if absf(twist) > PI * 1.25:
+			twist = wrapf(twist, -PI, PI)
+		_twists[side] = twist
+		pose.basis = pose.basis * Basis(Vector3.UP, twist * 0.5)
+		sk.set_bone_global_pose(fore, pose)
 		# so o giro: pela pose global, uma sobra minima de arredondamento fazia o Godot recusar o giro da mao naquele quadro
 		var arm := sk.get_bone_global_pose(sk.get_bone_parent(hand)).basis.get_rotation_quaternion()
 		sk.set_bone_pose_rotation(hand, arm.inverse() * c.basis.get_rotation_quaternion())
@@ -133,7 +151,7 @@ func _close(sk: Skeleton3D, side: String, k: float) -> void:
 				m.set_blend_shape_value(i, k)
 
 
-func _bone(sk: Skeleton3D, part: String, side: String) -> int:
+static func find(sk: Skeleton3D, part: String, side: String) -> int:
 	var i := sk.find_bone(part + "." + side)
 	return i if i >= 0 else sk.find_bone(part + "_" + side)
 

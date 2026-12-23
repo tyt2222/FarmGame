@@ -3,7 +3,7 @@ extends Node
 ## O peixe escolhido na barra: os pequenos pelo rabo, com uma mao so; os grandes acima da cabeca, com as duas. Serve ao jogador e
 ## aos amigos.
 
-const AT := Vector3(-0.33, 0.86, 0.16)     # a mao que segura o rabo, no espaco do personagem em repouso
+const AT := Vector3(-0.30, 0.80, 0.23)     # a mao que segura o rabo, no espaco do personagem em repouso
 
 var look: ModularCharacter
 var id := ""
@@ -71,5 +71,5 @@ func _hands() -> Dictionary:
 	_place()
 	var t := look.skeleton.global_transform
 	if not _lifts():
-		return {"R": {"point": t * (_body() * AT), "axis": t.basis.y.normalized(), "thumb": true, "grasp": true, "fingers": t.basis * Vector3(0.5, 0.1, 1)}}
+		return {"R": {"point": t * (_body() * AT), "axis": t.basis.y.normalized(), "thumb": true, "grasp": true, "free": true, "pole": Vector3(0.35, -1.0, -0.7), "fingers": t.basis * Vector3(0.2, 0.1, 1)}}
 	return Fishing.lift_grips(look.skeleton, id, 1.05, _body())

@@ -22,7 +22,7 @@ const RED := 0.75               # tensao em que a linha fica vermelha
 const SNAP_TIME := 0.8          # segurando no maximo por isso, arrebenta
 const LAND_AT := 1.6            # perto assim, o peixe esta na mao
 const ESCAPE := 4.0             # afastou isso alem de onde fisgou, fugiu
-const LIFT := 1.37              # altura das maos com o peixe acima da cabeca
+const LIFT := 1.41              # altura das maos com o peixe acima da cabeca
 const RAISE := 0.32             # segundos ate la em cima
 ## Mesma ordem de tools/fish_shapes.py. open: so em alto-mar; pull: forca na linha; fat: quilos por metro cubico de comprimento;
 ## price: moedas por peixe e por quilo; tint: a cor do nome.
@@ -47,6 +47,7 @@ const CHEST := {"id": "bau", "name": "Baú do tesouro", "cm": [60, 60], "pull": 
 const CHEST_ODDS := 0.07
 const CHEST_COINS := [[40, 120], [120, 280]]     # perto da praia, em alto-mar
 const ANY := "robalo"              # o vulto de quem ainda nao foi fisgado: igual para todos
+const AHEAD := {"bau": 0.30, "espada": 0.29, "garoupa": 0.27, "atum": 0.23}      # quanto a peca erguida fica para a frente, para nao entrar na cabeca nem no chapeu (as outras: 0.20)
 const HANDS := 0.24               # do meio do peixe erguido a cada mao
 const HINGE := Vector3(0, 0.24, -0.17)
 const TAIL := 0.83                # onde se segura o rabo, da boca para tras
@@ -923,32 +924,35 @@ func _find_pace(delta: float) -> void:
 
 ## Para onde a vara vai em cada momento.
 func _rod_goal() -> Dictionary:
-	var shoulder := {"pos": Vector3(-0.13, 0.87, 0.19), "pitch": -0.80, "roll": 0.28, "bend": 0.05, "rate": 9.0, "left": 0.0}
+	var shoulder := {"pos": Vector3(-0.13, 0.89, 0.21), "pitch": -0.80, "roll": 0.28, "bend": 0.05, "rate": 9.0, "left": 0.0}
 	var front := {"pos": Vector3(-0.12, 0.77, 0.24), "pitch": 0.70, "roll": 0.0, "bend": 0.10, "rate": 9.0, "left": 1.0}
 	match state:
 		S.AWAY, S.RISING, S.SITTING:
 			return {"pos": Vector3(-0.18, 0.84, 0.02), "pitch": -0.9, "roll": 0.5, "bend": 0.0, "rate": 9.0, "left": 0.0}
-		S.READY:
+		S.READY:      # correndo o tronco cai para a frente: o cabo sai da frente da barriga
+			shoulder.pos += Vector3(-0.07, 0.02, 0.07) * _pace
+			shoulder.pitch -= 0.14 * _pace
 			return shoulder
 		S.CHARGE:
-			return {"pos": Vector3(-0.20, 0.98, 0.07), "pitch": -1.18, "roll": 0.30, "bend": 0.08 + 0.02 * sin(_t * 14.0), "rate": 10.0, "left": 0.0}
+			return {"pos": Vector3(-0.21, 0.98, 0.11), "pitch": -1.18, "roll": 0.30, "bend": 0.08 + 0.02 * sin(_t * 14.0), "rate": 10.0, "left": 0.0}
 		S.CAST:
 			if _t < 0.10:
-				return {"pos": Vector3(-0.20, 1.00, 0.03), "pitch": -1.45, "roll": 0.28, "bend": 0.2, "rate": 22.0, "left": 0.0}
+				return {"pos": Vector3(-0.21, 0.98, 0.12), "pitch": -1.45, "roll": 0.28, "bend": 0.2, "rate": 22.0, "left": 0.0}
 			if _t < 0.42:
-				return {"pos": Vector3(-0.09, 0.90, 0.25), "pitch": 1.22, "roll": 0.0, "bend": 0.2, "rate": 20.0, "left": 0.0}
+				return {"pos": Vector3(-0.10, 0.90, 0.29), "pitch": 1.22, "roll": 0.0, "bend": 0.2, "rate": 20.0, "left": 0.0}
 			front.rate = 7.0
 		S.WAIT:
 			front.pitch += 0.03 * sin(_t * 2.1) + _dip * 0.8
 			front.bend += _dip * 2.5
 		S.BITE:
+			front.pos.z += 0.03
 			front.pitch = 0.88 + 0.04 * sin(_t * 34.0)
 			front.bend = 0.55
 			front.rate = 16.0
 		S.FIGHT:
-			front.pos = Vector3(-0.08 + 0.05 * minf(0.0, _tilt.x), 0.80, 0.19)
+			front.pos = Vector3(-0.08 + 0.05 * minf(0.0, _tilt.x), 0.80, 0.25)
 			front.pitch = 0.30 + 0.10 * sin(_t * 5.7) if _t > 0.35 else -0.05
-			front.roll = 0.16 * sin(_t * 1.7) - 0.75 * _tilt.x
+			front.roll = 0.16 * sin(_t * 1.7) - (0.75 if _tilt.x > 0.0 else 0.55) * _tilt.x
 			front.pitch -= 0.25 * _tilt.y
 			front.bend = 0.3 + 0.65 * tension + (0.07 * sin(_t * 40.0) if tension >= RED else 0.0)
 			front.rate = 14.0
@@ -1012,7 +1016,7 @@ func _hold() -> Dictionary:
 	var moved := _chest()
 	var up := smoothstep(0.0, RAISE, _t) if state == S.SHOW and _lifts() else 0.0      # erguendo o peixe com as duas maos: a vara some
 	var step := _step()
-	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch + 0.10 * step)).scaled(Vector3.ONE * (1.0 if up <= 0.0 else 0.01)), moved * (_pos + Vector3(0, 0.022, 0.018) * step))
+	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch + 0.10 * step)).scaled(Vector3.ONE * (1.0 if up <= 0.0 else 0.01)), moved * (_pos - Vector3(0, 0.026, 0.024) * step))
 	if state == S.SHOW and _lifts():
 		var both := lift_grips(sk, _catch.id, _lift_size())
 		for hand: String in both:
@@ -1022,23 +1026,24 @@ func _hold() -> Dictionary:
 	var t := _rod.global_transform
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
-	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "thumb": true, "grasp": true, "fingers": shaft.cross(-(face * moved.basis.orthonormalized()).x)}}
-	if state in [S.READY, S.SHOW]:      # vara no ombro: o cotovelo vai para tras, e o antebraco sobe reto ate o cabo
+	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": shaft.cross(-(face * moved.basis.orthonormalized()).x)}}
+	if state in [S.READY, S.CHARGE, S.SHOW] or (state == S.CAST and _t < 0.10):      # vara no ombro: o cotovelo vai para tras, e o antebraco sobe reto ate o cabo
 		out.R.pole = Vector3(0.45, -1.0, -1.1)
 		out.R.slant = 0.3 * _pace
+		out.R.bend = 0.58
 	if _left > 0.0:
 		if state in [S.LAND, S.SHOW]:
-			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left, "thumb": true, "grasp": true, "fingers": face * Vector3(-0.5, 0.1, 1)}
+			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face * Vector3(-0.5, 0.1, 1)}
 		else:
 			var c := _crank.global_transform
-			out["L"] = {"point": c * KNOB, "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "thumb": true, "grasp": true, "fingers": face.z}
+			out["L"] = {"point": c * KNOB, "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
 	return out
 
 
 func _fish_hand() -> Vector3:  # onde a mao esquerda ergue o peixe
 	if not _lifts():      # pelo rabo, na altura do rosto, um pouco para o lado
 		return Vector3(0.31, 1.13 + 0.012 * sin(_t * 5.0), 0.24)
-	return Vector3(0.25, 1.02 + 0.015 * sin(_t * 9.0), 0.20)
+	return Vector3(0.25, 1.02 + 0.015 * sin(_t * 9.0), 0.31)
 
 
 func _lifts() -> bool:
@@ -1051,7 +1056,7 @@ func _lift_size() -> float:
 
 ## Erguido acima da cabeca: o meio dele, no espaco do personagem.
 static func lift_at(id: String, size: float) -> Vector3:
-	return Vector3(0, LIFT - (0.0 if id == CHEST.id else (_under(id, -1.0, size).x + _under(id, 1.0, size).x) * 0.5 * size), 0.07)
+	return Vector3(0, LIFT - (0.0 if id == CHEST.id else (_under(id, -1.0, size).x + _under(id, 1.0, size).x) * 0.5 * size), AHEAD.get(id, 0.20))
 
 
 ## Deitado de lado para a camera, inclinado o bastante para a barriga encostar nas duas maos.
@@ -1084,8 +1089,8 @@ static func lift_grips(sk: Skeleton3D, id: String, size: float, moved := Transfo
 	var out := {}
 	for hand: String in ["R", "L"]:
 		var side := -1.0 if hand == "R" else 1.0
-		var p := Vector3(side * (0.27 if id == CHEST.id else HANDS), LIFT, 0.07)
-		out[hand] = {"point": t * p, "axis": b * Vector3(-side, 0, 0), "weight": 1.0, "shrug": 0.14, "thumb": true, "grasp": 0.3, "fingers": b * Vector3(side * 0.35, 0, -1)}
+		var p := Vector3(side * (0.27 if id == CHEST.id else HANDS), LIFT, AHEAD.get(id, 0.20))
+		out[hand] = {"point": t * p, "axis": b * Vector3(-side, 0, 0), "weight": 1.0, "shrug": 0.14, "thumb": true, "grasp": 0.3, "bend": 0.95, "fingers": b * Vector3(side * 0.6, 0, -1)}
 	return out
 
 
@@ -1169,7 +1174,7 @@ func _move_fish() -> void:
 		var lying := face if _catch.id == CHEST.id else face * laid(_catch.id, size, 0.03 * sin(_t * 2.2))
 		var turn := hung.basis.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), smoothstep(0.0, 0.8, k))
 		var middle := Vector3.ZERO if _catch.id == CHEST.id else _fish_mesh.get_aabb().get_center()
-		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, size, k)), hand.lerp(top, over)) * Transform3D(Basis.IDENTITY, -middle * k)
+		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, size, k)), hand.lerp(top, over) + face.z * 0.18 * sin(PI * k)) * Transform3D(Basis.IDENTITY, -middle * k)
 	if _catch.id == CHEST.id:
 		var open := smoothstep(0.6, 0.95, _t) if state == S.SHOW else 0.0
 		(_fish_mesh.get_node("tampa") as Node3D).rotation.x = -1.75 * open - 0.06 * open * sin(_t * 9.0) * exp(-_t)

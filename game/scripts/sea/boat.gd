@@ -79,7 +79,7 @@ func seat_transform(c: ModularCharacter) -> Transform3D:
 func board(c: ModularCharacter) -> void:
 	rower = c
 	_grip = RowGrip.new()
-	_grip.grips = _grips
+	_grip.grips = _grips.bind(c)      # ao sair, a mao ainda solta o cabo depois que rower ja e null
 	_grip.influence = 0.0
 	c.skeleton.add_child(_grip)
 	create_tween().tween_property(_grip, "influence", 1.0, 0.35).set_delay(0.35)
@@ -280,13 +280,22 @@ func row(cmd: Vector2) -> void:
 	_want = cmd
 
 
-func _grips() -> Dictionary:
+func _grips(who: ModularCharacter) -> Dictionary:
 	var out := {}
 	for i in 2:
 		var s := 1.0 if i == 0 else -1.0
 		var t := _oars[i].global_transform
 		# o remador esta virado: o remo de +X fica na mao direita dele
-		out["R" if i == 0 else "L"] = {"point": t * Vector3(-s * GRIP, 0, 0), "axis": t.basis.x}
+		var hand := "R" if i == 0 else "L"
+		# remo recolhido ao longo do barco fica longe: a mao solta o cabo e descansa na coxa
+		var rest := smoothstep(0.15, 0.7, maxf(stow, _tight[i]))
+		var sk := who.skeleton
+		var thigh := sk.get_bone_global_pose(RowGrip.find(sk, "thigh", hand)).origin
+		var knee := sk.get_bone_global_pose(RowGrip.find(sk, "shin", hand)).origin
+		var lap := sk.global_transform * (thigh.lerp(knee, 0.78) + Vector3(0.02 * -s, 0.12, 0))
+		var face := sk.global_transform.basis.orthonormalized()
+		out[hand] = {"point": (t * Vector3(-s * GRIP, 0, 0)).lerp(lap, rest), "axis": (t.basis.x * -s).normalized().slerp(face.x * s, rest).normalized(), "shrug": 0.06 * (1.0 - rest),
+			"thumb": true, "grasp": lerpf(1.0, 0.3, rest), "free": rest < 0.5, "bend": 0.9, "fingers": face.z}
 	return out
 
 

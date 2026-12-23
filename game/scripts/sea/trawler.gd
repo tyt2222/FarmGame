@@ -353,7 +353,7 @@ func grips() -> Dictionary:
 	for hand: String in ["L", "R"]:
 		var a := (1.0 if hand == "L" else -1.0) * deg_to_rad(68.0) - _wheel * 0.35
 		var out_ := Vector3(sin(a), cos(a), 0)
-		out[hand] = {"point": frame * (WHEEL + out_ * 0.25), "axis": frame.basis * Vector3(cos(a), -sin(a), 0), "fingers": frame.basis * Vector3(0, 0.1, 1)}
+		out[hand] = {"point": frame * (WHEEL + out_ * 0.25), "axis": frame.basis * Vector3(cos(a), -sin(a), 0), "shrug": 0.06, "fingers": frame.basis * Vector3(0, 0.1, 1)}
 	return out
 
 

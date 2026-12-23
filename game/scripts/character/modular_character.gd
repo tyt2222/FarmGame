@@ -73,6 +73,9 @@ func _ready() -> void:
 		anim.get_animation(a).loop_mode = Animation.LOOP_NONE if a.begins_with("embarcar") or a in ONCE else Animation.LOOP_LINEAR
 	anim.playback_default_blend_time = 0.35
 	_add_hair_physics()
+	var arms := WideArms.new()
+	arms.look = self
+	skeleton.add_child(arms)
 	_nodes["corpo"] = _spawn("base__corpo")
 	_nodes["cabeca"] = _spawn(_head_key())
 	_blink_t = randf_range(1.0, 4.0)

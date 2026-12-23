@@ -319,29 +319,30 @@ func _hands() -> Dictionary:
 	match _act:
 		"mexer":
 			var a := _t * 3.6
-			var g := _p(Vector3(-0.10 + 0.05 * cos(a), 0.72, 0.31 + 0.04 * sin(a)))
-			var axis := (b * Vector3(0.25 * cos(a), 1.0, -0.6)).normalized()
-			tool.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, axis)), g - axis * 0.17)
-			return {"R": {"point": g, "axis": axis}, "L": {"point": _p(Vector3(0.17, 0.68, 0.28)), "axis": b.x, "fingers": b.z}}
+			var g := _p(Vector3(-0.10 + 0.05 * cos(a), 0.80, 0.27 + 0.04 * sin(a)))
+			var axis := (b * Vector3(0.25 * cos(a), 1.0, -0.3)).normalized()
+			tool.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, axis)), g - axis * 0.21)
+			return {"R": {"point": g, "axis": axis, "shrug": 0.04, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": b.z}, "L": {"point": _p(Vector3(0.17, 0.72, 0.24)), "axis": b.x, "fingers": b.z}}
 		"costurar":     # uma mao segura o pano, a outra puxa a linha
 			var pull := 0.5 - 0.5 * cos(_t * 3.0)
-			return {"R": {"point": _p(Vector3(-0.05 - 0.10 * pull, 0.68 + 0.09 * pull, 0.29)), "axis": b.x, "fingers": b.z},
-				"L": {"point": _p(Vector3(0.08, 0.66, 0.29)), "axis": b.x, "fingers": b.z}}
+			return {"R": {"point": _p(Vector3(-0.06 - 0.08 * pull, 0.74 + 0.07 * pull, 0.25)), "axis": (b * Vector3(0.7, 1, 0)).normalized(), "shrug": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": b.z},
+				"L": {"point": _p(Vector3(0.10, 0.72, 0.25)), "axis": (b * Vector3(-0.7, 1, 0)).normalized(), "shrug": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": b.z}}
 		"rodo":
 			# a esquerda em cima, diante do peito; a direita mais embaixo, do lado dela. Empurra rente ao chao e volta erguido
 			var k := sin(_t * SWEEP)
 			var foot := _p(Vector3(-0.38, 0.0, 0.47 + 0.15 * k)) + Vector3.UP * (0.035 + 0.05 * maxf(0.0, -cos(_t * SWEEP)))
-			var top := _p(Vector3(-0.02, 0.84, 0.265 + 0.015 * k))
+			var top := _p(Vector3(-0.02, 0.84, 0.295 + 0.015 * k))
 			var up := (top - foot).normalized()
 			var x := up.cross(-b.z).normalized()
 			tool.global_transform = Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * tall), foot)
 			(tool.get_child(1) as Node3D).global_basis = b.scaled_local(Vector3.ONE * tall)      # a travessa assenta no chao
-			return {"L": {"point": top, "axis": up}, "R": {"point": top - up * 0.155 * tall, "axis": up}}
+			var hold := {"axis": up, "shrug": 0.04, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": b.z}
+			return {"L": hold.merged({"point": top}), "R": hold.merged({"point": top - up * 0.155 * tall})}
 		"martelar":
 			return {"R": _swing_hammer(tool, b)}
 		"pescar":
 			var rod: Node3D = tool.get_node("vara")
-			rod.global_transform = Transform3D(b * Basis(Vector3.RIGHT, 0.92 + 0.03 * sin(_t * 2.1)), _p(Vector3(-0.05, 0.80, 0.19))).scaled_local(Vector3.ONE * tall)
+			rod.global_transform = Transform3D(b * Basis(Vector3.RIGHT, 0.70 + 0.03 * sin(_t * 2.1)), _p(Vector3(-0.12, 0.77, 0.24 + 0.05 * float(look.shape.robusto)))).scaled_local(Vector3.ONE * tall)
 			var tip := rod.global_transform * Fishing.TIP.lerp(Fishing.TIP_BENT, 0.10)
 			var bob: Vector3 = tip + b.z * 1.5
 			bob.y = crowd.world._sea_level(bob.x, bob.z) + 0.02
@@ -350,8 +351,8 @@ func _hands() -> Dictionary:
 			(tool.get_node("linha") as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled_local(Vector3(1, d.length(), 1)), (tip + bob) * 0.5)
 			var shaft := rod.global_transform.basis.y.normalized()
 			var c := rod.global_transform * Transform3D(Basis.IDENTITY, Fishing.CRANK)
-			return {"R": {"point": rod.global_position, "axis": shaft, "thumb": true, "grasp": true, "fingers": shaft.cross(-b.x)},
-				"L": {"point": c * Fishing.KNOB, "axis": -c.basis.x.normalized(), "thumb": true, "grasp": true, "fingers": b.z}}
+			return {"R": {"point": rod.global_position, "axis": shaft, "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": shaft.cross(-b.x)},
+				"L": {"point": c * Fishing.KNOB, "axis": -c.basis.x.normalized(), "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": b.z}}
 	return {}
 
 
