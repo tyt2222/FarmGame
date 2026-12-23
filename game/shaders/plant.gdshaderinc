@@ -18,6 +18,11 @@ uniform float rustle = 0.0;    // 0 parado, 1 correndo: o quanto elas tremem em 
 
 uniform bool like_ground = false;  // puxa para o tom do gramado debaixo dela (o mesmo sorteio de terrain.gdshader)
 
+#ifdef SEE_THROUGH
+instance uniform float swap = 0.0;   // arvore: 1 a versao de perto, -1 a de longe; uma entra no pontilhado que a outra deixa
+varying flat float away;
+const vec2 SWAP = vec2(20.0, 27.0);  // onde troca (m); Flora.TREE_NEAR e TREE_FAR dao folga
+#endif
 varying vec3 world;
 varying vec3 hue;
 
@@ -58,12 +63,22 @@ void vertex() {
 	}
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * move;
 	world = p + move;
+#ifdef SEE_THROUGH
+	away = distance(CAMERA_POSITION_WORLD, root);
+#endif
 }
 
 void fragment() {
 	sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
 #ifdef SEE_THROUGH
 	if (!IN_SHADOW_PASS) {
+		if (swap != 0.0) {
+			// grao continuo: em grade 4 x 4, um dezesseis avos da copa virava de uma vez
+			float cell = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+			if ((cell < smoothstep(SWAP.x, SWAP.y, away)) == (swap > 0.0)) {
+				discard;
+			}
+		}
 		vec3 way = hero - eye;
 		float along = dot(world - eye, way) / dot(way, way);
 		float off = distance(world, eye + way * along);

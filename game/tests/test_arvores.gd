@@ -7,6 +7,12 @@ func run() -> void:
 	if not args.is_empty() and args[0] == "especies":
 		await _kinds()
 		return
+	if not args.is_empty() and args[0].begins_with("pisca"):
+		await _blinks()
+		return
+	if not args.is_empty() and args[0] == "folhas":
+		await _leaves()
+		return
 	for i in Flora.TREES.size():
 		var d: Array = Flora.TREES[i]
 		var p: Vector2 = d[0]
@@ -48,3 +54,92 @@ func _kinds() -> void:
 		await photo(kind + "_d", at + b * Vector3(-7.0, 7.5, 7.5), at + Vector3.UP * 1.9, 38.0)
 		m.queue_free()
 	model.free()
+
+
+## arvores/pisca --fotos: a camera se afasta devagar e depois da a volta numa arvore. O desenho muda aos poucos de um quadro para o outro; um
+## salto e troca de modelo ou de sombra aparecendo. So a arvore fica na cena. "arvores/pisca_seco" mede a troca de uma vez, para comparar.
+func _blinks() -> void:
+	world.day.running = false
+	for c: Node in [world.weather, world.villagers]:
+		c.process_mode = PROCESS_MODE_DISABLED
+	await wait(0.5)
+	var d: Array = Flora.TREES[4]
+	var at := Vector3(d[0].x, world.height(d[0].x, d[0].y) + 2.4, d[0].y)
+	player.set_physics_process(false)
+	player.global_position = at + Vector3(25, -2.3, 0)      # de lado: atras da arvore, ela ficaria transparente
+	var paths := {
+		"afastando": func(k: float) -> Vector3: return at + Vector3(0.1, 0.45, -0.9).normalized() * lerpf(14.0, 32.0, k),
+		"girando": func(k: float) -> Vector3: return at + Vector3(0, 6, 0) + Vector3.BACK.rotated(Vector3.UP, k * 0.7) * 11.0,
+		"parada": func(_k: float) -> Vector3: return at + Vector3(2, 5, 10),
+	}
+	_cam = Camera3D.new()
+	add_child(_cam)
+	_cam.make_current()
+	var tree: MeshInstance3D = world.flora._crowns[Flora.PALMS.size() + 4]
+	for n: Node in world.get_children() + world.flora.get_children():
+		if n is Node3D and not n in [world.flora, world.ground, world.day, tree] and not n is Light3D and not n is Camera3D:
+			n.visible = false
+	for l: Dictionary in world.flora._leaves:
+		l.wait = 1000.0
+	if args[0] == "pisca_seco":
+		var parts: Array = [tree] + tree.get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D)
+		for m: MeshInstance3D in parts:
+			m.set_instance_shader_parameter("swap", 0.0)
+		parts[0].visibility_range_end = 24.0
+		parts[1].visibility_range_end = 24.0
+		parts[2].visibility_range_begin = 24.0
+		parts[2].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for name: String in paths:
+		var before: PackedByteArray = []
+		var jumps: Array[float] = []
+		for i in 150:
+			var from: Vector3 = paths[name].call(i / 150.0)
+			_cam.look_at_from_position(from, at, Vector3.UP)
+			_cam.fov = rad_to_deg(2.0 * atan(3.4 / from.distance_to(at)))      # a arvore sempre do mesmo tamanho na tela
+			await RenderingServer.frame_post_draw
+			var shot := get_viewport().get_texture().get_image()
+			shot.convert(Image.FORMAT_L8)
+			shot.resize(160, 90, Image.INTERPOLATE_BILINEAR)
+			var now := shot.get_data()
+			if not before.is_empty():
+				var sum := 0.0
+				for p in range(0, now.size()):
+					sum += absf(now[p] - before[p])
+				jumps.append(sum / now.size())
+			before = now
+		await photo(name, _cam.position, at, _cam.fov)
+		_cam.make_current()
+		# cada quadro contra os vizinhos: de perto a imagem inteira muda mais, e isso nao e salto
+		var worst := 0.0
+		var where := 0
+		var seen: Array[String] = []
+		for q in jumps.size():
+			var beside := jumps.slice(maxi(q - 5, 0), q + 6)
+			beside.sort()
+			var over: float = jumps[q] - beside[beside.size() / 2]
+			if over > 0.3:
+				seen.append("%d: +%.2f" % [q, over])
+			if over > worst:
+				worst = over
+				where = q
+		print("SALTOS ", name, " ", seen)
+		check(worst < 0.6, "%s: o maior salto passa %.2f dos quadros vizinhos (quadro %d)" % [name, worst, where])
+
+
+## arvores/folhas --fotos: as folhas caindo em volta de cada especie, em varios momentos, e as pousadas de perto.
+func _leaves() -> void:
+	var f: Flora = world.flora
+	for i: int in [0, 4, 5]:
+		var d: Array = Flora.TREES[i]
+		var at := Vector3(d[0].x, world.height(d[0].x, d[0].y), d[0].y)
+		await put(at + Vector3(1.4, 0.1, 2.4))
+		for l: Dictionary in f._leaves:
+			l.node.visible = false
+			l.wait = randf() * 3.0
+		await wait(3.5)
+		await photo("%s_cai" % d[1], at + Vector3(1.0, 2.0, 6.5), at + Vector3(0, 1.6, 0), 45.0)
+		await wait(7.0)
+		await photo("%s_chao" % d[1], at + Vector3(1.0, 2.0, 5.0), at + Vector3(0.3, 0.1, 0.6), 50.0)
+	var all: Array = f._leaves.filter(func(l: Dictionary) -> bool: return l.node.visible)
+	check(all.size() > 8, "ha folhas no ar e no chao (%d)" % all.size())
+	check(all.all(func(l: Dictionary) -> bool: return l.node.position.y > world.height(l.node.position.x, l.node.position.z) - 0.1), "nenhuma atravessa o chao")

@@ -27,7 +27,8 @@ const TREES := [
 	# gramado do sul
 	[Vector2(9.4, 25.6), "mangueira", 1.0, 60.0],
 ]
-const TREE_FAR := 24.0      # dali em diante (m), a versao leve
+const TREE_NEAR := 30.0     # ate aqui (m) existe a versao de perto; a leve comeca em TREE_FAR. A troca e aos poucos, no meio (SWAP em plant.gdshaderinc)
+const TREE_FAR := 16.0
 const MOVED := [[Vector2(5.339, 11.012), Vector2(5.530, 10.480)]]      # do gramado, arrumadas a mao (F3): [de, para]
 const GARDENS := 34         # canteiros em volta da ilha
 const SHALLOW := -0.46      # faixa de fundo onde crescem: alem dela a agua ja nao deixa ver
@@ -93,24 +94,55 @@ func _process(delta: float) -> void:
 		_drop_leaves(delta)
 
 
-## Folhinhas que se soltam das palmeiras, descem balancando e somem no chao. Sao sempre as mesmas, reaproveitadas.
+## O que cai de cada arvore: [forma, fileira de foliage.png]. As repetidas caem mais.
+const FALLS := {
+	"palmeira": [["fita", 0], ["fita", 1], ["fita", 6]],
+	"amendoeira": [["folha", 0], ["folha", 1], ["folha", 6]],
+	"mangueira": [["folha", 0], ["folha", 0], ["folha", 1], ["folha", 6]],
+	"flamboyant": [["petala", 4], ["petala", 4], ["petala", 4], ["folha", 1]],
+}
+## forma -> [comprimento, largura (m), quanto dobra na nervura, quanto a ponta curva, metros por segundo caindo, quanto balanca para o lado (m)]
+const SHAPES := {"folha": [0.42, 0.22, 0.35, 0.10, 0.62, 0.42], "fita": [0.60, 0.13, 0.45, 0.16, 0.72, 0.30], "petala": [0.27, 0.24, 0.55, 0.05, 0.42, 0.34]}
+const WIND := Vector2(0.80, 0.60)      # para onde o vento leva (o mesmo de plant.gdshaderinc)
+var _leaf_meshes := {}
+
+
+## Folhas e petalas que se soltam das arvores perto do jogador, balancam como um pendulo ate o chao e descansam ali um pouco.
+## Sao sempre as mesmas, reaproveitadas.
 func _falling() -> void:
-	var mats := _material("foliage", 0.0, 1.0)
-	for i in 36:
-		var row: int = [0, 0, 1, 1, 6][i % 5]  # quase todas verdes, uma ou outra seca
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for v: Array in [[-0.21, 0.0, 0.2], [0.0, 0.075, 0.5], [0.21, 0.0, 0.8], [-0.21, 0.0, 0.2], [0.21, 0.0, 0.8], [0.0, -0.075, 0.5]]:
-			st.set_color(Color(1.0, 0.0, 0.8))
-			st.set_uv(Vector2(v[2], (row + 0.5) / 8.0))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(v[0], 0.0, v[1]))
+	var mat := _material("foliage", 0.0, 1.0)
+	for i in 60:
 		var m := MeshInstance3D.new()
-		m.mesh = st.commit()
-		m.material_override = mats
+		m.material_override = mat
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visible = false
 		add_child(m)
-		_leaves.append({"node": m, "wait": randf() * 6.0, "from": Vector3.ZERO, "t": 0.0, "speed": 0.0, "phase": 0.0})
+		_leaves.append({"node": m, "wait": randf() * 7.0})
+
+
+## Folha dobrada na nervura e curvada para a ponta, com o meio na origem.
+func _leaf_mesh(form: String, row: int) -> Mesh:
+	var key := "%s%d" % [form, row]
+	if _leaf_meshes.has(key):
+		return _leaf_meshes[key]
+	var s: Array = SHAPES[form]
+	var wide: Array = [0.10, 0.80, 1.0, 0.62, 0.0] if form != "petala" else [0.15, 0.62, 1.0, 0.92, 0.35]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var point := func(i: int, side: float) -> void:
+		var k := i / 4.0
+		var w: float = wide[i] * s[1] * 0.5
+		st.set_color(Color(1.0, 0.0, 0.8))
+		st.set_uv(Vector2(0.15 + 0.8 * k, (row + 0.5 + 0.42 * side) / 8.0))
+		st.add_vertex(Vector3((k - 0.5) * s[0], absf(side) * w * s[2] - s[3] * s[0] * 4.0 * (k - 0.5) * (k - 0.5), side * w))
+	for i in 4:
+		for side: float in [-1.0, 1.0]:
+			for v: Array in [[i, 0.0], [i + 1, 0.0], [i + 1, side], [i, 0.0], [i + 1, side], [i, side]]:
+				point.call(v[0], v[1])
+	st.generate_normals()
+	_leaf_meshes[key] = st.commit()
+	return _leaf_meshes[key]
 
 
 func _drop_leaves(delta: float) -> void:
@@ -119,35 +151,69 @@ func _drop_leaves(delta: float) -> void:
 		var m: MeshInstance3D = l.node
 		if not m.visible:
 			l.wait -= delta
-			if l.wait > 0.0 or near.is_empty():
-				continue
-			var palm: MeshInstance3D = near.pick_random()
-			var box := palm.mesh.get_aabb()
-			var top := Vector3(box.get_center().x + randf_range(-1.0, 1.0), box.end.y * 0.86, box.get_center().z + randf_range(-1.0, 1.0))
-			l.from = palm.global_transform * top
-			l.t = 0.0
-			l.speed = randf_range(0.35, 0.6)
-			l.phase = randf() * TAU
-			m.visible = true
-		l.t += delta
-		var t: float = l.t
-		var p: Vector3 = l.from + Vector3(0.35 * t + 0.35 * sin(t * 1.9 + l.phase), -l.speed * t, 0.2 * t + 0.25 * cos(t * 1.4 + l.phase))
-		var floor_y: float = ground.call(p.x, p.z) + 0.03
-		var size := 1.0
-		if p.y <= floor_y:   # pousada: fica parada onde chegou e encolhe
-			if not l.has("rest"):
-				l.rest = Vector3(p.x, floor_y, p.z)
-				l.down = 0.0
-			l.down += delta
-			p = l.rest
-			size = clampf(3.0 - l.down, 0.0, 1.0)
-			m.transform = Transform3D(Basis(Vector3.UP, l.phase).scaled(Vector3.ONE * maxf(size, 0.01)), p)
-			if size <= 0.0:
-				m.visible = false
-				l.erase("rest")
-				l.wait = randf_range(0.5, 5.0)
+			if l.wait <= 0.0 and not near.is_empty():
+				var tree: MeshInstance3D = near.pick_random()
+				for again in 2:      # das arvores mais perto caem mais
+					var other: MeshInstance3D = near.pick_random()
+					if other.global_position.distance_squared_to(player.global_position) < tree.global_position.distance_squared_to(player.global_position):
+						tree = other
+				_let_go(l, tree)
 			continue
-		m.transform = Transform3D(Basis.from_euler(Vector3(0.6 * sin(t * 2.3 + l.phase), l.phase + t * 1.2, 0.5 * cos(t * 1.9))), p)
+		l.t += delta
+		var gust := 0.6 + 0.4 * sin(l.t * 0.9 + l.phase)
+		var high: float = l.at.y - l.floor
+		# solta devagar, e perto do chao para de balancar
+		var loose := smoothstep(0.0, 0.9, l.t) * smoothstep(0.0, 0.55, high)
+		if high > 0.0:
+			l.at += Vector3(WIND.x, 0, WIND.y) * delta * l.drift * gust * smoothstep(0.0, 0.8, l.t)
+			l.swing += delta * l.pace
+			# desce depressa no meio do balanco e quase para nas pontas
+			l.at.y -= delta * l.fall * smoothstep(-0.2, 0.7, l.t) * (0.55 + 0.9 * cos(l.swing) * cos(l.swing))
+			l.floor = maxf(ground.call(l.at.x, l.at.z), 0.0) + 0.02
+			l.turn += delta * l.spin * loose
+		else:
+			l.rest += delta
+		var side := Vector3(cos(l.way), 0, sin(l.way))
+		var p: Vector3 = l.at + side * sin(l.swing) * l.wide * loose
+		p.y = maxf(p.y, l.floor)
+		# inclina para o lado do balanco, como presa a um fio; no chao, deita na ladeira
+		var tip := Basis(Vector3(0, 0, 1).rotated(Vector3.UP, -l.way), sin(l.swing) * 0.95 * loose)
+		var flat := _lean(Vector2(p.x, p.z)) if high < 0.6 and l.floor > 0.03 else Basis.IDENTITY
+		var b := Basis.IDENTITY.slerp(flat, 1.0 - smoothstep(0.0, 0.6, high)) * tip * Basis(Vector3.UP, l.turn)
+		# descansa e some afundando na grama; na agua, some logo
+		var stay: float = 7.0 if l.floor > 0.03 else 1.2
+		var gone := smoothstep(stay, stay + 1.5, l.rest)
+		m.transform = Transform3D(b.scaled(Vector3.ONE * l.size * (1.0 - 0.6 * gone)), p + Vector3.DOWN * 0.06 * gone)
+		if gone >= 1.0:
+			m.visible = false
+			l.wait = randf_range(0.2, 4.0)
+
+
+## Uma folha sai de dentro da copa.
+func _let_go(l: Dictionary, tree: MeshInstance3D) -> void:
+	var kind: String = str(tree.get_meta("prop")).get_slice("_", 0)
+	var what: Array = (FALLS[kind] as Array).pick_random()
+	var s: Array = SHAPES[what[0]]
+	var box := tree.mesh.get_aabb()
+	var round_ := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * (0.7 if kind != "palmeira" else 0.35)
+	var top := box.get_center() + Vector3(round_.x * box.size.x * 0.5, 0, round_.y * box.size.z * 0.5)
+	top.y = box.position.y + box.size.y * (randf_range(0.62, 0.80) if kind != "palmeira" else 0.84)
+	l.at = tree.global_transform * top
+	l.floor = maxf(ground.call(l.at.x, l.at.z), 0.0) + 0.02
+	l.t = 0.0
+	l.rest = 0.0
+	l.phase = randf() * TAU
+	l.swing = randf() * TAU
+	l.pace = randf_range(2.0, 2.9)
+	l.way = randf() * TAU
+	l.wide = float(s[5]) * randf_range(0.7, 1.25)
+	l.fall = float(s[4]) * randf_range(0.85, 1.2)
+	l.drift = randf_range(0.15, 0.50)
+	l.turn = randf() * TAU
+	l.spin = randf_range(-1.3, 1.3)
+	l.size = randf_range(0.85, 1.2)
+	(l.node as MeshInstance3D).mesh = _leaf_mesh(what[0], what[1])
+	(l.node as MeshInstance3D).visible = true
 
 
 ## As plantas abrem em volta do personagem, sao levadas para onde ele vai e, quando ele sai, voltam balancando como mola.
@@ -332,19 +398,21 @@ func _trees() -> void:
 		near.position = Vector3(p.x, ground.call(p.x, p.y), p.y)
 		near.rotation.y = deg_to_rad(d[3])
 		near.scale = Vector3.ONE * float(d[2])
-		near.visibility_range_end = TREE_FAR
-		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # de perto, a sombra e a da versao leve
+		near.visibility_range_end = TREE_NEAR
+		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # a sombra e sempre a da versao leve, para nao trocar
 		var light: Mesh = (model.find_child(kind + "_longe") as MeshInstance3D).mesh
 		var shade := MeshInstance3D.new()
-		shade.visibility_range_end = TREE_FAR
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		var far := MeshInstance3D.new()
 		far.visibility_range_begin = TREE_FAR
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for m: MeshInstance3D in [shade, far]:
 			m.mesh = light
 			near.add_child(m)
 		for m: MeshInstance3D in [near, shade, far]:
 			m.material_override = mats[kind]
+		near.set_instance_shader_parameter("swap", 1.0)
+		far.set_instance_shader_parameter("swap", -1.0)
 		add_child(near)
 		near.add_to_group("prop")
 		near.set_meta("prop", kind)
