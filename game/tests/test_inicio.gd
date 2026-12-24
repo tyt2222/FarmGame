@@ -35,4 +35,34 @@ func run() -> void:
 	await photo("a_jogo")
 	Music.open_menu(true)
 	await photo("b_menu")
+	check(Music._stuck.visible, "o menu tem o botao de quem ficou preso")
 	Music.open_menu(false)
+	await _stuck()
+
+
+## Preso no leme, no mar, e depois dentro de uma casa: volta para a entrada do pier, com a traineira na vaga, e anda.
+func _stuck() -> void:
+	load("res://scripts/story/story.gd").step = "livre"
+	world.story._lock_ship(false)
+	world.skipper.take_helm()
+	world.ship.position = Vector3(20, 0, 95)
+	await wait(0.3)
+	for where: String in ["no mar", "numa casa"]:
+		if where == "numa casa":
+			world.houses.inside = "marina"
+			await put(world.houses._rooms["marina"].global_transform * Vector3(0, 0.1, -1.0))
+		var was: int = world.get_instance_id()
+		Music.open_menu(true)
+		Music._stuck.pressed.emit()
+		await until(func() -> bool: return get_tree().current_scene != null and get_tree().current_scene.get_instance_id() != was and get_tree().current_scene.get("player") != null, 20.0)
+		world = get_tree().current_scene
+		player = world.player
+		await wait(0.6)
+		var gate: Vector3 = world.shore._pier * Vector3(0, 0, -6.0)
+		check(not get_tree().paused and player.global_position.distance_to(gate) < 1.0 and world.houses.inside == "", "preso %s: volta para a entrada do pier" % where)
+		check(world.ship.moored and not world.ship.steering and Vector2(world.ship.position.x, world.ship.position.z).distance_to(world.skipper.berth.pos) < 0.5, "com a traineira na vaga")
+		var from: Vector3 = player.global_position
+		hold("cima")
+		await wait(1.0)
+		hold("cima", false)
+		check(player.global_position.distance_to(from) > 1.5, "e anda")

@@ -5,6 +5,7 @@ extends Node3D
 const TOOLS := ["martelar", "mexer", "costurar", "rodo", "pescar"]     # trabalhos feitos com as maos (RowGrip), por cima da animacao parada
 const SWEEP := 2.1          # ritmo do rodo (rad/s)
 const PACE := 1.25          # m/s
+const HURRY := 2.4          # mais depressa que isto, corre
 const FAR := 45.0           # mais longe que isto da camera, a animacao para
 const CELL := 0.25          # de um ponto do caminho ao outro
 
@@ -32,6 +33,7 @@ var _t := 0.0
 var _act := ""
 var _stuck := 0.0
 var _opened := false
+var _waiting := false       # parado ate o jogador chegar perto
 
 
 func _ready() -> void:
@@ -174,7 +176,8 @@ func _walk(delta: float) -> void:
 			return
 	elif close > 1.1:
 		_stuck = 0.0
-	if leash > 0.0 and close > leash:
+	_waiting = leash > 0.0 and close > leash * (0.6 if _waiting else 1.0)
+	if _waiting:
 		look.rotation.y = lerp_angle(look.rotation.y, atan2(to.x, to.z), 1.0 - exp(-6.0 * delta))
 		look.play("parado")
 		return
@@ -198,7 +201,10 @@ func _walk(delta: float) -> void:
 		crowd.start_work(self)
 		return
 	_place(_along(s), _heading(), 1.0 - exp(-9.0 * delta))
-	look.play("andar", pace / 1.12 / tall)
+	if pace > HURRY:
+		look.play("correr", pace / 3.0 / tall)
+	else:
+		look.play("andar", pace / 1.12 / tall)
 
 
 func _stay(delta: float) -> void:

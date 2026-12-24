@@ -3,6 +3,7 @@ extends Node3D
 ## Chuva. Em que dias e horas ela cai sai so do numero do dia, entao todos os jogos no mesmo mundo veem a mesma. As gotas caem em
 ## volta do personagem e param no primeiro telhado, copa ou chao (mapa de alturas); os aros no mar e nas pocas sao dos
 ## shaders (rain.gdshaderinc). F5 liga e desliga a chuva (so em teste).
+## Com amigos vale o ceu do dono do mundo (Net): quem visita pede a ele.
 ## Tempestade: tem os dias dela e so existe no alto-mar; perto da ilha o tempo segue o que era. F6 chama e manda embora (so em teste).
 
 const DRY_DAYS := 2            # a historia comeca com tempo bom
@@ -21,6 +22,7 @@ const AFLOAT := 2              # camada do que se mexe na agua (mar e barcos): f
 static var forced := -1.0      # < 0: conforme o dia; senao, a forca da chuva
 
 static var storm_forced := -1.0
+const TESTING := true          # enquanto e teste, F4, F5 e F6 valem tambem no jogo exportado
 
 var world
 var storm := 0.0               # tempestade la fora, 0 a 1
@@ -321,8 +323,22 @@ func _follow() -> void:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if OS.is_debug_build() and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F5:
-		forced = 0.0 if _rain > 0.0 else 1.0
-	elif OS.is_debug_build() and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F6 and world.menu == null:
-		storm_forced = 0.0 if storm > 0.5 or storm_forced > 0.0 else 1.0
-		Net.panel.toast("Tempestade no alto-mar: navegue para longe da ilha." if storm_forced > 0.0 else "A tempestade esta passando.")
+	if not (TESTING or OS.is_debug_build()) or not e is InputEventKey or not e.pressed or e.echo or world.menu != null:
+		return
+	if e.physical_keycode == KEY_F5:
+		Net.order_sky(0.0 if _rain > 0.0 else 1.0, storm_forced)
+	elif e.physical_keycode == KEY_F6:
+		Net.order_sky(forced, 0.0 if storm > 0.5 or storm_forced > 0.0 else 1.0)
+
+
+## O ceu mandado: o meu ou o do dono do mundo. Avisa quando a tempestade muda.
+static func obey(falls: float, gales: float) -> void:
+	forced = clampf(falls, -1.0, 1.0)
+	gales = clampf(gales, -1.0, 1.0)
+	if gales == storm_forced:
+		return
+	storm_forced = gales
+	if gales > 0.0:
+		Net.panel.toast("Tempestade no alto-mar: navegue para longe da ilha.")
+	elif gales == 0.0:
+		Net.panel.toast("A tempestade está passando.")

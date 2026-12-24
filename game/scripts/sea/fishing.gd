@@ -57,7 +57,7 @@ const TIRED := 1.5                # depois dela cansa: hora de puxar
 signal landed(id: String, kg: float)   # o peixe foi para a mochila
 
 const MOUSE_REACH := 150.0       # pixels do meio ate a inclinacao toda
-const TOLD := 15                # quantos numeros o tell() manda
+const TOLD := 25                # quantos numeros o tell() manda
 
 var puppet := false             # a pesca de um amigo: so desenha o que o follow() contou
 var player: Player
@@ -152,7 +152,7 @@ static func shade_cell(id: String) -> Vector4:
 
 ## O vulto que a agua mostra: so depois de fisgado ele tem a forma da especie.
 func shade_id() -> String:
-	return _catch.id if state == S.FIGHT else ANY
+	return _catch.get("id", ANY) if state == S.FIGHT else ANY
 
 
 ## Comprimento do vulto na agua (m).
@@ -307,11 +307,12 @@ func _ready() -> void:
 func tell() -> PackedFloat32Array:
 	if _shown <= 0.0:
 		return PackedFloat32Array()
-	return PackedFloat32Array([state, _pos.x, _pos.y, _pos.z, _pitch, _roll, _bend, _left, _spin, tension, 1.0 if _holding else 0.0, _bob_at.x, _bob_at.y, _bob_at.z, 1.0 if _thrown else 0.0])
+	return PackedFloat32Array([state, _pos.x, _pos.y, _pos.z, _pitch, _roll, _bend, _left, _spin, tension, 1.0 if _holding else 0.0, _bob_at.x, _bob_at.y, _bob_at.z, 1.0 if _thrown else 0.0,
+		hooked.x, hooked.y, hooked.z, hooked.w, hooked_look.x, hooked_look.y, thrash, _catch.get("big", 0.4), _tilt.x, _tilt.y])
 
 
 func caught() -> String:
-	return _catch.id if _fish_mesh else ""
+	return _catch.id if _fish_mesh or state == S.FIGHT else ""
 
 
 func follow(r: PackedFloat32Array, fish: String) -> void:
@@ -324,8 +325,10 @@ func follow(r: PackedFloat32Array, fish: String) -> void:
 			_from = _bob_at
 		state = next
 		_t = 0.0
-	if state in [S.LAND, S.SHOW] and not _fish_mesh and not kind(fish).is_empty():
-		_catch = kind(fish)
+	if state in [S.FIGHT, S.LAND, S.SHOW] and not kind(fish).is_empty() and (_catch.get("id", "") != fish or state == S.FIGHT):
+		_catch = kind(fish).duplicate()
+		_catch.big = clampf(r[22], 0.0, 1.0)
+	if state in [S.LAND, S.SHOW] and not _fish_mesh and _catch.get("id", "") == fish and fish != "":
 		_fish_mesh = make_catch(fish)
 		add_child(_fish_mesh)
 	elif not state in [S.LAND, S.SHOW] and _fish_mesh:
@@ -349,18 +352,36 @@ func _mirror(delta: float) -> void:
 		_spin = lerpf(_spin, _told[8], k)
 		tension = _told[9]
 		_holding = _told[10] > 0.5
-		_tilt = Vector2(clampf(-_roll / 0.75, -1.0, 1.0) if state == S.FIGHT else 0.0, 0.0)
+		_tilt = _tilt.lerp(Vector2(_told[23], _told[24]).limit_length(1.0) if state == S.FIGHT else Vector2.ZERO, k)
 		var there := Vector3(_told[11], _told[12], _told[13])
 		if _told[14] < 0.5:      # pendurada na vara
 			there = _tip() + Vector3.DOWN * DANGLE
 			k = 1.0
 		_thrown = _told[14] > 0.5
 		_bob_at = there if _bob_at.distance_to(there) > 6.0 else _bob_at.lerp(there, k)
+	_mirror_fish(delta)
 	_rod.set_blend_shape_value(0, _bend)
 	_crank.rotation.x = _spin
 	_bob.global_position = _bob_at
 	_move_fish()
 	_draw_line()
+
+
+## O peixe na linha do amigo: o vulto, a espuma e os respingos da briga.
+func _mirror_fish(delta: float) -> void:
+	if _told.is_empty() or _told[18] <= 0.0:
+		hooked = Vector4.ZERO
+		thrash = 0.0
+		return
+	var k := 1.0 - exp(-14.0 * delta) if hooked.w > 0.0 else 1.0
+	hooked = Vector4(lerpf(hooked.x, _told[15], k), lerpf(hooked.y, _told[16], k), lerp_angle(hooked.z, _told[17], k), clampf(_told[18], 0.0, 4.0))
+	hooked_look = Vector2(lerpf(hooked_look.x, _told[19], k), maxf(0.2, lerpf(hooked_look.y, _told[20], k)))
+	thrash = lerpf(thrash, clampf(_told[21], 0.0, 1.0), k)
+	if state == S.FIGHT:
+		var wild := thrash > 0.7
+		if fmod(_t, 0.24 if wild else 0.42 if _holding else 0.7) < delta:
+			var at := Vector3(_bob_at.x + randf_range(-0.12, 0.12), sea_level.call(_bob_at.x, _bob_at.z), _bob_at.z + randf_range(-0.12, 0.12))
+			Splash.at(self, at, randf_range(0.6, 0.95) if wild else randf_range(0.3, 0.45))
 
 
 # ------------------------------------------------------------------ comandos

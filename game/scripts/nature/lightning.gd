@@ -1,7 +1,7 @@
 class_name Lightning
 extends Node3D
 ## Os raios da tempestade de alto-mar (weather.gd): o risco no ceu, o clarao, o trovao e a agua que salta onde ele cai, com uma onda
-## que balanca os barcos. A hora e o lugar saem do relogio do jogo: amigos por perto veem o mesmo raio.
+## que balanca os barcos. A hora e o lugar saem do relogio do jogo: quem o sorteia conta aos amigos (Net), e todos veem o mesmo.
 
 const EVERY := 6.5             # segundos entre uma chance e outra
 const CHANCE := 0.72
@@ -36,6 +36,13 @@ func _process(delta: float) -> void:
 
 
 func _roll(p: Vector2) -> void:
+	var me := multiplayer.get_unique_id()
+	for id: int in Net.friends:      # com um amigo por perto na tempestade, um so sorteia e conta aos outros
+		var f: Variant = Net.friends[id].node
+		if id < me and is_instance_valid(f) and f.awake():
+			var q: Vector2 = f.place()
+			if q.distance_to(p) < CELL * 1.5 and world.weather.gale_at(q.x, q.y) > 0.35:
+				return
 	var cell := p.snappedf(CELL)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([_slot, cell])
@@ -43,11 +50,11 @@ func _roll(p: Vector2) -> void:
 		return
 	var at := cell + Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(NEAR, FAR)
 	if world.weather.gale_at(at.x, at.y) > 0.2:
-		strike(at)
+		Net.tell_strike(strike(at))
 
 
-## Um raio neste ponto do mar (ou logo ao lado, se ali houver um barco).
-func strike(at: Vector2) -> void:
+## Um raio neste ponto do mar (ou logo ao lado, se ali houver um barco). Devolve onde caiu.
+func strike(at: Vector2) -> Vector2:
 	for s: Node3D in world._hulls() + [world.boat]:
 		var p := Vector2(s.global_position.x, s.global_position.z)
 		if p.distance_to(at) < CLEAR:
@@ -70,6 +77,7 @@ func strike(at: Vector2) -> void:
 	var loud := clampf(1.2 - far / 70.0, 0.4, 1.0)
 	_sound("estouro_agua", 0.05 + far / 200.0, loud)
 	_sound("trovao", 0.10 + far / 90.0, loud)
+	return at
 
 
 func _sound(kind: String, wait: float, loud: float) -> void:

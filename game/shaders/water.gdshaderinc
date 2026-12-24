@@ -25,10 +25,10 @@ uniform vec4 rings[3];           // circulos finos: mira da boia e ondinhas (x, 
 uniform vec4 fish_cells[6];      // a especie de cada cardume: recorte do vulto em fish_shade
 uniform vec2 fish_sizes[6];      // comprimento do vulto (m) e quantos nadam
 
-uniform vec4 hooked;             // peixe na linha ou rondando a boia: x, z, rumo, comprimento
-uniform vec4 hooked_cell;
-uniform float thrash = 0.0;      // o quanto ele se debate: espuma em volta e um rastro atras
-uniform vec2 hooked_look = vec2(1.0); // quanto aparece e quao gordo esta
+uniform vec4 hooked[4];          // peixe na linha ou rondando a boia, um por jogador: x, z, rumo, comprimento
+uniform vec4 hooked_cell[4];
+uniform float thrash[4];         // o quanto ele se debate: espuma em volta e um rastro atras
+uniform vec2 hooked_look[4];     // quanto aparece e quao gordo esta
 uniform sampler2D fish_shade : filter_nearest, repeat_disable, hint_default_black; // os vultos, um por especie (make_textures.py)
 
 uniform sampler2D foam_map : filter_linear, repeat_disable, hint_default_black; // 1 encostado em pedras e estacas, 0 a 80 cm (shore.gd)
@@ -314,9 +314,12 @@ void fragment() {
 		float r = length(c), big = fish_spots[i].z;
 		float offshore = step(1.5, fish_spots[i].w);
 		float on = fish_spots[i].w - 2.0 * offshore;
-		float calm = hooked.w > 0.0 && distance(hooked.xy, fish_spots[i].xy) < big + 2.5 ? 0.0 : 1.0; // com um na isca, os outros somem
+		float calm = 1.0; // com um na isca, os outros somem
 		if (on <= 0.0 || r > big + 0.7) {
 			continue;
+		}
+		for (int h = 0; h < 4; h++) {
+			calm *= hooked[h].w > 0.0 && distance(hooked[h].xy, fish_spots[i].xy) < big + 2.5 ? 0.0 : 1.0;
 		}
 		foam *= mix(1.0, step(big + 0.25, r), on); // a espuma da praia nao passa por cima do cardume
 		float a = atan(c.y, c.x);
@@ -368,25 +371,28 @@ void fragment() {
 			school = max(school, flash * 0.85 * on * calm);
 		}
 	}
-	if (hooked.w > 0.0) { // peixe fisgado: sombra presa pela boca, rabo batendo
-		vec2 ahead = vec2(sin(hooked.z), cos(hooked.z));
-		vec2 d2 = fp - hooked.xy;
-		float long = hooked.w;
+	for (int h = 0; h < 4; h++) { // peixe fisgado: sombra presa pela boca, rabo batendo
+		if (hooked[h].w <= 0.0) {
+			continue;
+		}
+		vec2 ahead = vec2(sin(hooked[h].z), cos(hooked[h].z));
+		vec2 d2 = fp - hooked[h].xy;
+		float long = hooked[h].w;
 		vec2 q = vec2(-dot(d2, ahead), dot(d2, vec2(-ahead.y, ahead.x))) / long;
-		if (hooked_cell.x < 0.4 || hooked_cell.y < 0.6) { // o bau nao abana o rabo
+		if (hooked_cell[h].x < 0.4 || hooked_cell[h].y < 0.6) { // o bau nao abana o rabo
 			q.y += 0.08 * sin(TIME * 12.0 - q.x * 6.0) * smoothstep(0.3, 1.0, q.x);
 		}
-		q.y /= hooked_look.y;
-		shade = max(shade, fish_shape(q, hooked_cell) * hooked_look.x);
+		q.y /= hooked_look[h].y;
+		shade = max(shade, fish_shape(q, hooked_cell[h]) * hooked_look[h].x);
 		// a briga: agua batida em volta da boca e do rabo, e dois riscos que se abrem para tras
 		float gone = -dot(d2, ahead), beside_ = abs(dot(d2, vec2(-ahead.y, ahead.x)));
-		if (thrash > 0.0 && abs(gone) < 3.4 && beside_ < 2.0) {
+		if (thrash[h] > 0.0 && abs(gone) < 3.4 && beside_ < 2.0) {
 			float froth_ = noise(fp * 5.5 + vec2(TIME * 1.7, -TIME * 1.3)) * 0.6 + lace * 0.4;
-			float boil = 1.0 - smoothstep(0.20, 0.40 + 0.55 * thrash, length(d2 + ahead * 0.15) + 0.22 * (lace - 0.5));
+			float boil = 1.0 - smoothstep(0.20, 0.40 + 0.55 * thrash[h], length(d2 + ahead * 0.15) + 0.22 * (lace - 0.5));
 			float streak = 1.0 - smoothstep(0.03, 0.11 + 0.05 * max(gone, 0.0), abs(beside_ - 0.10 - 0.30 * max(gone, 0.0)));
-			streak *= smoothstep(-0.05, 0.25, gone) * (1.0 - smoothstep(0.6 + 1.0 * thrash, 1.2 + 2.0 * thrash, gone));
-			foam = max(foam, boil * smoothstep(0.66 - 0.34 * thrash, 0.78 - 0.32 * thrash, froth_) * 0.90);
-			foam = max(foam, streak * smoothstep(0.34, 0.52, froth_) * (0.25 + 0.55 * thrash));
+			streak *= smoothstep(-0.05, 0.25, gone) * (1.0 - smoothstep(0.6 + 1.0 * thrash[h], 1.2 + 2.0 * thrash[h], gone));
+			foam = max(foam, boil * smoothstep(0.66 - 0.34 * thrash[h], 0.78 - 0.32 * thrash[h], froth_) * 0.90);
+			foam = max(foam, streak * smoothstep(0.34, 0.52, froth_) * (0.25 + 0.55 * thrash[h]));
 		}
 	}
 	for (int i = 0; i < 3; i++) {

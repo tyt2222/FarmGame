@@ -56,6 +56,7 @@ var _fade: ColorRect
 var _busy := false
 var _armed := true                # o patamar so leva para cima depois de se afastar dele
 var _closeness := 1.0
+var _by_lens := false             # na sala da lente, debaixo do telhado
 var _shape := PackedFloat32Array()       # raio da ilhota em 64 direcoes
 
 
@@ -356,13 +357,14 @@ func _process(delta: float) -> void:
 	else:
 		var q := at.affine_inverse() * player.global_position
 		up_top = q.y > ZT - 0.3 and Vector2(q.x, q.z).length() < GALLERY
+		_by_lens = up_top and Vector2(q.x, q.z).length() < ROOM + (0.05 if _by_lens else -0.15)
 		if _busy or player.boat or player.busy or player.standing:
 			pass
 		elif up_top and Vector2(q.x - HATCH.x, q.z - HATCH.z).length() < 0.8:
 			hint = "E  descer"
 		elif not up_top and q.y < Z0 + 1.0 and Vector2(q.x, q.z - R0 - 0.5).length() < 1.1:
 			hint = "E  entrar"
-	_roof.visible = not up_top
+	_roof.visible = inside or not _by_lens      # na varanda a ponta aparece
 	var want := VIEW if up_top else (0.7 if inside else 1.0)
 	if want != _closeness and camera:
 		_closeness = want

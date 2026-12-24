@@ -106,6 +106,23 @@ func hear(s: Dictionary) -> void:
 		_told.pop_front()
 
 
+## Deu noticia ha pouco?
+func awake() -> bool:
+	return Time.get_ticks_msec() * 0.001 - _heard < SILENCE
+
+
+## Onde esta no mundo: no quarto do barco, e o lugar do barco (como Weather.place).
+func place() -> Vector2:
+	var below: bool = not _told.is_empty() and str(_told[-1].at).begins_with(Skipper.ROOM)
+	var p := ship.global_position if below else look.global_position
+	return Vector2(p.x, p.z)
+
+
+## O cardume em que a boia dele esta; 0 = nenhum.
+func shoal() -> int:
+	return _told[-1].o if awake() and not _told.is_empty() else 0
+
+
 func _physics_process(_delta: float) -> void:
 	if _told.is_empty():
 		return

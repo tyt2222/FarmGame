@@ -26,6 +26,14 @@ func told(what: String, limit := 30.0) -> bool:
 	return await until(func() -> bool: return FileAccess.file_exists("%s/%s.aviso" % [out, what]), limit)
 
 
+func _number(file: String) -> float:
+	return FileAccess.get_file_as_string("%s/%s.txt" % [out, file]).to_float()
+
+
+func _write(file: String, text: String) -> void:
+	FileAccess.open("%s/%s.txt" % [out, file], FileAccess.WRITE).store_string(text)
+
+
 func run() -> void:
 	_guest = not args.is_empty() and args[0] == "visita"
 	if _guest:
@@ -103,6 +111,39 @@ func _host() -> void:
 	await wait(0.6)
 	check(f._rod._rod.visible and f._rod._bob_at.distance_to(world.boat.position) < 14.0, "a vara dele aparece")
 	await photo("e_vara", world.boat.position + Vector3(3, 2.5, 3), world.boat.position + Vector3.UP * 0.8)
+	await told("ceu")
+	check(Weather.storm_forced == 1.0, "a visita chama a tempestade e ela vem para todos")
+	check(absf(_number("vagas") - world._swell_time) < 1.0, "com as mesmas vagas (%.2f s de diferenca)" % (_number("vagas") - world._swell_time))
+	var same := 0
+	var theirs: Array = JSON.parse_string(FileAccess.get_file_as_string(out + "/cardumes.txt"))
+	for t: Array in theirs:
+		for s: Dictionary in world.spots._all():
+			if s.id == int(t[0]) and s.pos.distance_to(Vector2(t[1], t[2])) < 0.05 and s.kind == t[3]:
+				same += 1
+	check(theirs.size() >= 3 and same >= theirs.size() - 1, "os cardumes sao os mesmos (%d de %d)" % [same, theirs.size()])
+	await told("briga")
+	await wait(0.5)
+	check(f._rod.state == Fishing.S.FIGHT and f._rod.hooked.w > 0.5 and f._rod.shade_id() == "atum", "vejo o amigo brigando com o atum dele")
+	check(f._rod.hooked.w > 0.0 and world.sea_material.get_shader_parameter("hooked")[1].w > 0.5, "e o vulto na agua")
+	var shoal: Dictionary = {}
+	for s: Dictionary in world.spots._all():
+		if s.id == f.shoal():
+			shoal = s
+	check(not shoal.is_empty() and shoal.by, "o cardume fica enquanto ele pesca")
+	await photo("f_briga", world.boat.position + Vector3(4, 4, 4), f._rod._bob_at)
+	var left: int = shoal.get("fish", 0)
+	mark("viu")
+	await told("pegou")
+	await wait(0.3)
+	check(shoal.get("fish", 0) == left - 1, "o peixe que ele tira sai do cardume de todos")
+	mark("solta")
+	await told("voltou")
+	await wait(0.6)
+	f = Net.friends[id].node
+	var gate: Vector3 = world.shore._pier * Vector3(0, 0, -6.0)
+	var back: bool = f.look.global_position.distance_to(gate) < 1.5 if FileAccess.get_file_as_string(out + "/vaga.txt") == "livre" else f.ship.holds(f.look.global_position)
+	check(f.here and back, "preso, ele volta para a entrada do pier (ou para o barco, com a vaga ocupada) sem sair do meu mundo (%s, %s, esperava %s; barco %s)" % [f.here, f.look.global_position, gate, f.ship.position])
+	Net.order_sky(-1.0, -1.0)
 	DayNight.advance(5.0)
 	await told("hora")
 	Net.leave("fim")
@@ -188,6 +229,36 @@ func _visit() -> void:
 	await key(KEY_Q)
 	check(await until(func() -> bool: return world.fishing.state == Fishing.S.READY, 5.0), "pega a vara")
 	mark("pescando")
+	Net.order_sky(-1.0, 1.0)
+	check(await until(func() -> bool: return Weather.storm_forced == 1.0, 3.0), "a tempestade pedida volta do dono")
+	check(await until(func() -> bool: return world.spots._known.size() >= 3, 8.0), "ouve os cardumes do dono")
+	_write("cardumes", JSON.stringify(world.spots._known.values().map(func(s: Dictionary) -> Array: return [s.id, s.pos.x, s.pos.y, s.kind])))
+	_write("vagas", str(world._swell_time))
+	mark("ceu")
+	var fishing: Fishing = world.fishing
+	fishing._spot = world.spots._known.values()[0]
+	fishing._spot.held = true
+	fishing._catch = fishing._choose("atum")
+	fishing._thrown = true
+	fishing._bob_at = world.boat.position + Vector3(5, 0, 0)
+	fishing._enter(Fishing.S.FIGHT)
+	mark("briga")
+	await told("viu")
+	check(fishing.state == Fishing.S.FIGHT, "ainda na briga")
+	fishing._enter(Fishing.S.LAND)
+	mark("pegou")
+	await told("solta")
+	var was: int = world.get_instance_id()
+	var dock: Dictionary = world.skipper.berth
+	var clear: bool = world.ship.fits(dock.pos, dock.yaw)
+	print("a vaga esta livre: %s; barco a remo a %.1f m dela" % [clear, world._boat_gap(dock.pos)])
+	_write("vaga", "livre" if clear else "ocupada")
+	world.unstuck()
+	check(await until(func() -> bool: return is_instance_valid(Net.world) and Net.world.get_instance_id() != was, 30.0) and Net.visiting(), "estou preso: volta sem sair do mundo do amigo")
+	world = Net.world
+	player = world.player
+	await wait(1.0)
+	mark("voltou")
 	check(await until(func() -> bool: return DayNight.hour > 14.9, 8.0), "a hora pula junto com a dele (%s)" % DayNight.clock())
 	mark("hora")
 	var there: int = world.get_instance_id()

@@ -35,7 +35,7 @@ var ground_material := ShaderMaterial.new()
 var ground: MeshInstance3D
 var _island := true     # desenhada ou nao
 var _seas: Array[MeshInstance3D] = []  # os planos de agua, que andam junto com o jogador
-var _swell_time := 0.0
+static var _swell_time := 0.0     # com amigos, o do dono do mundo (Net)
 var sea_state := 0.4            # 0 mar liso, 1 tempestade: muda a altura das ondas, o balanco e a espuma
 var shore := Shore.new()
 var flora := Flora.new()
@@ -221,11 +221,23 @@ func _process(delta: float) -> void:
 		_spot = _dock() if player.boat and not player.busy else {}
 	sea_material.set_shader_parameter("fish_spots", spots.for_shader())
 	sea_material.set_shader_parameter("rings", fishing.rings)
-	sea_material.set_shader_parameter("hooked", fishing.hooked)
-	sea_material.set_shader_parameter("hooked_look", fishing.hooked_look)
-	sea_material.set_shader_parameter("thrash", fishing.thrash)
-	if fishing.hooked.w > 0.0:
-		sea_material.set_shader_parameter("hooked_cell", Fishing.shade_cell(fishing.shade_id()))
+	var hooked := PackedVector4Array()      # o meu peixe e os dos amigos
+	var cells := PackedVector4Array()
+	var looks := PackedVector2Array()
+	var thrash := PackedFloat32Array()
+	for f in _anglers():
+		hooked.append(f.hooked)
+		cells.append(Fishing.shade_cell(f.shade_id()))
+		looks.append(f.hooked_look)
+		thrash.append(f.thrash)
+	hooked.resize(4)
+	cells.resize(4)
+	looks.resize(4)
+	thrash.resize(4)
+	sea_material.set_shader_parameter("hooked", hooked)
+	sea_material.set_shader_parameter("hooked_cell", cells)
+	sea_material.set_shader_parameter("hooked_look", looks)
+	sea_material.set_shader_parameter("thrash", thrash)
 	sea_material.set_shader_parameter("fish_cells", spots.cells())
 	sea_material.set_shader_parameter("fish_sizes", spots.sizes())
 	_light_sea()
@@ -291,8 +303,9 @@ func _share_sea(mid: Vector2, hits: PackedVector4Array) -> void:
 	for f: Vector4 in Array(spots.for_shader()) + Array(fishing.rings):
 		if f.w > 0.0:
 			busy.append(Vector3(f.x, f.y, f.z + 1.0))
-	if fishing.hooked.w > 0.0:
-		busy.append(Vector3(fishing.hooked.x, fishing.hooked.y, 4.0))
+	for f in _anglers():
+		if f.hooked.w > 0.0:
+			busy.append(Vector3(f.hooked.x, f.hooked.y, 4.0))
 	for h in hits:
 		if h.w > 0.0:
 			busy.append(Vector3(h.x, h.y, 8.0 + 6.5 * h.z))
@@ -315,6 +328,44 @@ func _share_sea(mid: Vector2, hits: PackedVector4Array) -> void:
 ## A minha traineira e as dos amigos.
 func _hulls() -> Array[Trawler]:
 	return [ship] as Array[Trawler] + Net.ships()
+
+
+## A minha pesca e as dos amigos.
+func _anglers() -> Array[Fishing]:
+	var out: Array[Fishing] = [fishing]
+	for f: Dictionary in Net.friends.values():
+		if is_instance_valid(f.node):
+			out.append(f.node._rod)
+	return out
+
+
+## "Estou preso" (menu do Esc): monta a ilha de novo com o jogador na entrada do pier. Assim solta de qualquer coisa: parede, assento,
+## casa, cena. A traineira solta no mar volta para a vaga; ocupada, espera ao largo com ele a bordo.
+func unstuck() -> void:
+	if menu:
+		return
+	set_process(false)
+	ship.process_mode = PROCESS_MODE_DISABLED
+	var safe: Vector3 = shore._pier * Vector3(0, 0, -6.0)
+	last_position = Vector3(safe.x, 0, safe.z)
+	on_ship = false
+	if Story.step == Story.FREE and not ship.moored:
+		var home: Dictionary = skipper.berth
+		if ship.fits(home.pos, home.yaw):
+			ship.position = Vector3(home.pos.x, 0, home.pos.y)
+			ship.rotation.y = home.yaw
+			ship.moored = true
+		else:
+			var free := Net.arrival()
+			ship.position = Vector3(free.x, 0, free.y)
+			ship.rotation.y = PI
+			on_ship = true
+	SaveGame.store(self)
+	SaveGame.data.merge({"lugar": [safe.x, safe.z, 0.0], "a_bordo": on_ship}, true)
+	if Story.step == Story.FREE:
+		SaveGame.data.barco = [ship.position.x, ship.position.z, ship.rotation.y, ship.moored]
+	Net._reload()
+	Net.panel.toast("Pronto! Você está de volta %s." % ("ao seu barco" if on_ship else "à entrada do píer"))
 
 
 ## A traineira em que este ponto esta, ou null.

@@ -205,5 +205,8 @@ func _sum(c: Color, e: float, ambient: Color, ae: float) -> Vector3:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if OS.is_debug_build() and running and e is InputEventKey and e.pressed and e.physical_keycode == KEY_F4:
-		advance(1.0)
+	if (Weather.TESTING or OS.is_debug_build()) and running and e is InputEventKey and e.pressed and e.physical_keycode == KEY_F4:
+		if Net.visiting():
+			Net._ask_hours.rpc_id(1, 1.0)
+		else:
+			advance(1.0)

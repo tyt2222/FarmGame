@@ -169,6 +169,11 @@ func _walk_to(v: Villager, p: Vector3, yaw: float) -> void:
 	v.go(goal, [{"way": world.villagers.way(v.spot, goal), "home": ""}])
 
 
+## Em linha reta, sem procurar caminho: para chegar na hora certa de uma cena.
+func _walk_straight(v: Villager, p: Vector3, yaw: float) -> void:
+	v.go(_place(v.id, p, yaw), [{"way": world.villagers._even([v.position, p]), "home": ""}])
+
+
 func _yaw(from: Vector3, to: Vector3) -> float:
 	return atan2(to.x - from.x, to.z - from.z)
 
@@ -380,7 +385,7 @@ func _arrival() -> void:
 	# do mar, com a vila atras
 	_look(func() -> Vector3: return s.global_position + Vector3(-5.5, 3.0, 7.5), func() -> Vector3: return s.global_position + Vector3(1.2, 1.3, -1.0), 2.4, 48.0)
 	await _until(func() -> bool: return world.villagers.ready_to_walk)
-	var abel := _call("Mayor Abel Thorne", _pier(0, -9.0), 0.0)
+	var abel := _call("Mayor Abel Thorne", _pier(0, 0.5), 0.0)      # ja espera no pier
 	abel.position.y = world.villagers.floor_at(abel.position.x, abel.position.z)
 	abel.spot.pos = abel.position
 	abel.spot.stem = [abel.position]
@@ -388,8 +393,9 @@ func _arrival() -> void:
 	p.face(p.global_position + Vector3(0.6, 0, -1.0))
 	await _say(_postman, "Carteiro", "Olha lá: *Saltwick*! Segura firme que eu já encosto no píer.")
 	var stand := _pier(0, 8.0)
-	_walk_to(abel, stand, 0.0)
 	await _until(func() -> bool: return s._glide.is_empty() or s._glide.t > 0.62)
+	abel.pace = 1.9
+	_walk_straight(abel, stand, 0.0)      # chega antes do jogador, por mais que ele demore na fala do carteiro
 	_look(func() -> Vector3: return _pier(5.6, 5.2) + Vector3.UP * 2.6, func() -> Vector3: return _pier(1.0, 10.6) + Vector3.UP * 0.9, 0.0, 50.0)
 	await _until(func() -> bool: return not s.gliding())
 	Sfx.play(s, "madeira", 1.0)
@@ -397,7 +403,7 @@ func _arrival() -> void:
 	await p.lead_to(s.to_global(Vector3(0.2, Trawler.DECK, -1.75)))
 	await p.lead_to(_pier(0, 10.2))
 	await p.lead_to(_pier(0, 9.5))
-	await _until(func() -> bool: return not abel.walking, 14.0)
+	await _until(func() -> bool: return not abel.walking, 3.0)
 	if abel.walking:
 		abel.settle(abel.spot)
 	p.face(abel.position)
@@ -420,6 +426,7 @@ func _arrival() -> void:
 	_to("ben")
 	await _look_back()
 	_give()
+	abel.pace = Villager.PACE * float(Routines.ALL["Mayor Abel Thorne"].get("passo", 1.0))
 	world.villagers.free_again("Mayor Abel Thorne")
 
 
@@ -528,7 +535,7 @@ func _morning() -> void:
 	await _wait(0.4)
 	_dark(false, 0.5)
 	_give()
-	_jake.pace = 2.4
+	_jake.pace = Player.RUN
 	_jake.leash = 6.5
 	_walk_to(_jake, _pier(-0.85, 7.0), 0.0)
 	speech.say(func() -> Vector3: return _head(_jake.look), "Jake", "Por aqui!", TINTS.Jake, 2.5, _jake.look)

@@ -25,6 +25,7 @@ var _mix := {}        # nome -> 0 calada, 1 cheia
 var _menu := CanvasLayer.new()
 var _to_title: Button
 var _fresh: Button
+var _stuck: Button
 
 
 func _ready() -> void:
@@ -78,6 +79,7 @@ func open_menu(open: bool) -> void:
 	_menu.visible = open
 	_fresh.text = "Começar de novo"
 	_fresh.visible = not Net.online()
+	_stuck.visible = is_instance_valid(Net.world) and Net.world.is_inside_tree() and Net.world.menu == null
 	_to_title.visible = load("res://scripts/world.gd").started
 	Net.panel.show_panel(false)
 	hold()
@@ -219,6 +221,7 @@ func _build_menu() -> void:
 	_slider(box, "Efeitos", sfx_level, func(v: float) -> void: sfx_level = v)
 	_button(box, "Voltar (Esc)", func() -> void: open_menu(false))
 	_button(box, "Jogar com amigos", func() -> void: open_friends(true))
+	_stuck = _button(box, "Estou preso!", func() -> void: Net.world.unstuck())
 	_fresh = _button(box, "", _new_game)
 	_to_title = _button(box, "Menu principal", func() -> void:
 		open_menu(false)

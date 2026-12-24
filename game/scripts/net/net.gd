@@ -3,7 +3,7 @@ extends Node
 ## moradores; cada um simula o proprio personagem e a propria traineira e conta aos outros onde esta (RATE vezes por segundo).
 ## O barco a remo e um so, de quem estiver nele. Quem visita nao grava nada: o mundo dele volta como estava.
 
-const VERSION := 4
+const VERSION := 5
 const PORT := 24680            # o jogo (UDP)
 const CALL_PORT := 24681       # o aviso de "mundo aberto" na rede
 const MOST := 4                # pessoas por mundo
@@ -13,10 +13,10 @@ const SEA := Vector2(Shore.PIER_X, 76.0)     # onde os amigos chegam
 const CLEAR := 8.0
 const LOCKED := "Termine a chegada na ilha e receba o seu barco para jogar com amigos."
 ## O que cada um conta: t relogio, at lugar (sala, farol ou "" na ilha), f em que barco pisa (0 nenhum, -1 a remo, ou o dono da
-## traineira), p e y posicao e rumo nesse barco, a e v animacao, s traineira, w pintura e conserto dela, m moveis no conves dela, k prancha, b barco a remo, r vara, h peixe (na vara ou nos bracos), c e n assento.
+## traineira), p e y posicao e rumo nesse barco, a e v animacao, s traineira, w pintura e conserto dela, m moveis no conves dela, k prancha, b barco a remo, r vara, h peixe (na vara ou nos bracos), c e n assento, o cardume em que pesca.
 const TOLD := {"t": TYPE_FLOAT, "at": TYPE_STRING, "f": TYPE_INT, "p": TYPE_VECTOR3, "y": TYPE_FLOAT, "a": TYPE_STRING, "v": TYPE_FLOAT,
 	"s": TYPE_PACKED_FLOAT32_ARRAY, "k": TYPE_PACKED_FLOAT32_ARRAY, "b": TYPE_PACKED_FLOAT32_ARRAY, "r": TYPE_PACKED_FLOAT32_ARRAY,
-	"h": TYPE_STRING, "c": TYPE_STRING, "n": TYPE_INT, "w": TYPE_INT, "m": TYPE_PACKED_FLOAT32_ARRAY}
+	"h": TYPE_STRING, "c": TYPE_STRING, "n": TYPE_INT, "w": TYPE_INT, "m": TYPE_PACKED_FLOAT32_ARRAY, "o": TYPE_INT}
 const SIZES := {"s": [6], "k": [0, 4], "b": [0, 8], "r": [0, Fishing.TOLD]}
 
 signal changed                 # gente, mundos achados ou aviso
@@ -147,6 +147,9 @@ func leave(why := "", go_home := true) -> void:
 	for id: int in friends.keys():
 		_forget(id)
 	_rest = {}
+	if away:      # o ceu dele fica la
+		Weather.forced = -1.0
+		Weather.storm_forced = -1.0
 	if _on_island():
 		world.boat.led = {}
 	Music.hold()
@@ -244,7 +247,7 @@ func _joined(id: int, who: String, look: String) -> void:
 @rpc("any_peer", "reliable")
 func _dressed(look: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if friends.has(id):
+	if friends.has(id) and friends[id].look != look:
 		friends[id].look = look
 		if is_instance_valid(friends[id].node):
 			friends[id].node.dress(look)
@@ -404,7 +407,9 @@ func _process(delta: float) -> void:
 			var b := PackedFloat32Array()
 			if _on_island():
 				b = [world.boat.position.x, world.boat.position.z, world.boat.rotation.y]
-			_clock.rpc(DayNight.day, DayNight.hour, b)
+			_clock.rpc(DayNight.day, DayNight.hour, b, PackedFloat32Array([Weather.forced, Weather.storm_forced, world._swell_time if _on_island() else -1.0]))
+			if _on_island() and world.menu == null:
+				_shoals.rpc(world.spots.tell())
 	if not online() or not _on_island():
 		return
 	for id: int in friends:
@@ -423,13 +428,69 @@ func _process(delta: float) -> void:
 
 
 @rpc("authority", "unreliable_ordered", "call_remote", 2)
-func _clock(day: int, hour: float, b: PackedFloat32Array) -> void:
+func _clock(day: int, hour: float, b: PackedFloat32Array, sky: PackedFloat32Array) -> void:
 	if mode != "visita":
 		return
 	if absf((day * 24.0 + hour) - (DayNight.day * 24.0 + DayNight.hour)) > 0.012:
 		DayNight.day = day
 		DayNight.hour = clampf(hour, 0.0, 23.99)
 	_rest = {"pos": Vector2(b[0], b[1]), "yaw": b[2], "speed": 0.0} if b.size() == 3 else {}
+	if sky.size() == 3 and is_finite(sky[0]) and is_finite(sky[1]) and is_finite(sky[2]):
+		Weather.obey(sky[0], sky[1])
+		if sky[2] >= 0.0 and _on_island():      # as mesmas vagas: acerta aos poucos, ou de uma vez se esta longe
+			var late: float = sky[2] - world._swell_time
+			world._swell_time += late if absf(late) > 2.0 else late * 0.2
+
+
+# ------------------------------------------------------------------ ceu, raios e cardumes
+## Chuva e tempestade chamadas pelas teclas: quem manda e o dono do mundo; a visita pede.
+func order_sky(falls: float, gales: float) -> void:
+	if mode == "visita":
+		_ask_sky.rpc_id(1, falls, gales)
+	else:
+		Weather.obey(falls, gales)
+
+
+@rpc("any_peer", "reliable")
+func _ask_sky(falls: float, gales: float) -> void:
+	if mode == "dono" and friends.has(multiplayer.get_remote_sender_id()) and is_finite(falls) and is_finite(gales):
+		Weather.obey(falls, gales)
+
+
+## A visita adiantou o relogio (F4): pede ao dono.
+@rpc("any_peer", "reliable")
+func _ask_hours(hours: float) -> void:
+	if mode == "dono" and friends.has(multiplayer.get_remote_sender_id()) and is_finite(hours):
+		DayNight.advance(clampf(hours, 0.0, 24.0))
+
+
+func tell_strike(at: Vector2) -> void:
+	if online():
+		_struck.rpc(at)
+
+
+@rpc("any_peer", "reliable")
+func _struck(at: Vector2) -> void:
+	if friends.has(multiplayer.get_remote_sender_id()) and at.is_finite() and _on_island() and world.menu == null \
+			and world.weather.gale > 0.05 and at.distance_to(world.weather.place()) < 110.0:
+		world.lightning.strike(at)
+
+
+## Os cardumes sao do dono do mundo (FishSpots).
+@rpc("authority", "unreliable_ordered", "call_remote", 3)
+func _shoals(all: PackedFloat32Array) -> void:
+	if mode == "visita" and _on_island() and not Array(all).any(func(v: float) -> bool: return not is_finite(v)):
+		world.spots.hear(all)
+
+
+func took_fish(shoal: int) -> void:
+	_took.rpc_id(1, shoal)
+
+
+@rpc("any_peer", "reliable")
+func _took(shoal: int) -> void:
+	if mode == "dono" and friends.has(multiplayer.get_remote_sender_id()) and _on_island():
+		world.spots.taken(shoal)
 
 
 # ------------------------------------------------------------------ o que cada um conta
@@ -440,7 +501,7 @@ func _about_me() -> Dictionary:
 	var out := {"t": Time.get_ticks_msec() * 0.001, "at": world.houses.inside, "f": 0, "p": look.global_position, "y": look.global_rotation.y,
 		"a": look._anim, "v": look.anim.get_playing_speed() if look.anim.is_playing() else 1.0,
 		"s": PackedFloat32Array([s.position.x, s.position.z, s.rotation.y, s.speed, 1.0 if s.steering else 0.0, s._want.x]),
-		"k": PackedFloat32Array(), "b": PackedFloat32Array(), "r": world.fishing.tell(), "h": world.fishing.caught() if world.fishing.state != Fishing.S.AWAY else world.held.id, "c": "", "n": 0, "w": Refit.code(), "m": Furniture.tell_deck()}
+		"k": PackedFloat32Array(), "b": PackedFloat32Array(), "r": world.fishing.tell(), "h": world.fishing.caught() if world.fishing.state != Fishing.S.AWAY else world.held.id, "c": "", "n": 0, "w": Refit.code(), "m": Furniture.tell_deck(), "o": int(world.fishing._spot.get("id", 0))}
 	if s.moored and not s.tied.is_empty():
 		var end: Vector3 = s.tied.end
 		out.k = PackedFloat32Array([s.tied.side, end.x, end.y, end.z])

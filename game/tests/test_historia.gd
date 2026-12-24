@@ -57,7 +57,13 @@ func run() -> void:
 	await until(func() -> bool: return st.speech.talking() and st.speech._bubble.shown > 22.0, 8.0)
 	check(st.speech._voice.stream != null and st.speech._bubble.shown < st.speech._bubble.text.length(), "a vozinha acompanha as letras")
 	await photo("a_letras")
-	await talk(func() -> bool: return world.ship.moored, {1: "a_mar"})
+	await wait(13.0)      # quem demora na fala do carteiro: o barco ja encostou
+	await talk(func() -> bool: return world.ship.moored and st.speech._bubble == null, {1: "a_mar"})
+	var frames := Engine.get_process_frames()
+	check(await until(func() -> bool: return st.speech.talking(), 12.0), "o prefeito fala")
+	var took := (Engine.get_process_frames() - frames) / 60.0
+	var abel: Villager = world.villagers.all["Mayor Abel Thorne"]
+	check(took < 7.5 and not abel.walking and abel.position.distance_to(st._pier(0, 8.0)) < 0.3, "o prefeito ja esta la quando o jogador desce (%.1f s)" % took)
 	await photo("b_pier")
 	await talk(func() -> bool: return Story.step == "ben" and free.call(), {1: "c_prefeito", 3: "d_resposta"})
 	check(Story.step == "ben" and free.call(), "conversou com o prefeito")
@@ -96,6 +102,11 @@ func _delivery(st: Story, free: Callable) -> void:
 	await wait(1.5)
 	check(st._jake.walking and st._jake.position.distance_to(where) < 0.1, "o Jake espera quem fica para tras")
 	st._jake.leash = 0.0
+	await wait(0.6)
+	var ran: Vector3 = st._jake.position
+	await wait(1.0)
+	var fast: float = st._jake.position.distance_to(ran)
+	check(fast > Player.RUN * 0.85 and st._jake.look._anim == "correr", "o Jake corre como o jogador (%.1f m/s)" % fast)
 	check(await until(func() -> bool: return not st._jake.walking, 60.0), "o Jake chegou ao pier")
 	await put(st._pier(0, 6.0) + Vector3.UP * 0.1)
 	await talk(func() -> bool: return st.speech._bubble != null and st.speech._bubble.text.begins_with("Bom dia") or world.villagers.held.has("Ben Hale"), {1: "j_barco"}, 14.0)
