@@ -22,6 +22,7 @@ func start() -> void:
 	load("res://scripts/story/save_game.gd").on = false
 	load("res://scripts/story/story.gd").step = step
 	load("res://scripts/world.gd").started = skip_menu
+	load("res://scripts/ui/letter.gd").fresh = false
 	get_tree().change_scene_to_file("res://world.tscn")
 	while not get_tree().current_scene or not get_tree().current_scene.get("player"):
 		await get_tree().process_frame

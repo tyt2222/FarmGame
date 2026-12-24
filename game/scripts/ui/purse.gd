@@ -35,9 +35,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## F7, so para testar: 500 moedas.
+## F7: 500 moedas, enquanto e teste (na demo tambem).
 func _unhandled_key_input(e: InputEvent) -> void:
-	if OS.is_debug_build() and is_visible_in_tree() and e.pressed and not e.is_echo() and e.physical_keycode == KEY_F7:
+	if (Weather.TESTING or OS.is_debug_build()) and is_visible_in_tree() and e.pressed and not e.is_echo() and e.physical_keycode == KEY_F7:
 		Bag.coins += 500
 
 

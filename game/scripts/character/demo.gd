@@ -168,13 +168,17 @@ func _build_ui() -> void:
 	col.add_child(grid)
 	for p: String in CharacterPresets.ALL:
 		_button(p, func() -> void: _load_config(CharacterPresets.ALL[p]), grid)
-	_build_residents(col)
+	if not Letter.fresh:
+		_build_residents(col)
 	var bar := HBoxContainer.new()
 	col.add_child(bar)
 	_button("Aleatório", func() -> void: _load_config(CharacterPresets.random()), bar)
-	_button("Salvar", _save, bar)
-	_button("Carregar", _load, bar)
-	_button("Jogar", _play, bar)
+	if Letter.fresh:
+		_welcome(layer, theme)
+	else:
+		_button("Salvar", _save, bar)
+		_button("Carregar", _load, bar)
+		_button("Jogar", _play, bar)
 	var an := OptionButton.new()
 	for a: String in ANIMS:
 		an.add_item(ANIMS[a])
@@ -189,6 +193,33 @@ func _build_ui() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 5)
 	sc.add_child(rows)
+
+
+## Na primeira vez: o convite no alto, o Pronto embaixo do personagem e, depois dele, a carta.
+func _welcome(layer: CanvasLayer, theme: Theme) -> void:
+	for t: Array in [["Crie seu personagem", 40, 26, "#f6ead2"], ["Arraste para girar.\nRoda do mouse: zoom.\nNa ilha, a tecla C volta aqui.", 18, 82, "#d9c3a5"]]:
+		var l := Label.new()
+		l.text = t[0]
+		l.position = Vector2(36, t[2])
+		l.add_theme_font_size_override("font_size", t[1])
+		l.add_theme_color_override("font_color", Color(t[3]))
+		layer.add_child(l)
+	var ready := Button.new()
+	ready.name = "Pronto"
+	ready.text = "Pronto!"
+	ready.theme = theme
+	ready.add_theme_font_size_override("font_size", 24)
+	ready.add_theme_stylebox_override("normal", theme.get_stylebox("pressed", "Button"))
+	ready.custom_minimum_size = Vector2(220, 54)
+	layer.add_child(ready)
+	ready.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 36)
+	ready.pressed.connect(func() -> void:
+		var letter := Letter.new()
+		letter.closing = "Ir para a ilha"
+		letter.closed.connect(func() -> void:
+			Letter.keep()
+			_play())
+		add_child(letter))
 
 
 ## Moradores da ilha: escolhe na lista ou passa um por um com as setas.

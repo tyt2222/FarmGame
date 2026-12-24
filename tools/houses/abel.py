@@ -154,14 +154,57 @@ def abel_stacks(m):
             tex(m, "telhas").tube([q, q + Z * .3], [.12, .1], 2, n=9)
 
 
+def shrub():
+    """Arvorezinha dos vasos da entrada: duas copas de folhas largas e pontudas, com brotos saindo de tamanhos diferentes."""
+    rnd, g = random.Random(17), S.Mesh()
+    wide = [.24, .82, 1.0, .74, 0]
+
+    def rosette(c, n, size, row, petals):
+        a0 = n.orthogonal().normalized()
+        b0, turn = n.cross(a0), rnd.uniform(0, 6.28)
+        for some, rise, scale, r_ in ((petals, .32, 1.0, row), (3, .95, .6, 1)):
+            for k in range(some):
+                a = turn + rise + 2 * math.pi * k / some + rnd.uniform(-.16, .16)
+                d = a0 * math.cos(a) + b0 * math.sin(a)
+                side, ll, r = d.cross(n), size * scale * rnd.uniform(.8, 1.15), rise + rnd.uniform(-.14, .14)
+                vs, fs, us = [], [], []
+                for i, w in enumerate(wide):
+                    f = i / 4
+                    p = c + (d * math.cos(r) + n * math.sin(r)) * ll * f - n * .4 * ll * f * f
+                    w *= ll * .3
+                    vs += [p + side * w + n * .24 * w, p, p - side * w + n * .24 * w]
+                tv = lambda f: 1 - (r_ + .06 + .88 * f) / 8
+                for i in range(4):
+                    for q in (0, 1):
+                        fs.append((i * 3 + q, i * 3 + 3 + q, i * 3 + 4 + q, i * 3 + 1 + q))
+                        us.append(((i / 4, tv(q / 2)), ((i + 1) / 4, tv(q / 2)), ((i + 1) / 4, tv(q / 2 + .5)), (i / 4, tv(q / 2 + .5))))
+                g.solid(vs, fs, us)
+
+    for z, rad, high, count, size in ((.40, .22, .20, 19, .20), (.98, .13, .15, 12, .165)):
+        mid = P(0, 0, z)
+        core = [mid + P(math.cos(6.2832 * s / 8) * math.cos(e) * rad, math.sin(6.2832 * s / 8) * math.cos(e) * rad, math.sin(e) * high) * .8 for e in (-1.2, -.4, .4, 1.2) for s in range(8)]
+        fs = [(r * 8 + s, r * 8 + (s + 1) % 8, r * 8 + 8 + (s + 1) % 8, r * 8 + 8 + s) for r in range(3) for s in range(8)] + [tuple(range(8)), tuple(range(24, 32))]
+        g.solid(core, fs, [[(.05, 1 - .5 / 8)] * len(f) for f in fs])      # miolo escuro, que tapa os vaos
+        for k in range(count):
+            h = 1 - 1.85 * (k + .5) / count
+            a, w = 2.39996 * k + rnd.uniform(-.3, .3), math.sqrt(1 - h * h)
+            n = P(math.cos(a) * w, math.sin(a) * w, h)
+            out = rnd.uniform(.85, 1.25)
+            rosette(mid + P(n.x * rad, n.y * rad, n.z * high) * out, (n + Z * .35).normalized(), size * rnd.uniform(.85, 1.2), k % 2, 5)
+    rosette(P(0, 0, 1.15), Z, .17, 1, 5)
+    SPECIES["arvorezinha"] = S.sway(B.finish(g, "arvorezinha"), lambda co: 0).data.copy()
+    bpy.data.objects.remove(bpy.data.objects["arvorezinha"])
+
+
 def topiary(o, wd, c):
-    """Buxinho aparado em duas bolas, num vaso quadrado branco."""
+    """Arvorezinha de duas copas folhudas, num vaso quadrado branco."""
     wd.beam([c, c + Z * .42], (.46, .46), 4, up=Y)
     for z in (.04, .4): wd.beam([c + Z * (z - .03), c + Z * (z + .03)], (.52, .52), 4, up=Y)
     o.tube([c + Z * .43, c + Z * .436], .2, 2, n=8)
     o.tube([c + Z * .43, c + Z * 1.3], .035, 3, n=6)
-    for z, r in ((.82, .32), (1.42, .22)):
-        o.tube([c + Z * (z + r * math.sin(a)) for a in (-1.35, -.8, -.25, .3, .85, 1.4)], [r * math.cos(a) for a in (-1.35, -.8, -.25, .3, .85, 1.4)], 6, n=9)
+    for _ in range(2): random.random()      # o sorteio das texturas do resto da casa continua o mesmo
+    if "arvorezinha" not in SPECIES: shrub()
+    sprout(c + Z * .44, "arvorezinha", 1.0)
 
 
 def notice_board(m, c):
@@ -369,14 +412,17 @@ def abel_inside(rnd):
 
 def bathtub(m, c):
     """Banheira de cobre com pes, em pe num tapete de azulejo."""
-    mt, cl = tex(m, "metais"), m["pano"]
+    mt = tex(m, "metais")
     oval = lambda a, b, z: [c + P(a * math.cos(k * math.pi / 8), b * math.sin(k * math.pi / 8), z) for k in range(16)]
-    mt.loft([oval(.24, .5, .12), oval(.34, .68, .25), oval(.38, .76, .45), oval(.41, .8, .66)], 2)
+    mt.loft([oval(.24, .5, .12), oval(.34, .68, .25), oval(.38, .76, .45), oval(.41, .8, .66), oval(.385, .775, .66), oval(.365, .75, .54)], 2)
     mt.tube([q for q in oval(.41, .8, .66)], .03, 1, n=6, closed=True)
-    cl.loft([oval(.385, .77, .655), oval(.385, .77, .668)], 5)
-    for k, (x, y, r) in enumerate(((.1, -.3, .1), (-.08, -.42, .12), (.14, -.5, .09), (-.18, -.22, .08), (-.02, -.12, .07))):    # espuma
-        q = c + P(x, y, .66)
-        cl.tube([q, q + Z * r * .6, q + Z * r], [r, r * .8, r * .3], 0, n=8)
+    random.random()
+    w = m.setdefault("banho", S.Mesh())      # agua e espuma do jogo (bath.gdshader). UV: x = 1 na espuma
+    w.solid(oval(.379, .768, .605), [tuple(range(16))], [[(0, 0)] * 16])
+    for x, y, r in ((.08, -.36, .12), (-.09, -.44, .13), (.12, -.54, .09), (-.17, -.29, .09), (-.03, -.25, .08), (.02, -.59, .08), (.2, -.42, .07), (-.2, -.48, .06), (.09, -.2, .05), (.12, .47, .06), (.05, .52, .045)):
+        vs = [c + P(x, y, .6) + P(math.cos(s * math.pi / 6) * math.cos(e), math.sin(s * math.pi / 6) * math.cos(e), math.sin(e) * .85) * r for e in (0, .4, .8, 1.2) for s in range(12)]
+        fs = [(j * 12 + s, j * 12 + (s + 1) % 12, j * 12 + 12 + (s + 1) % 12, j * 12 + 12 + s) for j in range(3) for s in range(12)] + [tuple(range(36, 48))]
+        w.solid(vs, fs, [[(1, 0)] * len(f) for f in fs])
     for sx in (-1, 1):
         for sy in (-1, 1): mt.tube([c + P(sx * .24, sy * .42, .0), c + P(sx * .22, sy * .42, .06), c + P(sx * .2, sy * .4, .18)], [.05, .035, .04], 1, n=7)
 

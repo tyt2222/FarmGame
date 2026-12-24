@@ -284,18 +284,25 @@ func _go() -> void:
 	_swing[_pick].y += 1.6
 	match _pick:
 		0:
-			play()
+			if Letter.fresh:       # primeira vez: cria o personagem e le a carta antes da ilha
+				_to_editor()
+			else:
+				play()
 		1:
 			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 			Music.open_friends(true)
 		2:
-			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
-			world.started = true  # de la se volta direto para a ilha
-			get_tree().change_scene_to_file.call_deferred(world.EDITOR)
+			_to_editor()
 		3:
 			Music.open_menu(true)
 		4:
 			get_tree().quit()
+
+
+func _to_editor() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	world.started = true  # de la se volta direto para a ilha
+	get_tree().change_scene_to_file.call_deferred(world.EDITOR)
 
 
 func play() -> void:

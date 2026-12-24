@@ -267,6 +267,7 @@ func _build_menu() -> void:
 			label.text = line[k]
 			label.add_theme_color_override("font_color", Color("#e8c35a") if k == 0 else Color("#f6ead2"))
 			grid.add_child(label)
+	_button(help, "Ler a carta", func() -> void: add_child(Letter.new()))
 
 
 func _title(box: VBoxContainer, text: String) -> void:

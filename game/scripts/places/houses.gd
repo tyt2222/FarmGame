@@ -587,6 +587,12 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 		var pot := _part(model, name + "_int_caldo", stew, Transform3D.IDENTITY, room)
 		var mid := pot.mesh.get_aabb().get_center()
 		stew.set_shader_parameter("middle", Vector2(mid.x, mid.z))
+	if model.find_child(name + "_int_banho"):   # a agua e a espuma da banheira
+		var bath := ShaderMaterial.new()
+		bath.shader = load("res://shaders/bath.gdshader")
+		var tub := _part(model, name + "_int_banho", bath, Transform3D.IDENTITY, room)
+		var mid := tub.mesh.get_aabb().get_center()
+		bath.set_shader_parameter("middle", Vector2(mid.x, mid.z))
 	if model.find_child(name + "_int_pedra"):
 		_part(model, name + "_int_pedra", _weathered("stone", 0.0, Color(1.0, 0.96, 0.9), -100000.0), Transform3D.IDENTITY, room)
 	if model.find_child(name + "_int_porta"):  # abre para fora, para nao bater em quem sai; atras dela so ha nevoa

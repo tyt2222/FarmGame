@@ -22,7 +22,7 @@ const AFLOAT := 2              # camada do que se mexe na agua (mar e barcos): f
 static var forced := -1.0      # < 0: conforme o dia; senao, a forca da chuva
 
 static var storm_forced := -1.0
-const TESTING := true          # enquanto e teste, F4, F5 e F6 valem tambem no jogo exportado
+const TESTING := true          # enquanto e teste, F4, F5, F6 e F7 (Purse) valem tambem no jogo exportado
 
 var world
 var storm := 0.0               # tempestade la fora, 0 a 1
