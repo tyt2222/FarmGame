@@ -10,11 +10,10 @@ const PAGE := Vector2(1140, 660)
 const INK := Color("#4a2f22")
 const SOFT := Color("#7a5a44")
 const RED := Color("#b8483c")
-const TITLE := "Para Sarah e Heloisa"
-const TEXT := ["Fiz esta versão de Saltwick especialmente para vocês. Sejam muito bem-vindas à ilha!",
-	"Ela ainda é uma demo. Por enquanto dá para andar pela ilha, conhecer os moradores, pilotar o barco e fazer uma pesca básica.",
-	"A história começa na chegada: sigam o balãozinho na tela. O barco fica com vocês depois da primeira noite."]
-const SIGN := "Com carinho, Fabio"
+const TITLE := "Oi, Sarah e Heloisa!"
+const TEXT := ["Estou fazendo esse jogo faz um mês já e tá dando bastante trabalho, mas acho que tá ficando legal. Deem uma jogada na demo!",
+	"Por enquanto não tem muita coisa: só dá para andar por aí, explorar a ilha inicial e pescar. Futuramente vou adicionar bastante coisa, mas só isso já deu bastante trabalho.",
+	"Espero que achem legal!"]
 ## Teclas de cada comando; rato_... sao desenhos do mouse
 const PLAY := [[["W", "A", "S", "D"], "andar e navegar"], [["Shift"], "caminhar devagar"], [["rato_direito"], "segure e arraste: girar a câmera"], [["rato_roda"], "aproximar e afastar"],
 	[["E"], "conversar, entrar e sentar"], [["F"], "pegar o leme e atracar"], [["Q"], "pegar e guardar a vara"], [["rato_esquerdo"], "jogar a boia, fisgar e puxar"],
@@ -97,12 +96,9 @@ func _paint() -> void:
 	y += 20.0
 	var font := _art.get_theme_default_font()
 	for t: String in TEXT:
-		y += font.get_ascent(19)
-		_art.draw_multiline_string(font, Vector2(x, y), t, HORIZONTAL_ALIGNMENT_LEFT, 470, 19, -1, INK)
-		y += font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, 470, 19).y - font.get_ascent(19) + 10.0
-	y += 42.0
-	_write(Vector2(x, y), SIGN, 23, RED)
-	_seal(Vector2(x + 430, y - 8.0))
+		y += font.get_ascent(21)
+		_art.draw_multiline_string(font, Vector2(x, y), t, HORIZONTAL_ALIGNMENT_LEFT, 470, 21, -1, INK)
+		y += font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, 470, 21).y - font.get_ascent(21) + 14.0
 	# atalhos, num bilhete colado embaixo
 	var note := Rect2(x - 14.0, page.end.y - 254.0, 500, 222)
 	Hotbar.blob(_art, note, Vector4(16, 20, 15, 22), Color("#f0dcae"), 1.2, 5.0)
@@ -166,14 +162,3 @@ func _mouse(mid: Vector2, part: String) -> void:
 		for s: float in [-1.0, 1.0]:
 			var tip := mid + Vector2(21, s * 5.0)
 			_art.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, s * 7), tip + Vector2(-5, 0), tip + Vector2(5, 0)]), RED)
-
-
-## Lacre de cera com um coracao.
-func _seal(at: Vector2) -> void:
-	Hotbar.blob(_art, Rect2(at - Vector2(23, 21), Vector2(46, 45)), Vector4(22, 19, 23, 20), Color("#8f3229"), 1.5, 2.0)
-	Hotbar.blob(_art, Rect2(at - Vector2(21, 21), Vector2(42, 41)), Vector4(20, 18, 21, 19), RED, 1.5, 2.0)
-	var heart := PackedVector2Array()
-	for i in 28:
-		var a := TAU * i / 28.0
-		heart.append(at + Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) * 0.75)
-	_art.draw_colored_polygon(heart, Color("#f3c9b4"))

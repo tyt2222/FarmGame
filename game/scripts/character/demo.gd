@@ -215,7 +215,7 @@ func _welcome(layer: CanvasLayer, theme: Theme) -> void:
 	ready.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 36)
 	ready.pressed.connect(func() -> void:
 		var letter := Letter.new()
-		letter.closing = "Ir para a ilha"
+		letter.closing = "Jogar"
 		letter.closed.connect(func() -> void:
 			Letter.keep()
 			_play())
