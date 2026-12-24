@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
-// O pergaminho nas maos: a folha pronta (chart_sheet) com um pouco de volume.
+// O pergaminho aberto: a folha pronta (chart_sheet) com um pouco de volume.
 
 uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
 

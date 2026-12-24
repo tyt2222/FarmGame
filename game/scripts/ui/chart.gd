@@ -1,6 +1,6 @@
 class_name Chart
 extends Control
-## O mapa (tecla M): a camera entra nos olhos do personagem e ele segura um pergaminho com as proprias maos. O desenho e a ilha de
+## O mapa (tecla M): a camera entra nos olhos do personagem, com um pergaminho aberto na frente. O desenho e a ilha de
 ## verdade, fotografada de cima e passada para tinta (chart_sheet.gdshader), e aparece por onde o jogador passa. Um clique poe ou tira
 ## a bandeirinha, que aparece na bussola. Ao leme, o barco segue navegando.
 
@@ -13,9 +13,8 @@ const AFOOT := 15.0                    # ate onde se enxerga a pe e navegando (m
 const AFLOAT := 27.0
 const SHOT := Rect2(-62, -61, 130, 130)       # o chao que as fotos pegam (x, z)
 const TILT := 55.0                     # inclinacao delas: de cima, mas com a frente das casas aparecendo
-const SIZE := Vector2(0.45, 0.30)      # o papel nas maos (m)
+const SIZE := Vector2(0.45, 0.30)      # o papel aberto (m)
 const NEAR := 0.375                    # dos olhos ate ele
-const FOREARM := 5                     # a regiao do corpo que a manga comprida esconde (REGIONS de build_characters.py)
 const INK := Color("#45261f")
 const FLAG := Color("#b5301f")
 const ROSE := Vector2(110, -62)
@@ -41,7 +40,6 @@ var _room := SubViewport.new()
 var _eye := Camera3D.new()
 var _paper := Node3D.new()
 var _holder := Node3D.new()
-var _hands := []                       # [peca, malha, material]
 var _back := ColorRect.new()
 var _view := TextureRect.new()
 
@@ -261,7 +259,7 @@ static func flag(ci: CanvasItem, at: Vector2, k: float, a: float) -> void:
 	ci.draw_circle(at, 2.0 * k, Color(INK, a), true, -1.0, true)
 
 
-# ------------------------------------------------------------------ as maos
+# ------------------------------------------------------------------ o papel aberto
 ## O papel nao e bem plano: as pontas vem para quem olha.
 static func _bend(x: float, y: float) -> float:
 	return 0.022 * pow(absf(x) / (SIZE.x * 0.5), 2.0) + 0.0028 * sin(x * 38.0 + y * 9.0) - 0.006 * cos(y * 11.0)
@@ -315,39 +313,6 @@ func _make_room() -> void:
 	_paper.add_child(m)
 
 
-## As maos (tools/build_hands.py), com a pele do jogador e a manga da blusa dele, se ela for comprida.
-func _dress() -> void:
-	if _hands.is_empty():
-		var model: Node3D = load("res://assets/map_hands.glb").instantiate()
-		for s: float in [1.0, -1.0]:
-			var h := Node3D.new()
-			h.scale.x = s
-			h.position = Vector3(s * SIZE.x * 0.5, -0.02, _bend(SIZE.x * 0.5, 0.0) - 0.002)
-			_paper.add_child(h)
-			for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-				var m := MeshInstance3D.new()
-				m.mesh = part.mesh
-				m.transform = part.transform
-				var mat := ShaderMaterial.new()
-				mat.shader = load("res://shaders/chart_hand.gdshader")
-				m.material_override = mat
-				h.add_child(m)
-				_hands.append([str(part.name), m, mat])
-		model.free()
-	var how: Dictionary = world.player.look.get_config()
-	var skin := Color(how.colors.pele)
-	var top: Dictionary = how.parts.get("cima", {})
-	var long: bool = not top.is_empty() and int(ModularCharacter.item_info("cima", top.id).hide) & (1 << FOREARM) != 0
-	for h: Array in _hands:
-		var c := skin
-		match h[0]:
-			"unha_pele": c = skin.lerp(Color("#fff1e6"), 0.42)
-			"manga_pano":
-				h[1].visible = long
-				c = Color(top.colors[0]) if long and not top.colors.is_empty() else Color.WHITE
-		(h[2] as ShaderMaterial).set_shader_parameter("tint", c)
-
-
 # ------------------------------------------------------------------ abrir e fechar
 ## Da para abrir agora? No leme tambem: o barco continua.
 func can_open() -> bool:
@@ -368,7 +333,6 @@ func unroll() -> void:
 		p.rooted = true
 		p.velocity = Vector3.ZERO
 		p.look.play("parado")
-	_dress()
 	world.camera.eyes = _head
 	world._screen.visible = false
 	Sfx.play(self, "folha")

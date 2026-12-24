@@ -1,5 +1,5 @@
 extends "res://tests/test.gd"
-## O mapa nas maos (M): abrir, marcar um lugar, tirar, fechar, guardar no save.
+## O mapa (M): abrir, marcar um lugar, tirar, fechar, guardar no save.
 
 
 func run() -> void:
@@ -11,7 +11,6 @@ func run() -> void:
 	await photo("a_abrindo")
 	await wait(0.8)
 	check(c.open and world.camera.first == 1.0 and not player.look.visible and not world._screen.visible, "M abre, nos olhos do personagem")
-	check(c._hands.size() == 6, "as duas maos seguram")
 	var known := Chart.seen.count(1)
 	check(known > 20 and known < Chart.seen.size() / 2, "so com o que ja foi visto (%d de %d)" % [known, Chart.seen.size()])
 	await photo("b_pouco")
@@ -51,11 +50,8 @@ func run() -> void:
 	await wait(0.6)
 	hold("cima", false)
 	check(player.position.distance_to(at) > 0.5, "e volta a andar")
-	player.look.equip("cima", "sueter")
 	await key(KEY_M)
 	await wait(1.0)
-	check(c._hands.filter(func(h: Array) -> bool: return h[0] == "manga_pano" and h[1].visible).size() == 2, "de sueter, as mangas aparecem")
-	await photo("e_manga")
 	await key(KEY_ESCAPE)
 	await wait(0.8)
 	check(not c.visible, "Esc tambem guarda")
