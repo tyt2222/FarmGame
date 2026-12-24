@@ -121,12 +121,14 @@ func photo(name: String, from := Vector3.INF, to := Vector3.ZERO, fov := 45.0) -
 		_cam.fov = fov
 		_cam.look_at_from_position(from, to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.FORWARD)
 		_cam.make_current()
-	for layer in world.get_children():
-		if layer is CanvasLayer:
-			layer.visible = not free
+	var shown: Array = world.get_children().filter(func(n: Node) -> bool: return free and n is CanvasLayer and n.visible)
+	for layer in shown:
+		layer.visible = false
 	for i in 4:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, name])
+	for layer in shown:
+		layer.visible = true
 	if free and is_instance_valid(world.camera):
 		world.camera.make_current()

@@ -27,6 +27,7 @@ HOMES = ["marina", "jonah", "rook", "barlow", "cecily", "ben", "lia", "toby", "b
 MODELS = {
     "personagens": ("build_characters.py", None, []),
     "barco": ("build_boat.py", "boat", []),
+    "maos": ("build_hands.py", "map_hands", []),
     "traineira/barco": ("build_trawler.py", "trawler", []),
     "traineira/quarto": ("build_trawler.py", "trawler_room", []),
     "traineira/quarto_novo": ("build_trawler.py", "trawler_room_new", []),

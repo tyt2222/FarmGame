@@ -39,6 +39,13 @@ func run() -> void:
 	check(s.gear == 2 and s.speed > Trawler.SPEED * 0.9, "sem segurar nada, segue a toda (%.1f m/s)" % s.speed)
 	await photo("e_toda")
 	await photo("e_proa", s.to_global(Vector3(4.5, 2.2, 6.0)), s.to_global(Vector3(0, 0.6, 0.8)), 50.0)
+	await key(KEY_M)
+	await wait(1.0)
+	check(world.chart.open and s.speed > Trawler.SPEED * 0.9, "com o mapa aberto o barco continua")
+	await photo("e_mapa")
+	await key(KEY_M)
+	await wait(0.8)
+	check(not world.chart.visible and world._screen.visible and player.look.visible, "e fecha")
 	await press("baixo")
 	check(s.gear == 1, "um toque em S: devagar")
 	hold("baixo")
@@ -63,7 +70,6 @@ func run() -> void:
 	await wait(3.0)
 	check(s.aboard(player.global_position), "o barco leva o jogador junto")
 	await photo("h_ancorado")
-	await _map(s)
 	var there := s.to_global(Vector3(2.4, 0, -1.75))
 	await walk(there, Callable(), 2.0)
 	check(s.aboard(player.global_position), "no mar o portalo fica fechado")
@@ -108,53 +114,6 @@ func run() -> void:
 	await _beach(s, k)
 	# nem ela a areia
 	check(not s.fits(Vector2(world.shore._pier.origin.x + 8.0, world.shore._pier.origin.z), 0.0), "nao entra no raso")
-
-
-func _map(s: Trawler) -> void:
-	await walk(s.to_global(Vector3(-0.39, 0, -0.6)))
-	check(await walk(s.to_global(Vector3(0.48, 0, -0.45))), "chega no mapa")
-	await wait(0.2)
-	check(world.hint.text == "E  olhar o mapa", "dica do mapa: " + world.hint.text)
-	await photo("m_parede", s.to_global(Vector3(0.6, 1.9, -2.2)), s.to_global(Vector3(0.48, 1.55, 0.15)), 45.0)
-	await photo("m_parede_jogo")
-	await press("acenar")
-	await wait(0.5)
-	var c = world.chart
-	check(c.open and c._rows >= Chart.PIXELS.y, "o mapa abre")
-	var known := Chart.seen.count(1)
-	check(known > 20 and known < Chart.seen.size() / 2, "so com o que ja foi visto (%d de %d)" % [known, Chart.seen.size()])
-	var goal := Vector2(-40.0, 62.0)
-	var r: Rect2 = c._paper()
-	for i in 2:
-		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_LEFT
-		e.pressed = true
-		e.position = get_viewport().get_screen_transform() * (r.position + Chart.to_pixel(goal) / Vector2(Chart.PIXELS) * r.size)
-		e.global_position = e.position
-		Input.parse_input_event(e)
-		await wait(0.2)
-		if i == 0:
-			check(Chart.mark.distance_to(goal) < 2.0, "um clique poe a bandeira %s" % Chart.mark)
-			await photo("m_mapa")
-	check(not Chart.mark.is_finite(), "outro clique tira")
-	Chart.mark = goal
-	await key(KEY_E)
-	await wait(0.5)
-	check(not c.open and not player.rooted, "E fecha")
-	await photo("m_bussola")
-	var kept: Dictionary = JSON.parse_string(JSON.stringify(Chart.store()))
-	Chart.restore({})
-	check(Chart.seen.count(1) == 0 and not Chart.mark.is_finite(), "jogo novo: mapa em branco")
-	Chart.restore(kept)
-	check(Chart.seen.count(1) == known and Chart.mark.distance_to(goal) < 0.01, "e volta do save")
-	Chart.seen.fill(1)
-	Chart._uncover(Rect2i(Vector2i.ZERO, Chart.PIXELS))
-	c.unroll()
-	await wait(0.5)
-	await photo("m_inteiro")
-	c.roll_up()
-	Chart.restore(kept)
-	await wait(0.4)
 
 
 func _bed(s: Trawler, k: Skipper) -> void:

@@ -6,7 +6,7 @@ const EDITOR := "res://demo.tscn"
 const SIZE := 140                # lado do terreno (m)
 const ISLAND := 1.4              # escala da ilha: a beira fica a 29 m x isto do centro, a faixa de areia nao muda
 const KEYS := {"cima": [KEY_W, KEY_UP], "baixo": [KEY_S, KEY_DOWN], "esquerda": [KEY_A, KEY_LEFT], "direita": [KEY_D, KEY_RIGHT],
-	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE], "arrumar": [KEY_B]}
+	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE], "arrumar": [KEY_B], "mapa": [KEY_M]}
 
 static var last_position := Vector3(0, 0, 4)
 static var started := false     # ja passou pelo menu principal
@@ -44,7 +44,7 @@ static var rowboat := false      # o barco a remo esta guardado, fora do jogo: t
 var ship := Trawler.new()       # onde o jogador mora
 var skipper := Skipper.new()
 var story := Story.new()
-var chart := Chart.new()       # o mapa pendurado na cabine
+var chart := Chart.new()       # o mapa nas maos (M)
 var throttle := Throttle.new()
 var decorate := Decorate.new() # arrumar o quarto dela
 var on_ship := false            # a bordo da traineira, para o save
@@ -414,6 +414,9 @@ func _show_island(on: bool) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("personalizar"):
 		get_tree().change_scene_to_file(EDITOR)
+	elif e.is_action_pressed("mapa"):
+		if chart.can_open():
+			chart.unroll()
 	elif e.is_action_pressed("barco"):
 		if player.busy or player.standing or fishing.busy():
 			return
@@ -1164,7 +1167,9 @@ func _hud() -> void:
 	throttle.ship = ship
 	layer.add_child(throttle)
 	chart.world = self
-	layer.add_child(chart)
+	var above := CanvasLayer.new()      # o resto da tela some com o mapa aberto
+	add_child(above)
+	above.add_child(chart)
 	layer.add_child(decorate)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH

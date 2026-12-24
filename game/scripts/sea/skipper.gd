@@ -17,7 +17,6 @@ const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
 const HOLD_NEW := {"inner": ["driftwood", Color(1.04, 1.0, 0.94)], "lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(1.2, 1.6, -1.0), 0.8, 4.2]],
 	"inside": [[Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
 const LADDER := Vector3(0.55, 0.05, -2.45)
-const CHART := Vector3(0.48, 0, -0.32)     # no conves, na frente do mapa pendurado na cabine
 const BED := Vector3(-0.2, 0, -2.4)        # ao lado da cama
 
 var world
@@ -155,8 +154,6 @@ func _process(delta: float) -> void:
 			hint = "F  pegar o leme"
 			if _flat(q, Trawler.HATCH) < 0.85:
 				hint += "     E  descer"
-		elif _flat(ship.to_local(p.global_position), CHART) < 0.6 and ship.aboard(p.global_position):
-			hint = "E  olhar o mapa"
 		elif Refit.done.has("quarto") and not ship.gliding() and ship.aboard(p.global_position) and Furniture.for_deck():
 			spare = "B  arrumar"
 	var pace := ship.speed / Trawler.SPEED      # quanto mais depressa, mais longe se ve, e mais para a frente
@@ -188,8 +185,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("acenar") and hint.contains("E  "):
 		if ship.steering:
 			leave_helm()
-		elif hint.ends_with("mapa"):
-			world.chart.unroll()
 		elif hint.ends_with("descer"):
 			go_below()
 		elif hint.ends_with("subir"):

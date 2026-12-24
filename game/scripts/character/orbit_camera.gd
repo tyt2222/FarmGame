@@ -24,6 +24,9 @@ var lead := Vector3.ZERO  # desvio do foco, para enquadrar tambem a boia na pesc
 var _lead_now := Vector3.ZERO
 var closeness := 1.0      # multiplica a distancia por um momento, sem mexer no zoom escolhido
 var _press_pos := Vector2.ZERO
+var eyes := Callable()     # em primeira pessoa: devolve onde estao os olhos (Chart)
+var first := 0.0          # 0 a camera de sempre, 1 nos olhos
+var _eyes_at := Transform3D.IDENTITY
 var turning := false      # com o botao direito apertado
 
 
@@ -76,6 +79,11 @@ func _process(delta: float) -> void:
 	var focus := target.get_global_transform_interpolated().origin + Vector3.UP * focus_height + _lead_now
 	var b := Basis.from_euler(Vector3(-deg_to_rad(_pitch_now), deg_to_rad(_yaw_now), 0))
 	global_transform = Transform3D(b, focus + b.z * _distance_now)
+	first = move_toward(first, 1.0 if eyes.is_valid() else 0.0, delta / 0.4)
+	if first > 0.0:
+		if eyes.is_valid():
+			_eyes_at = eyes.call()
+		global_transform = global_transform.interpolate_with(_eyes_at, smoothstep(0.0, 1.0, first))
 
 
 ## Direcao no chao correspondente a um comando da tela (x = direita, y = baixo).

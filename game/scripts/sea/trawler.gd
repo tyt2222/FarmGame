@@ -173,11 +173,7 @@ func _material(paint: String) -> Material:
 	if _mats.has(paint):
 		return _mats[paint]
 	var mat: Material
-	if paint == "papel":      # o mapa na parede da cabine
-		mat = ShaderMaterial.new()
-		mat.shader = load("res://shaders/part.gdshader")
-		mat.set_shader_parameter("albedo_tex", Chart.texture())
-	elif paint in ["vidro", "escuro", "lampada"]:
+	if paint in ["vidro", "escuro", "lampada"]:
 		var s := StandardMaterial3D.new()
 		s.albedo_color = {"vidro": Color(0.05, 0.08, 0.11, 0.72), "escuro": Color("#0b0d10"), "lampada": Color("#ffcf86")}[paint]
 		s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -545,11 +541,11 @@ func _process(delta: float) -> void:
 			# alguem atras da cabine: corta tambem
 			var box := AABB(Vector3(-1.1, OPEN_CUT, CZ - 1.3), Vector3(2.2, 1.3, 2.6))
 			hide = hide or box.intersects_segment(q + Vector3.UP * 0.8, to_local(eye.global_position)) != null
-	hide = hide or open_up
+	hide = hide and (rider.camera == null or rider.camera.first < 0.4) or open_up      # de dentro dos olhos dele (Chart), inteira
 	if hide != _inside:
 		_inside = hide
 		for m: Node3D in pieces("casa"):
-			if str(m.name).get_slice("_", 1) in ["vidro", "escuro", "lampada", "papel"]:
+			if str(m.name).get_slice("_", 1) in ["vidro", "escuro", "lampada"]:
 				m.visible = not hide
 	_cut = lerpf(_cut, OPEN_CUT if hide else WHOLE, 1.0 - exp(-(12.0 if hide else 7.0) * delta))
 	for m: MeshInstance3D in pieces("casa"):
