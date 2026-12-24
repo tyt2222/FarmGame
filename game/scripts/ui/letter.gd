@@ -11,9 +11,9 @@ const INK := Color("#4a2f22")
 const SOFT := Color("#7a5a44")
 const RED := Color("#b8483c")
 const TITLE := "Oi, Sarah e Heloisa!"
-const TEXT := ["Estou fazendo esse jogo faz um mês já e tá dando bastante trabalho, mas acho que tá ficando legal. Deem uma jogada na demo!",
-	"Por enquanto não tem muita coisa: só dá para andar por aí, explorar a ilha inicial e pescar. Futuramente vou adicionar bastante coisa, mas só isso já deu bastante trabalho.",
-	"Espero que achem legal!"]
+const TEXT := ["Estou fazendo este jogo há um mês. Está dando bastante trabalho, mas acho que está ficando legal. Joguem a demo!",
+	"Por enquanto não tem muita coisa: só dá para andar por aí, explorar a ilha inicial e pescar. No futuro vou adicionar muito mais, mas só isso já deu um trabalhão.",
+	"Espero que gostem!"]
 ## Teclas de cada comando; rato_... sao desenhos do mouse
 const PLAY := [[["W", "A", "S", "D"], "andar e navegar"], [["Shift"], "caminhar devagar"], [["rato_direito"], "segure e arraste: girar a câmera"], [["rato_roda"], "aproximar e afastar"],
 	[["E"], "conversar, entrar e sentar"], [["F"], "pegar o leme e atracar"], [["Q"], "pegar e guardar a vara"], [["rato_esquerdo"], "jogar a boia, fisgar e puxar"],
