@@ -3,7 +3,7 @@ extends Node
 ## moradores; cada um simula o proprio personagem e a propria traineira e conta aos outros onde esta (RATE vezes por segundo).
 ## O barco a remo e um so, de quem estiver nele. Quem visita nao grava nada: o mundo dele volta como estava.
 
-const VERSION := 6
+const VERSION := 7
 const PORT := 24680            # o jogo (UDP)
 const CALL_PORT := 24681       # o aviso de "mundo aberto" na rede
 const MOST := 4                # pessoas por mundo
@@ -491,6 +491,16 @@ func took_fish(shoal: int) -> void:
 func _took(shoal: int) -> void:
 	if mode == "dono" and friends.has(multiplayer.get_remote_sender_id()) and _on_island():
 		world.spots.taken(shoal)
+
+
+func claim_rare(shoal: int) -> void:
+	_claimed.rpc_id(1, shoal)
+
+
+@rpc("any_peer", "reliable")
+func _claimed(shoal: int) -> void:
+	if mode == "dono" and friends.has(multiplayer.get_remote_sender_id()) and _on_island():
+		world.spots.claimed(shoal)
 
 
 # ------------------------------------------------------------------ o que cada um conta

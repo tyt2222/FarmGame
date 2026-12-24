@@ -28,7 +28,7 @@ func hold(fish: String) -> void:
 	_grip.active = id != ""
 	if id == "":
 		return
-	_mesh = Fishing.make_part("peixe_" + id)
+	_mesh = Fishing.make_fish(id)
 	look.skeleton.add_child(_mesh)
 	_place()
 
@@ -45,13 +45,18 @@ func _lifts() -> bool:
 	return Fishing.kind(id).get("lift", false)
 
 
+func _size() -> float:
+	return maxf(1.05, Fishing.lift_size(id, 0.0))
+
+
 func _place() -> void:
 	var size := 1.05
 	if _lifts():
+		size = _size()
 		var lying := Fishing.laid(id, size, 0.02 * sin(_t * 2.0)).scaled(Vector3.ONE * size)
 		_mesh.transform = _body() * Transform3D(lying, Fishing.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
 		return
-	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.10 * sin(_t * 4.2), size * Fishing.hang_size(_mesh))
+	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.10 * sin(_t * 4.2), size * Fishing.hang_size(_mesh, id))
 
 
 ## Quanto o tronco se mexeu: o peixe vai com ele, mas gira so a metade.
@@ -72,4 +77,4 @@ func _hands() -> Dictionary:
 	var t := look.skeleton.global_transform
 	if not _lifts():
 		return {"R": {"point": t * (_body() * AT), "axis": t.basis.y.normalized(), "thumb": true, "grasp": true, "free": true, "pole": Vector3(0.35, -1.0, -0.7), "fingers": t.basis * Vector3(0.2, 0.1, 1)}}
-	return Fishing.lift_grips(look.skeleton, id, 1.05, _body())
+	return Fishing.lift_grips(look.skeleton, id, _size(), _body())

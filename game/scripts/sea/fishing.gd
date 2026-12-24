@@ -42,11 +42,22 @@ const FISH := [
 	{"id": "dourado", "name": "Dourado", "cm": [60, 130], "pull": 1.25, "weight": 2.5, "open": true, "fat": 7.5, "price": [30.0, 6.0], "tint": "#ffe05a", "way": "corre", "lift": true, "cell": [0, 100, 40, 20]},
 	{"id": "espada", "name": "Peixe-espada", "cm": [160, 320], "pull": 1.6, "weight": 0.9, "open": true, "fat": 6.0, "price": [90.0, 1.6], "tint": "#9fb6ff", "way": "mergulha", "lift": true, "cell": [0, 120, 80, 40]},
 ]
+## Os raros: um por cardume, de vez em quando. O id deles e "especie:raro" (Bag.kind junta os dois), e assim cada um tem o seu
+## espaco na mochila e nenhum pedido dos moradores leva um por engano. pull e worth multiplicam os da especie; cm: o
+## menor e o maior tamanho, cada um como partes do menor e do maior da especie (todo gigante passa do maior comum);
+## shade: o vulto na agua; swim: quao depressa nada; orbit: em que volta do cardume.
+const RARE := {
+	"gigante": {"name": "gigante", "odds": 0.042, "worth": 2.5, "cm": [0.0, 1.15, 0.0, 1.55], "pull": 1.2, "shade": 1.7, "swim": 0.6, "orbit": 0.30, "hang": 1.4},
+	"mini": {"name": "em miniatura", "odds": 0.042, "worth": 2.0, "cm": [0.35, 0.0, 0.70, 0.0], "pull": 0.75, "shade": 0.5, "swim": 2.2, "orbit": 0.62, "hang": 0.5},
+	"ouro": {"name": "de ouro", "odds": 0.0145, "worth": 8.0, "cm": [1.0, 0.0, 0.0, 1.0], "pull": 1.2, "shade": 1.0, "swim": 1.0, "orbit": 0.50, "hang": 1.0},
+	"gigante_ouro": {"name": "gigante de ouro", "odds": 0.0025, "worth": 15.0, "cm": [0.0, 1.15, 0.0, 1.55], "pull": 1.3, "shade": 1.7, "swim": 0.6, "orbit": 0.30, "hang": 1.4},
+}
+const GOLD := "#ffc93a"
 ## O bau do tesouro: nao e peixe, nao vai para a mochila; as moedas saem na hora.
 const CHEST := {"id": "bau", "name": "Baú do tesouro", "cm": [60, 60], "pull": 1.2, "tint": "#ffd257", "way": "pesa", "lift": true, "cell": [40, 100, 40, 20]}
 const CHEST_ODDS := 0.07
 const CHEST_COINS := [[40, 120], [120, 280]]     # perto da praia, em alto-mar
-const ANY := "robalo"              # o vulto de quem ainda nao foi fisgado: igual para todos
+const ANY := "robalo"              # o vulto quando nao ha cardume
 const AHEAD := {"bau": 0.30, "espada": 0.29, "garoupa": 0.27, "atum": 0.23}      # quanto a peca erguida fica para a frente, para nao entrar na cabeca nem no chapeu (as outras: 0.20)
 const HANDS := 0.24               # do meio do peixe erguido a cada mao
 const HINGE := Vector3(0, 0.24, -0.17)
@@ -150,14 +161,48 @@ static func shade_cell(id: String) -> Vector4:
 	return Vector4(c[0] / 80.0, c[1] / 160.0, c[2] / 80.0, c[3] / 160.0)
 
 
-## O vulto que a agua mostra: so depois de fisgado ele tem a forma da especie.
+## "robalo:ouro" -> "robalo"
+static func base(id: String) -> String:
+	return id.get_slice(":", 0)
+
+
+## "robalo:ouro" -> "ouro"; vazio se e um peixe comum.
+static func rare(id: String) -> String:
+	return id.get_slice(":", 1) if ":" in id else ""
+
+
+static func golden(id: String) -> bool:
+	return rare(id).ends_with("ouro")
+
+
+## Que raro nada num cardume novo; quase sempre nenhum.
+static func draw_rare() -> String:
+	var x := randf()
+	for r: String in RARE:
+		x -= RARE[r].odds
+		if x < 0.0:
+			return r
+	return ""
+
+
+## O vulto que a agua mostra: o da especie do cardume, ou o do raro. Se morder outra coisa (outra especie, um bau), so se ve na luta.
 func shade_id() -> String:
-	return _catch.get("id", ANY) if state == S.FIGHT else ANY
+	if not state in [S.WAIT, S.BITE, S.FIGHT]:
+		return ANY
+	if puppet or state == S.FIGHT or rare(_catch.get("id", "")) != "":
+		return _catch.get("id", ANY)
+	return str(_spot.get("kind", ANY))
 
 
 ## Comprimento do vulto na agua (m).
 static func shade_long(cm: float) -> float:
 	return 0.60 + cm * 0.0080
+
+
+## O de um peixe qualquer da especie, para o cardume.
+static func school_long(id: String) -> float:
+	var f := kind(base(id))
+	return minf(clampf(shade_long((f.cm[0] + f.cm[1]) * 0.5), 0.70, 2.1) * float(RARE.get(rare(id), {}).get("shade", 1.0)), 3.0)
 
 
 ## Sorteia uma especie: deep, cardume de alto-mar; perto da praia so os da costa.
@@ -188,12 +233,33 @@ static func make_chest() -> MeshInstance3D:
 
 
 static func make_catch(id: String) -> MeshInstance3D:
-	return make_chest() if id == CHEST.id else make_part("peixe_" + id)
+	return make_chest() if id == CHEST.id else make_fish(id)
 
 
-## Os miudos crescem um pouco, para nao sumirem no punho.
-static func hang_size(m: MeshInstance3D) -> float:
-	return maxf(1.0, 0.38 / m.get_aabb().size.y)
+static func make_fish(id: String) -> MeshInstance3D:
+	var m := make_part("peixe_" + base(id))
+	if golden(id):
+		(m.material_override as ShaderMaterial).shader = load("res://shaders/gold.gdshader")
+	return m
+
+
+## Os miudos crescem um pouco, para nao sumirem no punho; os raros mudam de tamanho, sem arrastar no chao.
+static func hang_size(m: MeshInstance3D, id: String) -> float:
+	var long := m.get_aabb().size.y
+	var size := maxf(1.0, 0.38 / long)
+	var r := rare(id)
+	if r == "":
+		return size
+	return minf(size * RARE[r].hang, 0.80 / long if r == "mini" else maxf(size, 0.80 / long))
+
+
+## Erguido com as duas maos; big: de 0 a 1, o tamanho dentro da especie.
+static func lift_size(id: String, big: float) -> float:
+	return lerpf(1.5, 1.75, big) if rare(id).begins_with("gigante") else lerpf(1.0, 1.35, big)
+
+
+static func ahead(id: String, size: float) -> float:
+	return AHEAD.get(base(id), 0.20) + 0.2 * maxf(0.0, size - 1.35)
 
 
 ## Pendurado pelo rabo, de cabeca para baixo e de lado para quem olha; hand: onde a mao segura.
@@ -216,6 +282,7 @@ static func _slice(tris: PackedVector3Array, y: float) -> Vector2:
 
 
 static func _tris(id: String) -> PackedVector3Array:
+	id = base(id)
 	if not _faces.has(id):
 		var m := make_part("peixe_" + id)
 		_faces[id] = m.mesh.get_faces()
@@ -225,6 +292,7 @@ static func _tris(id: String) -> PackedVector3Array:
 
 ## O ponto mais fino antes da nadadeira do rabo: e ali que a mao fecha.
 static func tail_of(id: String) -> Vector3:
+	id = base(id)
 	if not _tails.has(id):
 		var tris := _tris(id)
 		var end := 0.0
@@ -312,7 +380,7 @@ func tell() -> PackedFloat32Array:
 
 
 func caught() -> String:
-	return _catch.id if _fish_mesh or state == S.FIGHT else ""
+	return _catch.id if _fish_mesh or state == S.FIGHT else shade_id() if hooked.w > 0.0 else ""
 
 
 func follow(r: PackedFloat32Array, fish: String) -> void:
@@ -325,7 +393,7 @@ func follow(r: PackedFloat32Array, fish: String) -> void:
 			_from = _bob_at
 		state = next
 		_t = 0.0
-	if state in [S.FIGHT, S.LAND, S.SHOW] and not kind(fish).is_empty() and (_catch.get("id", "") != fish or state == S.FIGHT):
+	if state in [S.WAIT, S.BITE, S.FIGHT, S.LAND, S.SHOW] and not kind(fish).is_empty() and (_catch.get("id", "") != fish or state in [S.WAIT, S.BITE, S.FIGHT]):
 		_catch = kind(fish).duplicate()
 		_catch.big = clampf(r[22], 0.0, 1.0)
 	if state in [S.LAND, S.SHOW] and not _fish_mesh and _catch.get("id", "") == fish and fish != "":
@@ -429,7 +497,9 @@ func _sway() -> Dictionary:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("vara"):
+	if OS.is_debug_build() and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F8:
+		spots.next_rare()      # para testar: o cardume mais perto ganha um raro, um de cada vez
+	elif e.is_action_pressed("vara"):
 		if state == S.READY:
 			put_away()
 		elif state == S.AWAY and not player.busy:
@@ -547,6 +617,8 @@ func _enter(next: S) -> void:
 			_run = Vector3.ZERO
 			_mood_t = randf_range(0.8, 1.6)
 			_no_chest = _catch.id == CHEST.id
+			if rare(_catch.id) != "":
+				spots.claim(_spot)
 			Splash.at(self, _bob_at, 1.0)
 		S.LAND:
 			look.play("pescar_fisgar", 0.8, 0.1)
@@ -583,19 +655,21 @@ func _release_spot() -> void:
 	_spot = {}
 
 
-## O que vem na linha: quase sempre a especie do cardume; de vez em quando outra, ou um bau.
+## O que vem na linha: o raro que nada ali, ou quase sempre a especie do cardume; de vez em quando outra, ou um bau.
 func _choose(only := "") -> Dictionary:
 	var deep: bool = not _spot.is_empty() and _spot.deep
+	if only == "" and _spot.get("rare", "") != "":      # o raro morde primeiro
+		only = "%s:%s" % [_spot.kind, _spot.rare]
 	if only == CHEST.id or only == "" and not _no_chest and randf() < CHEST_ODDS:
 		var chest := CHEST.duplicate()
 		var pay: Array = CHEST_COINS[1 if deep else 0]
 		chest.merge({"big": 0.5, "size": 60, "kg": 0.0, "coins": snappedi(randi_range(pay[0], pay[1]), 5)})
 		return chest
-	var id := only if only != "" else str(_spot.kind) if not _spot.is_empty() and randf() < 0.75 else draw(deep)
+	var id := only if only != "" else str(_spot.kind) if not _spot.is_empty() and randf() < 0.9 else draw(deep)
 	var c: Dictionary = Bag.kind(id).duplicate()
 	c.big = pow(randf(), 0.9 if deep else 1.6)      # de 0, o menor da especie, a 1
 	c.size = roundi(lerpf(c.cm[0], c.cm[1], c.big))
-	c.kg = maxf(0.01, snappedf(c.fat * pow(c.size * 0.01, 3.0) * randf_range(0.92, 1.10), 0.01))
+	c.kg = maxf(0.001 if rare(id) == "mini" else 0.01, snappedf(c.fat * pow(c.size * 0.01, 3.0) * randf_range(0.92, 1.10), 0.001 if rare(id) == "mini" else 0.01))
 	return c
 
 
@@ -753,15 +827,18 @@ func _wait(delta: float) -> void:
 			Sfx.play(self, "beliscada")
 			_wave_at(_bob_at)
 	if _t >= _bite_in:
+		var swims: String = _spot.get("rare", "")
+		if rare(_catch.id) != "" and rare(_catch.id) != swims:      # um amigo fisgou o raro antes
+			_catch = _choose()
 		_enter(S.BITE)
 
 
-## O vulto de quem vai morder: ronda a boia, chega para beliscar e recua; na fisgada leva a boia. Nada nele conta a especie.
+## O vulto de quem vai morder: ronda a boia, chega para beliscar e recua; na fisgada leva a boia.
 func _lurk(delta: float) -> void:
 	if _spot.is_empty() or _catch.is_empty():
 		return
 	var seen := smoothstep(0.2, 1.4, _t) if state == S.WAIT else 1.0
-	var long := 1.35 if _spot.deep else 0.95
+	var long := school_long(shade_id())
 	var close := smoothstep(_bite_in - 0.45, _bite_in, _t) if state == S.WAIT else 1.0
 	for n in _nibbles:
 		close = maxf(close, 1.0 - smoothstep(0.0, 0.5, absf(_t - n)))
@@ -834,6 +911,10 @@ func pull_goal() -> Vector2:
 	return Vector2.ZERO if _run == Vector3.ZERO else _on_screen(-_run).normalized()
 
 
+func _shade_now() -> float:
+	return minf(shade_long(_catch.size / float(_catch.get("scale", 1.0))) * float(RARE.get(rare(_catch.id), {}).get("shade", 1.0)), 4.0)
+
+
 ## Segurar puxa e estica a linha; soltar alivia, e o peixe aproveita para se afastar.
 func _fight(delta: float) -> void:
 	_holding = Input.is_action_pressed("pescar")
@@ -890,7 +971,7 @@ func _fight(delta: float) -> void:
 	var head := way + sin(_t * (13.0 if _holding else 8.0)) * 0.18 * hard * alive
 	if _run != Vector3.ZERO:
 		head = atan2(_run.x, _run.z) + sin(_t * 12.0) * 0.10 * hard
-	hooked = Vector4(_bob_at.x, _bob_at.z, lerp_angle(hooked.z, head, 1.0 - exp(-10.0 * delta)), shade_long(_catch.size))
+	hooked = Vector4(_bob_at.x, _bob_at.z, lerp_angle(hooked.z, head, 1.0 - exp(-10.0 * delta)), _shade_now())
 	var fat := 1.7 if _mood == "age" and _act == "incha" else 1.0
 	hooked_look = hooked_look.lerp(Vector2(lerpf(0.9, 0.35, deep), fat), 1.0 - exp(-7.0 * delta))
 	_face(_bob_at - me, delta, 6.0)
@@ -905,11 +986,11 @@ func _fight(delta: float) -> void:
 		_wave_at(at)
 
 	if _over >= SNAP_TIME:
-		_say("A linha arrebentou!")
+		_say("A linha arrebentou!" if rare(_catch.id) == "" else "A linha arrebentou, e o raro fugiu!")
 		Sfx.play(self, "lancamento")
 		_enter(S.LOST)
 	elif _dist > _start + ESCAPE:
-		_say("O peixe fugiu!")
+		_say("O peixe fugiu!" if rare(_catch.id) == "" else "O raro fugiu!")
 		_enter(S.LOST)
 	elif _dist <= LAND_AT:
 		_enter(S.LAND)
@@ -1077,12 +1158,12 @@ func _lifts() -> bool:
 
 
 func _lift_size() -> float:
-	return 1.0 if _catch.id == CHEST.id else lerpf(1.0, 1.35, _catch.get("big", 0.4))
+	return 1.0 if _catch.id == CHEST.id else lift_size(_catch.id, _catch.get("big", 0.4))
 
 
 ## Erguido acima da cabeca: o meio dele, no espaco do personagem.
 static func lift_at(id: String, size: float) -> Vector3:
-	return Vector3(0, LIFT - (0.0 if id == CHEST.id else (_under(id, -1.0, size).x + _under(id, 1.0, size).x) * 0.5 * size), AHEAD.get(id, 0.20))
+	return Vector3(0, LIFT - (0.0 if id == CHEST.id else (_under(id, -1.0, size).x + _under(id, 1.0, size).x) * 0.5 * size), ahead(id, size))
 
 
 ## Deitado de lado para a camera, inclinado o bastante para a barriga encostar nas duas maos.
@@ -1115,7 +1196,7 @@ static func lift_grips(sk: Skeleton3D, id: String, size: float, moved := Transfo
 	var out := {}
 	for hand: String in ["R", "L"]:
 		var side := -1.0 if hand == "R" else 1.0
-		var p := Vector3(side * (0.27 if id == CHEST.id else HANDS), LIFT, AHEAD.get(id, 0.20))
+		var p := Vector3(side * (0.27 if id == CHEST.id else HANDS), LIFT, ahead(id, size))
 		out[hand] = {"point": t * p, "axis": b * Vector3(-side, 0, 0), "weight": 1.0, "shrug": 0.14, "thumb": true, "grasp": 0.3, "bend": 0.95, "fingers": b * Vector3(side * 0.6, 0, -1)}
 	return out
 
@@ -1181,7 +1262,7 @@ func _move_fish() -> void:
 	if _catch.id == CHEST.id:
 		hung = Transform3D(face, hand - face * Vector3(0.1, 0.1, -0.1))
 	elif not _lifts():
-		hung = by_tail(_catch.id, hand, face, swing * 0.6, hang_size(_fish_mesh) * lerpf(1.0, 1.2, _catch.get("big", 0.4)))
+		hung = by_tail(_catch.id, hand, face, swing * 0.6, hang_size(_fish_mesh, _catch.id) * lerpf(1.0, 1.2, _catch.get("big", 0.4)))
 	if state == S.LAND:
 		var k := clampf(_t / 0.8, 0.0, 1.0)
 		var arc := func(u: float) -> Vector3: return _from.lerp(hung.origin, u) + Vector3.UP * 4.4 * u * (1.0 - u)

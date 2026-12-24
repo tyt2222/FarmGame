@@ -171,7 +171,8 @@ func _shop(turn: int) -> void:
 	while turn == _turn:
 		var hand := Bag.hand
 		var held: bool = hand > 0 and not Bag.slots[hand].is_empty()
-		var n := Bag.count()
+		var kept := Bag.rares()
+		var n := Bag.count() - kept
 		var mine := {"text": "Vender o que está na mão", "on": held, "note": "nada na mão"}
 		if held:
 			mine.note = "%s%s" % [Bag.kind(Bag.slots[hand].id).name, " ×%d" % Bag.slots[hand].kgs.size() if Bag.slots[hand].kgs.size() > 1 else ""]
@@ -180,6 +181,8 @@ func _shop(turn: int) -> void:
 		if n > 0:
 			all.note = "%d peixe%s" % [n, "s" if n > 1 else ""]
 			all.coins = Bag.worth_all()
+		if kept > 0:
+			all.note = "%d comuns, os raros ficam" % n if n > 0 else "raro só se vende na mão"
 		match await _ask(turn, text, [mine, all, {"text": "Conversar"}, {"text": "Até logo"}]):
 			0:
 				var f := Bag.kind(Bag.slots[hand].id)

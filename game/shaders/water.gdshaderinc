@@ -24,9 +24,11 @@ uniform vec4 rings[3];           // circulos finos: mira da boia e ondinhas (x, 
 
 uniform vec4 fish_cells[6];      // a especie de cada cardume: recorte do vulto em fish_shade
 uniform vec2 fish_sizes[6];      // comprimento do vulto (m) e quantos nadam
+uniform vec4 fish_rare[6];       // o raro entre eles: comprimento (0 = nenhum), quao depressa, em que volta, 1 = de ouro
 
 uniform vec4 hooked[4];          // peixe na linha ou rondando a boia, um por jogador: x, z, rumo, comprimento
 uniform vec4 hooked_cell[4];
+uniform float hooked_gold[4];    // 1 = de ouro
 uniform float thrash[4];         // o quanto ele se debate: espuma em volta e um rastro atras
 uniform vec2 hooked_look[4];     // quanto aparece e quao gordo esta
 uniform sampler2D fish_shade : filter_nearest, repeat_disable, hint_default_black; // os vultos, um por especie (make_textures.py)
@@ -196,6 +198,12 @@ float fish_shape(vec2 q, vec4 cell) {
 	return step(0.5, textureLod(fish_shade, cell.xy + cell.zw * vec2(q.x, 0.5 - q.y * 2.0), 0.0).r);
 }
 
+// o de ouro: um fundo dourado e um brilho que corre da boca ao rabo
+float gilded(float along) {
+	float run = fract(along * 0.6 - TIME * 0.45);
+	return 0.34 + 0.60 * smoothstep(0.72, 0.80, run) * (1.0 - smoothstep(0.92, 1.0, run));
+}
+
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -307,7 +315,7 @@ void fragment() {
 	}
 	// cardumes: espuma rendada em volta, fervura e bolhas no pixel da agua, e o cardume nadando junto em roda.
 	// w = forca (0..1) + 2 se for de alto-mar (maior, mais escuro, peixe grande)
-	float school = 0.0, shade = 0.0;
+	float school = 0.0, shade = 0.0, gild = 0.0;
 #ifndef QUIET
 	for (int i = 0; i < 6; i++) {
 		vec2 c = fp - fish_spots[i].xy;
@@ -353,13 +361,14 @@ void fragment() {
 		// cardume: os peixes nadam juntos em roda, cada um com seu balanco; de vez em quando um vira e brilha
 		int n = offshore > 0.5 ? 7 : 6;
 		n = int(fish_sizes[i].y);
-		float len = fish_sizes[i].x;
 		float turn = TIME * mix(0.55, 0.38, offshore) + fi;
 		for (int f = 0; f < 7; f++) {
 			if (f >= n) break;
 			float ff = float(f);
-			float own = turn - ff * TAU / float(n) + 0.15 * sin(TIME * 0.7 + ff * 2.3);
-			float orbit = big * (0.30 + 0.38 * fract(ff * 0.618) + 0.04 * sin(TIME * 0.9 + ff));
+			bool odd = f == 0 && fish_rare[i].x > 0.0;
+			float len = odd ? fish_rare[i].x : fish_sizes[i].x;
+			float own = turn * (odd ? fish_rare[i].y : 1.0) - ff * TAU / float(n) + 0.15 * sin(TIME * 0.7 + ff * 2.3);
+			float orbit = big * ((odd ? fish_rare[i].z : 0.30 + 0.38 * fract(ff * 0.618)) + 0.04 * sin(TIME * 0.9 + ff));
 			vec2 pos = vec2(cos(own), sin(own)) * orbit;
 			vec2 ahead = vec2(-sin(own), cos(own));
 			vec2 d2 = c - pos;
@@ -367,8 +376,9 @@ void fragment() {
 			q.y += 0.06 * sin(TIME * 10.0 + ff * 1.7 - q.x * 5.0) * smoothstep(0.35, 1.0, q.x);
 			float fish = fish_shape(q, fish_cells[i]);
 			shade = max(shade, fish * mix(0.72, 0.84, offshore) * on * calm);
-			float flash = step(0.985, sin(TIME * 1.3 + ff * 2.9 + fi)) * fish * step(abs(q.x - 0.4), 0.22);
+			float flash = step(0.985, sin(TIME * 1.3 + ff * 2.9 + fi)) * fish * step(abs(q.x - 0.4), min(0.22, 0.12 / len)) * (odd ? 0.0 : 1.0);
 			school = max(school, flash * 0.85 * on * calm);
+			gild = max(gild, odd ? fish * gilded(q.x) * fish_rare[i].w * on * calm : 0.0);
 		}
 	}
 	for (int h = 0; h < 4; h++) { // peixe fisgado: sombra presa pela boca, rabo batendo
@@ -384,6 +394,7 @@ void fragment() {
 		}
 		q.y /= hooked_look[h].y;
 		shade = max(shade, fish_shape(q, hooked_cell[h]) * hooked_look[h].x);
+		gild = max(gild, fish_shape(q, hooked_cell[h]) * hooked_look[h].x * gilded(q.x) * hooked_gold[h]);
 		// a briga: agua batida em volta da boca e do rabo, e dois riscos que se abrem para tras
 		float gone = -dot(d2, ahead), beside_ = abs(dot(d2, vec2(-ahead.y, ahead.x)));
 		if (thrash[h] > 0.0 && abs(gone) < 3.4 && beside_ < 2.0) {
@@ -512,6 +523,7 @@ void fragment() {
 #endif
 	vec3 face = normalize(vec3(-slope.x * relief * 0.5, 1.0, -slope.y * relief * 0.5));
 	water = mix(water, deep * 0.35, shade);
+	water = mix(water, vec3(1.0, 0.66, 0.12), gild);
 	water = mix(water, froth, school);
 	ALBEDO = mix(water, froth, foam);
 	// lamina rasa quase transparente sobre a areia

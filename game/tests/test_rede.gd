@@ -119,7 +119,7 @@ func _host() -> void:
 	var theirs: Array = JSON.parse_string(FileAccess.get_file_as_string(out + "/cardumes.txt"))
 	for t: Array in theirs:
 		for s: Dictionary in world.spots._all():
-			if s.id == int(t[0]) and s.pos.distance_to(Vector2(t[1], t[2])) < 0.05 and s.kind == t[3]:
+			if s.id == int(t[0]) and s.pos.distance_to(Vector2(t[1], t[2])) < 0.05 and s.kind == t[3] and s.rare == t[4]:
 				same += 1
 	check(theirs.size() >= 3 and same >= theirs.size() - 1, "os cardumes sao os mesmos (%d de %d)" % [same, theirs.size()])
 	await told("briga")
@@ -233,7 +233,7 @@ func _visit() -> void:
 	Net.order_sky(-1.0, 1.0)
 	check(await until(func() -> bool: return Weather.storm_forced == 1.0, 3.0), "a tempestade pedida volta do dono")
 	check(await until(func() -> bool: return world.spots._known.size() >= 3, 8.0), "ouve os cardumes do dono")
-	_write("cardumes", JSON.stringify(world.spots._known.values().map(func(s: Dictionary) -> Array: return [s.id, s.pos.x, s.pos.y, s.kind])))
+	_write("cardumes", JSON.stringify(world.spots._known.values().map(func(s: Dictionary) -> Array: return [s.id, s.pos.x, s.pos.y, s.kind, s.rare])))
 	_write("vagas", str(world._swell_time))
 	mark("ceu")
 	var fishing: Fishing = world.fishing

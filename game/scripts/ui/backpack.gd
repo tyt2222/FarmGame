@@ -23,6 +23,9 @@ func _ready() -> void:
 	var model: Node3D = load("res://assets/backpack.glb").instantiate()
 	model.rotation.y = -0.5
 	_icon = _shoot(model, 1.5, Vector3(0, 0.64, 0), Vector3(0, 0.45, 1.0), int(ICON * 2.0))
+	for id: String in Bag.icons.keys():
+		if ":" in id:
+			Bag.icons.erase(id)
 	for f: Dictionary in Fishing.FISH:
 		Bag.icons[f.id] = _shoot_long(Fishing.make_part("peixe_" + str(f.id)), 62.0, 0.94)
 	var rod := Fishing.make_part("vara")
@@ -122,6 +125,9 @@ func _input(e: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_t = move_toward(_t, 1.0 if open else 0.0, delta * 7.0)
 	_bump = move_toward(_bump, 0.0, delta * 4.0)
+	for s: Dictionary in Bag.slots:
+		if not s.is_empty() and not Bag.icons.has(s.id):
+			Bag.icons[s.id] = _shoot_long(Fishing.make_fish(s.id), 62.0, {"mini": 1.7, "ouro": 0.94}.get(Fishing.rare(s.id), 0.78))
 	queue_redraw()
 
 

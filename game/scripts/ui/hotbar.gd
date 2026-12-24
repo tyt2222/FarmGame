@@ -154,7 +154,7 @@ func _draw() -> void:
 ## O que esta guardado neste espaco: o peixe e, se houver mais de um, quantos.
 static func item(ci: CanvasItem, r: Rect2, i: int, a := 1.0) -> void:
 	var s: Dictionary = Bag.slots[i]
-	if s.is_empty():
+	if s.is_empty() or not Bag.icons.has(s.id):      # o icone de um raro e fotografado quando ele chega (Backpack)
 		return
 	ci.draw_texture_rect(Bag.icons[s.id], r.grow(1.0), false, Color(1, 1, 1, a))
 	if s.kgs.size() > 1:

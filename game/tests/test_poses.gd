@@ -72,6 +72,9 @@ func _dress(body: String) -> void:
 
 
 # ------------------------------------------------------------------ grupos
+const RARES := ["sardinha:gigante", "pargo:gigante", "robalo:gigante", "atum:gigante", "garoupa:gigante", "moreia:gigante", "espada:gigante", "atum:mini", "palhaco:mini"]
+
+
 func _held_fish() -> void:
 	await put(world.shore._pier * Vector3(0, 0.9, world.shore.END - 0.5))
 	player.set_physics_process(false)
@@ -80,7 +83,7 @@ func _held_fish() -> void:
 		var held := HeldFish.new()
 		held.look = player.look
 		player.look.add_child(held)
-		for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id):
+		for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id) + RARES:
 			held.hold(id)
 			for gait: String in ["parado", "andar", "correr"]:
 				player.look.play(gait, 1.0, 0.0)
@@ -128,7 +131,7 @@ func _rod_poses() -> void:
 				f._mouse = pull
 				f.tension = 0.4
 				f._mood_t = 60.0)
-		for id: String in ["sardinha", "robalo", "atum", "espada", "bau"]:
+		for id: String in ["sardinha", "robalo", "atum", "espada", "bau"] + RARES:
 			_ready_at(f, s, open, f.S.WAIT)
 			f._catch = f._choose(id)
 			f._enter(f.S.LAND)
