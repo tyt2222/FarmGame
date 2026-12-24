@@ -48,8 +48,8 @@ const FISH := [
 ## shade: o vulto na agua; swim: quao depressa nada; orbit: em que volta do cardume.
 const RARE := {
 	"gigante": {"name": "gigante", "odds": 0.042, "worth": 2.5, "cm": [0.0, 1.15, 0.0, 1.55], "pull": 1.2, "shade": 1.7, "swim": 0.6, "orbit": 0.30, "hang": 1.4},
-	"mini": {"name": "em miniatura", "odds": 0.042, "worth": 2.0, "cm": [0.35, 0.0, 0.70, 0.0], "pull": 0.75, "shade": 0.5, "swim": 2.2, "orbit": 0.62, "hang": 0.5},
-	"ouro": {"name": "de ouro", "odds": 0.0145, "worth": 8.0, "cm": [1.0, 0.0, 0.0, 1.0], "pull": 1.2, "shade": 1.0, "swim": 1.0, "orbit": 0.50, "hang": 1.0},
+	"mini": {"name": "em miniatura", "odds": 0.042, "worth": 2.0, "cm": [0.35, 0.0, 0.70, 0.0], "pull": 0.75, "shade": 0.6, "swim": 2.2, "orbit": 0.30, "hang": 0.5},
+	"ouro": {"name": "de ouro", "odds": 0.0145, "worth": 8.0, "cm": [1.0, 0.0, 0.0, 1.0], "pull": 1.2, "shade": 1.0, "swim": 1.0, "orbit": 0.70, "hang": 1.0},
 	"gigante_ouro": {"name": "gigante de ouro", "odds": 0.0025, "worth": 15.0, "cm": [0.0, 1.15, 0.0, 1.55], "pull": 1.3, "shade": 1.7, "swim": 0.6, "orbit": 0.30, "hang": 1.4},
 }
 const GOLD := "#ffc93a"
@@ -196,13 +196,13 @@ func shade_id() -> String:
 
 ## Comprimento do vulto na agua (m).
 static func shade_long(cm: float) -> float:
-	return 0.60 + cm * 0.0080
+	return 0.40 + cm * 0.0050
 
 
 ## O de um peixe qualquer da especie, para o cardume.
 static func school_long(id: String) -> float:
 	var f := kind(base(id))
-	return minf(clampf(shade_long((f.cm[0] + f.cm[1]) * 0.5), 0.70, 2.1) * float(RARE.get(rare(id), {}).get("shade", 1.0)), 3.0)
+	return minf(clampf(shade_long((f.cm[0] + f.cm[1]) * 0.5), 0.48, 1.3) * float(RARE.get(rare(id), {}).get("shade", 1.0)), 3.0)
 
 
 ## Sorteia uma especie: deep, cardume de alto-mar; perto da praia so os da costa.
@@ -809,8 +809,10 @@ func _fly(delta: float) -> void:
 func _plan_bite() -> void:
 	_bite_in = randf_range(WAIT_BITE[0], WAIT_BITE[1])
 	_catch = _choose()
-	_head = randf() * TAU
-	hooked = Vector4(_to.x + sin(_head) * 2.0, _to.z + cos(_head) * 2.0, _head + PI * 0.5, 0.0)
+	var from := spots.leader(_spot)      # o que sai da roda e vem ate a isca
+	if hooked.w <= 0.0:
+		hooked = Vector4(from.x, from.y, from.z, 0.0)
+	_head = atan2(hooked.x - _to.x, hooked.y - _to.z)
 	_nibbles.clear()
 	for i in randi_range(1, 3):  # beliscadas de mentira antes da fisgada
 		_nibbles.append(randf_range(1.4, _bite_in - 0.7))
@@ -837,20 +839,19 @@ func _wait(delta: float) -> void:
 func _lurk(delta: float) -> void:
 	if _spot.is_empty() or _catch.is_empty():
 		return
-	var seen := smoothstep(0.2, 1.4, _t) if state == S.WAIT else 1.0
 	var long := school_long(shade_id())
 	var close := smoothstep(_bite_in - 0.45, _bite_in, _t) if state == S.WAIT else 1.0
 	for n in _nibbles:
 		close = maxf(close, 1.0 - smoothstep(0.0, 0.5, absf(_t - n)))
 	var turn := _head + _t * 0.55
-	var r := lerpf(lerpf(1.4, 0.8, smoothstep(0.0, _bite_in, _t)) + long * 0.15, 0.06, close)
+	var r := lerpf(lerpf(0.75, 0.45, smoothstep(0.0, _bite_in, _t)) + long * 0.15, 0.06, close)
 	var at := Vector2(_bob_at.x, _bob_at.z) + Vector2(sin(turn), cos(turn)) * r
 	var round := turn + PI * 0.5                   # nadando em roda; perto, vira a boca para a isca
 	var look := round + angle_difference(round, turn + PI) * close if state == S.WAIT else atan2(_drag.x, _drag.z)
-	var k := 1.0 - exp(-9.0 * delta)
+	var k := 1.0 - exp(-(lerpf(1.2, 9.0, smoothstep(0.5, 2.5, _t)) if state == S.WAIT else 9.0) * delta)      # chega sem pressa
 	var was := Vector2(hooked.x, hooked.y).lerp(at, k)
 	hooked = Vector4(was.x, was.y, lerp_angle(hooked.z, look, k), long)
-	hooked_look = Vector2(lerpf(0.80, 0.95, close) * seen, 1.0)
+	hooked_look = Vector2(lerpf(0.80, 0.95, close), 1.0)
 
 
 ## O jeito do peixe: avisa, arranca do modo dele e depois cansa, que e a hora de puxar.

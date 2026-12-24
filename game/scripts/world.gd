@@ -244,6 +244,7 @@ func _process(delta: float) -> void:
 	sea_material.set_shader_parameter("thrash", thrash)
 	sea_material.set_shader_parameter("hooked_gold", gold)
 	sea_material.set_shader_parameter("fish_cells", spots.cells())
+	sea_material.set_shader_parameter("swim_time", spots.swim)
 	sea_material.set_shader_parameter("fish_rare", spots.rares())
 	sea_material.set_shader_parameter("fish_sizes", spots.sizes())
 	_light_sea()

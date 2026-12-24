@@ -21,6 +21,7 @@ var spots: Array[Dictionary] = []   # os COUNT que aparecem: {id, pos, radius, l
 var _groups := {}           # em volta de quem nascem -> COUNT cardumes: 0 eu, ou o numero do amigo
 var _known := {}            # numa visita: numero -> cardume, como o dono contou
 var _next := 1
+var swim := 0.0            # relogio do nado, para o water.gdshader
 
 
 func _ready() -> void:
@@ -105,6 +106,7 @@ func next_rare() -> void:
 
 
 func _process(delta: float) -> void:
+	swim += delta
 	if not Net.visiting():
 		_live(delta)
 	_pick(delta)
@@ -218,7 +220,7 @@ func _place(s: Dictionary, shore: bool, me: Vector2) -> bool:
 			s.deep = to_shore.call(p.x, p.y) > DEEP
 			s.kind = Fishing.draw(s.deep)
 			s.rare = Fishing.draw_rare()
-			s.radius = randf_range(1.45, 1.85) if s.deep else randf_range(0.85, 1.15)
+			s.radius = randf_range(1.75, 2.05) if s.deep else randf_range(1.15, 1.40)
 			s.life = randf_range(60.0, 120.0)
 			s.fish = randi_range(3, 5) if s.deep else randi_range(2, 4)
 			return true
@@ -242,15 +244,29 @@ func for_shader() -> Array[Vector4]:
 	return out
 
 
-## O vulto da especie de cada cardume: o recorte em fish_shade.png, e o comprimento e quantos nadam (os grandes, menos).
+## O vulto da especie de cada cardume: o recorte em fish_shade.png, e o comprimento, quantos nadam (os grandes, menos) e
+## quantos deles sairam da roda atras de uma isca, minha ou de um amigo.
 func cells() -> PackedVector4Array:
 	return PackedVector4Array(spots.map(func(s: Dictionary) -> Vector4: return Fishing.shade_cell(s.kind)))
 
 
-func sizes() -> PackedVector2Array:
-	return PackedVector2Array(spots.map(func(s: Dictionary) -> Vector2:
+func sizes() -> PackedVector3Array:
+	return PackedVector3Array(spots.map(func(s: Dictionary) -> Vector3:
 		var long := Fishing.school_long(s.kind)
-		return Vector2(long, 5.0 if long < 0.9 else 4.0 if long < 1.3 else 3.0 if long < 1.8 else 2.0)))
+		var away := 1 if s.held else 0
+		for f: Dictionary in Net.friends.values():
+			if is_instance_valid(f.node) and f.node.shoal() == s.id:
+				away += 1
+		return Vector3(long, 4.0 if long < 0.7 else 3.0, away)))
+
+
+## Onde esta agora o primeiro peixe da roda: x, z e rumo. A mesma conta do water.gdshader.
+func leader(s: Dictionary) -> Vector3:
+	var i := maxi(spots.find(s), 0)
+	var r: Dictionary = Fishing.RARE.get(s.rare, {})
+	var a: float = (swim * (0.38 if s.deep else 0.55) + i * 9.0) * r.get("swim", 1.0)
+	var orbit: float = s.radius * (r.orbit if not r.is_empty() else 0.70 + 0.05 * sin(swim * 0.9))
+	return Vector3(s.pos.x + cos(a) * orbit, s.pos.y + sin(a) * orbit, atan2(-sin(a), cos(a)))
 
 
 ## O raro que nada entre eles: comprimento (0 = nenhum), quao depressa, em que volta, e 1 se e de ouro.

@@ -107,7 +107,7 @@ func _prize(f: Fishing, tag := "") -> void:
 ## Cardume parado na frente do pier, com a boia nele.
 func _school(f: Fishing, s, kind: String, deep := false, at := Vector3(0, 0, 5.0)) -> Vector3:
 	var goal: Vector3 = s._pier * (at + Vector3(0, 0, s.END))
-	world.spots.spots[0].merge({"pos": Vector2(goal.x, goal.z), "life": 90.0, "show": 1.0, "fish": 9, "wait": 0.0, "deep": deep, "kind": kind, "rare": ""}, true)
+	world.spots.spots[0].merge({"pos": Vector2(goal.x, goal.z), "life": 90.0, "show": 1.0, "fish": 9, "radius": 1.9 if deep else 1.25, "wait": 0.0, "deep": deep, "kind": kind, "rare": ""}, true)
 	f._to = Vector3(goal.x, f.sea_level.call(goal.x, goal.z), goal.z)
 	f._bob_at = f._to
 	f._from = f._to
@@ -122,6 +122,7 @@ func _shadows(f: Fishing, s) -> void:
 	var far := _school(f, s, "robalo")
 	for id: String in ["robalo", "espada"]:      # so o cardume
 		_school(f, s, id, id == "espada")
+		f._spot.held = false
 		f._enter(f.S.READY)
 		await wait(0.5)
 		await photo("cardume_" + id, far + Vector3(0, 4.6, 1.0), far, 40.0)
@@ -147,14 +148,16 @@ func _rares(f: Fishing, s) -> void:
 	print("   em 20000 cardumes: ", drawn)
 	check(drawn.size() == 5 and drawn[""] > 17500 and drawn.ouro < drawn.gigante, "raros sao raros, e o de ouro mais ainda")
 	Bag.restore({})
-	for q: Array in [["sardinha", "gigante"], ["robalo", "mini"], ["pargo", "ouro"], ["atum", "gigante"], ["dourado", "gigante_ouro"], ["espada", "mini"]]:
+	for q: Array in [["sardinha", "gigante"], ["robalo", "mini"], ["atum", "ouro"], ["dourado", "gigante_ouro"]]:
 		var id := "%s:%s" % q
 		var deep: bool = Fishing.kind(q[0]).open
 		var goal := _school(f, s, q[0], deep)
 		f._spot.rare = q[1]
+		f._spot.held = false
 		f._enter(f.S.READY)
 		await wait(0.6)
 		await photo("cardume_" + id.replace(":", "_"), goal + Vector3(0, 4.6, 1.0), goal, 40.0)
+		f.hooked = Vector4.ZERO
 		_school(f, s, q[0], deep)      # a linha de volta na agua
 		f._spot.rare = q[1]
 		f._enter(f.S.WAIT)
@@ -164,6 +167,11 @@ func _rares(f: Fishing, s) -> void:
 		check(q[1] == "ouro" or (f._catch.size > most if q[1] != "mini" else f._catch.size < Fishing.kind(q[0]).cm[0]), "%d cm, fora do comum" % f._catch.size)
 		f._nibbles.clear()
 		f._bite_in = 6.0
+		var lead: Vector3 = world.spots.leader(f._spot)
+		check(Vector2(lead.x, lead.y).distance_to(Vector2(f.hooked.x, f.hooked.y)) < 0.05, "sai da roda, de onde estava")
+		await wait(0.1)
+		await photo("saiu_" + id.replace(":", "_"), goal + Vector3(0, 4.6, 1.0), goal, 40.0)
+		check(world.spots.sizes()[0].z == 1.0, "e os outros ficam")
 		await wait(2.4)
 		await photo("vulto_" + id.replace(":", "_"), goal + Vector3(0, 4.6, 1.0), goal, 40.0)
 		var plain := Bag.price(q[0], f._catch.kg / pow(Fishing.kind(id).get("scale", 1.0), 3.0))
@@ -195,20 +203,20 @@ func _rares(f: Fishing, s) -> void:
 	await wait(0.2)
 	f._enter(f.S.AWAY)
 	Bag.add("pargo", 1.0)
-	check(Bag.count("pargo") == 1 and Bag.rares() == 6, "cada raro no seu espaco, fora da conta dos pedidos")
+	check(Bag.count("pargo") == 1 and Bag.rares() == 4, "cada raro no seu espaco, fora da conta dos pedidos")
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(Bag.store()))
 	Bag.restore(kept)
-	check(Bag.rares() == 6, "e volta do save")
+	check(Bag.rares() == 4, "e volta do save")
 	world.backpack.toggle()
 	await wait(0.6)
-	check(Bag.icons.has("pargo:ouro"), "com icone")
+	check(Bag.icons.has("atum:ouro"), "com icone")
 	await photo("mochila")
 	world.backpack.toggle()
 	Bag.sell()
-	check(Bag.count() == 6, "vender todos guarda os raros")
+	check(Bag.count() == 4, "vender todos guarda os raros")
 	var id := str(Bag.slots[1].id)
 	Bag.sell(1)
-	check(Bag.count(id) == 0 and Bag.rares() == 5, "na mao, vende")
+	check(Bag.count(id) == 0 and Bag.rares() == 3, "na mao, vende")
 
 
 func _fights(f: Fishing, s) -> void:

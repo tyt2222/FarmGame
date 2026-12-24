@@ -23,7 +23,8 @@ uniform vec4 fish_spots[6];      // cardumes: x, z, raio, forca (+2 em alto-mar)
 uniform vec4 rings[3];           // circulos finos: mira da boia e ondinhas (x, z, raio, forca)
 
 uniform vec4 fish_cells[6];      // a especie de cada cardume: recorte do vulto em fish_shade
-uniform vec2 fish_sizes[6];      // comprimento do vulto (m) e quantos nadam
+uniform vec3 fish_sizes[6];      // comprimento do vulto (m), quantos nadam e quantos deles foram atras de uma isca
+uniform float swim_time = 0.0;   // relogio do nado (FishSpots.leader faz a mesma conta)
 uniform vec4 fish_rare[6];       // o raro entre eles: comprimento (0 = nenhum), quao depressa, em que volta, 1 = de ouro
 
 uniform vec4 hooked[4];          // peixe na linha ou rondando a boia, um por jogador: x, z, rumo, comprimento
@@ -322,12 +323,8 @@ void fragment() {
 		float r = length(c), big = fish_spots[i].z;
 		float offshore = step(1.5, fish_spots[i].w);
 		float on = fish_spots[i].w - 2.0 * offshore;
-		float calm = 1.0; // com um na isca, os outros somem
 		if (on <= 0.0 || r > big + 0.7) {
 			continue;
-		}
-		for (int h = 0; h < 4; h++) {
-			calm *= hooked[h].w > 0.0 && distance(hooked[h].xy, fish_spots[i].xy) < big + 2.5 ? 0.0 : 1.0;
 		}
 		foam *= mix(1.0, step(big + 0.25, r), on); // a espuma da praia nao passa por cima do cardume
 		float a = atan(c.y, c.x);
@@ -340,7 +337,7 @@ void fragment() {
 		school = max(school, step(band, 0.13) * step(0.66, lace) * 0.30 * on);
 		// fervura: pontinhos que correm pela agua dentro do cardume
 		float boil = noise(fp * 7.0 + vec2(TIME * 0.9, -TIME * 0.7) + fi);
-		school = max(school, step(0.87, boil) * step(r, big * 0.85) * 0.30 * on * calm);
+		school = max(school, step(0.87, boil) * step(r, big * 0.85) * 0.30 * on);
 		// fundo mais escuro, em degraus
 		shade = max(shade, floor((1.0 - smoothstep(0.25, 1.0, r / big)) * 3.0) / 3.0 * mix(0.16, 0.24, offshore) * on);
 		// bolhas: nascem, incham e estouram num aro (no pixel da agua)
@@ -356,29 +353,28 @@ void fragment() {
 			float rim = step(abs(e - size), 0.022);
 			float fill = step(e, size) * 0.30 * (1.0 - pop);
 			float fade = step(0.08, t) * (1.0 - step(0.93, t));
-			school = max(school, max(rim * mix(0.75, 0.45, pop), fill) * fade * on * mix(0.35, 1.0, calm));
+			school = max(school, max(rim * mix(0.75, 0.45, pop), fill) * fade * on);
 		}
-		// cardume: os peixes nadam juntos em roda, cada um com seu balanco; de vez em quando um vira e brilha
-		int n = offshore > 0.5 ? 7 : 6;
-		n = int(fish_sizes[i].y);
-		float turn = TIME * mix(0.55, 0.38, offshore) + fi;
-		for (int f = 0; f < 7; f++) {
+		// cardume: os peixes nadam em roda, sempre a mesma distancia um do outro; o primeiro e o raro, se houver, e o que vai a isca. De vez em quando um vira e brilha
+		int n = int(fish_sizes[i].y);
+		float turn = swim_time * mix(0.55, 0.38, offshore) + fi;
+		for (int f = int(fish_sizes[i].z); f < 7; f++) {
 			if (f >= n) break;
 			float ff = float(f);
 			bool odd = f == 0 && fish_rare[i].x > 0.0;
 			float len = odd ? fish_rare[i].x : fish_sizes[i].x;
-			float own = turn * (odd ? fish_rare[i].y : 1.0) - ff * TAU / float(n) + 0.15 * sin(TIME * 0.7 + ff * 2.3);
-			float orbit = big * ((odd ? fish_rare[i].z : 0.30 + 0.38 * fract(ff * 0.618)) + 0.04 * sin(TIME * 0.9 + ff));
+			float own = turn * (odd ? fish_rare[i].y : 1.0) - ff * TAU / float(n);
+			float orbit = big * (odd ? fish_rare[i].z : 0.70 + 0.05 * sin(swim_time * 0.9 + ff * 2.0));
 			vec2 pos = vec2(cos(own), sin(own)) * orbit;
 			vec2 ahead = vec2(-sin(own), cos(own));
 			vec2 d2 = c - pos;
 			vec2 q = vec2(0.5 - dot(d2, ahead) / len, dot(d2, vec2(-ahead.y, ahead.x)) / len);
 			q.y += 0.06 * sin(TIME * 10.0 + ff * 1.7 - q.x * 5.0) * smoothstep(0.35, 1.0, q.x);
 			float fish = fish_shape(q, fish_cells[i]);
-			shade = max(shade, fish * mix(0.72, 0.84, offshore) * on * calm);
+			shade = max(shade, fish * mix(0.72, 0.84, offshore) * on);
 			float flash = step(0.985, sin(TIME * 1.3 + ff * 2.9 + fi)) * fish * step(abs(q.x - 0.4), min(0.22, 0.12 / len)) * (odd ? 0.0 : 1.0);
-			school = max(school, flash * 0.85 * on * calm);
-			gild = max(gild, odd ? fish * gilded(q.x) * fish_rare[i].w * on * calm : 0.0);
+			school = max(school, flash * 0.85 * on);
+			gild = max(gild, odd ? fish * gilded(q.x) * fish_rare[i].w * on : 0.0);
 		}
 	}
 	for (int h = 0; h < 4; h++) { // peixe fisgado: sombra presa pela boca, rabo batendo
