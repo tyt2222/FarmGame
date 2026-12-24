@@ -5,7 +5,8 @@ extends "res://tests/test.gd"
 func run() -> void:
 	var c: Chart = world.chart
 	await put(world.shore._pier * Vector3(0.0, 0.6, 2.0))
-	check(await until(func() -> bool: return c._shots >= 2, 3.0), "a ilha foi fotografada")
+	var draws := DisplayServer.get_name() != "headless"      # sem --fotos nada e desenhado
+	check(not draws or await until(func() -> bool: return c._shots >= 2, 3.0), "a ilha foi fotografada")
 	await key(KEY_M)
 	await wait(0.25)
 	await photo("a_abrindo")
@@ -36,7 +37,8 @@ func run() -> void:
 	Chart._fresh = true
 	await wait(0.2)
 	await photo("c_inteiro")
-	c._sheet.get_texture().get_image().save_png(out + "/folha.png")
+	if draws:
+		c._sheet.get_texture().get_image().save_png(out + "/folha.png")
 	var at: Vector3 = player.position
 	hold("cima")
 	await wait(0.5)
