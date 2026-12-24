@@ -44,6 +44,8 @@ static var rowboat := false      # o barco a remo esta guardado, fora do jogo: t
 var ship := Trawler.new()       # onde o jogador mora
 var skipper := Skipper.new()
 var story := Story.new()
+var chart := Chart.new()       # o mapa pendurado na cabine
+var throttle := Throttle.new()
 var decorate := Decorate.new() # arrumar o quarto dela
 var on_ship := false            # a bordo da traineira, para o save
 var hint := Label.new()
@@ -991,7 +993,7 @@ func _boarding_side() -> float:
 
 ## big: o da traineira, mais comprido; ao trocar de barco o rastro recomeca.
 func _leave_wake(bow: Vector3, speed: float, big: bool, delta: float) -> void:
-	var now := Vector4(bow.x, bow.z, 0.0, smoothstep(0.3, 2.2, speed))
+	var now := Vector4(bow.x, bow.z, 0.0, smoothstep(0.3, 2.2, speed) * (lerpf(0.7, 1.25, clampf(speed / Trawler.SPEED, 0.0, 1.0)) if big else 1.0))
 	if big != _wake_big:
 		_wake_big = big
 		_wake.clear()
@@ -1159,6 +1161,10 @@ func _hud() -> void:
 	compass.world = self
 	layer.add_child(compass)
 	layer.add_child(backpack)
+	throttle.ship = ship
+	layer.add_child(throttle)
+	chart.world = self
+	layer.add_child(chart)
 	layer.add_child(decorate)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH

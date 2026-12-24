@@ -233,8 +233,8 @@ def cabin(m):
         a, b = P(s * hw, y0 + k, DECK), P(s * hw, y1, DECK)
         wall(m, a, b, X * s, [window(deep * .27), window(deep * .72)])
     d0, d1 = DOOR
-    side = [window(hw + (d1 + hw) / 2 + .02, .24)]
-    wall(m, P(-hw, y1, DECK), P(hw, y1, DECK), Y, [((d0 + d1) / 2 + hw, (d1 - d0) / 2, -.02, 1.68, 0, False)] + side)
+    wall(m, P(-hw, y1, DECK), P(hw, y1, DECK), Y, [((d0 + d1) / 2 + hw, (d1 - d0) / 2, -.02, 1.68, 0, False)])
+    chart(m, (d1 + hw) / 2 + .015)
     # mata-juntas nas quinas e o rodape
     posts = [*front, P(hw, y1, DECK), P(-hw, y1, DECK)]
     for q in posts:
@@ -249,6 +249,13 @@ def cabin(m):
     # umbral
     for x in (d0 - .02, d1 + .02): m["detalhe"].beam([lean(P(x, y1 + .015, DECK)), lean(P(x, y1 + .015, DECK + 1.70))], (.06, .05), 0, up=Y)
     m["detalhe"].beam([lean(P(d0 - .06, y1 + .018, DECK + 1.72)), lean(P(d1 + .06, y1 + .018, DECK + 1.72))], (.07, .055), 0, up=Y)
+
+
+def chart(m, x, w=.38, z0=.80, z1=1.37):
+    """O quadro do mapa, por fora da parede de tras: o papel (chart.gd desenha) e a moldura."""
+    pts = [lean(P(x + s * w, CAB[2], DECK + z)) for s, z in ((1, z0), (-1, z0), (-1, z1), (1, z1))]
+    poly(m["papel"], [q + Y * .014 for q in pts], [(0, 0), (1, 0), (1, 1), (0, 1)], Y)
+    m["detalhe"].loft(frame([q + Y * .014 for q in pts], Y), 0)
 
 
 def roof(m, front, back, side, droop):

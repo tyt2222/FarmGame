@@ -93,7 +93,7 @@ float big_wake(vec2 p, float near, float back, float age, float force, float lac
 	vec2 s = (to_ship * vec4(p.x, 0.0, p.y, 1.0)).xz;
 	float out_ = abs(s.x) - ship_hull(clamp(s.y, -2.9, 2.9)) + max(0.0, abs(s.y) - 2.95) * 1.5;
 	float bow = smoothstep(-0.5, 2.6, s.y);
-	float skirt = 1.0 - smoothstep(0.4, 1.0, (out_ + 0.12 * (lace - 0.5)) / mix(0.12, 0.42, bow));
+	float skirt = 1.0 - smoothstep(0.4, 1.0, (out_ + 0.12 * (lace - 0.5)) / (mix(0.12, 0.42, bow) * (0.35 + 0.75 * wake_path[0].w)));
 	return max(trail, skirt * mix(0.45, 0.9, bow) * smoothstep(0.22, 0.40, fine) * wake_path[0].w);
 }
 

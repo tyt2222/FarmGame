@@ -1,6 +1,6 @@
 class_name Compass
 extends Control
-## Bussola no alto da tela: uma faixa que corre com a camera, com os pontos cardeais, os graus e, no mar, onde fica o pier de casa.
+## Bussola no alto da tela: uma faixa que corre com a camera, com os pontos cardeais, os graus e, no mar, onde fica o pier de casa; a bandeirinha posta no mapa (Chart) aparece sempre.
 
 const WIDE := 440.0
 const HIGH := 34.0
@@ -79,6 +79,34 @@ func _draw() -> void:
 	draw_string(font, Vector2(tag.position.x, HIGH + 15), "%d°" % (roundi(heading) % 360), HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 14, INK)
 	if _sea > 0.0:
 		_draw_home(mid, font)
+	if Chart.mark.is_finite():
+		_draw_flag(mid, font)
+
+
+func _draw_flag(mid: float, font: Font) -> void:
+	var p: Vector3 = world.player.global_position
+	var to := Chart.mark - Vector2(p.x, p.z)
+	if to.length() < 5.0:
+		return
+	var x := _x(fposmod(rad_to_deg(atan2(to.x, -to.y)), 360.0))
+	var edge := WIDE * 0.5 - 22.0
+	var at := Vector2(mid + clampf(x, -edge, edge), HIGH * 0.5)
+	var house := mid + clampf(_x(home), -edge, edge)
+	if _sea > 0.0 and absf(at.x - house) < 28.0:      # ao lado da casinha, nao em cima
+		at.x = house + (28.0 if house < mid else -28.0)
+	draw_circle(at, 13.5, Speech.LINE, true, -1.0, true)
+	if absf(x) > edge:
+		var s := signf(x)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(s * 9.0, -9.5), at + Vector2(s * 20.0, 0), at + Vector2(s * 9.0, 9.5)]), Speech.LINE)
+	draw_circle(at, 11.5, Speech.PAPER, true, -1.0, true)
+	Chart.flag(self, at + Vector2(-3.5, 8), 1.0, 1.0)
+	var under := Vector2(clampf(at.x, 30.0, WIDE - 30.0), HIGH + 15.0)
+	if absf(under.x - mid) < 52.0:
+		under.x = mid + (52.0 if under.x >= mid else -52.0)
+	if _sea > 0.0 and absf(under.x - house) < 60.0:      # nao escreve em cima da distancia de casa
+		under.y += 16.0
+	draw_string_outline(font, under - Vector2(30, 0), "%d m" % roundi(to.length()), HORIZONTAL_ALIGNMENT_CENTER, 60, 14, 5, Color("#241a1e", 0.8))
+	draw_string(font, under - Vector2(30, 0), "%d m" % roundi(to.length()), HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("#ff9d86"))
 
 
 ## A casinha, no rumo do pier. Fora da faixa, encosta na ponta e aponta para o lado certo.

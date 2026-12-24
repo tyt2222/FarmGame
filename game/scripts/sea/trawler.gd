@@ -28,7 +28,9 @@ const LANTERN := Vector3(-0.38, DECK + 1.78, CZ - 1.23)
 const FUNNEL := Vector3(0.38, 3.2, CZ - 0.42)
 const OPEN_CUT := 1.35     # a cabine cortada nesta altura mostra quem esta dentro
 const WHOLE := 4.0
-const SPEED := 3.6
+const SPEED := 4.8         # a toda
+const GEARS := {-1: -0.32, 0: 0.0, 1: 0.45, 2: 1.0}     # a alavanca: re, parado, devagar, a toda
+const GEAR_HOLD := 0.45    # segurando a tecla, passa mais uma marcha a cada tanto (s)
 const TURN := 0.62         # rad/s
 
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
@@ -48,9 +50,14 @@ var print_id := ""         # estampa do casco: assets/textures/estampa_<id>.png
 var moored := true
 var steering := false
 var speed := 0.0
+var gear := 0              # a marcha engatada (GEARS); fica assim ate mexerem na alavanca
 var lamps := 0.0
 var _want := Vector2.ZERO
 var _spin := 0.0
+var _push := 0             # para que lado a tecla da alavanca esta apertada, e ha quanto tempo
+var _pushed := 0.0
+var _surge := 0.0          # arrancando (+) ou freando (-): a proa levanta ou mergulha
+var _spray := 0.0
 var _clock := 0.0
 var _heave := -0.04
 var _glide := {}
@@ -166,7 +173,11 @@ func _material(paint: String) -> Material:
 	if _mats.has(paint):
 		return _mats[paint]
 	var mat: Material
-	if paint in ["vidro", "escuro", "lampada"]:
+	if paint == "papel":      # o mapa na parede da cabine
+		mat = ShaderMaterial.new()
+		mat.shader = load("res://shaders/part.gdshader")
+		mat.set_shader_parameter("albedo_tex", Chart.texture())
+	elif paint in ["vidro", "escuro", "lampada"]:
 		var s := StandardMaterial3D.new()
 		s.albedo_color = {"vidro": Color(0.05, 0.08, 0.11, 0.72), "escuro": Color("#0b0d10"), "lampada": Color("#ffcf86")}[paint]
 		s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -271,14 +282,25 @@ func in_cabin(p: Vector3) -> bool:
 
 
 # ------------------------------------------------------------------ comandos
+## cmd: x o leme, y a alavanca (- para a frente). Cada toque passa uma marcha; segurar passa as outras, mas nunca cruza o parado.
 func steer(cmd: Vector2) -> void:
 	_want = cmd
+	var way := 1 if cmd.y < -0.3 else -1 if cmd.y > 0.3 else 0
+	_pushed += get_physics_process_delta_time()
+	if way != 0 and (way != _push or _pushed > GEAR_HOLD and gear != 0):
+		_pushed = 0.0
+		var next := clampi(gear + way, -1, 2)
+		if next != gear:
+			gear = next
+			Sfx.play(self, "placa", 1.0)
+	_push = way
 
 
 ## Atraca com a prancha {side, end (no mundo, em terra)}; vazio solta o barco. Os portalos so abrem do lado da prancha.
 func moor(plank: Dictionary) -> void:
 	moored = not plank.is_empty()
 	tied = plank
+	gear = 0
 	for n in 4:
 		for m: Node3D in pieces("prancha_%d" % (n + 1)):
 			m.visible = false
@@ -380,6 +402,7 @@ func _physics_process(delta: float) -> void:
 	var was := global_transform
 	var yaw := rotation.y
 	var at := position
+	var pace := speed
 	if gliding():
 		_glide.t = minf(_glide.t + delta / float(_glide.time), 1.0)
 		var k := smoothstep(0.0, 1.0, _glide.t)
@@ -397,9 +420,8 @@ func _physics_process(delta: float) -> void:
 		yaw = led.yaw
 		speed = led.speed
 	else:
-		var ahead := -_want.y if steering else 0.0
-		var goal := ahead * SPEED * (1.0 if ahead > 0.0 else 0.4)
-		speed = move_toward(speed, goal, (1.1 if absf(goal) > absf(speed) else 0.8) * delta)      # pesado: demora a embalar e a parar
+		var goal: float = GEARS[gear] * SPEED if steering else 0.0
+		speed = move_toward(speed, goal, (1.6 if goal * speed < 0.0 else 1.1 if absf(goal) > absf(speed) else 0.8) * delta)      # pesado: demora a embalar e a parar
 		# so vira andando; de re o leme responde ao contrario
 		var bite := clampf(absf(speed) / 1.6, 0.0, 1.0) * (1.0 if speed >= 0.0 else -1.0) if steering else 0.0
 		_spin = lerpf(_spin, -_want.x * TURN * bite, 1.0 - exp(-2.0 * delta))
@@ -417,7 +439,10 @@ func _physics_process(delta: float) -> void:
 					_bump = 1.5
 					Sfx.play(self, "batida", clampf(absf(speed) / SPEED, 0.4, 1.0))
 				speed *= exp(-9.0 * delta)
+				if absf(speed) < 0.3:      # encalhado: a alavanca volta para o meio
+					gear = 0
 	_bump -= delta
+	_surge = lerpf(_surge, clampf((speed - pace) / delta, -2.0, 2.0), 1.0 - exp(-2.2 * delta))
 	_wheel = lerpf(_wheel, _want.x if steering else 0.0, 1.0 - exp(-3.0 * delta))
 	# casco pesado: sobe devagar com a vaga e balanca pouco; atracado, quase nada
 	var calm := 0.25 if moored else 1.0
@@ -426,8 +451,8 @@ func _physics_process(delta: float) -> void:
 	at.y = _heave + 0.008 * sin(_clock * 1.1)
 	var fore := Vector3(sin(yaw), 0, cos(yaw)) * 2.4
 	var port := Vector3(cos(yaw), 0, -sin(yaw)) * 1.2
-	var pitch := (0.006 * sin(_clock * 0.9) - lerpf(0.5, 0.85, wild) * atan((_level(at + fore) - _level(at - fore)) / 4.8)) * calm - 0.008 * speed
-	var roll := (0.010 * sin(_clock * 0.7 + 1.0) + lerpf(0.35, 0.75, wild) * atan((_level(at + port) - _level(at - port)) / 2.4)) * calm + 0.05 * _spin * speed / SPEED
+	var pitch := (0.006 * sin(_clock * 0.9) - lerpf(0.5, 0.85, wild) * atan((_level(at + fore) - _level(at - fore)) / 4.8)) * calm - 0.009 * speed - 0.045 * _surge
+	var roll := (0.010 * sin(_clock * 0.7 + 1.0) + lerpf(0.35, 0.75, wild) * atan((_level(at + port) - _level(at - port)) / 2.4)) * calm + 0.13 * _spin * speed / SPEED
 	var give := 1.0 - exp(-lerpf(3.0, 6.0, wild) * delta)
 	rotation = Vector3(lerpf(rotation.x, pitch, give), yaw, lerpf(rotation.z, roll, give))
 	position = at
@@ -444,6 +469,21 @@ func _carry(was: Transform3D) -> void:
 	elif holds_at(was, rider.global_position):
 		rider.global_position = global_transform * (was.affine_inverse() * rider.global_position)
 		rider.look.rotation.y += angle_difference(was.basis.get_euler().y, rotation.y)
+
+
+## A proa abre a agua: respingos dos dois lados, maiores a toda e com vaga.
+func _throw_spray(delta: float) -> void:
+	var pace := speed / SPEED
+	if pace < 0.3 or moored or rider.global_position.distance_to(global_position) > 45.0:
+		return
+	_spray -= delta * (0.5 + pace)
+	if _spray > 0.0:
+		return
+	_spray = randf_range(0.16, 0.30)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var at := global_transform * Vector3(side * randf_range(0.35, 0.75), 0, randf_range(2.2, 2.7))
+	at.y = _level(at)
+	Splash.at(self, at, lerpf(0.2, 0.75, pace) * randf_range(0.7, 1.1) + 0.8 * clampf(rough.call(at), 0.0, 1.0))
 
 
 ## O motor: pega, fica batendo baixo e acelera junto com o barco.
@@ -509,7 +549,7 @@ func _process(delta: float) -> void:
 	if hide != _inside:
 		_inside = hide
 		for m: Node3D in pieces("casa"):
-			if str(m.name).get_slice("_", 1) in ["vidro", "escuro", "lampada"]:
+			if str(m.name).get_slice("_", 1) in ["vidro", "escuro", "lampada", "papel"]:
 				m.visible = not hide
 	_cut = lerpf(_cut, OPEN_CUT if hide else WHOLE, 1.0 - exp(-(12.0 if hide else 7.0) * delta))
 	for m: MeshInstance3D in pieces("casa"):
@@ -535,6 +575,7 @@ func _process(delta: float) -> void:
 	if not led.is_empty():
 		near = clampf(1.5 - rider.global_position.distance_to(global_position) / 16.0, 0.0, 1.0)
 	_hum(delta, loud, near)
+	_throw_spray(delta)
 	loud *= near
 	_wash.volume_linear = lerpf(_wash.volume_linear, 0.30 * loud * Music.sfx_level, 1.0 - exp(-4.0 * delta))
 	_wash.pitch_scale = 0.7 + 0.2 * loud
