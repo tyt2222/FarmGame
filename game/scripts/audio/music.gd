@@ -7,6 +7,7 @@ const SONGS := {"mar": "ocean", "noite": "night", "taverna": "tavern"}     # ale
 const FPS := [0, 60, 120, 144]                       # 0 = sem limite
 const MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 const SCALES := [1.0, 0.85, 0.7, 0.5]                # resolucao do 3D em relacao a da tela
+const PIXELS := 3                                    # a de SCALES que e o estilo do jogo: pixel nitido, com o traco do pixel_ink
 const CONTROLS := [["WASD / setas", "correr"], ["Shift", "caminhar"], ["Botão direito", "girar a câmera"], ["Scroll", "zoom"],
 	["E", "conversar e acenar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
 	["B", "arrumar os móveis do barco"], ["C", "personalizar"], ["F11", "tela cheia"], ["Esc", "este menu"]]
@@ -17,8 +18,8 @@ var sfx_level := 1.0     # passos, linha, boia e peixe
 var fullscreen := false
 var vsync := true
 var fps := 0              # indices/valores das listas acima
-var msaa := 1
-var scale_3d := 0
+var msaa := 0
+var scale_3d := PIXELS
 var place := "ilha"   # que musica toca: ilha (este no), mar, noite ou taverna. O world.gd diz
 var _songs := {}      # nome -> AudioStreamPlayer
 var _mix := {}        # nome -> 0 calada, 1 cheia
@@ -26,6 +27,7 @@ var _menu := CanvasLayer.new()
 var _to_title: Button
 var _fresh: Button
 var _stuck: Button
+var _ink := MeshInstance3D.new()
 
 
 func _ready() -> void:
@@ -42,8 +44,8 @@ func _ready() -> void:
 		fullscreen = cfg.get_value("video", "tela_cheia", false)
 		vsync = cfg.get_value("video", "vsync", true)
 		fps = clampi(cfg.get_value("video", "fps", 0), 0, FPS.size() - 1)
-		msaa = clampi(cfg.get_value("video", "bordas", 1), 0, MSAA.size() - 1)
-		scale_3d = clampi(cfg.get_value("video", "escala", 0), 0, SCALES.size() - 1)
+		msaa = clampi(cfg.get_value("video", "bordas", 0), 0, MSAA.size() - 1)
+		scale_3d = clampi(cfg.get_value("video", "escala", PIXELS), 0, SCALES.size() - 1)
 	_songs.ilha = self
 	for k: String in SONGS:
 		var other: AudioStreamOggVorbis = load("res://assets/%s.ogg" % SONGS[k])
@@ -56,6 +58,7 @@ func _ready() -> void:
 		_mix[k] = 1.0 if k == place else 0.0
 	_apply()
 	play()
+	_make_ink()
 	_apply_video()
 	_build_menu()
 
@@ -136,6 +139,23 @@ func _apply_video() -> void:
 	Engine.max_fps = FPS[fps]
 	get_viewport().msaa_3d = MSAA[msaa]
 	get_viewport().scaling_3d_scale = SCALES[scale_3d]
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if scale_3d == PIXELS else Viewport.SCALING_3D_MODE_BILINEAR
+	_ink.visible = scale_3d == PIXELS
+
+
+## O traco em volta das coisas: um quadro que o shader cola na frente de qualquer camera.
+func _make_ink() -> void:
+	var quad := QuadMesh.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/pixel_ink.gdshader")
+	mat.render_priority = -100      # antes do mar e de tudo o que e transparente
+	quad.material = mat
+	_ink.mesh = quad
+	_ink.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+	_ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ink.layers = 1 << 19           # fora do mapa de alturas da chuva
+	_ink.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_ink)
 
 
 ## Troca suave de uma para outra; o tema do mar recomeca a cada passeio, as outras continuam de onde pararam.
@@ -212,7 +232,7 @@ func _build_menu() -> void:
 	_option(box, func() -> String: return "V-Sync: %s" % ("sim" if vsync else "não"), func() -> void: vsync = not vsync)
 	_option(box, func() -> String: return "Limite de FPS: %s" % (str(FPS[fps]) if fps else "sem limite"), func() -> void: fps = (fps + 1) % FPS.size())
 	_option(box, func() -> String: return "Suavizar bordas: %s" % ["não", "2x", "4x"][msaa], func() -> void: msaa = (msaa + 1) % MSAA.size())
-	_option(box, func() -> String: return "Resolução do 3D: %d%%" % roundi(SCALES[scale_3d] * 100), func() -> void: scale_3d = (scale_3d + 1) % SCALES.size())
+	_option(box, func() -> String: return "Resolução do 3D: %d%%%s" % [roundi(SCALES[scale_3d] * 100), " (pixel)" if scale_3d == PIXELS else ""], func() -> void: scale_3d = (scale_3d + 1) % SCALES.size())
 	_title(box, "Som")
 	_slider(box, "Música", music_level, func(v: float) -> void:
 		music_level = v
