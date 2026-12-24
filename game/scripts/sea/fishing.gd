@@ -1150,8 +1150,8 @@ func _hold() -> Dictionary:
 
 func _fish_hand() -> Vector3:  # onde a mao esquerda ergue o peixe
 	if not _lifts():      # pelo rabo, na altura do rosto, um pouco para o lado
-		return Vector3(0.31, 1.13 + 0.012 * sin(_t * 5.0), 0.24)
-	return Vector3(0.25, 1.02 + 0.015 * sin(_t * 9.0), 0.31)
+		return Vector3(0.31, 1.13, 0.24)
+	return Vector3(0.25, 1.02, 0.31)
 
 
 func _lifts() -> bool:
@@ -1258,8 +1258,8 @@ func _move_fish() -> void:
 		return
 	var hand := _seen(player.look.skeleton.global_transform * (_chest() * _fish_hand()))
 	var face := player.look.get_global_transform_interpolated().basis.orthonormalized()
-	var swing := (0.10 + 0.25 * exp(-_t * 0.9) if state == S.SHOW else 0.2) * sin(_t * (5.0 if state == S.SHOW else 8.0))
-	var hung := Transform3D(face * Basis(Vector3.BACK, swing) * Basis(Vector3.UP, 0.12 * sin(_t * 3.0)), hand)      # grande: pela boca, antes de erguer
+	var swing := (0.30 * exp(-_t * 2.5) if state == S.SHOW else 0.2) * sin(_t * (5.0 if state == S.SHOW else 8.0))
+	var hung := Transform3D(face * Basis(Vector3.BACK, swing) * Basis(Vector3.UP, 0.12 * sin(_t * 3.0) * exp(-_t * 2.5)), hand)      # grande: pela boca, antes de erguer
 	if _catch.id == CHEST.id:
 		hung = Transform3D(face, hand - face * Vector3(0.1, 0.1, -0.1))
 	elif not _lifts():
@@ -1278,8 +1278,8 @@ func _move_fish() -> void:
 		var k := clampf(_t / RAISE, 0.0, 1.0)
 		var over := 1.0 + 2.4 * pow(k - 1.0, 3.0) + 1.4 * pow(k - 1.0, 2.0)
 		var size := _lift_size()
-		var top := _seen(player.look.skeleton.global_transform * (lift_at(_catch.id, size) + Vector3.UP * 0.008 * sin(_t * 2.4)))
-		var lying := face if _catch.id == CHEST.id else face * laid(_catch.id, size, 0.03 * sin(_t * 2.2))
+		var top := _seen(player.look.skeleton.global_transform * (lift_at(_catch.id, size)))
+		var lying := face if _catch.id == CHEST.id else face * laid(_catch.id, size)
 		var turn := hung.basis.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), smoothstep(0.0, 0.8, k))
 		var middle := Vector3.ZERO if _catch.id == CHEST.id else _fish_mesh.get_aabb().get_center()
 		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, size, k)), hand.lerp(top, over) + face.z * 0.18 * sin(PI * k)) * Transform3D(Basis.IDENTITY, -middle * k)
@@ -1287,7 +1287,8 @@ func _move_fish() -> void:
 		var open := smoothstep(0.6, 0.95, _t) if state == S.SHOW else 0.0
 		(_fish_mesh.get_node("tampa") as Node3D).rotation.x = -1.75 * open - 0.06 * open * sin(_t * 9.0) * exp(-_t)
 		return
-	_fish_mesh.set_blend_shape_value(0, sin(_t * 24.0) * (0.9 if state == S.LAND else 0.12 + 0.6 * maxf(0.0, sin(_t * 2.6) - 0.5)))
+	# no ar ele se debate; na mao, sossega logo
+	_fish_mesh.set_blend_shape_value(0, sin(_t * 24.0) * (0.9 if state == S.LAND else 0.6 * exp(-_t * 5.0)))
 
 
 func _draw_line() -> void:

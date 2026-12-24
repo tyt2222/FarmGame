@@ -9,7 +9,6 @@ var look: ModularCharacter
 var id := ""
 var _mesh: MeshInstance3D
 var _grip := RowGrip.new()
-var _t := 0.0
 
 
 func _ready() -> void:
@@ -33,14 +32,6 @@ func hold(fish: String) -> void:
 	_place()
 
 
-func _process(delta: float) -> void:
-	if not _mesh:
-		return
-	_t += delta
-	# de vez em quando ainda se debate
-	_mesh.set_blend_shape_value(0, sin(_t * 22.0) * 0.7 * maxf(0.0, sin(_t * 1.1) - 0.8) * 5.0)
-
-
 func _lifts() -> bool:
 	return Fishing.kind(id).get("lift", false)
 
@@ -53,10 +44,10 @@ func _place() -> void:
 	var size := 1.05
 	if _lifts():
 		size = _size()
-		var lying := Fishing.laid(id, size, 0.02 * sin(_t * 2.0)).scaled(Vector3.ONE * size)
+		var lying := Fishing.laid(id, size).scaled(Vector3.ONE * size)
 		_mesh.transform = _body() * Transform3D(lying, Fishing.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
 		return
-	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.10 * sin(_t * 4.2), size * Fishing.hang_size(_mesh, id))
+	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.0, size * Fishing.hang_size(_mesh, id))
 
 
 ## Quanto o tronco se mexeu: o peixe vai com ele, mas gira so a metade.
