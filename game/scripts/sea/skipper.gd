@@ -4,6 +4,9 @@ extends Node
 
 const ROOM := "quarto"
 const ROOM_AT := Vector3(30, 60, 62)       # o quarto e outra dimensao, como as salas das casas
+const NEAR_PIER := 14.0                    # de onde ja da para atracar no pier e na praia (m)
+const NEAR_BEACH := 16.0
+const ALONG: Array[float] = [0.0, 1.5, -1.5, 3.0, -3.0]     # quanto para o lado procurar na praia
 const WAKE := 7.0                          # hora de acordar
 ## No formato de Houses.HOMES; as medidas sao RW, RD e RH de build_trawler.py.
 const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
@@ -22,8 +25,10 @@ var hint := ""
 var spare := ""                            # no conves, com moveis para por: a dica do B, quando nao ha outra
 var berth := {}                            # a vaga do pier: {pos, yaw}
 var start := {}                            # do save: {pos, yaw, moored}
-var _spot := {}                            # onde da para atracar agora: {pos, yaw, plank}; vazio = nenhum lugar
+var _spot := {}                            # onde da para atracar agora: {pos, yaw, plank, place}; vazio = nenhum lugar
 var _spot_t := 0.0
+var _look := 0                             # qual de ALONG olhar agora, e quantos seguidos falharam
+var _missed := 0
 var _grip: RowGrip
 var _busy := false
 var _view := 1.0
@@ -121,11 +126,20 @@ func _process(delta: float) -> void:
 	if not ship.moored and not ship.gliding():
 		_spot_t -= delta
 		if _spot_t <= 0.0:
-			_spot_t = 0.4
-			_spot = _find_spot() if absf(ship.speed) < 1.2 else {}
+			# sem lugar a vista, procura um pouco de cada vez: tudo de uma vez daria um tranco
+			var found := _find_spot([ALONG[_look]])
+			if not found.is_empty():
+				_spot = found
+				_missed = 0
+			else:
+				_look = (_look + 1) % ALONG.size()
+				_missed += 1
+				if _missed >= ALONG.size():
+					_spot = {}
+			_spot_t = 0.1 if found.is_empty() else 0.4
 	if ship.steering:
-		if not ship.gliding():
-			hint = "F  atracar" if not _spot.is_empty() else "F  largar o leme"
+		if not ship.gliding() and not _busy:
+			hint = "F  atracar %s     E  largar o leme" % _spot.place if not _spot.is_empty() else "F  largar o leme"
 	elif _free():
 		if below():
 			var q := p.global_position - ROOM_AT
@@ -160,13 +174,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		if not ship.steering:
 			take_helm()
 		elif not _spot.is_empty():
-			ship.steer(Vector2.ZERO)
-			ship.dock(_spot.pos, _spot.yaw, _spot.plank)
-			_arrive()
+			_spot = _find_spot()      # o barco andou, ou um amigo chegou antes
+			if not _spot.is_empty():
+				_tie_up(_spot)
 		else:
 			leave_helm()
 	elif e.is_action_pressed("acenar") and hint.contains("E  "):
-		if hint.ends_with("descer"):
+		if ship.steering:
+			leave_helm()
+		elif hint.ends_with("descer"):
 			go_below()
 		elif hint.ends_with("subir"):
 			go_up()
@@ -213,42 +229,57 @@ func leave_helm() -> void:
 	t.tween_callback(grip.queue_free)
 
 
-## Onde encostar: a vaga do pier, se estiver perto; aqui mesmo, se a prancha ja alcanca; ou de lado para a praia mais proxima.
-func _find_spot() -> Dictionary:
+## Onde encostar: na ponta do pier, se estiver perto, com o costado que ja esta virado para ele; aqui mesmo, se a prancha ja alcanca; ou de lado para a praia mais proxima.
+func _find_spot(tries := ALONG) -> Dictionary:
 	var here := Vector2(ship.position.x, ship.position.z)
 	var yaw := ship.rotation.y
-	if here.distance_to(berth.pos) < 6.0 and here.y > (berth.pos as Vector2).y - 1.2 and ship.fits(berth.pos, berth.yaw):
-		var home := ship.plank_from(berth.pos, berth.yaw, false)
-		return {"pos": berth.pos, "yaw": berth.yaw, "plank": home}
+	if here.distance_to(berth.pos) < NEAR_PIER:
+		var ways := [berth, {"pos": berth.pos + Vector2((Trawler.GATE.x + Trawler.GATE.y), 0), "yaw": berth.yaw - PI}]      # o portalo fica na passarela
+		if absf(angle_difference(yaw, ways[1].yaw)) < PI * 0.5:
+			ways.reverse()
+		for w: Dictionary in ways:
+			if ship.fits(w.pos, w.yaw):
+				return {"pos": w.pos, "yaw": w.yaw, "plank": ship.plank_from(w.pos, w.yaw, false), "place": "no píer"}
 	var plank := ship.plank_from(here, yaw)
 	if not plank.is_empty():
-		return {"pos": here, "yaw": yaw, "plank": plank}
-	if world._shore(here.x, here.y) < -11.0:
+		return {"pos": here, "yaw": yaw, "plank": plank, "place": "no píer" if world.shore.deck(plank.end.x, plank.end.z) > -1.0 else "na praia"}
+	var off: float = -world._shore(here.x, here.y)
+	if off > NEAR_BEACH:
 		return {}
+	var skip := maxf(off - 8.0, -2.5)      # longe da areia nem procura
 	var land := Vector2(world._shore(here.x + 1.0, here.y) - world._shore(here.x - 1.0, here.y), world._shore(here.x, here.y + 1.0) - world._shore(here.x, here.y - 1.0)).normalized()
 	var turn := atan2(-land.y, land.x)     # a terra do lado +X
 	if absf(angle_difference(yaw, turn)) > PI * 0.5:
 		turn += PI
-	for along: float in [0.0, 1.5, -1.5, 3.0, -3.0]:
+	for along: float in tries:
 		var best := Vector2.INF
-		for k in 18:
-			var p := here + land.orthogonal() * along + land * (k * 0.5 - 2.5)
-			if ship.fits(p, turn):
-				best = p
-			elif best != Vector2.INF:
+		var from := here + land.orthogonal() * along
+		var last := 0
+		while last < 17 and ship.free_water.call(from + land * ((last + 1) * 0.5 + skip + Trawler.W), Trawler.EDGE_DEPTH):
+			last += 1
+		for k in range(last, maxi(last - 5, -1), -1):      # do mais perto da terra para fora
+			if ship.fits(from + land * (k * 0.5 + skip), turn):
+				best = from + land * (k * 0.5 + skip)
 				break
 		if best != Vector2.INF:
 			plank = ship.plank_from(best, turn)
 			if not plank.is_empty():
-				return {"pos": best, "yaw": turn, "plank": plank}
+				return {"pos": best, "yaw": turn, "plank": plank, "place": "na praia"}
 	return {}
 
 
-func _arrive() -> void:
-	while ship.gliding():
-		await get_tree().physics_frame
+## Escurece um instante e o barco ja esta encostado, com a prancha posta.
+func _tie_up(spot: Dictionary) -> void:
+	_busy = true
+	var fade: ColorRect = world.houses._fade
+	ship.steer(Vector2.ZERO)
+	await create_tween().tween_property(fade, "color:a", 1.0, 0.2).finished
+	ship.place(spot.pos, spot.yaw, spot.plank)
 	Sfx.play(ship, "madeira", 1.0)
 	leave_helm()
+	await get_tree().create_timer(0.12).timeout
+	_busy = false
+	create_tween().tween_property(fade, "color:a", 0.0, 0.25)
 
 
 # ------------------------------------------------------------------ quarto

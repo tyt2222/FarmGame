@@ -3,7 +3,7 @@ extends Node
 ## moradores; cada um simula o proprio personagem e a propria traineira e conta aos outros onde esta (RATE vezes por segundo).
 ## O barco a remo e um so, de quem estiver nele. Quem visita nao grava nada: o mundo dele volta como estava.
 
-const VERSION := 5
+const VERSION := 6
 const PORT := 24680            # o jogo (UDP)
 const CALL_PORT := 24681       # o aviso de "mundo aberto" na rede
 const MOST := 4                # pessoas por mundo
@@ -405,7 +405,7 @@ func _process(delta: float) -> void:
 		if _tick <= 0.0:
 			_tick = 0.5
 			var b := PackedFloat32Array()
-			if _on_island():
+			if _on_island() and world.rowboat:
 				b = [world.boat.position.x, world.boat.position.z, world.boat.rotation.y]
 			_clock.rpc(DayNight.day, DayNight.hour, b, PackedFloat32Array([Weather.forced, Weather.storm_forced, world._swell_time if _on_island() else -1.0]))
 			if _on_island() and world.menu == null:

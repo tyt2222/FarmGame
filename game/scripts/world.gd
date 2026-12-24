@@ -40,6 +40,7 @@ var sea_state := 0.4            # 0 mar liso, 1 tempestade: muda a altura das on
 var shore := Shore.new()
 var flora := Flora.new()
 var boat := Boat.new()
+static var rowboat := false      # o barco a remo esta guardado, fora do jogo: true traz de volta (use_rowboat)
 var ship := Trawler.new()       # onde o jogador mora
 var skipper := Skipper.new()
 var story := Story.new()
@@ -824,13 +825,11 @@ func _wave(q: Vector2, dir: Vector2, length: float, speed: float, phase: float) 
 
 # ------------------------------------------------------------------ barco
 func _moor() -> void:  # encostado no pier, de proa para o mar
-	var b := shore.berth(0.0)
 	boat.ground = _footing
 	boat.hits = func(p: Vector2, yaw: float) -> float: return maxf(shore.hull_hit(p, yaw), _ship_hit(p, yaw))
 	boat.blocked = shore.covers
 	boat.sea_level = _sea_level
-	boat.position = Vector3(b.pos.x, -0.2, b.pos.y)
-	boat.rotation.y = b.yaw
+	use_rowboat(rowboat)
 	add_child(boat)
 	# a traineira fica atravessada na ponta do pier, com o portalo na frente da passarela
 	var home := shore._pier * Vector3(1.75, 0, Shore.END + 1.95)
@@ -854,6 +853,27 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	add_child(skipper)
 	if SaveGame.data.get("a_bordo", false):
 		player.position = ship.transform * Vector3(0, Trawler.DECK + 0.1, -0.9)
+
+
+## Poe o barco a remo na vaga dele, ou guarda: invisivel, parado, sem colisao e longe de tudo.
+func use_rowboat(on: bool) -> void:
+	rowboat = on
+	var b := shore.berth(0.0)
+	boat.position = Vector3(b.pos.x, -0.2, b.pos.y) if on else Vector3(2000, -0.2, 2000)
+	boat.rotation.y = b.yaw
+	boat.visible = on
+	boat.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+	if boat.is_inside_tree():
+		boat.reset_physics_interpolation()
+
+
+## O que boia: as traineiras e, se estiver no jogo, o barco a remo.
+func floating() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if rowboat:
+		out.append(boat)
+	out.append_array(_hulls())
+	return out
 
 
 ## Cabe alguem de pe aqui, sem pedra, parede ou mourao?
@@ -900,7 +920,7 @@ func _start_fishing() -> void:
 
 
 func _near_boat() -> bool:
-	return Net.rower() == 0 and not skipper.aboard() and Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6 and player.position.y < boat.position.y + 1.5   # nao de cima da ponte
+	return rowboat and Net.rower() == 0 and not skipper.aboard() and Vector2(player.position.x - boat.position.x, player.position.z - boat.position.z).length() < 2.6 and player.position.y < boat.position.y + 1.5   # nao de cima da ponte
 
 
 ## A vaga mais proxima em que o barco boia e um dos lados e raso o bastante para ficar em pe

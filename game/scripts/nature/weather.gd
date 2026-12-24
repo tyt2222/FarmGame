@@ -144,7 +144,7 @@ func _ready() -> void:
 
 ## Respingos no conves e no teto dos barcos: andam e balancam com eles.
 func _wet_decks(on: bool) -> void:
-	for host: Node3D in ([world.boat] as Array[Node3D]) + world._hulls():
+	for host: Node3D in world.floating():
 		var p: GPUParticles3D = _decks.get(host.get_instance_id())
 		if not p:
 			if not on:

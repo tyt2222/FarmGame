@@ -14,6 +14,7 @@ func run() -> void:
 	check(player.global_position.y > b.at.origin.y + b.HIGH - 0.3, "o corrimao segura")
 	check(await walk(far, Callable(), 8.0), "chegou na ilhota")
 	check(await walk(near, Callable(), 12.0), "voltou")
+	world.use_rowboat(true)
 	var boat = world.boat
 	var yaw: float = b.at.basis.get_euler().y
 	var stuck := func(x: float) -> String:   # de um lado ao outro, atravessado em relacao a ponte

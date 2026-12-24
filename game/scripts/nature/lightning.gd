@@ -55,7 +55,7 @@ func _roll(p: Vector2) -> void:
 
 ## Um raio neste ponto do mar (ou logo ao lado, se ali houver um barco). Devolve onde caiu.
 func strike(at: Vector2) -> Vector2:
-	for s: Node3D in world._hulls() + [world.boat]:
+	for s: Node3D in world.floating():
 		var p := Vector2(s.global_position.x, s.global_position.z)
 		if p.distance_to(at) < CLEAR:
 			at = p + (at - p).normalized() * CLEAR if at.distance_to(p) > 0.1 else p + Vector2(CLEAR, 0)

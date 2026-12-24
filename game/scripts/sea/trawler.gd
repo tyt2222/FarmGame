@@ -334,6 +334,23 @@ func dock(to: Vector2, yaw: float, plank: Dictionary, voyage := 0.0) -> void:
 		"time": voyage if voyage > 0.0 else clampf(from.distance_to(to) * 0.6 + absf(angle_difference(rotation.y, yaw)) * 1.1, 0.6, 5.0)}
 
 
+## Atraca na hora, sem manobra: a tela esta escura (Skipper).
+func place(to: Vector2, yaw: float, plank: Dictionary) -> void:
+	var was := global_transform
+	_glide = {}
+	_want = Vector2.ZERO
+	speed = 0.0
+	_spin = 0.0
+	position = Vector3(to.x, position.y, to.y)
+	rotation = Vector3(0, yaw, 0)
+	moor(plank)
+	_carry(was)
+	reset_physics_interpolation()
+	if rider:
+		rider.reset_physics_interpolation()
+		rider.look.reset_physics_interpolation()
+
+
 func gliding() -> bool:
 	return not _glide.is_empty()
 

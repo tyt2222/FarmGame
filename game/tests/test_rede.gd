@@ -36,6 +36,7 @@ func _write(file: String, text: String) -> void:
 
 func run() -> void:
 	_guest = not args.is_empty() and args[0] == "visita"
+	world.use_rowboat(true)
 	if _guest:
 		await _visit()
 	else:

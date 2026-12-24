@@ -53,17 +53,39 @@ func run() -> void:
 	await walk(s.to_global(Vector3(-0.3, 0, -1.7)))
 	await walk(s.to_global(Vector3(-0.39, 0, 0.8)))
 	await press("barco")
-	# de volta, por perto da vaga
-	s.position = Vector3(k.berth.pos.x + 2.5, s.position.y, k.berth.pos.y + 3.5)
-	s.rotation.y = 0.6
-	await wait(0.5)
-	check(world.hint.text == "F  atracar", "dica de atracar: " + world.hint.text)
-	await press("barco")
-	check(await until(func() -> bool: return s.moored and not player.busy, 8.0), "atracou")
-	await walk(s.to_global(Vector3(-0.39, 0, -0.5)))
-	await walk(s.to_global(gate))
-	await walk(s.to_global(Vector3(2.2, 0.6, -1.75)))
-	check(await walk(pier), "voltou para o pier")
+	# de volta ao pier, de um rumo e do outro: encosta com o costado que ja esta virado para ele
+	for way: float in [-1.0, 1.0]:
+		var who := "proa a oeste" if way < 0.0 else "proa a leste"
+		s.position = Vector3(k.berth.pos.x + 2.5, s.position.y, k.berth.pos.y + 9.0)
+		s.rotation.y = way * 1.2
+		hold("cima")
+		await wait(1.5)
+		check(world.hint.text == "F  atracar no píer     E  largar o leme", "%s, a dica aparece andando: %s" % [who, world.hint.text])
+		hold("cima", false)
+		if way < 0.0:
+			await press("acenar")
+			check(not s.steering and not s.moored and not player.busy, "E larga o leme perto do pier")
+			await press("barco")
+			await wait(0.5)
+		var before := s.rotation.y
+		await press("barco")
+		check(await until(func() -> bool: return s.moored and not player.busy and world.houses._fade.color.a < 0.05, 1.5), who + ": atracou na hora")
+		check(absf(angle_difference(before, s.rotation.y)) < PI * 0.5, who + ": sem dar meia-volta")
+		var side: float = s.tied.side
+		check(side == way, who + ": prancha do lado do pier")
+		await photo("h_pier_%d" % way)
+		await photo("h_pier_alto_%d" % way, pier + Vector3(5, 7, 9), pier + Vector3(0, 0, 2), 50.0)
+		await walk(s.to_global(Vector3(-0.39, 0, -0.5)))
+		await walk(s.to_global(Vector3(side * 0.7, Trawler.DECK, -1.75)))
+		await walk(s.to_global(Vector3(side * 2.2, 0.6, -1.75)))
+		check(await walk(pier), who + ": desceu no pier")
+		if way < 0.0:
+			await walk(s.to_global(Vector3(side * 2.2, 0.6, -1.75)))
+			await walk(s.to_global(Vector3(side * 0.7, Trawler.DECK, -1.75)))
+			await walk(s.to_global(Vector3(-0.39, 0, -0.5)))
+			check(await walk(s.to_global(Vector3(-0.39, 0, 0.8))), who + ": subiu de volta")
+			await press("barco")
+			await wait(0.5)
 	# o barco a remo nao atravessa o casco
 	check(world._ship_hit(k.berth.pos, 0.0) > 0.0 and world._ship_hit(k.berth.pos + Vector2(0, 5), 0.0) == 0.0, "o casco barra o barco a remo")
 	await _beach(s, k)
@@ -106,8 +128,9 @@ func _beach(s: Trawler, k: Skipper) -> void:
 			r += 0.5
 		s.position = Vector3(dir.x * r, 0, dir.y * r)
 		s.rotation.y = atan2(-dir.x, -dir.y)
+		var t := Time.get_ticks_usec()
 		var spot: Dictionary = k._find_spot()
-		print("   praia %d: %s" % [deg, "sem lugar" if spot.is_empty() else "prancha de %.1f m" % (Vector2(spot.plank.end.x, spot.plank.end.z).distance_to(spot.pos) - 1.4)])
+		print("   praia %d (%.1f ms): %s" % [deg, (Time.get_ticks_usec() - t) * 0.001, "sem lugar" if spot.is_empty() else "prancha de %.1f m" % (Vector2(spot.plank.end.x, spot.plank.end.z).distance_to(spot.pos) - 1.4)])
 		if spot.is_empty():
 			continue
 		done += 1
@@ -117,7 +140,7 @@ func _beach(s: Trawler, k: Skipper) -> void:
 		await put(s.to_global(Trawler.HELM + Vector3.UP * 0.05))
 		await press("barco")
 		await wait(0.8)
-		check(world.hint.text == "F  atracar", "dica de atracar na praia: " + world.hint.text)
+		check(world.hint.text.begins_with("F  atracar na praia"), "dica de atracar na praia: " + world.hint.text)
 		await press("barco")
 		check(await until(func() -> bool: return s.moored and not player.busy, 8.0), "atracou na praia")
 		await wait(0.8)

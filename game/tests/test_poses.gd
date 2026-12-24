@@ -238,6 +238,7 @@ func _helm() -> void:
 		await _try("leme %s" % who, look, grip, [], 120, func(i: int) -> void: s._wheel = sin(i * TAU / 120.0))
 		look.queue_free()
 	# remando de verdade, com quem joga
+	world.use_rowboat(true)
 	var b: Boat = world.boat
 	player.set_physics_process(true)
 	player.set_process(true)
