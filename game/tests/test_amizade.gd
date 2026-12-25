@@ -20,7 +20,7 @@ func run() -> void:
 	DayNight.hour = 10.0
 	await wait(0.4)
 	for name: String in Residents.ALL:
-		check(Affection.LOVES.has(name) and Affection.LOVES[name][0].all(func(id: String) -> bool: return not Bag.kind(id).is_empty()), name + " adora alguma coisa")
+		check(Affection.LOVES.has(name) and Affection.LOVES[name][0].all(func(id: String) -> bool: return not Fish.info(id).is_empty()), name + " adora alguma coisa")
 	for name: String in Routines.PLACES:
 		check(Friends.WHERE.has(name), "a aba sabe dizer onde fica " + name)
 	check(Affection.most(HER) == 5 and Affection.most("Ben Hale") == 3 and Affection.most("Nina Barlow") == 3, "5 coracoes so com quem da para casar")

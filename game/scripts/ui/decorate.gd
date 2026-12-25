@@ -30,7 +30,7 @@ func _ready() -> void:
 	visible = false
 	for id: String in Furniture.SALE:
 		var tall: float = Furniture.KINDS[id].tall
-		Bag.icons[id] = world.backpack._shoot(Furniture.make(id, world.houses), maxf(tall, 1.0) * 1.22, Vector3(0, tall * 0.5, 0), Vector3(0.7, 0.55, 1.0), 128)
+		Items.icons[id] = world.backpack._shoot(Furniture.make(id, world.houses), maxf(tall, 1.0) * 1.22, Vector3(0, tall * 0.5, 0), Vector3(0.7, 0.55, 1.0), 128)
 
 
 static func _glaze(c: Color) -> StandardMaterial3D:
@@ -375,7 +375,7 @@ func _draw() -> void:
 		var n := int(Furniture.stored.get(id, 0))
 		var r := _well(i)
 		Hotbar.well(self, r, i, i == _tray and n > 0)
-		draw_texture_rect(Bag.icons[id], r.grow(-3.0), false, Color(1, 1, 1, 1.0 if n > 0 else 0.25))
+		draw_texture_rect(Items.icons[id], r.grow(-3.0), false, Color(1, 1, 1, 1.0 if n > 0 else 0.25))
 		if n > 0:
 			draw_string_outline(font, r.position + Vector2(0, WELL - 6), str(n), HORIZONTAL_ALIGNMENT_RIGHT, WELL - 7, 18, 6, Color("#241813"))
 			draw_string(font, r.position + Vector2(0, WELL - 6), str(n), HORIZONTAL_ALIGNMENT_RIGHT, WELL - 7, 18, Color("#ffe08a"))

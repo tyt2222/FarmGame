@@ -139,7 +139,7 @@ func _draw() -> void:
 					x -= font.get_string_size(logs, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 					draw_string(font, Vector2(x, base), logs, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(Color("#e0b184"), a))
 					x -= 30.0
-					draw_texture_rect(Bag.icons.madeira, Rect2(x, r.position.y + r.size.y * 0.5 - 14.0, 28, 28), false, Color(1, 1, 1, a))
+					draw_texture_rect(Items.icons.madeira, Rect2(x, r.position.y + r.size.y * 0.5 - 14.0, 28, 28), false, Color(1, 1, 1, a))
 					x -= 12.0
 			x -= font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 			draw_string(font, Vector2(x, base), note, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(ink, ink.a * 0.7))

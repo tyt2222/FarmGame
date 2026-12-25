@@ -20,7 +20,7 @@ func _ready() -> void:
 
 ## kg: o peso dele, que da o tamanho; sem ele, o do meio da especie.
 func hold(fish: String, kg := 0.0) -> void:
-	var cm := Fishing.length_of(fish, kg) if fish != "" else 0.0
+	var cm := Fish.length_of(fish, kg) if fish != "" else 0.0
 	if fish == id and cm == _cm:
 		return
 	id = fish
@@ -31,26 +31,26 @@ func hold(fish: String, kg := 0.0) -> void:
 	_grip.active = id != ""
 	if id == "":
 		return
-	_mesh = Fishing.make_fish(id)
+	_mesh = FishModel.make_fish(id)
 	look.skeleton.add_child(_mesh)
 	_place()
 
 
 func _lifts() -> bool:
-	return Fishing.kind(id).get("lift", false)
+	return Fish.kind(id).get("lift", false)
 
 
 func _size() -> float:
-	return Fishing.lift_size(id, _cm)
+	return FishModel.lift_size(id, _cm)
 
 
 func _place() -> void:
 	if _lifts():
 		var size := _size()
-		var lying := Fishing.laid(id, size).scaled(Vector3.ONE * size)
-		_mesh.transform = _body() * Transform3D(lying, Fishing.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
+		var lying := FishModel.laid(id, size).scaled(Vector3.ONE * size)
+		_mesh.transform = _body() * Transform3D(lying, FishModel.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
 		return
-	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.0, Fishing.hang_size(id, _cm, 0.58))
+	_mesh.transform = FishModel.by_tail(id, _body() * AT, Basis.IDENTITY, 0.0, FishModel.hang_size(id, _cm, 0.58))
 
 
 ## Quanto o tronco se mexeu: o peixe vai com ele, mas gira so a metade.
@@ -71,4 +71,4 @@ func _hands() -> Dictionary:
 	var t := look.skeleton.global_transform
 	if not _lifts():
 		return {"R": {"point": t * (_body() * AT), "axis": t.basis.y.normalized(), "thumb": true, "grasp": true, "free": true, "pole": Vector3(0.35, -1.0, -0.7), "fingers": t.basis * Vector3(0.2, 0.1, 1)}}
-	return Fishing.lift_grips(look.skeleton, id, _size(), _body())
+	return FishModel.lift_grips(look.skeleton, id, _size(), _body())

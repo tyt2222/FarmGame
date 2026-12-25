@@ -247,10 +247,10 @@ func _process(delta: float) -> void:
 	var gold := PackedFloat32Array()
 	for f in _anglers():
 		hooked.append(f.hooked)
-		cells.append(Fishing.shade_cell(f.shade_id()))
+		cells.append(Fish.shade_cell(f.shade_id()))
 		looks.append(f.hooked_look)
 		thrash.append(f.thrash)
-		gold.append(1.0 if Fishing.golden(f.shade_id()) else 0.0)
+		gold.append(1.0 if Fish.golden(f.shade_id()) else 0.0)
 	hooked.resize(4)
 	cells.resize(4)
 	looks.resize(4)

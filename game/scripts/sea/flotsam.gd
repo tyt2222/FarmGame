@@ -46,10 +46,17 @@ static func make_part(part: String) -> MeshInstance3D:
 
 
 static func make_bear() -> MeshInstance3D:
-	if not _fur:
-		_fur = skin().duplicate()
-		_fur.set_shader_parameter("albedo_tex", load("res://assets/textures/pelucia.png"))
-	return _cut("ursinho", _fur)
+	return make_piece("ursinho", "pelucia")
+
+
+## So a peca, sem a tabua de quem boia sentado; tex: a textura dela, se nao for a sucata.
+static func make_piece(part: String, tex := "") -> MeshInstance3D:
+	if tex == "":
+		return _cut(part, skin())
+	if not _others.has(tex):
+		_others[tex] = skin().duplicate()
+		_others[tex].set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % tex))
+	return _cut(part, _others[tex])
 
 
 static func _cut(part: String, mat: ShaderMaterial) -> MeshInstance3D:
@@ -65,7 +72,7 @@ static func _cut(part: String, mat: ShaderMaterial) -> MeshInstance3D:
 
 
 static var _skin: ShaderMaterial
-static var _fur: ShaderMaterial
+static var _others := {}               # textura -> material
 
 
 static func skin() -> ShaderMaterial:

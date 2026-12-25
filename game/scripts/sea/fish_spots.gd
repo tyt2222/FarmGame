@@ -1,7 +1,7 @@
 class_name FishSpots
 extends Node3D
 ## Cardumes: pontos do mar com bolhas, sombras nadando e um circulo de espuma. So neles ha peixe, e a sombra e a da especie.
-## Num ou noutro nada um raro (Fishing.RARE), diferente dos outros: e ele que morde primeiro, e quem o fisga o tira dali.
+## Num ou noutro nada um raro (Fish.RARE), diferente dos outros: e ele que morde primeiro, e quem o fisga o tira dali.
 ## Bolhas, espuma e sombras sao desenhadas no water.gdshader (fish_spots); aqui fica o sorteio.
 ## Com amigos os cardumes sao os mesmos para todos: o dono do mundo sorteia e conta (tell); quem visita so ouve (hear).
 
@@ -182,7 +182,7 @@ func hear(all: PackedFloat32Array) -> void:
 		var id := int(all[i])
 		var s: Dictionary = _known[id] if _known.has(id) else _blank(0.0)
 		s.merge({"id": id, "pos": Vector2(all[i + 1], all[i + 2]), "radius": clampf(all[i + 3], 0.5, 3.0), "life": 1.0, "deep": all[i + 4] > 0.5,
-			"kind": _kinds()[clampi(int(all[i + 5]), 0, Fishing.FISH.size() - 1)], "rare": _rares()[clampi(int(all[i + 6]), 0, Fishing.RARE.size())]}, true)
+			"kind": _kinds()[clampi(int(all[i + 5]), 0, Fish.ALL.size() - 1)], "rare": _rares()[clampi(int(all[i + 6]), 0, Fish.RARE.size())]}, true)
 		now[id] = s
 	for id: int in _known:
 		if not now.has(id):
@@ -191,11 +191,11 @@ func hear(all: PackedFloat32Array) -> void:
 
 
 static func _kinds() -> Array:
-	return Fishing.FISH.map(func(f: Dictionary) -> String: return f.id)
+	return Fish.ALL.map(func(f: Dictionary) -> String: return f.id)
 
 
 static func _rares() -> Array:
-	return [""] + Fishing.RARE.keys()
+	return [""] + Fish.RARE.keys()
 
 
 func _place(s: Dictionary, shore: bool, me: Vector2) -> bool:
@@ -218,8 +218,8 @@ func _place(s: Dictionary, shore: bool, me: Vector2) -> bool:
 			_next += 1
 			s.pos = p
 			s.deep = to_shore.call(p.x, p.y) > DEEP
-			s.kind = Fishing.draw(s.deep)
-			s.rare = Fishing.draw_rare()
+			s.kind = Fish.draw(s.deep)
+			s.rare = Fish.draw_rare()
 			s.radius = randf_range(1.75, 2.05) if s.deep else randf_range(1.15, 1.40)
 			s.life = randf_range(60.0, 120.0)
 			s.fish = randi_range(3, 5) if s.deep else randi_range(2, 4)
@@ -247,12 +247,12 @@ func for_shader() -> Array[Vector4]:
 ## O vulto da especie de cada cardume: o recorte em fish_shade.png, e o comprimento, quantos nadam (os grandes, menos) e
 ## quantos deles sairam da roda atras de uma isca, minha ou de um amigo.
 func cells() -> PackedVector4Array:
-	return PackedVector4Array(spots.map(func(s: Dictionary) -> Vector4: return Fishing.shade_cell(s.kind)))
+	return PackedVector4Array(spots.map(func(s: Dictionary) -> Vector4: return Fish.shade_cell(s.kind)))
 
 
 func sizes() -> PackedVector3Array:
 	return PackedVector3Array(spots.map(func(s: Dictionary) -> Vector3:
-		var long := Fishing.school_long(s.kind)
+		var long := Fish.school_long(s.kind)
 		var away := 1 if s.held else 0
 		for f: Dictionary in Net.friends.values():
 			if is_instance_valid(f.node) and f.node.shoal() == s.id:
@@ -263,7 +263,7 @@ func sizes() -> PackedVector3Array:
 ## Onde esta agora o primeiro peixe da roda: x, z e rumo. A mesma conta do water.gdshader.
 func leader(s: Dictionary) -> Vector3:
 	var i := maxi(spots.find(s), 0)
-	var r: Dictionary = Fishing.RARE.get(s.rare, {})
+	var r: Dictionary = Fish.RARE.get(s.rare, {})
 	var a: float = (swim * (0.38 if s.deep else 0.55) + i * 9.0) * r.get("swim", 1.0)
 	var orbit: float = s.radius * (r.orbit if not r.is_empty() else 0.70 + 0.05 * sin(swim * 0.9))
 	return Vector3(s.pos.x + cos(a) * orbit, s.pos.y + sin(a) * orbit, atan2(-sin(a), cos(a)))
@@ -275,5 +275,5 @@ func rares() -> PackedVector4Array:
 		if s.rare == "":
 			return Vector4.ZERO
 		var id := "%s:%s" % [s.kind, s.rare]
-		var r: Dictionary = Fishing.RARE[s.rare]
-		return Vector4(Fishing.school_long(id), r.swim, r.orbit, 1.0 if Fishing.golden(id) else 0.0)))
+		var r: Dictionary = Fish.RARE[s.rare]
+		return Vector4(Fish.school_long(id), r.swim, r.orbit, 1.0 if Fish.golden(id) else 0.0)))

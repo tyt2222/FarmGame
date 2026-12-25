@@ -160,7 +160,7 @@ func _favor(c: Chat) -> void:
 			check(c.choices.visible, "%s pede %s" % [who, id])
 			await photo("pedido")
 			await press("acenar")
-			check(Bag.coins - had > Bag.price(id, 1.0) * ask.n and Bag.coins - had >= Lines.reward(ask) and Bag.count(id) == 0, "e paga acima da peixaria")
+			check(Bag.coins - had > Fish.price(id, 1.0) * ask.n and Bag.coins - had >= Lines.reward(ask) and Bag.count(id) == 0, "e paga acima da peixaria")
 			await press("acenar")
 			await press("acenar")
 			return

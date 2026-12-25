@@ -69,7 +69,7 @@ func _pin() -> void:
 		var quad := QuadMesh.new()
 		quad.size = Vector2.ONE * 0.29
 		var mat := _paint(Color.WHITE)
-		mat.albedo_texture = Bag.icons[asks[name].id]
+		mat.albedo_texture = Items.icons[asks[name].id]
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		fish.mesh = quad
 		fish.material_override = mat
@@ -130,7 +130,7 @@ func read() -> void:
 		var ask: Dictionary = asks[name]
 		var over := Chat.done(name)
 		var note := "entregue" if over else "tem %d de %d" % [mini(Bag.count(ask.id), ask.n), ask.n]
-		options.append({"text": "%s quer %s" % [Lines.ALL[name].nome, Lines.wish(ask)], "icon": Bag.icons[ask.id], "on": not over,
+		options.append({"text": "%s quer %s" % [Lines.ALL[name].nome, Lines.wish(ask)], "icon": Items.icons[ask.id], "on": not over,
 			"note": "aceito,  " + note if name in Quests.taken and not over else note, "coins": Lines.reward(ask)})
 	options.append({"text": "Voltar"})
 	var k := await choices.ask(options)
