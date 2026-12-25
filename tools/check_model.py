@@ -6,12 +6,13 @@ Z-fighting enterrado dentro de outra peca tambem nao conta: nao aparece.
 
 Uso:
   blender -b --factory-startup --python-exit-code 1 -P tools/check_model.py -- game/assets/town.glb [outro.glb ...]
-          [--apart int_] [--variants peixe_] [--skip colisao] [--no-gaps] [--through]
+          [--since antes.glb] [--apart int_] [--variants peixe_] [--skip colisao] [--no-gaps] [--through]
 
   --apart PREFIXO  pecas com esse prefixo nao aparecem junto das outras no jogo (ex.: o interior do farol): checadas a parte
   --variants A,B,C  pecas com esses prefixos sao alternativas (so uma aparece por vez): nao sao comparadas entre si.
                    Nomes com numero ja contam: toldo_0 e toldo_1 sao alternativas; placa_1 e placa_1_texto andam juntas
                    e nao sao comparadas com placa_2 nem com placa_2_texto (cada numero e posto no lugar pelo jogo).
+  --since ANTES    so as pecas novas ou mexidas em relacao a esse outro .glb (as outras contam so como vizinhas)
   --skip TEXTO     ignora pecas cujo nome tem esse texto (padrao: colisao)
   --through        conta tambem as frestas vazadas (muitas sao de proposito: revise uma a uma)
   --no-gaps        so z-fighting (as frestas levam alguns segundos por modelo)
@@ -38,7 +39,7 @@ SAME = .04              # os dois vizinhos batem na mesma superficie (profundida
 
 def args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    out = {"files": [], "apart": [], "variants": [], "skip": ["colisao"], "gaps": True, "through": False}
+    out = {"files": [], "apart": [], "variants": [], "skip": ["colisao"], "gaps": True, "through": False, "since": None}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -48,6 +49,8 @@ def args():
             out["variants"].append(tuple(argv[i + 1].split(","))); i += 1
         elif a == "--skip":
             out["skip"].append(argv[i + 1]); i += 1
+        elif a == "--since":
+            out["since"] = argv[i + 1]; i += 1
         elif a == "--through":
             out["through"] = True
         elif a == "--no-gaps":
@@ -95,6 +98,31 @@ def triangles(obs):
                 out.append((pts[0], pts[i], pts[i + 1], f.normal.copy(), ob.name, k))
         bm.free()
     return out
+
+
+def shape(t):
+    """O mesmo triangulo no mesmo lugar, com folga de 1 mm e sem ligar para a textura."""
+    return t[4].split(".")[0], tuple(sorted(tuple(round(x * 1000) for x in p) for p in t[:3]))
+
+
+def changed(tris, old):
+    """Pecas (objeto, ilha) com algum triangulo que nao existia, e a caixa em volta de cada grupo delas."""
+    had = {shape(t) for t in old}
+    new = {(t[4], t[5]) for t in tris if shape(t) not in had}
+    boxes = {}
+    for t in tris:
+        if (t[4], t[5]) in new:
+            b = boxes.setdefault((t[4], t[5]), [V(t[0]), V(t[0])])
+            for p in t[:3]:
+                b[0], b[1] = V(map(min, b[0], p)), V(map(max, b[1], p))
+    groups = []
+    for lo, hi in boxes.values():                       # junta as que se encostam: um prop inteiro vira uma caixa so
+        near = [g for g in groups if all(g[0][i] < hi[i] + .02 and g[1][i] > lo[i] - .02 for i in range(3))]
+        for g in near:
+            lo, hi = V(map(min, lo, g[0])), V(map(max, hi, g[1]))
+            groups.remove(g)
+        groups.append([lo, hi])
+    return new, groups
 
 
 def clip(poly, a, b):
@@ -157,7 +185,7 @@ def rivals(a, b):
     return fa is not None and fb is not None and fa[0] == fb[0] and fa[1] != fb[1]
 
 
-def zfight(tris, tree):
+def zfight(tris, tree, only=None):
     buckets = {}
     for t in tris:
         n = t[3]
@@ -173,6 +201,8 @@ def zfight(tris, tree):
         for dd in (-1, 0, 1):  # o plano pode ter caido no balde vizinho
             others += buckets.get((key[0], key[1], key[2], key[3] + dd), [])
         for t1 in group:
+            if only is not None and (t1[4], t1[5]) not in only:
+                continue
             lo1 = [min(p[i] for p in t1[:3]) for i in range(3)]
             hi1 = [max(p[i] for p in t1[:3]) for i in range(3)]
             for t2 in others:
@@ -201,12 +231,13 @@ def build_tree(tris):
     return BVHTree.FromPolygons(verts, polys) if polys else None, verts, owner
 
 
-def gaps(tris, tree, verts, owner):
+def gaps(tris, tree, verts, owner, box=None):
     if tree is None:
         return []
     lo = V([min(v[i] for v in verts) for i in range(3)])
     hi = V([max(v[i] for v in verts) for i in range(3)])
-    mid, radius = (lo + hi) / 2, (hi - lo).length / 2 + .5
+    if box: lo, hi = box
+    mid, radius = (lo + hi) / 2, (hi - lo).length / 2 + (.03 if box else .5)
     found = []
     for k in range(8):
         a = 2 * math.pi * k / 8
@@ -254,10 +285,11 @@ def gaps(tris, tree, verts, owner):
     return [m for m in merged if m[2] >= 2]   # uma linha so pode ser ruido de borda
 
 
-def report(name, tris, do_gaps):
+def report(name, tris, do_gaps, old=None):
     bad = 0
+    only, boxes = changed(tris, old) if old is not None else (None, [None])
     tree, verts, owner = build_tree(tris)
-    for a, b, p, ar in zfight(tris, tree):  # (a arvore tem todas as alternativas: so serve para ver se esta enterrado)
+    for a, b, p, ar in zfight(tris, tree, only):  # (a arvore tem todas as alternativas: so serve para ver se esta enterrado)
         print("ZFIGHT %s: %s / %s em (%.2f, %.2f, %.2f), %.0f cm2" % (name, a, b, p.x, p.y, p.z, ar * 1e4))
         bad += 1
     if do_gaps:
@@ -268,10 +300,10 @@ def report(name, tris, do_gaps):
                 first.setdefault(f[0], f[1])
         alone = [t for t in tris if family(t[4]) is None or first[family(t[4])[0]] == family(t[4])[1]]
         tree, verts, owner = build_tree(alone)
-        for p, w, hits, a, b, dd in gaps(alone, tree, verts, owner):
+        for p, w, hits, a, b, dd in (g for box in boxes for g in gaps(alone, tree, verts, owner, box)):
             print("FRESTA %s: entre %s e %s em (%.2f, %.2f, %.2f), ~%.0f cm de largura, vista %d vezes, olhando para (%.1f, %.1f)" % (name, a, b, p.x, p.y, p.z, w * 100, hits, dd.x, dd.y))
             bad += 1
-    print("CHECK %s: %d defeito(s)" % (name, bad))
+    print("CHECK %s: %d defeito(s)%s" % (name, bad, "" if only is None else " em %d lugar(es) mexido(s)" % len(boxes)))
     return bad
 
 
@@ -280,6 +312,7 @@ if __name__ == "__main__":
     VARIANTS += opt["variants"]
     THROUGH = opt["through"]
     total = 0
+    before = triangles(load(opt["since"])) if opt["since"] else None
     for path in opt["files"]:
         obs = [o for o in load(path) if not any(s in o.name for s in opt["skip"])]
         groups = {}
@@ -287,6 +320,6 @@ if __name__ == "__main__":
             key = next((p for p in opt["apart"] if o.name.startswith(p)), "")
             groups.setdefault(key, []).append(o)
         for key, group in groups.items():
-            total += report(path.split("/")[-1] + (" [%s*]" % key if key else ""), triangles(group), opt["gaps"])
+            total += report(path.split("/")[-1] + (" [%s*]" % key if key else ""), triangles(group), opt["gaps"], before)
     print("CHECK_TOTAL %d" % total)
     sys.exit(1 if total else 0)

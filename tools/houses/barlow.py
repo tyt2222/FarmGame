@@ -11,15 +11,8 @@ def barlow_things(g, o, rnd):
             g.beam([t + P(sx * .32, sy * .2, 0), t + P(sx * .32, sy * .2, .7)], (.06, .06), 3, up=X)
     g.beam([t + P(-.4, 0, .725), t + P(.4, 0, .725)], (.5, .05), 1, up=Z)
     for k, row in enumerate((5, 0, 4, 6)):  # pilha de panos dobrados
-        o.beam([t + P(-.3, -.05, .762 + k * .026), t + P(-.02, -.05, .762 + k * .026)], (.3, .024), row, up=Z)
-    for k, row in enumerate((4, 5, 3, 0)):  # carreteis
-        q = t + P(.08 + k * .07, .12, .75)
-        o.tube([q, q + Z * .07], [.022, .022], row, n=6)
-    mq = t + P(.2, -.06, .75)  # maquina de costura
-    o.beam([mq, mq + Z * .1], (.26, .13), 2, up=Y)
-    o.beam([mq + P(.09, 0, .1), mq + P(.09, 0, .24)], (.06, .08), 2, up=Y)
-    o.beam([mq + P(.14, 0, .24), mq + P(-.11, 0, .24)], (.095, .06), 2, up=Z)
-    o.tube([mq + P(.2, -.045, .17), mq + P(.2, .045, .17)], .05, 3, n=8)
+        o.beam([t + P(-.38, -.02, .762 + k * .026), t + P(-.15, -.02, .762 + k * .026)], (.3, .024), row, up=Z)
+    machine({"moveis": g, "pano": o}, t + P(.135, 0, .752), -Y, o, 2, o, 3, False)      # a mesma maquina de dentro (oficina.py)
     s = P(-1.8, .4, 0)
     o.tube([s, s + Z * .42], [.05, .04], 3, n=6)
     o.tube([s + Z * .42, s + Z * .46], [.17, .17], 4, n=10)
@@ -78,7 +71,7 @@ def barlow_inside(rnd):
         fu.tube([P(x, PY, 1.34), P(x, PY, 1.38), P(x, PY, 1.42)], [.06, .05, .015], 3, n=8)
     # fogao no canto do meio, a esquerda
     st = P(-RW + .5, PY - .45, 0)
-    stove(m, st, -Y, -1, pot=False)
+    prop(m, "fogao", "A", st, -Y)
     pan(m, st + P(.14, -.06, .67), .13, .12, COPPER)
     # louceiro com pratos na parede da esquerda
     lc = P(-RW + .24, .9, 0)
@@ -101,25 +94,17 @@ def barlow_inside(rnd):
     for x, y in ((-.33, 0), (.33, 0), (0, .4)):
         rolls(fd, plate(fd, t + P(x, y, .783), .11), .05, ((0, 0),))
     for c, f in ((t + P(-.8, 0, 0), X), (t + P(.8, 0, 0), -X), (t + P(0, .9, 0), -Y)): chair(fu, c, f)
-    # costura da Clara no canto da frente, a direita: mesa, maquina, manequim e cesto de tecidos
+    # costura da Clara no canto da frente, a direita: mesa, maquina, o vestido no suporte e cesto de la
     s = P(RW - .45, .95, 0)
     for sx in (-1, 1):
         for sy in (-1, 1):
             fu.beam([s + P(sx * .25, sy * .3, 0), s + P(sx * .25, sy * .3, .72)], (.06, .06), 3, up=X)
     fu.beam([s + P(0, -.4, .745), s + P(0, .4, .745)], (.62, .05), 1, up=Z)
-    cl.beam([s + P(0, 0, .77), s + P(0, 0, .87)], (.13, .26), 2, up=X)
-    cl.beam([s + P(0, .09, .87), s + P(0, .09, 1.0)], (.06, .07), 2, up=X)
-    cl.tube([s + P(-.05, .11, .94), s + P(.05, .11, .94)], .05, 3, n=8)
-    mn = P(RW - .45, 2.6, 0)
-    cl.tube([mn, mn + Z * .04], [.2, .2], 2, n=8)
-    cl.tube([mn + Z * .02, mn + Z * .95], .02, 2, n=5)
-    cl.tube([mn + Z * .95, mn + Z * 1.05, mn + Z * 1.25, mn + Z * 1.45, mn + Z * 1.55], [.17, .2, .16, .2, .06], 5, n=10)
-    bk = P(RW - .4, .32, 0)
-    cl.tube([bk, bk + Z * .3], [.18, .22], 7, n=10)
-    for k, row in enumerate((4, 5, 6)):
-        ball(m, bk + P(.09 * math.cos(k * 2.1), .09 * math.sin(k * 2.1), .32 + .02 * k), .085, row)
-    cloths(m, lc + P(.0, -.16, .9), Y, X, .32, .26, (0, 2, 3))
-    jug(m, lc + P(.0, .22, .9), FLORAL, -Y)
+    prop(m, "costura", "A", s + Z * .772, -X)
+    prop(m, "manequim", "A", P(RW - .45, 2.6, 0), -X)
+    prop(m, "cesto", "A", P(RW - .4, .32, 0), -X)
+    prop(m, "louceiro", "A", lc + P(.0, -.18, .902), X)
+    prop(m, "jarro", "A", lc + P(.0, .22, .902), X)
     for k, row in enumerate((5, 0, 5, 0, 5)):  # tapete
         cl.beam([P(-.6 + k * .3, .5, .006), P(-.6 + k * .3, 1.2, .006)], (.3, .012), row, up=Z)
     # quarto: cama de casal no canto da esquerda
@@ -132,8 +117,7 @@ def barlow_inside(rnd):
     fu.beam([P(bx0 + .02, by1 - .05, .7), P(bx1 - .02, by1 - .05, .7)], (.5, .05), 1, up=Y)
     cl.beam([P(bx0 + .1, (by0 + by1) / 2, .44), P(bx1 - .1, (by0 + by1) / 2, .44)], (by1 - by0 - .12, .16), 0, up=Z)
     bedding(cl, tex(m, "colcha_barlow"), bx0, bx1, by0, by1, .52, 2)
-    c = P((bx0 + bx1) / 2, by0 - .35, 0)
-    chest(m, c, X, .8, .45)
+    chest(m, P(-1.1, RD - .32, 0), X, .8, .45)            # ao lado da cabeceira, encostado na parede: a tampa abre livre
     # caminha da Nina, a direita, com coberta vermelha, um bichinho e a prateleira de conchas
     nx0, nx1, ny0, ny1 = RW - 1.0, RW - .06, RD - 1.7, RD - .06
     for x in (nx0 + .04, nx1 - .04):

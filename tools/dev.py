@@ -1,6 +1,7 @@
 """Uma porta so para gerar modelos, testar, fotografar e abrir o jogo. Rode da raiz do projeto.
 
-  python tools/dev.py modelo casas/cecily [barco ...]   gera no Blender, confere defeitos novos e importa no Godot
+  python tools/dev.py modelo casas/cecily [barco ...]   gera no Blender, confere so as pecas novas desde o ultimo commit e importa no Godot
+  python tools/dev.py prop [jarro fogao ...]            so os props da oficina (tools/houses/oficina.py), todas as versoes numa folha: build/testes/props.png
   python tools/dev.py conferir casas [--tudo]           so confere (--tudo lista tambem os defeitos ja aceitos)
   python tools/dev.py aceitar casas/cecily              os defeitos de agora passam a ser os conhecidos
   python tools/dev.py testar [casas farol ...] [--fotos]  joga sozinho os testes de game/tests, varios ao mesmo tempo
@@ -81,8 +82,23 @@ def build(name):
     return ok
 
 
-def defects(name):
+def before(glb):
+    """O modelo como estava no ultimo commit, para conferir so o que mudou; None se ele ainda nao existia."""
+    r = subprocess.run(["git", "show", "HEAD:game/assets/%s.glb" % glb], cwd=ROOT, capture_output=True)
+    path = os.path.join(ROOT, "build", "antes_do_commit", glb.replace("/", "_") + ".glb")
+    if r.returncode != 0:
+        return None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(r.stdout)
+    return path
+
+
+def defects(name, fresh=False):
     _, glb, flags = MODELS[name]
+    old = before(glb) if fresh else None
+    if old:
+        flags = flags + ["--since", old]
     code, log = run([BLENDER, "-b", "--factory-startup", "-P", "tools/check_model.py", "--", "game/assets/%s.glb" % glb] + flags)
     if "CHECK_TOTAL" not in log:
         return None, log
@@ -95,12 +111,12 @@ def identity(line):
     return re.sub(r"em \(.*", "", line).strip(), p
 
 
-def check(names, accept=False, everything=False):
+def check(names, accept=False, everything=False, fresh=False):
     names = [n for n in names if MODELS[n][1]]
     known = json.load(open(KNOWN, encoding="utf-8")) if os.path.exists(KNOWN) else {}
     clean = True
     with cf.ThreadPoolExecutor(4) as pool:
-        for name, (found, log) in zip(names, pool.map(defects, names)):
+        for name, (found, log) in zip(names, pool.map(lambda n: defects(n, fresh), names)):
             if found is None:
                 print("FALHOU  conferir %s\n%s" % (name, log[-1500:]))
                 clean = False
@@ -114,7 +130,8 @@ def check(names, accept=False, everything=False):
                     old.remove(match)
                 else:
                     new.append(line)
-            print("CONFERIU %s: %d novo(s), %d conhecido(s)" % (name, len(new), len(found) - len(new)))
+            pieces = sum(int(n) for n in re.findall(r"em (\d+) lugar", log))
+            print("CONFERIU %s: %d novo(s), %d conhecido(s)%s" % (name, len(new), len(found) - len(new), ", olhando so %d lugar(es) mexido(s)" % pieces if fresh else ""))
             if not accept:
                 for line in found if everything else new:
                     print("  " + line)
@@ -287,8 +304,14 @@ def main(argv):
                 return False
         with cf.ThreadPoolExecutor(2) as pool:   # o Godot importa enquanto o Blender confere
             done = pool.submit(bring_in)
-            clean = check(names)
+            clean = check(names, fresh=what == "modelo")
             return done.result() and clean
+    if what == "prop":
+        t = time.time()
+        code, log = run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/props.py", "--"] + rest)
+        print("\n".join(l for l in log.splitlines() if re.match(r"ZFIGHT|FRESTA|PROPS_OK|.*Error|  File .*tools", l)))
+        print("FOTOS   build/testes/props.png (%.0f s)" % (time.time() - t))
+        return code == 0 and "PROPS_OK" in log
     if what in ("conferir", "aceitar"):
         flags = [r for r in rest if r.startswith("--")]
         return check(pick([r for r in rest if not r.startswith("--")] or list(MODELS)), what == "aceitar", "--tudo" in flags)

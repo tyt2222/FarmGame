@@ -1,0 +1,348 @@
+"""Oficina de props: cada prop com as suas versoes, para ver todas na mesma folha antes de refazer a casa.
+  python tools/dev.py prop            todas as versoes; prop jarro fogao: so esses
+Cada versao e uma funcao (m, c, f): m as malhas da sala, c o ponto onde apoia, f para onde olha a frente.
+Na casa: prop(m, "jarro", "A", c, f); trocar de versao e trocar a letra. Pedaco de build_houses.py."""
+
+
+def frame_(c, f):
+    """Lugar no prop: a para a direita de quem olha de frente, b para a frente, z para cima."""
+    side = Z.cross(f)
+    return lambda a, b, z: c + side * a + f * b + Z * z
+
+
+def fita(row, wide=.4):
+    """Uma fileira inteira de uma folha de oito faixas em volta da peca."""
+    return lambda a, b: (a * wide, tv(row, 1 - b))
+
+
+def torno(g, c, prof, uv, n=14, inside=False, f=None, lip=0):
+    """Peca torneada lisa: aneis (raio, altura) de baixo para cima. lip: o bico puxado para f na borda de cima."""
+    old = set(g.bm.verts)
+    lathe(g, c, prof, uv, n, inside, n)
+    new = [v for v in g.bm.verts if v not in old]
+    if lip:
+        top = prof[-1][1]
+        for v in new:
+            d = v.co - c
+            k = max(0, 1 - (top - d.z) / .07)
+            v.co += f * lip * k * max(0, P(d.x, d.y, 0).normalized().dot(f)) ** 5 + Z * lip * .35 * k * max(0, P(d.x, d.y, 0).normalized().dot(f)) ** 5
+    bmesh.ops.remove_doubles(g.bm, verts=new, dist=1e-4)
+
+
+def orb(g, c, r, row, squash=1.0, n=12):
+    torno(g, c, [(r * math.sin(t), -r * squash * math.cos(t)) for t in (math.pi * k / 7 for k in range(1, 7))], fita(row, .3), n)
+    for s in (-1, 1): faces(g, [c + P(r * .434 * math.cos(2 * math.pi * (i + .5) / n), r * .434 * math.sin(2 * math.pi * (i + .5) / n), s * r * squash * .901) for i in range(n)], [tuple(range(n))], [[(.1, tv(row, .5))] * n], c)
+
+
+def skein(m, c, r, row, a=0.0):
+    """Novelo: bola com voltas de fio grosso por cima."""
+    g = m["pano"]
+    orb(g, c, r, row)
+    for k, (tilt, turn) in enumerate(((.5, 0), (.75, 1.0), (1.2, 2.2), (1.0, 4.1), (.3, 5.2))):
+        g.hoop(c, P(math.sin(tilt) * math.cos(turn + a), math.sin(tilt) * math.sin(turn + a), math.cos(tilt)), r * .985, r * (.10 + .012 * k), row, m=18, sides=5)
+
+
+def bent(g, path, radii, row, ref, n=10):
+    """Tubo curvo num plano so (ref: a normal dele), sem torcer nas curvas."""
+    rings = []
+    for i, p in enumerate(path):
+        d = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        v = d.cross(ref).normalized()
+        rings.append([p + (ref * math.cos(2 * math.pi * k / n) + v * math.sin(2 * math.pi * k / n)) * radii[i] for k in range(n)])
+    g.loft(rings, row, round_=True)
+
+
+def bloco(g, q, a0, a1, b0, b1, z0, z1, row, up=Z):
+    """Caixa em medidas do prop."""
+    g.beam([q(a0, (b0 + b1) / 2, (z0 + z1) / 2), q(a1, (b0 + b1) / 2, (z0 + z1) / 2)], (b1 - b0, z1 - z0), row, up=up)
+
+
+# ------------------------------------------------------------------ jarro do louceiro
+def jug_cream(m, c, f):
+    """Jarra bojuda de barro com esmalte creme na parte de cima."""
+    g = tex(m, "pintadas")
+    torno(g, c, [(.078, 0), (.112, .035), (.124, .085)], fita(6), f=f)
+    torno(g, c, [(.127, .083), (.120, .135), (.088, .190), (.074, .225), (.090, .275)], fita(1), f=f, lip=.045)
+    torno(g, c, [(.060, .2), (.078, .275)], fita(1), inside=True, f=f, lip=.045)
+    torno(g, c, [(.090, .275), (.078, .2751)], fita(0), f=f, lip=.045)
+    top_(g, c + Z * .215, .068, fita(7), 14)
+    q = frame_(c, f)
+    rod(g, [q(0, -a, z) for a, z in ((.074, .250), (.135, .262), (.172, .215), (.165, .150), (.108, .105))], [.018, .019, .020, .019, .016], fita(1), 7)
+
+
+def jug_green(m, c, f):
+    """Moringa verde, alta, com tampa de rolha."""
+    g = tex(m, "pintadas")
+    torno(g, c, [(.075, 0), (.118, .06), (.122, .12), (.085, .19), (.040, .235), (.036, .285), (.050, .300)], fita(4))
+    torno(g, c, [(.038, .295), (.042, .345), (.030, .352), (.002, .353)], fita(5), 10)
+    q = frame_(c, f)
+    for s in (-1, 1): rod(g, [q(s * a, 0, z) for a, z in ((.036, .272), (.088, .268), (.112, .215), (.094, .175))], .014, fita(4), 6)
+
+
+def crock(m, c, f):
+    """Pote de barro com as colheres de pau."""
+    g, fu = tex(m, "pintadas"), m["moveis"]
+    torno(g, c, [(.088, 0), (.108, .03), (.112, .13), (.098, .165), (.112, .185)], fita(5))
+    torno(g, c, [(.090, .12), (.100, .185)], fita(7), inside=True)
+    torno(g, c, [(.112, .185), (.100, .1851)], fita(5))
+    top_(g, c + Z * .150, .094, fita(7), 14)
+    q = frame_(c, f)
+    for a, b, h, w, row in ((-.045, .01, .37, .044, 1), (.012, -.035, .42, .038, 4), (.052, .015, .35, .046, 0)):
+        lean = a * .9
+        fu.tube([q(a * .6, b, .12), q(a + lean * .8, b, h - .05)], .011, row, n=6)
+        fu.beam([q(a + lean * .72, b, h - .075), q(a + lean * .86, b, h - .03), q(a + lean, b, h + .015), q(a + lean * 1.1, b, h + .045)], [(w * .5, .018), (w * 1.35, .022), (w * 1.35, .022), (w * .6, .018)], row, up=f)
+
+
+# ------------------------------------------------------------------ o que fica ao lado dele
+def fruit_bowl(m, c, f):
+    g, o = tex(m, "pintadas"), m["pano"]
+    torno(g, c, [(.080, 0), (.092, .018), (.160, .060), (.185, .110)], fita(6, .8), 16)
+    torno(g, c, [(.140, .06), (.168, .110)], fita(7), 16, True)
+    torno(g, c, [(.185, .110), (.168, .1101)], fita(6, .8), 16)
+    top_(g, c + Z * .078, .152, fita(7), 16)
+    q = frame_(c, f)
+    for a, b, z, r, row, sq in ((-.085, .035, .125, .064, 3, 1.0), (.030, .085, .122, .060, 4, .95), (.0, -.080, .128, .064, 4, .95), (.100, -.015, .128, .062, 3, 1.0), (.005, .010, .195, .058, 6, 1.0)):
+        orb(o, q(a, b, z), r, row, sq)
+        o.tube([q(a, b, z + r * sq * .86), q(a + .006, b, z + r * sq * 1.22)], .007, 2, n=5)
+
+
+def towels(m, c, f):
+    """Tres toalhas enroladas."""
+    g, q = tex(m, "tecidos"), frame_(c, f)
+    for a, z, row in ((-.068, .066, 0), (.068, .066, 3), (0, .183, 4)):
+        g.tube([q(a, -.135, z), q(a, -.125, z), q(a, .125, z), q(a, .135, z)], [.055, .066, .066, .055], row, n=12)
+        for k, r in enumerate((.018, .038)): g.hoop(q(a, .135, z), f, r, .008, row, m=14, sides=5)
+
+
+def bread_box(m, c, f):
+    """Caixa de pao com a tampa curva."""
+    fu, q = m["moveis"], frame_(c, f)
+    bloco(fu, q, -.20, .20, -.12, .12, 0, .035, 3)
+    arc = [(-.105, .20), (.02, .20), (.07, .185), (.105, .14), (.112, .035)]
+    for i, (a, b) in enumerate(zip(arc, arc[1:])):
+        n = (f * (a[1] - b[1]) + Z * (b[0] - a[0])).normalized()
+        k = .003 * (i % 2)
+        fu.beam([q(-.17, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), q(.17, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)], (math.dist(a, b) + .012, .02 + k), (1, 4, 1, 5)[i], up=n)
+    for s in (-1, 1):
+        side = [(-.115, .03)] + [(a * 1.12, z + .012) for a, z in arc[:-1]] + [(.128, .03)]
+        for e in (.166, .19): fu.solid([q(s * e, b, z) for b, z in side], [tuple(range(len(side)))], [[(b, tv(3, z * 4)) for b, z in side]])
+        for (b0, z0), (b1, z1) in zip(side, side[1:]): fu.solid([q(s * .166, b0, z0), q(s * .19, b0, z0), q(s * .19, b1, z1), q(s * .166, b1, z1)], [(0, 1, 2, 3)], [[(0, tv(3, .2)), (.02, tv(3, .2)), (.02, tv(3, .8)), (0, tv(3, .8))]])
+    orb(tex(m, "metais"), q(0, .128, .10), .020, 1)
+
+
+# ------------------------------------------------------------------ fogao
+def range_(m, c, f, mouth, side=-1):
+    """O fogareiro das outras casas com a boca aberta de verdade: caixa oca, lenha e fogo dentro."""
+    mt, st, fu, q = tex(m, "metais"), m.setdefault("pedra", S.Mesh()), m["moveis"], frame_(c, f)
+    st.beam([q(-.42, .04, .02), q(.42, .04, .02)], (.74, .04), 2, up=Z)
+    for a in (-1, 1):
+        for b in (-1, 1): mt.tube([q(a * .23, b * .18, .035), q(a * .23, b * .18, .17)], [.026, .04], 0, n=6)
+    bloco(mt, q, -.335, .335, -.28, .28, .620, .670, 6)
+    bloco(mt, q, -.250, .250, -.200, .220, .156, .195, 0)
+    for s in (-1, 1): mt.beam([q(s * .265, 0, .152), q(s * .265, 0, .612)], (.465, .045), 0, up=X if abs(f.y) > .5 else Y)
+    mt.beam([q(0, -.215, .154), q(0, -.215, .622)], (.50, .04), 0, up=f)
+    w, z0, z1 = .185, .245, .535                         # o vao da boca
+    bloco(mt, q, -.29, .29, .215, .252, .150, z0, 0)
+    bloco(mt, q, -.29, .29, .215, .252, z1, .624, 0)
+    for s in (-1, 1): mt.beam([q(s * (w + .29) / 2, .2335, z0 - .004), q(s * (w + .29) / 2, .2335, z1 + .004)], (.29 - w, .034), 0, up=f)
+    for a, b, z, r in ((-.02, .02, .235, .042), (.03, .10, .232, .038)): fu.tube([q(a - .15, b - .05, z), q(a + .15, b + .03, z + .012)], r, 3, n=7)
+    if mouth == "porta":
+        door_plate(m, q, w, z0, z1)
+    else:
+        for a, h in ((-.085, .15), (0, .21), (.085, .16)): flame(m, q(a, .07, .262), h)
+    if mouth == "arco": arch_mouth(m, q, w, z0, z1)
+    if mouth == "aberta": open_door(m, q, w, z0, z1)
+    p = q(side * .1, -.1, 0)
+    mt.tube([p + Z * .66, p + Z * (RH + .2)], .07, 0, n=10)
+    for z in (1.15, 1.85): mt.tube([p + Z * z, p + Z * (z + .04)], .084, 6, n=10)
+
+
+def arch_mouth(m, q, w, z0, z1):
+    """Boca em arco com moldura de latao e um para-lenha baixo."""
+    mt = tex(m, "metais")
+    spring = z1 - w + .015
+    turn = [(math.cos(math.pi * k / 10) * w, spring + math.sin(math.pi * k / 10) * (z1 - spring)) for k in range(11)]
+    for (a0, h0), (a1, h1) in zip(turn, turn[1:]):       # cantos de cima, por dentro da moldura
+        mt.solid([q(a, b, h) for b in (.222, .246) for a, h in ((a0, h0), (a0, z1 + .01), (a1, z1 + .01), (a1, h1))],
+                 [(0, 1, 2, 3), (4, 5, 6, 7), (0, 3, 7, 4)], [[(a * .6, tv(0, .5 + (z1 - h))) for a, h in ((a0, h0), (a0, z1), (a1, z1), (a1, h1))]] * 3)
+    path = [q(w, .256, z0)] + [q(a, .256, h) for a, h in turn] + [q(-w, .256, z0)]
+    mt.tube(path, .019, 1, n=7)
+    bloco(mt, q, -.225, .225, .240, .300, z0 - .032, z0 - .002, 1)
+    mt.tube([q(-w, .262, z0 + .055), q(w, .262, z0 + .055)], .014, 1, n=6)
+    for a in (-.09, 0, .09): mt.tube([q(a, .262, z0 - .005), q(a, .262, z0 + .055)], .011, 1, n=6)
+
+
+def door_plate(m, q, w, z0, z1):
+    """Porta fechada com tres fendas acesas, dobradicas e puxador de latao."""
+    mt, o = tex(m, "metais"), m["pano"]
+    bloco(mt, q, -w - .02, w + .02, .254, .285, z0 - .02, z1 + .02, 6)
+    for k in range(3): bloco(o, q, -.105, .105, .280, .2895, z0 + .055 + .072 * k, z0 + .092 + .072 * k, 3)
+    for z in (z0 + .04, z1 - .04): mt.tube([q(-w - .025, .285, z - .025), q(-w - .025, .285, z + .025)], .018, 1, n=7)
+    mt.tube([q(w - .03, .285, .39), q(w - .03, .325, .39)], .013, 1, n=6)
+    orb(mt, q(w - .03, .338, .39), .026, 1)
+
+
+def open_door(m, q, w, z0, z1):
+    """Boca quadrada com a portinha aberta para o lado."""
+    mt = tex(m, "metais")
+    for s in (-1, 1): mt.beam([q(s * (w + .012), .256, z0 - .03), q(s * (w + .012), .256, z1 + .03)], (.03, .024), 1, up=q(0, 1, 0) - q(0, 0, 0))
+    for z in (z0 - .012, z1 + .012): bloco(mt, q, -w - .002, w + .002, .244, .272, z - .015, z + .015, 1)
+    u = (q(-.45, .9, 0) - q(0, 0, 0)).normalized()
+    h = q(-w - .03, .276, 0)
+    n = u.cross(Z)
+    mt.beam([h + u * .17 + Z * z0, h + u * .17 + Z * z1], (.33, .026), 6, up=n)
+    for z in (z0 + .05, z1 - .05): mt.tube([h + Z * (z - .03), h + Z * (z + .03)], .017, 1, n=7)
+    orb(mt, h + u * .29 - n * .03 + Z * .39, .024, 1)
+
+
+# ------------------------------------------------------------------ cesto de la
+def yarn_basket(m, c, f):
+    """Cesto baixo e bojudo, com borda grossa, alcas e tres novelos grandes."""
+    g, o, q = tex(m, "palhinha"), m["pano"], frame_(c, f)
+    weave = lambda a, b: (a * 1.5, b * .28)
+    torno(g, c, [(.165, 0), (.220, .05), (.240, .12), (.225, .20)], weave, 16)
+    torno(g, c, [(.195, .10), (.205, .20)], weave, 16, True)
+    top_(o, c + Z * .135, .212, fita(2), 16)
+    o.hoop(c + Z * .205, Z, .222, .021, 7, m=20, sides=7)
+    for s in (-1, 1): o.tube([q(s * a, b, z) for a, b, z in ((.232, -.07, .20), (.262, -.055, .255), (.272, 0, .278), (.262, .055, .255), (.232, .07, .20))], .015, 7, n=6)
+    skein(m, q(-.088, .045, .225), .100, 4, .4)
+    skein(m, q(.095, .035, .222), .098, 3, 2.0)
+    skein(m, q(.0, -.095, .230), .100, 5, 3.3)
+    fu = m["moveis"]
+    for a, b, d in ((-.115, .03, -.10), (-.06, .06, .10)):
+        fu.tube([q(a, b, .25), q(a + d, b - .06, .47)], .0105, 1, n=6)
+        orb(o, q(a + d, b - .06, .475), .019, 4, n=8)
+
+
+def yarn_crate(m, c, f):
+    """Caixote de ripas com novelos."""
+    fu, q = m["moveis"], frame_(c, f)
+    for k in range(2):
+        for s in (-1, 1):
+            z = .065 + .125 * k
+            e = .003 * k
+            bloco(fu, q, -.24, .24, s * (.172 + e) - .011, s * (.172 + e) + .011, z - .055, z + .055, (1, 4)[k], up=Z)
+            fu.beam([q(s * (.222 - e), -.158, z), q(s * (.222 - e), .158, z)], (.106, .022), (4, 1)[k], up=q(1, 0, 0) - q(0, 0, 0))
+    bloco(fu, q, -.21, .21, -.158, .158, .02, .045, 3)
+    for a, b, z, r, row in ((-.115, .055, .165, .092, 4), (.095, .06, .165, .092, 3), (.105, -.075, .17, .085, 6), (-.09, -.08, .17, .085, 5), (.0, .0, .275, .09, 0)): skein(m, q(a, b, z), r, row, a * 20)
+
+
+def cloth_basket(m, c, f):
+    """Cesto alto com rolos de tecido em pe."""
+    g, t, o, q = tex(m, "palhinha"), tex(m, "tecidos"), m["pano"], frame_(c, f)
+    weave = lambda a, b: (a * 1.2, b * .32)
+    torno(g, c, [(.165, 0), (.185, .10), (.205, .30)], weave, 16)
+    torno(g, c, [(.175, .18), (.187, .30)], weave, 16, True)
+    top_(o, c + Z * .20, .182, fita(2), 16)
+    o.hoop(c + Z * .30, Z, .200, .019, 7, m=20, sides=7)
+    for a, b, h, r, row, d in ((-.085, .05, .56, .066, 0, -.05), (.075, .065, .50, .062, 4, .05), (.0, -.085, .66, .066, 3, .0)):
+        t.tube([q(a, b, .10), q(a + d, b, h)], r, row, n=12)
+        o.hoop(q(a + d * 1.02, b, h + .004), (q(a + d, b, h) - q(a, b, .1)).normalized(), r * .5, .010, 0, m=14, sides=5)
+
+
+# ------------------------------------------------------------------ em cima da mesa de costura
+def machine(m, c, f, body, row, gold, grow, cloth=True):
+    """Maquina de manivela: base de madeira, braco curvo, cabeca com a agulha, roda grande e carretel."""
+    fu, o, q = m["moveis"], m["pano"], frame_(c, f)
+    bloco(fu, q, -.25, .25, -.11, .11, 0, .05, 3)
+    bloco(body, q, -.225, .225, -.085, .085, .050, .068, row)
+    bent(body, [q(a, 0, z) for a, z in ((.13, .06), (.13, .10), (.128, .18), (.116, .225), (.085, .258), (.04, .272), (-.03, .276), (-.09, .272), (-.130, .252), (-.150, .215), (-.155, .150))],
+         [.066, .052, .046, .046, .045, .042, .039, .042, .046, .046, .038], row, f)
+    gold.tube([q(-.158, 0, .16), q(-.158, 0, .125)], .014, grow, n=6)
+    gold.tube([q(-.158, 0, .13), q(-.158, 0, .072)], .006, grow, n=5)
+    gold.tube([q(.095, 0, .19), q(.21, 0, .19)], .016, grow, n=6)     # eixo e roda
+    r_ = (q(1, 0, 0) - q(0, 0, 0))
+    gold.hoop(q(.202, 0, .19), r_, .078, .014, grow, m=18, sides=6)
+    for k in range(2):
+        e = f * math.cos(.6 + k * 1.57) + Z * math.sin(.6 + k * 1.57)
+        gold.tube([q(.202 + .002 * k, 0, .19) - e * .074, q(.202 + .002 * k, 0, .19) + e * .074], .008, grow, n=5)
+    o.tube([q(.03, 0, .31), q(.03, 0, .318), q(.03, 0, .362), q(.03, 0, .370)], [.030, .023, .023, .030], 4, n=10)
+    if cloth:
+        cl, prof = tex(m, "tecidos"), [(-.17, .008), (-.125, .012), (-.113, .066), (-.08, .077), (.08, .077), (.113, .066), (.127, .010), (.24, .008)]
+        cl.beam([q(-.155 + .004 * i, b, z) for i, (b, z) in enumerate(prof)], (.15, .008), 0, up=Z)
+
+
+def sewing_black(m, c, f): machine(m, c, f, tex(m, "metais"), 0, tex(m, "metais"), 1)
+def sewing_green(m, c, f): machine(m, c, f, tex(m, "pintadas"), 4, tex(m, "metais"), 1)
+
+
+def sewing_kit(m, c, f):
+    """Sem maquina: tecido dobrado, carreteis grandes e a almofada de alfinetes."""
+    t, o, fu, q = tex(m, "tecidos"), m["pano"], m["moveis"], frame_(c, f)
+    for k, row in enumerate((4, 0, 3)): bloco(t, q, -.25 + .008 * k, -.01 - .006 * k, -.12, .12, .044 * k, .044 * k + .043, row)
+    for a, b, row in ((.08, -.07, 4), (.19, -.05, 3), (.13, .03, 6)):
+        fu.tube([q(a, b, 0), q(a, b, .016)], .046, 1, n=10)
+        o.tube([q(a, b, .012), q(a, b, .096)], .034, row, n=10)
+        fu.tube([q(a, b, .092), q(a, b, .108)], .046, 1, n=10)
+    orb(o, q(-.13, .0, .168), .062, 4, .62)
+    for a, b in ((-.03, .01), (.02, .025), (.01, -.03)):
+        o.tube([q(-.13 + a, b, .19), q(-.13 + a * 1.5, b * 1.5, .245)], .005, 1, n=4)
+        orb(o, q(-.13 + a * 1.5, b * 1.5, .248), .011, 0, n=6)
+
+
+# ------------------------------------------------------------------ no lugar do manequim
+def oval_(q, z, w, d, n=14, b=0): return [q(w * math.cos(2 * math.pi * i / n), b + d * math.sin(2 * math.pi * i / n), z) for i in range(n)]
+
+
+def dress_stand(m, c, f):
+    """O vestido que a Clara esta fazendo, vestido num suporte de madeira de tres pes."""
+    fu, o, t, q = m["moveis"], m["pano"], tex(m, "tecidos"), frame_(c, f)
+    for k in range(3):
+        a = math.pi / 2 + k * 2 * math.pi / 3
+        fu.tube([q(0, 0, .24), q(.11 * math.cos(a), .11 * math.sin(a), .16), q(.24 * math.cos(a), .24 * math.sin(a), .022)], [.026, .024, .022], 3, n=6)
+    fu.tube([q(0, 0, .17), q(0, 0, .8)], .024, 3, n=7)
+    t.loft([oval_(q, *r) for r in ((.42, .275, .215), (.50, .255, .200), (.70, .195, .155), (.88, .130, .105))], 0, round_=True)                 # saia
+    for i in range(14):                                 # barra clara
+        a0, a1 = 2 * math.pi * i / 14, 2 * math.pi * (i + 1) / 14
+        o.beam([q(.283 * math.cos(a0), .222 * math.sin(a0), .435), q(.283 * math.cos(a1), .222 * math.sin(a1), .435)], (.018, .055), 0, up=Z)
+    o.loft([oval_(q, *r) for r in ((.875, .138, .113), (.930, .138, .113))], 0, round_=True)                                                         # faixa da cintura
+    t.loft([oval_(q, *r) for r in ((.925, .130, .105), (1.03, .158, .122), (1.14, .172, .118), (1.20, .150, .100), (1.235, .080, .070))], 0, round_=True)  # corpete
+    for s in (-1, 1): t.loft([[q(s * (a + .012 * 0), b, z) for a, b, z in ((x + r * math.sin(h) * .55, r * math.cos(h), y + r * math.sin(h) * .85) for h in (2 * math.pi * i / 10 for i in range(10)))]
+                              for x, y, r in ((.120, 1.165, .055), (.175, 1.150, .078), (.215, 1.105, .074), (.225, 1.075, .050))], 0, round_=True)              # mangas fofas
+    fu.tube([q(0, 0, 1.225), q(0, 0, 1.27), q(0, 0, 1.285)], [.050, .046, .030], 1, n=10)
+    fu.tube([q(0, 0, 1.28), q(0, 0, 1.31), q(0, 0, 1.34)], [.016, .030, .010], 1, n=8)
+
+
+def garment(g, q, a, z, w, h, row, flare=1.5, sleeve=.13):
+    """Roupa pendurada de frente: a, z o cabide; w meia largura do ombro."""
+    b = .055
+    g.loft([oval_(lambda x, y, s: q(a + x, y, s), z - d, r, k, 12, b) for d, r, k in ((h, w * flare, .048), (h * .62, w * 1.0, .042), (h * .45, w * .80, .038), (h * .16, w * .98, .040), (.03, w * .92, .034), (0, w * .40, .026))], row, round_=True)
+    for s in (-1, 1): g.beam([q(a + s * w * .70, b, z - .045), q(a + s * (w + sleeve * .5), b, z - .045 - sleeve * .7), q(a + s * (w + sleeve * .75), b, z - .045 - sleeve * 1.25)], [(.085, .055), (.095, .06), (.105, .062)], row, up=q(0, 1, 0) - q(0, 0, 0))
+
+
+def wall_rack(m, c, f):
+    """Cabideiro de parede com as roupas prontas. c no chao, encostado na parede."""
+    fu, t, q = m["moveis"], tex(m, "tecidos"), frame_(c, f)
+    bloco(fu, q, -.52, .52, 0, .035, 1.50, 1.62, 1)
+    bloco(fu, q, -.55, .55, 0, .13, 1.62, 1.655, 3)
+    for a in (-.34, .04, .37): fu.tube([q(a, .03, 1.55), q(a, .10, 1.565)], [.014, .020], 3, n=7)
+    garment(t, q, -.34, 1.52, .115, .80, 0, 1.75, .10)
+    garment(t, q, .04, 1.52, .125, .48, 1, 1.0, .20)
+    garment(t, q, .37, 1.52, .085, .50, 4, 1.8, .07)
+
+
+def fabric_rolls(m, c, f):
+    """Estante baixa com rolos de tecido deitados."""
+    fu, t, o, q = m["moveis"], tex(m, "tecidos"), m["pano"], frame_(c, f)
+    for s in (-1, 1): fu.beam([q(s * .40, 0, 0), q(s * .40, 0, .98)], (.34, .04), 3, up=q(1, 0, 0) - q(0, 0, 0))
+    for z in (.08, .50, .92): bloco(fu, q, -.385, .385, -.165, .165, z - .018, z + .018, 1)
+    bloco(fu, q, -.392, .392, -.172, -.150, .09, .93, 4)
+    for z, rows in ((.10, (0, 3, 4)), (.52, (2, 5, 1))):
+        for k, row in enumerate(rows):
+            a, r = -.25 + .25 * k, .105
+            t.tube([q(a, -.13, z + r), q(a, .175, z + r)], r, row, n=12)
+            o.hoop(q(a, .176, z + r), f, r * .55, .010, 0, m=14, sides=5)
+            fu.tube([q(a, .17, z + r), q(a, .186, z + r)], .026, 3, n=8)
+
+
+OFICINA = {
+    "jarro": {"hoje": lambda m, c, f: jug(m, c, FLORAL, Z.cross(f)), "A": lambda m, c, f: jug_cream(m, c, Z.cross(f)), "B": jug_green, "C": crock},
+    "louceiro": {"hoje": lambda m, c, f: cloths(m, c, Z.cross(f), f, .32, .26, (0, 2, 3)), "A": fruit_bowl, "B": towels, "C": bread_box},
+    "fogao": {"hoje": lambda m, c, f: stove(m, c, f, 1, pot=False), "A": lambda m, c, f: range_(m, c, f, "arco"), "B": lambda m, c, f: range_(m, c, f, "porta"), "C": lambda m, c, f: range_(m, c, f, "aberta")},
+    "cesto": {"A": yarn_basket, "B": yarn_crate, "C": cloth_basket},
+    "costura": {"A": sewing_black, "B": sewing_green, "C": sewing_kit},
+    "manequim": {"A": dress_stand, "B": wall_rack, "C": fabric_rolls},
+}
+
+
+def prop(m, name, version, c, f): OFICINA[name][version](m, c, f)

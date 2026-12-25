@@ -225,7 +225,6 @@
   "FRESTA barlow.glb: entre barlow_objetos e barlow_objetos em (1.60, -0.16, 1.76), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_objetos e barlow_objetos em (1.65, 1.41, 0.65), ~1 cm de largura, vista 3 vezes, olhando para (0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_pedra e barlow_pedra em (-1.33, -0.15, -0.31), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
-  "FRESTA barlow.glb: entre barlow_plantas e barlow_plantas em (-1.17, 1.53, 1.05), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_pedra e barlow_pedra em (-2.68, 0.37, -0.78), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_pedra e barlow_pedra em (-2.66, 3.44, -0.55), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_pedra e barlow_pedra em (-2.66, 5.37, -0.78), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
@@ -234,6 +233,7 @@
   "FRESTA barlow.glb: entre barlow_janela e barlow_objetos em (2.40, 1.53, 0.02), ~2 cm de largura, vista 4 vezes, olhando para (-0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_janela e barlow_objetos em (2.40, 1.53, 0.22), ~1 cm de largura, vista 4 vezes, olhando para (-0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_janela e barlow_objetos em (2.40, 1.53, 0.38), ~1 cm de largura, vista 4 vezes, olhando para (-0.7, 0.7)",
+  "FRESTA barlow.glb: entre barlow_objetos e barlow_objetos em (-1.48, 0.93, 0.90), ~3 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_objetos e barlow_objetos em (-1.53, -0.19, 1.58), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_pedra e barlow_pedra em (2.67, 5.75, -0.55), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
   "FRESTA barlow.glb: entre barlow_pedra e barlow_pedra em (2.65, 5.77, -0.32), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, 0.7)",
@@ -248,8 +248,7 @@
   "FRESTA barlow.glb: entre barlow_telhado e barlow_beiral em (0.57, 6.80, 4.10), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)",
   "FRESTA barlow.glb: entre barlow_telhado e barlow_beiral em (0.20, 6.80, 4.38), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)",
   "FRESTA barlow.glb: entre barlow_pedra e barlow_pedra em (-0.29, 6.56, -0.54), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)",
-  "FRESTA barlow.glb [barlow_int_*]: entre barlow_int_vao e barlow_int_vao em (2.14, 6.37, 0.97), ~3 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
-  "FRESTA barlow.glb [barlow_int_*]: entre barlow_int_t_metais e barlow_int_t_metais em (-3.00, 3.22, 2.71), ~1 cm de largura, vista 4 vezes, olhando para (-0.0, -1.0)"
+  "FRESTA barlow.glb [barlow_int_*]: entre barlow_int_vao e barlow_int_vao em (2.14, 6.37, 0.97), ~3 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)"
  ],
  "casas/bea": [
   "ZFIGHT bea.glb: bea_paredes / bea_paredes em (-2.15, 1.31, 0.00), 12 cm2",
