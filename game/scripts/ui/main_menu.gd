@@ -174,7 +174,7 @@ func _foam() -> void:
 				var v := clampf(1.0 - off / Shore.FOAM_REACH, 0.0, 1.0)
 				if v > img.get_pixelv(px).r:
 					img.set_pixelv(px, Color(v, 0, 0))
-	world.sea_material.set_shader_parameter("foam_map", ImageTexture.create_from_image(img))
+	world.sea.material.set_shader_parameter("foam_map", ImageTexture.create_from_image(img))
 
 
 func _sky() -> void:
@@ -221,7 +221,7 @@ func _fov() -> float:
 func _float(k: float) -> void:
 	for i in _letters.size():
 		var p := to_global(_rest[i])
-		_level[i] = lerpf(_level[i], world._sea_level(p.x, p.z), k)
+		_level[i] = lerpf(_level[i], world.sea.level(p.x, p.z), k)
 		var a := _t * 1.35 - i * 0.62
 		var n := _letters[i]
 		n.position = _rest[i] + Vector3(0.02 * cos(a), _level[i] + 0.02 + 0.075 * sin(a), 0)

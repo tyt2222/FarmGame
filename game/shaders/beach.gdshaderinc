@@ -1,8 +1,8 @@
 // Ondas da praia. Cada uma nasce no raso, anda ate a areia e sobe por ela, com alcance proprio em cada trecho.
-// A mesma conta esta em world.gd (_beach), para o barco e a boia seguirem a agua desenhada.
-uniform sampler2D shore_map : filter_linear, repeat_disable; // metros ate a beira (world.gd, _shore)
+// A mesma conta esta em sea/sea.gd (_beach), para o barco e a boia seguirem a agua desenhada.
+uniform sampler2D shore_map : filter_linear, repeat_disable; // metros ate a beira (terrain.gd, shore)
 uniform float shore_span = 140.0; // lado coberto pelo shore_map (m)
-uniform float clock = 0.0;      // posicao do audio do mar (s), vinda do world.gd
+uniform float clock = 0.0;      // posicao do audio do mar (s), vinda do sea.gd
 
 const float PERIOD = 7.0;       // segundos entre uma onda grande e outra
 const float SET = 8.0;          // ondas ate o audio recomecar

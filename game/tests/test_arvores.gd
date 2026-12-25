@@ -77,7 +77,7 @@ func _blinks() -> void:
 	_cam.make_current()
 	var tree: MeshInstance3D = world.flora._crowns[Flora.PALMS.size() + 4]
 	for n: Node in world.get_children() + world.flora.get_children():
-		if n is Node3D and not n in [world.flora, world.ground, world.day, tree] and not n is Light3D and not n is Camera3D:
+		if n is Node3D and not n in [world.flora, world.terrain.ground, world.day, tree] and not n is Light3D and not n is Camera3D:
 			n.visible = false
 	for l: Dictionary in world.flora._leaves:
 		l.wait = 1000.0

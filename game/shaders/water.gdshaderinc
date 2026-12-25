@@ -1,4 +1,4 @@
-// O mar, em tres versoes (world.gd escolhe a de cada placa de agua):
+// O mar, em tres versoes (sea.gd escolhe a de cada placa de agua):
 //   water.gdshader        perto de barco, rastro, cardume, boia ou raio: tudo
 //   water_quiet.gdshader  QUIET: nada disso por perto, entao nem pergunta
 //   water_far.gdshader    FAR: as placas ate o horizonte, sem vertices no meio; as vagas saem em cada pixel
@@ -37,7 +37,7 @@ uniform sampler2D fish_shade : filter_nearest, repeat_disable, hint_default_blac
 uniform sampler2D foam_map : filter_linear, repeat_disable, hint_default_black; // 1 encostado em pedras e estacas, 0 a 80 cm (shore.gd)
 uniform float foam_span = 140.0;
 
-uniform float swell_time = 0.0; // relogio das vagas de alto-mar, tambem do world.gd
+uniform float swell_time = 0.0; // relogio das vagas de alto-mar, tambem do sea.gd
 uniform float sea_state = 0.4;   // 0 mar liso, 1 tempestade
 uniform float storm = 0.0;       // tempestade de alto-mar (weather.gd)
 uniform vec4 blasts[3];          // onde caiu raio: x, z, idade (s), forca (lightning.gd)
@@ -122,7 +122,7 @@ float blast_wave(vec2 q) {
 	return h;
 }
 
-// altura das vagas de alto-mar (m) e a inclinacao em x e z. A mesma conta esta em world.gd, para o barco boiar nelas
+// altura das vagas de alto-mar (m) e a inclinacao em x e z. A mesma conta esta em sea.gd, para o barco boiar nelas
 // off: quanto ja e alto-mar. As vagas longas chegam primeiro perto da ilha; as curtas, so la fora
 vec3 swell(vec2 at, float off) {
 	vec2 bend_ = vec2(at.y * 0.071 + at.x * 0.023, at.x * 0.053 - at.y * 0.031);

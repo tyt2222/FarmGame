@@ -62,11 +62,11 @@ func _ready() -> void:
 
 ## Altura e trilhas saem da malha do terreno, que ja as calculou.
 func _read_ground() -> void:
-	var a: Array = world.ground_mesh.surface_get_arrays(0)
+	var a: Array = world.terrain.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
-	var half: int = world.SIZE / 2
-	_side = world.SIZE + 1
+	var half: int = world.terrain.SIZE / 2
+	_side = world.terrain.SIZE + 1
 	_heights.resize(_side * _side)
 	_roads.resize(_side * _side)
 	for i in points.size():

@@ -147,7 +147,7 @@ const ALL := {
 			[Vector3(-1.98, 0.2, -0.42), Vector3(0.32, 0.4, 0.32)]],
 		"trophy": null,
 	},
-	"bea": {   # na praia larga do leste, com as salinas do lado do mar; o caminho dela esta em MEADOW_TRAILS, no world.gd
+	"bea": {   # na praia larga do leste, com as salinas do lado do mar; o caminho dela esta em MEADOW_TRAILS, no terrain.gd
 		"kind": "ground", "pos": Vector2(33.5, -5.5), "face": 90.0, "base": 0.45, "flat": Rect2(-3.6, -7.0, 12.2, 11.8), "path": false,
 		"deck": Vector2(3.0, 4.3), "body": Vector3(3.0, 1.3, 4.3), "room": Vector3(3.6, 5.0, 2.5),
 		"wood": Color(1.1, 1.04, 0.96), "roof_moss": 0.12, "walls": Color(1.04, 1.02, 0.98), "inner": ["props", Color(1.0, 0.96, 0.88)],

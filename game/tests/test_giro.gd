@@ -10,7 +10,7 @@ func run() -> void:
 		await put(world.ship.to_global(Vector3(0, 0.6, -1.75)))
 		world.camera.distance = 17.0
 		await wait(4.5)
-		check(world.sea_material.render_priority < 0, "o mar e desenhado antes da chuva")
+		check(world.sea.material.render_priority < 0, "o mar e desenhado antes da chuva")
 		for row in 2:
 			for k in 4:
 				world.camera.yaw = k * 45.0 + row * 180.0 + 10.0

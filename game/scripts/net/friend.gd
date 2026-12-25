@@ -41,7 +41,7 @@ func _ready() -> void:
 	ship.led = {"pos": Vector2(0, 500), "yaw": 0.0, "speed": 0.0}
 	ship.position = Vector3(0, 0, 500)
 	ship.rider = world.player
-	ship.sea_level = world._sea_level
+	ship.sea_level = world.sea.level
 	ship.rough = world.ship.rough
 	ship.visible = false
 	add_child(ship)
@@ -60,8 +60,8 @@ func _ready() -> void:
 	_rod.puppet = true
 	_rod.player = _angler
 	_rod.camera = world.camera
-	_rod.sea_level = world._sea_level
-	_rod.ground = world._bottom
+	_rod.sea_level = world.sea.level
+	_rod.ground = world.terrain.bottom
 	add_child(_rod)
 	_held.look = look
 	add_child(_held)
@@ -290,5 +290,5 @@ func farewell() -> void:
 	world.villagers.leave_seat("amigo%d" % id)
 	var p: Player = world.player
 	if sailed and not p.boat and world.houses.inside == "" and not world.ship.steering and not world.ship.holds(p.global_position) and ship.holds(p.global_position):
-		p.global_position = Vector3(world.last_position.x, world._footing(world.last_position.x, world.last_position.z) + 0.05, world.last_position.z)
+		p.global_position = Vector3(world.last_position.x, world.terrain.footing(world.last_position.x, world.last_position.z) + 0.05, world.last_position.z)
 		p.reset_physics_interpolation()

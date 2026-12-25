@@ -129,7 +129,7 @@ func _gulls(delta: float, at: Vector3) -> void:
 		return
 	_gull_in = randf_range(9.0, 26.0)
 	if DayNight.hour > 5.5 and DayNight.hour < 18.8 and world.weather.rain < 0.1:
-		var beach := 1.0 - smoothstep(1.0, 22.0, world._shore(at.x, at.z))
+		var beach := 1.0 - smoothstep(1.0, 22.0, world.terrain.shore(at.x, at.z))
 		Sfx.play(self, "gaivota", randf_range(0.35, 1.0) * lerpf(0.35, 1.0, beach), OUTSIDE)
 
 

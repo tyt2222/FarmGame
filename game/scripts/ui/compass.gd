@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 	var to: Vector2 = world.skipper.berth.pos - Vector2(p.x, p.z)
 	_far = to.length()
 	home = fposmod(rad_to_deg(atan2(to.x, -to.y)), 360.0)
-	_sea = move_toward(_sea, 1.0 if world._shore(p.x, p.z) < -4.0 and _far > 12.0 else 0.0, delta * 2.0)
+	_sea = move_toward(_sea, 1.0 if world.terrain.shore(p.x, p.z) < -4.0 and _far > 12.0 else 0.0, delta * 2.0)
 	queue_redraw()
 
 

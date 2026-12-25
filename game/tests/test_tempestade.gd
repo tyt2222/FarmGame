@@ -18,7 +18,7 @@ func run() -> void:
 		check(sky.gale == 0.0 and sky.rain == 0.0 and world.lightning.blasts.is_empty(), "na ilha o tempo segue bom")
 		var rough := _range(FAR_OUT)
 		check(rough > 3.0 and rough > calm * 1.8, "as vagas crescem la fora (%.1f m, antes %.1f)" % [rough, calm])
-		check(absf(world._swell(0, 60, world._open_sea(0, 60))) < 0.5, "e nao perto da ilha")
+		check(absf(world.sea.swell(0, 60, world.sea.open(0, 60))) < 0.5, "e nao perto da ilha")
 	else:
 		Weather.storm_forced = 1.0
 	world.ship.moor({})
@@ -85,7 +85,7 @@ func _range(p: Vector3) -> float:
 	var top := -INF
 	for x in 30:
 		for z in 30:
-			var h: float = world._sea_level(p.x + x * 2.0 - 30.0, p.z + z * 2.0 - 10.0)
+			var h: float = world.sea.level(p.x + x * 2.0 - 30.0, p.z + z * 2.0 - 10.0)
 			low = minf(low, h)
 			top = maxf(top, h)
 	return top - low

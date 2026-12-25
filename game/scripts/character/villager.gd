@@ -348,7 +348,7 @@ func _hands() -> Dictionary:
 			rod.global_transform = Transform3D(b * Basis(Vector3.RIGHT, 0.70 + 0.03 * sin(_t * 2.1)), _p(Vector3(-0.12, 0.77, 0.24 + 0.05 * float(look.shape.robusto)))).scaled_local(Vector3.ONE * tall)
 			var tip := rod.global_transform * Fishing.TIP.lerp(Fishing.TIP_BENT, 0.10)
 			var bob: Vector3 = tip + b.z * 1.5
-			bob.y = crowd.world._sea_level(bob.x, bob.z) + 0.02
+			bob.y = crowd.world.sea.level(bob.x, bob.z) + 0.02
 			(tool.get_node("boia") as Node3D).global_position = bob
 			var d := tip - bob
 			(tool.get_node("linha") as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled_local(Vector3(1, d.length(), 1)), (tip + bob) * 0.5)

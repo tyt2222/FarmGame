@@ -18,7 +18,7 @@ func run() -> void:
 			elif world.shipyard.covers(p) or world.market.covers(p) or world.lighthouse.covers(p) or world.houses.covers(p):
 				line += "#"
 			else:
-				line += "~" if h < -0.05 else "=" if world._path(x, z) > 0.5 else "," if world._grass(x, z) > 0.5 else "."
+				line += "~" if h < -0.05 else "=" if world.terrain.path(x, z) > 0.5 else "," if world.terrain.grass(x, z) > 0.5 else "."
 		print("MAPA ", line)
 	print("MAPA estaleiro ", world.shipyard.at.origin, " porta ", world.shipyard.door)
 	print("MAPA farol ", world.lighthouse.at)
@@ -57,7 +57,7 @@ func _vacant() -> void:
 							free = minf(free, r)
 						if f.trail.call(q.x, q.y) > 0.05:
 							free = minf(free, r * 2)
-				line += (str(int(free)) if free >= 2.0 else ".") if world._grass(x, z) > 0.5 else ":"
+				line += (str(int(free)) if free >= 2.0 else ".") if world.terrain.grass(x, z) > 0.5 else ":"
 		print("MAPA ", line)
 	for name: String in world.houses.at:
 		var t: Transform3D = world.houses.at[name]

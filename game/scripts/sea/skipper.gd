@@ -266,11 +266,11 @@ func _find_spot(tries := ALONG) -> Dictionary:
 	var plank := ship.plank_from(here, yaw)
 	if not plank.is_empty():
 		return {"pos": here, "yaw": yaw, "plank": plank, "place": "no píer" if world.shore.deck(plank.end.x, plank.end.z) > -1.0 else "na praia"}
-	var off: float = -world._shore(here.x, here.y)
+	var off: float = -world.terrain.shore(here.x, here.y)
 	if off > NEAR_BEACH:
 		return {}
 	var skip := maxf(off - 8.0, -2.5)      # longe da areia nem procura
-	var land := Vector2(world._shore(here.x + 1.0, here.y) - world._shore(here.x - 1.0, here.y), world._shore(here.x, here.y + 1.0) - world._shore(here.x, here.y - 1.0)).normalized()
+	var land := Vector2(world.terrain.shore(here.x + 1.0, here.y) - world.terrain.shore(here.x - 1.0, here.y), world.terrain.shore(here.x, here.y + 1.0) - world.terrain.shore(here.x, here.y - 1.0)).normalized()
 	var turn := atan2(-land.y, land.x)     # a terra do lado +X
 	if absf(angle_difference(yaw, turn)) > PI * 0.5:
 		turn += PI
