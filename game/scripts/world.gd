@@ -749,7 +749,7 @@ func _decorate() -> void:
 	market.build()
 	add_child(market)
 	village.ground = height
-	village.build(houses)
+	village.build()
 	add_child(village)
 	lighthouse.ground = height
 	lighthouse.build()
@@ -757,14 +757,14 @@ func _decorate() -> void:
 	houses.build()
 	add_child(houses)
 	var stems := {}
-	for name: String in Houses.HOMES:
-		if Houses.HOMES[name].get("kind", "") == "ground":
+	for name: String in Homes.ALL:
+		if Homes.ALL[name].get("kind", "") == "ground":
 			var t: Transform3D = houses.at[name]
 			var foot := Vector2((t * Vector3(0, 0, 1.1)).x, (t * Vector3(0, 0, 1.1)).z)
 			var out := Vector2(t.basis.z.x, t.basis.z.z).normalized()
-			stems[name] = _ramal(foot, out) if Houses.HOMES[name].get("path", true) else [foot, foot + out * 2.3]
+			stems[name] = _ramal(foot, out) if Homes.ALL[name].get("path", true) else [foot, foot + out * 2.3]
 	mail.place(stems, height)
-	mail.build(houses._weathered)
+	mail.build(HouseBuilder.weathered)
 	add_child(mail)
 	var blots := PackedVector4Array()
 	var dirs := PackedVector2Array()

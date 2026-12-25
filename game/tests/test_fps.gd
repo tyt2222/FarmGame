@@ -17,7 +17,7 @@ func run() -> void:
 	if "taverna" in args:
 		await put(world.houses.at["jo"] * Vector3(0, 0.1, -0.6))
 		world.houses._enter("jo")
-		await until(func() -> bool: return world.houses.inside == "jo" and not world.houses._busy, 10.0)
+		await until(func() -> bool: return world.houses.inside == "jo" and not world.houses.moving, 10.0)
 		await wait(0.5)
 	if "praia" in args:
 		await put(world.shore._pier * Vector3(0, 0.6, 0))

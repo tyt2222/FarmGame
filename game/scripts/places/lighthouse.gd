@@ -54,7 +54,7 @@ var _door: MeshInstance3D
 var _door_shut := Transform3D.IDENTITY
 var _door_open := Transform3D.IDENTITY
 var _fade: ColorRect
-var _busy := false
+var moving := false
 var _armed := true                # o patamar so leva para cima depois de se afastar dele
 var _closeness := 1.0
 var _by_lens := false             # na sala da lente, debaixo do telhado
@@ -360,15 +360,15 @@ func _process(delta: float) -> void:
 			m.set_shader_parameter("cut", player.global_position.y + 1.25)
 		if q.y < HI - 0.6:
 			_armed = true
-		if not _busy and _armed and q.y > HI - 0.2:
+		if not moving and _armed and q.y > HI - 0.2:
 			_up()
-		elif not _busy and q.y < 0.5 and q.distance_to(Vector3(0, q.y, RI - 0.6)) < 1.0:
+		elif not moving and q.y < 0.5 and q.distance_to(Vector3(0, q.y, RI - 0.6)) < 1.0:
 			hint = "E  sair"
 	else:
 		var q := at.affine_inverse() * player.global_position
 		up_top = q.y > ZT - 0.3 and Vector2(q.x, q.z).length() < GALLERY
 		_by_lens = up_top and Vector2(q.x, q.z).length() < ROOM + (0.05 if _by_lens else -0.15)
-		if _busy or player.boat or player.busy or player.standing:
+		if moving or player.boat or player.busy or player.standing:
 			pass
 		elif up_top and Vector2(q.x - HATCH.x, q.z - HATCH.z).length() < 0.8:
 			hint = "E  descer"
@@ -387,7 +387,7 @@ func door() -> Vector3:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if hint == "" or _busy or not e.is_action_pressed("acenar") or not can_use.call():
+	if hint == "" or moving or not e.is_action_pressed("acenar") or not can_use.call():
 		return
 	get_viewport().set_input_as_handled()
 	match hint:
@@ -430,7 +430,7 @@ func _down() -> void:
 
 
 func _hold() -> void:
-	_busy = true
+	moving = true
 	hint = ""
 	player.rooted = true
 	player.velocity = Vector3.ZERO
@@ -456,7 +456,7 @@ func _travel(dest: Vector3, facing: Vector3, into_room: bool) -> void:
 	player.look.reset_physics_interpolation()
 	await get_tree().create_timer(0.12).timeout
 	player.rooted = false
-	_busy = false
+	moving = false
 	t = create_tween()
 	t.tween_property(_fade, "color:a", 0.0, FADE)
 	await t.finished

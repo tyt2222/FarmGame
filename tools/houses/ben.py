@@ -1,7 +1,7 @@
 """Ben Hale, o construtor naval: casa estreita com a proa de um barco em cima da porta e, do lado, a oficina aberta (o L).
 Pedaco de build_houses.py: roda no mesmo espaco de nomes que ele e os outros arquivos desta pasta."""
 
-G0 = -.45   # chao em volta da casa (base, em houses.gd)
+G0 = -.45   # chao em volta da casa (base, em homes.gd)
 WB = -.36   # onde comecam as tabuas da oficina, em cima da pedra
 
 

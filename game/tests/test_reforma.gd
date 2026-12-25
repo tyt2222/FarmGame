@@ -59,7 +59,7 @@ func run() -> void:
 	s.moor(tied)
 	await _night()
 	check(Refit.finished() and s.rust == 0.0, "dormiu no pier: casco e quarto prontos")
-	var room: Node3D = world.houses._rooms[Skipper.ROOM]
+	var room: Node3D = world.houses.rooms[Skipper.ROOM]
 	check(room.visible and player.global_position.y > Skipper.ROOM_AT.y - 0.1, "acordou dentro do quarto novo, em cima do piso")
 	await photo("d_quarto_novo")
 	var at: Vector3 = Skipper.ROOM_AT
@@ -130,7 +130,7 @@ func _room(c: Chat) -> void:
 	await _ben(c)
 	c.choices.picked.emit(1)
 	await wait(0.6)
-	check(h.peek and (h._rooms[Skipper.ROOM] as Node3D).visible and not world.camera.current, "o mostruario do quarto")
+	check(h.peek and (h.rooms[Skipper.ROOM] as Node3D).visible and not world.camera.current, "o mostruario do quarto")
 	await press("acenar")
 	await wait(0.3)
 	await photo("g_ceu")
@@ -159,7 +159,7 @@ func _room(c: Chat) -> void:
 	await wait(0.3)
 	c.choices.picked.emit(-1)
 	await wait(0.8)
-	check(not h.peek and world.camera.current and not (h._rooms[Skipper.ROOM] as Node3D).visible, "e a camera volta")
+	check(not h.peek and world.camera.current and not (h.rooms[Skipper.ROOM] as Node3D).visible, "e a camera volta")
 	c.choices.picked.emit(2)
 	await wait(1.0)
 	await photo("h_moveis")
@@ -172,7 +172,7 @@ func _room(c: Chat) -> void:
 	await wait(0.6)
 	check(Furniture.stored == {"cadeira": 2, "mesa": 1, "relogio": 1} and Bag.coins == 240, "comprou mesa, duas cadeiras e relogio")
 	c._end()
-	await h._travel(Skipper.ROOM_AT + Skipper.LADDER, Vector3.LEFT, Skipper.ROOM)
+	await h.travel(Skipper.ROOM_AT + Skipper.LADDER, Vector3.LEFT, Skipper.ROOM)
 	await wait(0.4)
 	await key(KEY_B)
 	check(d.on and player.rooted and not world.hotbar.visible, "B entra no modo de arrumar")
@@ -415,7 +415,7 @@ func _ben(c: Chat) -> void:
 
 
 func _night() -> void:
-	await world.houses._travel(Skipper.ROOM_AT + Skipper.BED + Vector3(0, 0.05, 0), Vector3.LEFT, Skipper.ROOM)
+	await world.houses.travel(Skipper.ROOM_AT + Skipper.BED + Vector3(0, 0.05, 0), Vector3.LEFT, Skipper.ROOM)
 	DayNight.hour = 22.0
 	await wait(0.4)
 	world.skipper.sleep()

@@ -55,7 +55,7 @@ static func all(world) -> Dictionary:
 			for side: float in [-0.38, 0.38]:
 				_all.praca.append({"top": t * Vector3(side, BENCH, -0.02), "yaw": t.basis.get_euler().y, "pose": "sentado_cadeira"})
 		for home: String in INSIDE:
-			_all["sala " + home] = _place((world.houses._rooms[home] as Node3D).global_transform, INSIDE[home])
+			_all["sala " + home] = _place((world.houses.rooms[home] as Node3D).global_transform, INSIDE[home])
 		for home: String in PORCH:
 			_all["fora " + home] = _place(world.houses.at[home], PORCH[home])
 	if Refit.done.has("quarto"):      # as cadeiras que o jogador pos no quarto do barco

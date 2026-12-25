@@ -62,9 +62,9 @@ func _add(p: Dictionary) -> void:
 	var kind: Dictionary = Furniture.KINDS[p.id]
 	var node := Furniture.make(p.id, world.houses)
 	var body := StaticBody3D.new()
-	world.houses._box(body, Transform3D(Basis.IDENTITY, Vector3(0, kind.tall * 0.5, 0)), Vector3(kind.size.x, kind.tall, kind.size.y))
+	HouseBuilder.block(body, Transform3D(Basis.IDENTITY, Vector3(0, kind.tall * 0.5, 0)), Vector3(kind.size.x, kind.tall, kind.size.y))
 	node.add_child(body)
-	(world.houses._rooms[Skipper.ROOM] as Node3D).add_child(node)
+	(world.houses.rooms[Skipper.ROOM] as Node3D).add_child(node)
 	_nodes.append({"data": p, "node": node, "shape": body.get_child(0)})
 	_settle(p)
 

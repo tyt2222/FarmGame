@@ -8,7 +8,7 @@ const NEAR_PIER := 14.0                    # de onde ja da para atracar no pier 
 const NEAR_BEACH := 16.0
 const ALONG: Array[float] = [0.0, 1.5, -1.5, 3.0, -3.0]     # quanto para o lado procurar na praia
 const WAKE := 7.0                          # hora de acordar
-## No formato de Houses.HOMES; as medidas sao RW, RD e RH de build_trawler.py.
+## No formato de Homes.ALL; as medidas sao RW, RD e RH de build_trawler.py.
 const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
 	"inner": ["driftwood", Color(0.86, 0.80, 0.76)],
 	"lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(-0.5, 1.6, -1.0), 0.45, 3.6]],
@@ -52,12 +52,12 @@ func _ready() -> void:
 ## Monta o quarto como ele esta: abandonado ou reformado.
 func _furnish() -> void:
 	var houses: Houses = world.houses
-	if houses._rooms.has(ROOM):
-		(houses._rooms[ROOM] as Node3D).free()
+	if houses.rooms.has(ROOM):
+		(houses.rooms[ROOM] as Node3D).free()
 	var fixed: bool = Refit.done.has("quarto")
 	var model: Node3D = load("res://assets/trawler_room%s.glb" % ("_new" if fixed else "")).instantiate()
-	houses._make_room(model, ROOM, HOLD.merged(HOLD_NEW, true) if fixed else HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
-	var room: Node3D = houses._rooms[ROOM]
+	houses.builder.make_room(model, ROOM, HOLD.merged(HOLD_NEW, true) if fixed else HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
+	var room: Node3D = houses.rooms[ROOM]
 	if not fixed:
 		trunk = Trunk.new()
 		room.add_child(trunk)
@@ -71,8 +71,8 @@ func _furnish() -> void:
 		_paper = ShaderMaterial.new()
 		_paper.shader = load("res://shaders/wallpaper.gdshader")
 		_paper.set_shader_parameter("boards", load("res://assets/textures/pintadas.png"))
-		_panel = houses._weathered("pintadas", 0.0, Color.WHITE, -100000.0)
-		houses._part(model, ROOM + "_int_lambri", _panel, Transform3D.IDENTITY, room)
+		_panel = HouseBuilder.weathered("pintadas", 0.0, Color.WHITE, -100000.0)
+		HouseBuilder.piece(model, ROOM + "_int_lambri", _panel, Transform3D.IDENTITY, room)
 		wear_room(Refit.look)
 		world.decorate.build()
 	model.free()
@@ -97,7 +97,7 @@ static func _tint(c: Color) -> Vector3:
 ## Mostra o quarto para a camera, com o jogador em outro lugar (o mostruario do Ben).
 func peek(on: bool) -> void:
 	world.houses.peek = on
-	(world.houses._rooms[ROOM] as Node3D).visible = on or below()
+	(world.houses.rooms[ROOM] as Node3D).visible = on or below()
 
 
 ## Ao lado da cama, onde ela estiver.
@@ -124,7 +124,7 @@ func below() -> bool:
 
 func _free() -> bool:
 	var p: Player = world.player
-	return world.menu == null and not _busy and not world.houses._busy and not (p.busy or p.boat or p.standing or p.seated or p.rooted or world.fishing.busy())
+	return world.menu == null and not _busy and not world.houses.moving and not (p.busy or p.boat or p.standing or p.seated or p.rooted or world.fishing.busy())
 
 
 func _process(delta: float) -> void:
@@ -295,7 +295,7 @@ func _find_spot(tries := ALONG) -> Dictionary:
 ## Escurece um instante e o barco ja esta encostado, com a prancha posta.
 func _tie_up(spot: Dictionary) -> void:
 	_busy = true
-	var fade: ColorRect = world.houses._fade
+	var fade: ColorRect = world.houses.fade
 	ship.steer(Vector2.ZERO)
 	await create_tween().tween_property(fade, "color:a", 1.0, 0.2).finished
 	ship.place(spot.pos, spot.yaw, spot.plank)
@@ -309,21 +309,21 @@ func _tie_up(spot: Dictionary) -> void:
 # ------------------------------------------------------------------ quarto
 func go_below() -> void:
 	_busy = true
-	world.houses._hold()
+	world.houses.hold()
 	Sfx.play(self, "porta_abre")
 	await ship.swing_lid(true).finished
-	await world.houses._travel(ROOM_AT + LADDER, Vector3.LEFT, ROOM)
+	await world.houses.travel(ROOM_AT + LADDER, Vector3.LEFT, ROOM)
 	ship.swing_lid(false)
 	_busy = false
 
 
 func go_up() -> void:
 	_busy = true
-	world.houses._hold()
+	world.houses.hold()
 	Sfx.play(self, "porta_abre")
 	ship.swing_lid(true)
 	var spot := Trawler.HATCH + Vector3(-0.72, 0.03, 0.05)
-	await world.houses._travel(ship.global_transform * spot, ship.global_basis * Vector3.LEFT, "")
+	await world.houses.travel(ship.global_transform * spot, ship.global_basis * Vector3.LEFT, "")
 	ship.swing_lid(false)
 	Sfx.play(self, "porta_fecha")
 	_busy = false
@@ -333,8 +333,8 @@ func go_up() -> void:
 func sleep() -> void:
 	_busy = true
 	var houses: Houses = world.houses
-	houses._hold()
-	await create_tween().tween_property(houses._fade, "color:a", 1.0, 0.8).finished
+	houses.hold()
+	await create_tween().tween_property(houses.fade, "color:a", 1.0, 0.8).finished
 	var hours := fposmod(WAKE - DayNight.hour, 24.0)
 	DayNight.advance(hours if hours > 1.0 else hours + 24.0)
 	var waiting := not Refit.orders.is_empty()
@@ -347,9 +347,9 @@ func sleep() -> void:
 	world.player.look.rotation.y = PI * 0.5
 	world.player.reset_physics_interpolation()
 	await get_tree().create_timer(0.8).timeout
-	await create_tween().tween_property(houses._fade, "color:a", 0.0, 0.8).finished
+	await create_tween().tween_property(houses.fade, "color:a", 0.0, 0.8).finished
 	world.player.rooted = false
-	houses._busy = false
+	houses.moving = false
 	_busy = false
 	if waiting:
 		_wonder("O Ben não veio... O barco precisa passar a noite *no píer da cidade*." if ready.is_empty()

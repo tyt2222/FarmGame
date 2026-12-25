@@ -4,7 +4,7 @@ class_name Rugs
 
 const PILE := {"nuvem": 0.045, "alvo": 0.040, "uva": 0.040, "mar": 0.050, "lagoa": 0.040, "trancado": 0.022, "ovelha": 0.075}
 const FLAT := ["zigue", "medalhao", "listrado", "losangos", "persa"]
-## Os tapetes de cada sala (o nome de Houses._rooms): [tapete, x, z na sala, giro em graus, tamanho].
+## Os tapetes de cada sala (o nome de Houses.rooms): [tapete, x, z na sala, giro em graus, tamanho].
 const ROOMS := {
 	"marina": [["nuvem", -0.15, -1.95, 0.0, 0.9]],
 	"jonah": [["mar", -0.45, -1.52, 0.0, 0.85]],

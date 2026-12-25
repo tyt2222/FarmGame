@@ -345,7 +345,7 @@ def cecily_dress(paint, g, o, rnd):
     pot(o, rnd, P(2.38, 1.2, 0), plant="folhas")
 
 
-UP = (14, .193, .235, 1.5)   # escada para o quarto do Jake: degraus, espelho, pisada, x do pe (ver ramp em houses.gd)
+UP = (14, .193, .235, 1.5)   # escada para o quarto do Jake: degraus, espelho, pisada, x do pe (ver ramp em homes.gd)
 
 
 def stair_up(m, rnd):

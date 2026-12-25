@@ -52,7 +52,7 @@ func _nights() -> void:
 	var late := []
 	for name: String in Routines.ALL:
 		var who: Dictionary = Routines.ALL[name]
-		if who.mora != "" and who.dorme > Houses.BEDTIME[who.mora] + 0.35:
+		if who.mora != "" and who.dorme > Homes.BEDTIME[who.mora] + 0.35:
 			late.append(name)
 	check(late.is_empty(), "ninguem fica de pe com a casa apagada %s" % [late])
 	await _at(4, 4.0)
@@ -140,8 +140,8 @@ func _greet() -> void:
 	await wait(1.5)
 	check(absf(angle_difference(yaw, v.look.rotation.y)) < 0.05 and str(v.look.anim.current_animation) != "acenar", "ninguem se vira nem acena para o jogador")
 	await _at(1, 9.6)
-	var shop: Transform3D = world.houses._rooms["lorraine"].global_transform
-	await world.houses._travel(shop * Vector3(0, 0.05, -0.8), shop.basis * Vector3.FORWARD, "lorraine")
+	var shop: Transform3D = world.houses.rooms["lorraine"].global_transform
+	await world.houses.travel(shop * Vector3(0, 0.05, -0.8), shop.basis * Vector3.FORWARD, "lorraine")
 	await wait(0.2)
 	var fm = world.market.fishmonger
 	var q: Vector3 = shop.affine_inverse() * fm.look.global_position
@@ -151,8 +151,8 @@ func _greet() -> void:
 ## Quem chega a taverna entra pela porta e anda ate a mesa; no balcao so a Marina.
 func _tavern() -> void:
 	await _at(1, 18.4)
-	var t: Transform3D = world.houses._rooms["jo"].global_transform
-	await world.houses._travel(t * Vector3(2.0, 0.05, -5.0), t.basis * Vector3.BACK, "jo")
+	var t: Transform3D = world.houses.rooms["jo"].global_transform
+	await world.houses.travel(t * Vector3(2.0, 0.05, -5.0), t.basis * Vector3.BACK, "jo")
 	var ben: Villager = crowd.all["Ben Hale"]
 	check(await until(func() -> bool: return ben.visible and ben.walking, 70.0), "Ben entra pela porta da taverna")
 	check(ben.position.distance_to(t * Vector3(0, 0, -0.1)) < 0.5, "e aparece junto dela, nao na mesa")
@@ -168,7 +168,7 @@ func _tavern() -> void:
 	await _at(0, 20.0)
 	await wait(0.2)
 	check(crowd.all.values().all(func(v: Villager) -> bool: return not v.visible or v.id == "Jo Marsh"), "na segunda, folga da Jo, ninguem vai a taverna")
-	await world.houses._travel(Vector3(0, world.height(0, 4) + 0.1, 4), Vector3.BACK, "")
+	await world.houses.travel(Vector3(0, world.height(0, 4) + 0.1, 4), Vector3.BACK, "")
 
 
 func _sit() -> void:
@@ -205,8 +205,8 @@ func _photos() -> void:
 		if args.size() > 1 and not f[0] in args:
 			continue
 		await _at(f[1], f[2])
-		var at: Transform3D = world.houses._rooms[f[3]].global_transform
-		await world.houses._travel(at * Vector3(0, 0.05, -0.8), at.basis * Vector3.FORWARD, f[3])
+		var at: Transform3D = world.houses.rooms[f[3]].global_transform
+		await world.houses.travel(at * Vector3(0, 0.05, -0.8), at.basis * Vector3.FORWARD, f[3])
 		await wait(0.6)
 		await photo(f[0], at * f[4], at * f[5], 62.0)
 	check(true, "fotos dos moradores")

@@ -197,8 +197,8 @@ static func make(id: String, houses: Houses) -> Node3D:
 static func _dress(model: Node3D, id: String, houses: Houses, to: Node3D) -> void:
 	for part: Array in [["_int_moveis", "driftwood", Color(1.08, 0.96, 0.84)], ["_int_pano", "props", Color.WHITE]]:
 		if model.find_child(id + part[0]):
-			houses._part(model, id + part[0], houses._weathered(part[1], 0.0, part[2], -100000.0), Transform3D.IDENTITY, to)
-	houses._surfaces(model, id + "_int_t_", -100000.0, Transform3D.IDENTITY, to)
+			HouseBuilder.piece(model, id + part[0], HouseBuilder.weathered(part[1], 0.0, part[2], -100000.0), Transform3D.IDENTITY, to)
+	houses.builder.surfaces(model, id + "_int_t_", -100000.0, Transform3D.IDENTITY, to)
 
 
 ## Os ponteiros marcam a hora do jogo e o pendulo balanca.

@@ -50,7 +50,7 @@ func _stuck() -> void:
 	for where: String in ["no mar", "numa casa"]:
 		if where == "numa casa":
 			world.houses.inside = "marina"
-			await put(world.houses._rooms["marina"].global_transform * Vector3(0, 0.1, -1.0))
+			await put(world.houses.rooms["marina"].global_transform * Vector3(0, 0.1, -1.0))
 		var was: int = world.get_instance_id()
 		Music.open_menu(true)
 		Music._stuck.pressed.emit()

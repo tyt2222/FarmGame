@@ -76,7 +76,7 @@ func _bench(angle: float, far := 4.6) -> Vector2:
 	return Market.CENTER + Vector2.from_angle(deg_to_rad(angle)) * far
 
 
-func build(houses: Houses) -> void:
+func build() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_body)
 	_halo.shader = load("res://shaders/lamp_halo.gdshader")
@@ -99,7 +99,7 @@ func build(houses: Houses) -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = (_tools[kind] as SurfaceTool).commit()
 		if kind == "plantas":
-			m.material_override = houses._foliage()
+			m.material_override = HouseBuilder.foliage()
 		elif kind == "luz":
 			m.material_override = ShaderMaterial.new()
 			m.material_override.shader = load("res://shaders/lit.gdshader")
@@ -116,7 +116,7 @@ func build(houses: Houses) -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			var look: Array = KINDS.get(kind, [kind.trim_prefix("t_"), Color(1, 1, 1)])
-			m.material_override = houses._weathered(look[0], 0.0, look[1], -100000.0)
+			m.material_override = HouseBuilder.weathered(look[0], 0.0, look[1], -100000.0)
 		add_child(m)
 	_tools.clear()
 	_model.free()

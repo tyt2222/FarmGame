@@ -51,7 +51,7 @@ func run() -> void:
 	world.chat.who = who
 	world.houses.inside = v.spot.home if v.spot.inside else ""
 	if world.houses.inside != "":
-		(world.houses._rooms[world.houses.inside] as Node3D).visible = true
+		(world.houses.rooms[world.houses.inside] as Node3D).visible = true
 	await wait(0.2)
 	var body: ModularCharacter = world.story._body(who)
 	var f := body.global_basis.z
