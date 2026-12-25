@@ -889,17 +889,9 @@ BRASS_, STEEL_, CAST = (222, 168, 80), (152, 156, 168), (84, 78, 90)
 
 def fogao():
     s = Sheet("fogao")
-    def panel(x, y, w, h):
-        p = s.tone(x, y, w, h, CAST, .5); s.bevel(p, 1.35, .62, 2)
-        p[5, 5:w - 5] *= .62; p[5:h - 5, 5] *= .66; p[h - 6, 5:w - 5] *= 1.30; p[5:h - 5, w - 6] *= 1.22
-        for j in (2, h - 4):
-            for i in (2, w - 4): p[j:j + 2, i:i + 2] = (138, 130, 144); p[j + 1, i + 1] = (58, 52, 64)
-        return p
     p = s.tone(0, 0, 44, 34, (150, 148, 160), .3); s.bevel(p, 1.25, .62)               # porta: ferro liso com moldura clara
     p[3:31, 3:41] = rich((98, 92, 106), brush(s.r, 28, 38, 5, 6, .4))
-    for j in (1, 31):
-        for i in (1, 41): p[j:j + 2, i:i + 2] = (206, 204, 214); p[j + 1, i + 1] = (103, 102, 107)
-    panel(64, 0, 56, 44)
+    s.tone(64, 0, 56, 44, CAST, .5)                                                    # caixa: ferro liso, so com as manchas
     p = s.tone(0, 44, 64, 56, (142, 144, 156), .4); s.bevel(p, 1.22, .74, 2)          # chapa lisa
     s.scratches(p, 26, 1.10)
     p = s.tone(98, 44, 30, 32, (88, 84, 98), .35); p[:, 5:9] *= 1.30; p[:, 9:11] *= 1.12; p[:, 20:28] *= .84; p[0] *= .7
