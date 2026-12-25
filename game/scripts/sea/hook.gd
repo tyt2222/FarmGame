@@ -155,8 +155,9 @@ func _enter(next: S) -> void:
 			_from = _at
 			for s in _stuck:
 				s.from = s.item.node.global_position
-			_wave_at(_at)
-			Splash.at(self, _at, 1.0)
+			if ground.call(_at.x, _at.z) < sea_level.call(_at.x, _at.z) - 0.10:      # caiu em terra: sem respingo
+				_wave_at(_at)
+				Splash.at(self, _at, 1.0)
 
 
 func _process(delta: float) -> void:
@@ -287,7 +288,14 @@ func _come_home() -> void:
 		return
 	var wood := 0
 	var coins := 0
+	var gift := ""
 	for s in _stuck:
+		if Flotsam.KINDS[s.item.kind].has("gives"):      # coisa de uma missao (Errands)
+			gift = Flotsam.KINDS[s.item.kind].gives
+			flotsam.unpin(s.item)
+			if not Bag.stow(gift, 1):
+				gift = "-"
+			continue
 		var got := Flotsam.loot(s.item.kind)
 		wood += got.wood
 		coins += got.coins
@@ -297,14 +305,19 @@ func _come_home() -> void:
 	_enter(S.READY)
 	if not any:
 		return
-	var fits := Bag.stow("madeira", wood)
+	var fits := wood == 0 or Bag.stow("madeira", wood)
 	Bag.coins += coins
 	Sfx.play(self, "coleta")
 	if coins > 0:
 		Sfx.play(self, "moeda")
-	_say("+%d madeira%s%s" % [wood, "s" if wood > 1 else "", "  e  +%d moedas" % coins if coins > 0 else ""])
+	if wood > 0:
+		_say("+%d madeira%s%s" % [wood, "s" if wood > 1 else "", "  e  +%d moedas" % coins if coins > 0 else ""])
 	if not fits:
 		_say("A mochila está cheia: a madeira ficou no mar")
+	if gift == "-":
+		_say("A mochila está cheia: abra um espaço e tente de novo")
+	elif gift != "":
+		_say("Você achou: %s!" % Bag.STUFF[gift])
 	hauled.emit(wood, coins)
 
 

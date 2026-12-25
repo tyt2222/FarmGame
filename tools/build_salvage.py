@@ -15,6 +15,9 @@ for name, draw in PARTS.items():
     m = {}
     draw(m, H.P(0, 0, 0), -H.Y)
     H.B.finish(m["t_sucata"], name)
+m = {}
+H.teddy(m, H.P(0, 0, 0), -H.Y, 1)      # o ursinho da Nina: o mesmo da cama dela, com a pintura de pelucia.png
+H.B.finish(m["t_pelucia"], "ursinho")
 bpy.ops.export_scene.gltf(filepath=os.path.join(H.B.ROOT, "..", "game", "assets", "salvage.glb"), export_format="GLB", export_yup=True,
                           export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
 print("EXPORT_OK sucata")

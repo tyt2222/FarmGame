@@ -75,6 +75,10 @@ func list() -> Array:
 		out.append({"id": "jonah", "title": "O favor do vovô Jonah", "goal": goal, "target": _to(FirstCatch.WHO) if ready else _nowhere})
 	if Chat.sent and not "gancho" in Bag.tools:
 		out.append({"id": "gancho", "title": "Madeira para o barco", "goal": "Compre um gancho com o Otto, na forja (%d moedas)" % Chat.HOOK, "target": _to("Otto Brandt")})
+	for id: String in Errands.asked:
+		var e: Dictionary = Errands.ALL[id]
+		var got := Errands.found(id)
+		out.append({"id": id, "title": e.title, "goal": e.back if got else e.goal, "target": _to(e.who) if got else _nowhere})
 	var asks := Lines.asks(DayNight.day)
 	taken = taken.filter(func(n: String) -> bool: return asks.has(n) and not Chat.done(n))
 	for name: String in taken:

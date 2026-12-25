@@ -58,6 +58,7 @@ var held := HeldFish.new()
 var chat := Chat.new()
 var jonah := FirstCatch.new()
 var hearts := HeartScenes.new()
+var errands := Errands.new()
 var nearby := Nearby.new()
 var board := NoticeBoard.new()
 var day := DayNight.new()
@@ -128,6 +129,8 @@ func _ready() -> void:
 	add_child(jonah)
 	hearts.world = self
 	add_child(hearts)
+	errands.world = self
+	add_child(errands)
 	board.world = self
 	add_child(board)
 	fishing.film = story.film

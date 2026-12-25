@@ -35,13 +35,14 @@ static func read() -> void:
 	Furniture.restore(data.get("moveis", {}))
 	Chart.restore(data.get("mapa", {}))
 	Quests.restore(data.get("missoes", {}))
+	Errands.restore(data.get("favores", {}))
 
 
 static func store(world: Node) -> void:
 	if not on or world.menu != null:
 		return
 	var at: Vector3 = world.last_position
-	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y], "mochila": Bag.store(), "conversas": Chat.store(), "reforma": Refit.store(), "moveis": Furniture.store(), "mapa": Chart.store(), "missoes": Quests.store()}
+	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y], "mochila": Bag.store(), "conversas": Chat.store(), "reforma": Refit.store(), "moveis": Furniture.store(), "mapa": Chart.store(), "missoes": Quests.store(), "favores": Errands.store()}
 	if Story.step == Story.FREE:
 		var s: Trawler = world.ship
 		data.barco = [s.position.x, s.position.z, s.rotation.y, s.moored]

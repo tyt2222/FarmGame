@@ -7,7 +7,7 @@ const BAR := 8
 const SLOTS := BAR + 24
 const TOOLS := 2                       # os primeiros da barra, que nao guardam nada
 const TOOL := ["vara", "gancho"]     # o que vai em cada um deles, depois de ganhar
-const STUFF := {"madeira": "Madeira"}  # recurso -> nome
+const STUFF := {"madeira": "Madeira", "ursinho": "Capitão Pompom"}  # recurso -> nome
 
 static var coins := 0
 static var tools: Array = []           # as ferramentas que ja ganhou (TOOL)
@@ -189,7 +189,7 @@ static func label(i: int) -> String:
 	if s.is_empty():
 		return ""
 	if s.has("n"):
-		return "%s  ×%d" % [STUFF[s.id], s.n]
+		return "%s  ×%d" % [STUFF[s.id], s.n] if s.n > 1 or s.id == "madeira" else STUFF[s.id]
 	var sum := 0.0
 	for kg: float in s.kgs:
 		sum += kg

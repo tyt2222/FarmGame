@@ -15,7 +15,7 @@ func _ready() -> void:
 	var above := Clock.STEP * 4.0 + Clock.COLON + 32.0      # a largura do relogio
 	custom_minimum_size = Vector2(above, 44.0)
 	set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 14)
-	var down := Clock.DIGIT.y + 34.0 + Clock.DAY_ROW + 10.0
+	var down := Clock.DIGIT.y + 34.0 + Clock.DAY_ROW + Clock.DATE_ROW + 10.0
 	offset_top += down
 	offset_bottom += down
 	grow_horizontal = GROW_DIRECTION_BEGIN

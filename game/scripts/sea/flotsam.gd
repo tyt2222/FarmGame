@@ -11,6 +11,7 @@ const KINDS := {
 	"caixote": {"wood": [1, 2], "coins": [5, 15], "high": 0.08, "heavy": 1.5, "odds": 1.6},
 	"caixote_azul": {"wood": [1, 2], "coins": [10, 25], "high": 0.08, "heavy": 1.5, "odds": 0.8},
 	"barril": {"wood": [1, 1], "coins": [5, 20], "high": 0.04, "heavy": 1.4, "odds": 1.2},
+	"ursinho": {"wood": [0, 0], "coins": [0, 0], "high": 0.02, "heavy": 0.6, "odds": 0.0, "gives": "ursinho"},      # so numa missao (Errands)
 }
 const COUNT := 10
 const NEAR_SHORE := 4      # com o jogador em terra, quantos ficam a vista dali
@@ -35,18 +36,36 @@ func _ready() -> void:
 
 
 static func make_part(part: String) -> MeshInstance3D:
+	if part == "ursinho":      # sentado numa tabua
+		var raft := make_part("tabuas")
+		var bear := make_bear()
+		bear.transform = Transform3D(Basis(Vector3.UP, 0.15).scaled(Vector3.ONE * 2.0), Vector3(-0.05, 0.05, 0))
+		raft.add_child(bear)
+		return raft
+	return _cut(part, skin())
+
+
+static func make_bear() -> MeshInstance3D:
+	if not _fur:
+		_fur = skin().duplicate()
+		_fur.set_shader_parameter("albedo_tex", load("res://assets/textures/pelucia.png"))
+	return _cut("ursinho", _fur)
+
+
+static func _cut(part: String, mat: ShaderMaterial) -> MeshInstance3D:
 	var model: Node3D = load("res://assets/salvage.glb").instantiate()
 	var m: MeshInstance3D = model.find_child(part)
 	m.owner = null
 	m.get_parent().remove_child(m)
 	model.free()
 	m.transform = Transform3D.IDENTITY
-	m.material_override = skin()
+	m.material_override = mat
 	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	return m
 
 
 static var _skin: ShaderMaterial
+static var _fur: ShaderMaterial
 
 
 static func skin() -> ShaderMaterial:
@@ -89,6 +108,11 @@ func _process(delta: float) -> void:
 			remove(s, randf_range(1.0, 4.0))
 			continue
 		_float(s, delta)
+	for i in range(COUNT, items.size()):      # o das missoes balanca no lugar
+		var s := items[i]
+		if not s.held:
+			s.show = move_toward(s.show, 1.0, delta / 1.6)
+			lay(s)
 
 
 func _float(s: Dictionary, delta: float) -> void:
@@ -145,6 +169,29 @@ func spawn(s: Dictionary, kind: String, p: Vector2) -> void:
 	add_child(s.node)
 	s.merge({"kind": kind, "pos": p, "yaw": randf() * TAU, "go": randf() * TAU, "show": 0.0, "life": randf_range(120.0, 240.0), "held": false}, true)
 	lay(s)
+
+
+## Uma coisa que nao vai embora: a que alguem pediu para achar.
+func pin(kind: String, p: Vector2, yaw := 0.0) -> void:
+	var s := {"node": null, "seed": randf() * 9.0, "wait": 0.0}
+	items.append(s)
+	spawn(s, kind, p)
+	s.yaw = yaw
+
+
+func pinned(kind: String) -> Dictionary:
+	for i in range(COUNT, items.size()):
+		if items[i].kind == kind:
+			return items[i]
+	return {}
+
+
+func unpin(s: Dictionary) -> void:
+	s.node.queue_free()
+	for i in range(COUNT, items.size()):
+		if is_same(items[i], s):
+			items.remove_at(i)
+			return
 
 
 func remove(s: Dictionary, wait: float) -> void:

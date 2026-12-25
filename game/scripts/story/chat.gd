@@ -115,7 +115,10 @@ func talk(name: String) -> void:
 		met[name] = DayNight.day
 		_warm(name, Affection.TALK)
 	var turn := _turn
-	if _giftable() and await _gift(turn):
+	var errand := Errands.for_now(name)
+	if errand != "":
+		await world.errands.talk(turn, errand)
+	elif _giftable() and await _gift(turn):
 		pass
 	elif turn != _turn:
 		return
@@ -138,6 +141,8 @@ func talk(name: String) -> void:
 func _usual(turn: int, first: bool) -> void:
 	if Lines.asks(DayNight.day).has(who) and not done(who):
 		await _asked(turn, first)
+	elif Errands.waiting(who) != "":
+		await _line(turn, Errands.waiting(who))
 	else:
 		await _line(turn, _next(first))
 

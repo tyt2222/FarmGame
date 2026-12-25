@@ -48,6 +48,7 @@ func _ready() -> void:
 	crank.position = Fishing.CRANK
 	Bag.icons["vara"] = _shoot_long(rod, -45.0, 0.76)
 	Bag.icons["gancho"] = _shoot(Flotsam.make_part(Hook.MODEL), 0.44, Vector3(0, -0.13, 0), Vector3(0.5, 0.35, 1.0), 128)
+	Bag.icons["ursinho"] = _shoot(Flotsam.make_bear(), 0.32, Vector3(0, 0.145, 0), Vector3(0.45, 0.3, 1.0), 128)
 	Bag.icons["madeira"] = _shoot(Flotsam.make_part("feixe"), 0.80, Vector3(0, 0.02, 0), Vector3(0.8, 0.7, 1.0), 128)
 
 

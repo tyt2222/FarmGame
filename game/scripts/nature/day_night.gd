@@ -56,6 +56,19 @@ var weather: Weather      # as nuvens de chuva apagam o sol
 var _sky := ShaderMaterial.new()
 
 
+const SEASON := 28        # dias
+const SEASONS := ["primavera", "verão", "outono", "inverno"]
+
+
+static func season() -> int:
+	return day / SEASON % 4
+
+
+## "16 de primavera"
+static func date() -> String:
+	return "%d de %s" % [day % SEASON + 1, SEASONS[season()]]
+
+
 ## 0 = segunda ... 6 = domingo
 static func weekday() -> int:
 	return posmod(day, 7)

@@ -1063,7 +1063,7 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 			glow.albedo_texture = load("res://assets/textures/vitral.png")
 			mat = glow
 			_stained.append(glow)
-		_part(model, str(from.name), mat, where, parent)
+		parent.set_meta("t_" + tex, _part(model, str(from.name), mat, where, parent))
 
 
 ## Canecas e garrafas: o vidro e o que ha dentro dele.
