@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 
 
 func _can() -> bool:
-	return world.houses.inside == "" and not world.chat.talking and not world.on_ship and not world.board.reading and not world.backpack.open and world.chat._free()
+	return world.houses.inside == "" and not world.on_ship and not world.backpack.open and world.chat._free()
 
 
 func _sees(who: String) -> bool:

@@ -32,7 +32,7 @@ func _process(_delta: float) -> void:
 
 
 func _free() -> bool:
-	return visible and not reading and Story.step == Story.FREE and not world.story.scene and not world.chat.talking and world.story._can_talk()
+	return visible and Story.step == Story.FREE and world.story._can_talk()
 
 
 func _near() -> bool:

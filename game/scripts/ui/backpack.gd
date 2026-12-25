@@ -133,7 +133,7 @@ func _turn() -> void:
 
 ## Conversa, cena ou arrumacao: a mochila fecha.
 func _away() -> bool:
-	return world.menu != null or world.story.scene or world.chat.talking or world.board.reading or world.decorate.on
+	return Free.busy_screen(world)
 
 
 ## Algo novo caiu aqui dentro: um pulinho.

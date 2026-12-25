@@ -65,7 +65,21 @@ func _process(_delta: float) -> void:
 
 
 func _free() -> bool:
-	return not world.story.scene and world.story._can_talk()
+	return world.story._can_talk()
+
+
+## As pessoas ao alcance, para a lista do E (Nearby), e a que ficou marcada.
+func options() -> Array:
+	return around.map(func(name: String) -> Dictionary: return {"key": "fala:" + name, "text": "conversar com " + str(Lines.ALL[name].com), "at": world.story._body(name).global_position})
+
+
+func pick(key: String) -> void:
+	who = key.trim_prefix("fala:")
+	hint = "E  conversar com " + str(Lines.ALL[who].com)
+
+
+func where() -> Vector3:
+	return world.story._body(who).global_position
 
 
 func _around() -> Array:
