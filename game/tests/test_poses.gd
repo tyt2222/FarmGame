@@ -87,8 +87,8 @@ func _held_fish() -> void:
 		var held := HeldFish.new()
 		held.look = player.look
 		player.look.add_child(held)
-		for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id) + RARES + BIGGEST:
-			var kind := Bag.kind(id.trim_suffix(" maior"))
+		for id: String in Fish.ALL.map(func(x: Dictionary) -> String: return x.id) + RARES + BIGGEST:
+			var kind := Fish.info(id.trim_suffix(" maior"))
 			held.hold(kind.id, kind.fat * pow(kind.cm[1] * 0.01, 3.0) if id.ends_with(" maior") else 0.0)
 			for gait: String in ["parado", "andar", "correr"]:
 				player.look.play(gait, 1.0, 0.0)
@@ -228,8 +228,8 @@ func _trades() -> void:
 	c.listen_to = null
 	var m: Fishmonger = _find(world, "Fishmonger")
 	if m:
-		var room: Transform3D = world.houses._rooms["lorraine"].global_transform
-		await world.houses._travel(room * Vector3(0, 0.05, -0.8), room.basis * Vector3.FORWARD, "lorraine")
+		var room: Transform3D = world.houses.rooms["lorraine"].global_transform
+		await world.houses.travel(room * Vector3(0, 0.05, -0.8), room.basis * Vector3.FORWARD, "lorraine")
 		world.villagers.process_mode = Node.PROCESS_MODE_DISABLED      # senao ela some: so aparece com o jogador na loja
 		m.set_working(true)
 		m.show_shop(true)

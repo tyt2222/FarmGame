@@ -239,7 +239,7 @@ func _body(a: Dictionary, b: Dictionary, k: float, awake: bool) -> void:
 		look.reset_physics_interpolation()
 	_act(near)
 	_rod.follow(near.r if here else PackedFloat32Array(), near.h)
-	_held.hold(near.h if here and near.r.is_empty() and not Bag.kind(near.h).is_empty() else "")
+	_held.hold(near.h if here and near.r.is_empty() and not Fish.info(near.h).is_empty() else "")
 
 
 func _act(s: Dictionary) -> void:

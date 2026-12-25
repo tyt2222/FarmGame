@@ -176,7 +176,7 @@ static func asks(day: int) -> Dictionary:
 
 ## "3 sardinhas", "um robalo".
 static func wish(ask: Dictionary) -> String:
-	var name := str(Bag.kind(ask.id).name).to_lower()
+	var name := str(Fish.info(ask.id).name).to_lower()
 	if ask.n == 1:
 		return ("uma " if name.ends_with("a") else "um ") + name
 	return "%d %s" % [ask.n, name.trim_suffix("m") + "ns" if name.ends_with("m") else name + "s"]
@@ -184,6 +184,6 @@ static func wish(ask: Dictionary) -> String:
 
 ## As moedas prometidas no quadro.
 static func reward(ask: Dictionary) -> int:
-	var f := Bag.kind(ask.id)
+	var f := Fish.info(ask.id)
 	var kg: float = f.fat * pow((f.cm[0] + f.cm[1]) * 0.005, 3.0)
-	return ceili(ask.n * Bag.price(ask.id, kg) * EXTRA / 5.0) * 5
+	return ceili(ask.n * Fish.price(ask.id, kg) * EXTRA / 5.0) * 5

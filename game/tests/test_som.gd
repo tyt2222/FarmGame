@@ -30,8 +30,8 @@ func run() -> void:
 	await wait(0.3)
 	check(guests > 1, "a taverna tem gente a noite (%d)" % guests)
 	for name: String in Ambience.HEARTHS:
-		var room: Node3D = world.houses._rooms[name]
-		var size: Vector3 = Houses.HOMES[name].room
+		var room: Node3D = world.houses.rooms[name]
+		var size: Vector3 = Homes.ALL[name].room
 		var q: Vector3 = Ambience.HEARTHS[name][0]
 		check(absf(q.x) < size.x and q.z < 0.0 and q.z > -size.y, "o fogo de %s fica dentro da sala" % name)
 		world.houses.inside = name
@@ -39,7 +39,7 @@ func run() -> void:
 		await wait(0.1)
 		check(a.goal.fogo > 0.05, "ouve-se o fogo em %s" % name)
 	world.houses.inside = "jo"
-	put((world.houses._rooms["jo"] as Node3D).transform * Vector3(0, 0.05, -0.8))
+	put((world.houses.rooms["jo"] as Node3D).transform * Vector3(0, 0.05, -0.8))
 	await wait(2.0)
 	check(a.level.murmurio > 0.2 and a._players.murmurio.playing, "na taverna cheia ha conversa")
 	check(AudioServer.get_bus_volume_db(bus) < -6.0 and a._filter.cutoff_hz < 700.0, "dentro o som de fora fica abafado")

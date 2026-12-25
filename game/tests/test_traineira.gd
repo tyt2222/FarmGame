@@ -92,7 +92,7 @@ func run() -> void:
 			await wait(0.5)
 		var before := s.rotation.y
 		await press("barco")
-		check(await until(func() -> bool: return s.moored and not player.busy and world.houses._fade.color.a < 0.05, 1.5), who + ": atracou na hora")
+		check(await until(func() -> bool: return s.moored and not player.busy and world.houses.fade.color.a < 0.05, 1.5), who + ": atracou na hora")
 		check(absf(angle_difference(before, s.rotation.y)) < PI * 0.5, who + ": sem dar meia-volta")
 		var side: float = s.tied.side
 		check(side == way, who + ": prancha do lado do pier")

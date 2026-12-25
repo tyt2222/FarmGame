@@ -260,7 +260,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if chart.can_open():
 			chart.unroll()
 	elif e.is_action_pressed("barco"):
-		if player.busy or player.standing or fishing.busy():
+		if player.busy or player.standing or fishing.busy() or Free.busy_screen(self):
 			return
 		if not player.boat:
 			if _near_boat():
@@ -304,7 +304,7 @@ func _decorate() -> void:
 	market.build()
 	add_child(market)
 	village.ground = terrain.height
-	village.build(houses)
+	village.build()
 	add_child(village)
 	lighthouse.ground = terrain.height
 	lighthouse.build()
@@ -312,14 +312,14 @@ func _decorate() -> void:
 	houses.build()
 	add_child(houses)
 	var stems := {}
-	for name: String in Houses.HOMES:
-		if Houses.HOMES[name].get("kind", "") == "ground":
+	for name: String in Homes.ALL:
+		if Homes.ALL[name].get("kind", "") == "ground":
 			var t: Transform3D = houses.at[name]
 			var foot := Vector2((t * Vector3(0, 0, 1.1)).x, (t * Vector3(0, 0, 1.1)).z)
 			var out := Vector2(t.basis.z.x, t.basis.z.z).normalized()
-			stems[name] = terrain.ramal(foot, out) if Houses.HOMES[name].get("path", true) else [foot, foot + out * 2.3]
+			stems[name] = terrain.ramal(foot, out) if Homes.ALL[name].get("path", true) else [foot, foot + out * 2.3]
 	mail.place(stems, terrain.height)
-	mail.build(houses._weathered)
+	mail.build(HouseBuilder.weathered)
 	add_child(mail)
 	var blots := PackedVector4Array()
 	var dirs := PackedVector2Array()
@@ -581,6 +581,8 @@ func _boat_hint() -> void:
 		text = "F  descer" if not _spot.is_empty() else ""
 	elif _near_boat():
 		text = "F  entrar no barco"
+	if text == "" and not player.busy:      # coisa nova que so se registrou em nearby
+		text = nearby.hint()
 	if skipper.spare != "" and (text == "" or text == sitting.hint and not sitting.seated):
 		text = skipper.spare + ("     " + text if text != "" else "")
 	text = nearby.trim(text)
@@ -634,7 +636,7 @@ func _people() -> void:
 	shore.player = player
 	flora.player = player
 	lighthouse.player = player
-	lighthouse.can_use = func() -> bool: return not (player.busy or player.standing or player.boat or fishing.busy())
+	lighthouse.can_use = func() -> bool: return Free.now(self)
 	lighthouse.camera = camera
 	houses.player = player
 	houses.can_use = lighthouse.can_use
@@ -674,6 +676,13 @@ func _hud() -> void:
 	layer.add_child(purse)
 	nearby.world = self
 	layer.add_child(nearby)
+	nearby.join("historia", story, func() -> Vector3: return player.global_position, 0.0, true)
+	nearby.join("fala", chat, chat.where)
+	nearby.join("quadro", board, func() -> Vector3: return board.global_position)
+	nearby.join("barco", skipper, skipper.place, -1.1)
+	nearby.join("farol", lighthouse, lighthouse.door, -1.1)
+	nearby.join("porta", houses, houses.door, -1.1)
+	nearby.join("assento", sitting, sitting.place, 0.5)
 	compass.world = self
 	layer.add_child(compass)
 	backpack.world = self

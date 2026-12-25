@@ -6,10 +6,10 @@ Exemplo de uso: a capela, em `tools/houses/ignatius.py`.
 ## Como usar numa casa
 
 - No Blender, desenhe na malha `tex(m, "<textura>")`. A peça sai como `<casa>_t_<textura>` (ou `<casa>_int_t_<textura>` por dentro) e o
-  jogo põe a textura do nome sozinho (`_surfaces`, em `houses.gd`).
+  jogo põe a textura do nome sozinho (`surfaces`, em `house_builder.gd`).
 - Superfície inteira: `skin` (parede com furos), `floor` (piso), `block` (caixa), de `tools/houses/surfaces.py`. Não use `beam` nelas.
 - Folha de faixas: `beam`, `tube` e afins, com o número da fileira, como em `props`.
-- Telhado: `"roof": "telhas"` na casa em `houses.gd`, e `ROOF` com as fileiras (`LINING`: a do forro). Porta: `"leaf": "madeiras"` e `PAINT`.
+- Telhado: `"roof": "telhas"` na casa em `homes.gd`, e `ROOF` com as fileiras (`LINING`: a do forro). Porta: `"leaf": "madeiras"` e `PAINT`.
 
 ## Superfícies inteiras (repetem nos dois sentidos)
 

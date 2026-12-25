@@ -107,7 +107,7 @@ func _shop(c: Chat) -> void:
 	DayNight.hour = 10.0
 	await wait(0.4)
 	world.houses.inside = "lorraine"
-	(world.houses._rooms["lorraine"] as Node3D).visible = true
+	(world.houses.rooms["lorraine"] as Node3D).visible = true
 	await wait(0.2)
 	var her: Node3D = world.market.fishmonger.look
 	check(her.is_visible_in_tree(), "a Lorraine esta no balcao")
@@ -134,7 +134,7 @@ func _shop(c: Chat) -> void:
 	check(not c.talking and not player.rooted, "acabou o peixe, acabou a conversa")
 	await wait(2.0)
 	check(roundi(world.purse._shown) == Bag.coins, "o painel mostra as moedas")
-	(world.houses._rooms["lorraine"] as Node3D).visible = false
+	(world.houses.rooms["lorraine"] as Node3D).visible = false
 	world.houses.inside = ""
 
 
@@ -160,7 +160,7 @@ func _favor(c: Chat) -> void:
 			check(c.choices.visible, "%s pede %s" % [who, id])
 			await photo("pedido")
 			await press("acenar")
-			check(Bag.coins - had > Bag.price(id, 1.0) * ask.n and Bag.coins - had >= Lines.reward(ask) and Bag.count(id) == 0, "e paga acima da peixaria")
+			check(Bag.coins - had > Fish.price(id, 1.0) * ask.n and Bag.coins - had >= Lines.reward(ask) and Bag.count(id) == 0, "e paga acima da peixaria")
 			await press("acenar")
 			await press("acenar")
 			return

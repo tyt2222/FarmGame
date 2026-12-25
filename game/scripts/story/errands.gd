@@ -7,7 +7,7 @@ extends Node
 ## from, so nesse dia), tools (ferramentas que ja tem), hearts (coracoes com a pessoa), after (missoes ja feitas).
 ## Estacoes: DayNight.SEASONS, 0 = primavera.
 ## call: o que grita ao vir. say: a conversa; a ultima fala espera a resposta yes/no. sure/later: o que diz depois de cada uma.
-## wait: quando se fala com ela sem ter achado. item: o recurso (Bag.STUFF) que se leva de volta, que boia em at (Errands._where).
+## wait: quando se fala com ela sem ter achado. item: o id em Items que se leva de volta, que boia em at (Errands._where).
 ## fish, no lugar de item: um peixe comum desta especie, que ele mesmo pesca. gives: a peca da vara (RodParts) que se ganha. pace: a pressa com que vem.
 ## goal/back: o objetivo antes e depois de achar. thanks: a entrega. coins: a recompensa, alem de Affection.FAVOR.
 const ALL := {
@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 		if ALL[id].has("item"):
 			_float(id)
 	if not _bear:
-		_bear = (world.houses._rooms["barlow"] as Node3D).get_meta("t_pelucia", null)
+		_bear = (world.houses.rooms["barlow"] as Node3D).get_meta("t_pelucia", null)
 	if _bear:
 		_bear.visible = not ("ursinho" in asked or open("ursinho"))
 	if _coming != "":
@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 
 
 func _can() -> bool:
-	return world.houses.inside == "" and not world.chat.talking and not world.on_ship and not world.board.reading and not world.backpack.open and world.chat._free()
+	return world.houses.inside == "" and not world.on_ship and not world.backpack.open and world.chat._free()
 
 
 func _sees(who: String) -> bool:

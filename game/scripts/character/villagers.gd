@@ -287,7 +287,7 @@ func spot(who: String, plan: String, take := true) -> Dictionary:
 
 ## Da varanda ate o chao: o meio dela, o alto e o pe da escada.
 func _porch(home: String) -> Array:
-	var h: Dictionary = Houses.HOMES[home]
+	var h: Dictionary = Homes.ALL[home]
 	var t: Transform3D = world.houses.at[home]
 	var points: Array
 	if h.get("kind", "") == "ground":
@@ -302,8 +302,8 @@ func _porch(home: String) -> Array:
 
 ## Dentro de uma casa: no lugar pedido, num assento ou, em casa, numa cadeira livre e senao num canto.
 func _indoors(out: Dictionary, home: String, d: Dictionary, who: String, take: bool, base := "", plan := "") -> void:
-	var room: Transform3D = (world.houses._rooms[home] as Node3D).global_transform
-	var behind: Vector3 = world.houses.at[home] * Vector3(0, 0, -(Houses.HOMES[home].body as Vector3).y - 0.5)
+	var room: Transform3D = (world.houses.rooms[home] as Node3D).global_transform
+	var behind: Vector3 = world.houses.at[home] * Vector3(0, 0, -(Homes.ALL[home].body as Vector3).y - 0.5)
 	out.merge({"inside": true, "home": home, "door": home, "act": d.get("act", "parado"), "stem": [behind] + _porch(home)}, true)
 	var seats: Array = d.get("assentos", [])
 	if d.is_empty() and Seats.INSIDE.has(home) and not home in ["jo", "ignatius"]:
@@ -317,7 +317,7 @@ func _indoors(out: Dictionary, home: String, d: Dictionary, who: String, take: b
 	var spots: Array = d.at if d.has("at") else _room(home).corners
 	var k := maxi(0, _claim(who, base if d.has("at") else "canto " + home, range(spots.size()), plan if d.has("at") else "", take))
 	var q: Vector3 = spots[k]
-	var to: Vector3 = d.get("look", Vector3(0, 0, -float(Houses.HOMES[home].room.y) * 0.5))
+	var to: Vector3 = d.get("look", Vector3(0, 0, -float(Homes.ALL[home].room.y) * 0.5))
 	var dir := room.basis * (to - q)
 	out.merge({"key": "%s %s:%d" % [home, base, k], "pos": room * q, "yaw": atan2(dir.x, dir.z)}, true)
 
@@ -340,7 +340,7 @@ func _worker(out: Dictionary, job: String) -> void:
 		var p: Vector3 = shop.look.position
 		var f_: Vector3 = shop.look.transform.basis.z
 		out.merge({"key": "balcao da lorraine", "work": shop, "inside": true, "home": "lorraine", "door": "lorraine", "pos": p, "yaw": atan2(f_.x, f_.z),
-			"stem": [world.houses.at["lorraine"] * Vector3(0, 0, -Houses.HOMES["lorraine"].body.y - 0.5)] + _porch("lorraine")}, true)
+			"stem": [world.houses.at["lorraine"] * Vector3(0, 0, -Homes.ALL["lorraine"].body.y - 0.5)] + _porch("lorraine")}, true)
 		return
 	body = w.look
 	var f := body.transform.basis.z
@@ -364,8 +364,8 @@ func _claim(who: String, base: String, from: Array, plan: String, take: bool) ->
 func _room(home: String) -> Dictionary:
 	if _rooms.has(home):
 		return _rooms[home]
-	var size: Vector3 = Houses.HOMES[home].room
-	var room: Transform3D = (world.houses._rooms[home] as Node3D).global_transform
+	var size: Vector3 = Homes.ALL[home].room
+	var room: Transform3D = (world.houses.rooms[home] as Node3D).global_transform
 	var space := get_world_3d().direct_space_state
 	var ask := PhysicsShapeQueryParameters3D.new()
 	var cap := CapsuleShape3D.new()
@@ -443,7 +443,7 @@ func route(a: Dictionary, b: Dictionary, who: String) -> Array:
 		if not a.hidden and not b.hidden and (a.pos as Vector3).distance_to(b.pos) > 0.3:
 			legs.append({"way": _inner(a.home, a.pos, b.pos), "home": a.home})
 		return legs
-	var room := func(home: String) -> Vector3: return (world.houses._rooms[home] as Node3D).global_transform * Vector3(0, 0, -0.1)
+	var room := func(home: String) -> Vector3: return (world.houses.rooms[home] as Node3D).global_transform * Vector3(0, 0, -0.1)
 	if a.inside and not a.hidden:
 		legs.append({"way": _inner(a.home, a.pos, room.call(a.home)), "home": a.home})
 	var out := way(a, b, Routines.ALL[who].get("livre", false))
@@ -462,7 +462,7 @@ func distance(legs: Array) -> float:
 
 
 func _inner(home: String, a: Vector3, b: Vector3) -> PackedVector3Array:
-	var room: Transform3D = (world.houses._rooms[home] as Node3D).global_transform
+	var room: Transform3D = (world.houses.rooms[home] as Node3D).global_transform
 	var inv := room.affine_inverse()
 	var cells: PackedVector2Array = (_room(home).grid as AStarGrid2D).get_point_path(_cell(home, inv * a), _cell(home, inv * b))
 	if cells.is_empty():

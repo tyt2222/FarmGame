@@ -1,5 +1,5 @@
 """Otto Brandt, o ferreiro: um telhado so, com a forja aberta na frente (pilares de pedra, mureta e a empena de tabua com a
-bigorna) e a casa de pedra no fundo. O fogo e a fumaca sao shaders, postos pelo houses.gd.
+bigorna) e a casa de pedra no fundo. O fogo e a fumaca sao shaders, postos pelo house_builder.gd.
 Pedaco de build_houses.py: roda no mesmo espaco de nomes que ele e os outros arquivos desta pasta."""
 
 FORGE = (-1.8, 1.82)     # meio da forja

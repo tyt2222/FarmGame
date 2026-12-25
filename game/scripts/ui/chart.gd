@@ -317,9 +317,9 @@ func _make_room() -> void:
 ## Da para abrir agora? No leme tambem: o barco continua.
 func can_open() -> bool:
 	var p: Player = world.player
-	if open or _t > 0.0 or world.menu != null or world.story.scene or p.acting or world.chat.talking or world.decorate.on or world.backpack.open or not world._screen.visible:
+	if _t > 0.0 or Free.busy_screen(world) or p.acting or world.backpack.open or not world._screen.visible:
 		return false
-	if get_viewport().get_camera_3d() != world.camera or world.houses._busy or world.lighthouse.inside and p.busy:
+	if get_viewport().get_camera_3d() != world.camera or world.houses.moving or world.lighthouse.inside and p.busy:
 		return false
 	return world.ship.steering and not world.skipper._busy or world.skipper._free()
 

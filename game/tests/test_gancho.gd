@@ -94,6 +94,9 @@ func run() -> void:
 	check(await until(func() -> bool: return h.state == h.S.READY, 4.0), "tudo vai para a mochila")
 	hold("pescar", false)
 	await photo("f_ganhou")
+	for id: String in Items.ids():
+		check(Items.exists(id) and Items.get_info(id).id == id and Items.get_info(id).type in ["peixe", "recurso", "missao", "ferramenta"] and Items.name_of(id) != "" and Items.icons.has(id), "catalogo: %s tem nome e icone" % id)
+	check(not Items.exists("bau") and not Items.exists("nada"), "e o que nao se carrega nao esta nele")
 	var wood := Bag.stuff("madeira")
 	check(wood >= 3 and Bag.coins >= 5, "madeira e moedas (%d e %d)" % [wood, Bag.coins])
 	check(not w.pinned("tabuas").is_empty() and not w.pinned("tabuas").held, "o que nao foi tocado fica na agua")

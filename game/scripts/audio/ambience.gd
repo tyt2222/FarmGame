@@ -91,8 +91,8 @@ func _process(delta: float) -> void:
 
 ## Quantos moradores estao no salao da taverna.
 func company() -> int:
-	var room: Transform3D = (world.houses._rooms["jo"] as Node3D).transform.affine_inverse()
-	var size: Vector3 = Houses.HOMES["jo"].room
+	var room: Transform3D = (world.houses.rooms["jo"] as Node3D).transform.affine_inverse()
+	var size: Vector3 = Homes.ALL["jo"].room
 	var n := 0
 	for v: Villager in world.villagers.all.values():
 		var q := room * v.global_position
@@ -111,7 +111,7 @@ func _fire(home: String, at: Vector3) -> float:
 	if not HEARTHS.has(home):
 		return 0.0
 	var up: float = 0.3 if world.houses.inside != home else 1.0      # do andar de cima ouve-se pouco
-	return up * (1.0 if up < 1.0 else _near(at.distance_to((world.houses._rooms[home] as Node3D).transform * (HEARTHS[home][0] as Vector3)), 2.6))
+	return up * (1.0 if up < 1.0 else _near(at.distance_to((world.houses.rooms[home] as Node3D).transform * (HEARTHS[home][0] as Vector3)), 2.6))
 
 
 ## Dentro, conversa cheia; no andar de cima e do lado de fora da porta, so um fundo.

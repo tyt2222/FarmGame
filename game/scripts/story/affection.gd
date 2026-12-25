@@ -65,11 +65,11 @@ static func gain(name: String, n: int) -> bool:
 
 
 static func worth(name: String, id: String) -> int:
-	return RARE if Fishing.rare(id) != "" else LOVED if id in LOVES[name][0] else GIFT
+	return RARE if Fish.rare(id) != "" else LOVED if id in LOVES[name][0] else GIFT
 
 
 static func thanks(name: String, id: String) -> String:
-	return WONDER.pick_random() if Fishing.rare(id) != "" else str(LOVES[name][1]) if id in LOVES[name][0] else THANKS.pick_random()
+	return WONDER.pick_random() if Fish.rare(id) != "" else str(LOVES[name][1]) if id in LOVES[name][0] else THANKS.pick_random()
 
 
 ## Ja se conhecem: conversaram, ou a historia os apresentou.

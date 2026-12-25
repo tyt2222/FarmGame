@@ -1,21 +1,18 @@
 class_name Bag
 extends RefCounted
 ## O que o jogador carrega: moedas, peixes e recursos. Os oito primeiros espacos sao a barra (o 0 e o da vara, o 1 o do gancho) e os
-## outros a mochila. Peixes da mesma especie dividem o espaco, cada um com o seu peso; os recursos (STUFF) so tem a conta.
+## outros a mochila. Peixes da mesma especie dividem o espaco, cada um com o seu peso; os recursos (Items) so tem a conta.
 
 const BAR := 8
 const SLOTS := BAR + 24
 const TOOLS := 2                       # os primeiros da barra, que nao guardam nada
 const TOOL := ["vara", "gancho"]     # o que vai em cada um deles, depois de ganhar
-const STUFF := {"madeira": "Madeira", "ursinho": "Capitão Pompom"}  # recurso -> nome
 
 static var coins := 0
 static var tools: Array = []           # as ferramentas que ja ganhou (TOOL)
 static var slots: Array = _empty()     # {}, {id, kgs: pesos} ou {id, n}
 static var hand := -1                  # espaco do peixe que esta na mao, ou -1
 static var records := {}               # especie -> maior peso
-static var _rares := {}                # "especie:raro" -> os dados dos dois juntos
-static var icons := {}                 # especie, ou "vara" -> textura (Backpack)
 
 
 static func _empty() -> Array:
@@ -23,41 +20,6 @@ static func _empty() -> Array:
 	for i in SLOTS:
 		all.append({})
 	return all
-
-
-static func kind(id: String) -> Dictionary:
-	for f: Dictionary in Fishing.FISH:
-		if f.id == id:
-			return f
-	if _rares.has(id):
-		return _rares[id]
-	var r: Dictionary = Fishing.RARE.get(Fishing.rare(id), {})
-	var plain := {} if r.is_empty() else kind(Fishing.base(id))
-	if plain.is_empty() or id.count(":") != 1:
-		return {}
-	var f := plain.duplicate(true)
-	f.id = id
-	f.name = "%s %s" % [plain.name, r.name]
-	f.cm = [plain.cm[0] * r.cm[0] + plain.cm[1] * r.cm[1], plain.cm[0] * r.cm[2] + plain.cm[1] * r.cm[3]]
-	f.scale = (f.cm[0] + f.cm[1]) / (plain.cm[0] + plain.cm[1])      # quantas vezes o comprimento de um comum
-	f.pull = minf(plain.pull * r.pull, 1.95)
-	f.price = [plain.price[0] * r.worth, plain.price[1] * r.worth / pow(f.scale, 3.0)]      # o que um comum vale, vezes worth
-	f.lift = plain.lift and Fishing.rare(id) != "mini" or Fishing.rare(id).begins_with("gigante") and f.cm[0] > 60.0      # os gigantes, com as duas maos
-	if Fishing.golden(id):
-		f.tint = Fishing.GOLD
-	_rares[id] = f
-	return f
-
-
-static func weigh(kg: float) -> String:
-	if kg < 1.0:
-		return "%d g" % roundi(kg * 1000.0)
-	return ("%.1f kg" % kg).replace(".", ",") if kg < 10.0 else "%d kg" % roundi(kg)
-
-
-static func price(id: String, kg: float) -> int:
-	var f := kind(id)
-	return roundi(f.price[0] + f.price[1] * kg)
 
 
 # ------------------------------------------------------------------ peixes
@@ -75,7 +37,7 @@ static func add(id: String, kg: float) -> bool:
 	if free > 0:
 		slots[free] = {"id": id, "kgs": [kg]}
 	else:
-		coins += price(id, kg)
+		coins += Fish.price(id, kg)
 	return best
 
 
@@ -90,7 +52,7 @@ static func count(id := "") -> int:
 static func worth(i: int) -> int:
 	var sum := 0
 	for kg: float in slots[i].get("kgs", []):
-		sum += price(slots[i].id, kg)
+		sum += Fish.price(slots[i].id, kg)
 	return sum
 
 
@@ -169,7 +131,7 @@ static func give(id: String) -> int:
 			slots[i].kgs.erase(kg)
 			if slots[i].kgs.is_empty():
 				slots[i] = {}
-			return price(id, kg)
+			return Fish.price(id, kg)
 	return 0
 
 
@@ -189,11 +151,11 @@ static func label(i: int) -> String:
 	if s.is_empty():
 		return ""
 	if s.has("n"):
-		return "%s  ×%d" % [STUFF[s.id], s.n] if s.n > 1 or s.id == "madeira" else STUFF[s.id]
+		return "%s  ×%d" % [Items.name_of(s.id), s.n] if s.n > 1 or Items.ALL[s.id].get("counted", false) else Items.name_of(s.id)
 	var sum := 0.0
 	for kg: float in s.kgs:
 		sum += kg
-	return "%s%s   %s" % [kind(s.id).name, "  ×%d" % s.kgs.size() if s.kgs.size() > 1 else "", weigh(sum)]
+	return "%s%s   %s" % [Items.name_of(s.id), "  ×%d" % s.kgs.size() if s.kgs.size() > 1 else "", Fish.weigh(sum)]
 
 
 # ------------------------------------------------------------------ save
@@ -209,9 +171,9 @@ static func restore(from: Dictionary) -> void:
 	records = from.get("recordes", {})
 	var all: Array = from.get("espacos", [])
 	for i in mini(all.size(), SLOTS):
-		if not kind(str(all[i].get("id", ""))).is_empty() and all[i].get("kgs") is Array and not all[i].kgs.is_empty():
+		if Items.is_fish(str(all[i].get("id", ""))) and all[i].get("kgs") is Array and not all[i].kgs.is_empty():
 			slots[i] = {"id": all[i].id, "kgs": all[i].kgs}
-		elif STUFF.has(str(all[i].get("id", ""))) and int(all[i].get("n", 0)) > 0:
+		elif Items.is_stuff(str(all[i].get("id", ""))) and int(all[i].get("n", 0)) > 0:
 			slots[i] = {"id": all[i].id, "n": int(all[i].n)}
 	for i in TOOLS:      # save de antes do gancho: o que estava no lugar dele muda de espaco
 		for k in range(TOOLS, SLOTS):
