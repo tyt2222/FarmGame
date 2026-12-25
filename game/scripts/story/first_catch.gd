@@ -32,6 +32,7 @@ func _process(delta: float) -> void:
 ## Entregou: ele volta para a rotina.
 func finish() -> void:
 	Chat.paid = true
+	world.chat._warm(WHO, Affection.FAVOR)
 	world.villagers.plans.erase(WHO)
 	Bag.coins += PAY
 	world.chat._pay(PAY)

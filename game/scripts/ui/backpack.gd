@@ -1,6 +1,7 @@
 class_name Backpack
 extends Control
-## Mochila no canto da tela (Tab ou clique abre) e o painel do inventario (Bag). Com ela aberta, um clique passa o item da barra para
+## Mochila no canto da tela (Tab ou clique abre), com tres abas: o inventario (Bag), as amizades (Friends) e as missoes (Quests).
+## No inventario, um clique passa o item da barra para
 ## ela e de volta. Aqui tambem se fotografam os modelos que servem de icone.
 
 const ICON := 104.0
@@ -8,18 +9,30 @@ const COLUMNS := 8
 const ROWS := 3
 const SIDE := 46.0
 const GAP := 5.0
+const TABS := ["Mochila", "Amizades", "Missões"]
+const TAB := Vector2(132, 38)
+const TOP := 128.0             # onde comecam as abas
 
+var world
 var open := false
+var page := 0                 # de TABS
+var friends := Friends.new()
+var quests := Quests.new()
 var _icon: ViewportTexture
 var _t := 0.0                # 0 fechado, 1 aberto
 var _bump := 0.0
 var _hover := false
 var _over := -1              # espaco sob o mouse
+var _tab := -1               # e a aba
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	for p: Control in [friends, quests]:
+		p.set("world", world)
+		p.visible = false
+		add_child(p)
 	var model: Node3D = load("res://assets/backpack.glb").instantiate()
 	model.rotation.y = -0.5
 	_icon = _shoot(model, 1.5, Vector3(0, 0.64, 0), Vector3(0, 0.45, 1.0), int(ICON * 2.0))
@@ -82,12 +95,36 @@ func _button() -> Rect2:
 
 func _panel() -> Rect2:
 	var s := Vector2(COLUMNS * SIDE + (COLUMNS - 1) * GAP + 28, ROWS * SIDE + (ROWS - 1) * GAP + 30)
-	return Rect2((size - s) * 0.5 - Vector2(0, 30), s)
+	return Rect2(Vector2((size.x - s.x) * 0.5, TOP + TAB.y), s)
+
+
+func _tab_at(i: int) -> Rect2:
+	return Rect2(Vector2(size.x * 0.5 + (i - TABS.size() * 0.5) * (TAB.x + 6.0) + 3.0, TOP), TAB)
 
 
 func toggle() -> void:
 	open = not open
 	_bump = 1.0
+	_turn()
+
+
+## Abre nesta aba; se ja esta nela, fecha.
+func show_page(i: int) -> void:
+	open = not (open and page == i)
+	page = i
+	_turn()
+
+
+func _turn() -> void:
+	_over = -1
+	for p: Control in [friends, quests]:
+		p.visible = open and page == (1 if p == friends else 2)
+		p.position = Vector2(roundf((size.x - p.size.x) * 0.5), TOP + TAB.y)
+
+
+## Conversa, cena ou arrumacao: a mochila fecha.
+func _away() -> bool:
+	return world.menu != null or world.story.scene or world.chat.talking or world.board.reading or world.decorate.on
 
 
 ## Algo novo caiu aqui dentro: um pulinho.
@@ -103,28 +140,52 @@ func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	if e is InputEventKey and e.pressed and not e.echo and (e.physical_keycode == KEY_TAB or (open and e.physical_keycode == KEY_ESCAPE)):
-		toggle()
+		if open or not _away():
+			toggle()
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("missoes") and not e.is_echo() and not _away() and not Music.busy():
+		show_page(2)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion:
+		_tab = -1
+		for i in TABS.size() if open else 0:
+			if _tab_at(i).has_point(e.position):
+				_tab = i
 		var over := _button().has_point(e.position)
 		if over != _hover:
 			_hover = over
 			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over else Input.CURSOR_ARROW)
 		_over = -1
-		for i in COLUMNS * ROWS if open else 0:
+		for i in COLUMNS * ROWS if open and page == 0 else 0:
 			if _cell(i).has_point(e.position):
 				_over = i
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 		if _button().has_point(e.position):
 			toggle()
 			get_viewport().set_input_as_handled()
-		elif open and _panel().has_point(e.position):
+		elif open and _which(e.position) >= 0:
+			if _which(e.position) != page:
+				show_page(_which(e.position))
+				Sfx.play(self, "escolha", 0.5)
+			get_viewport().set_input_as_handled()
+		elif open and page == 0 and _panel().has_point(e.position):
 			if _over >= 0:
 				Bag.move(Hotbar.SLOTS + _over)
 			get_viewport().set_input_as_handled()   # clique no painel nao joga a boia
 
 
+func _which(at: Vector2) -> int:
+	for i in TABS.size():
+		if _tab_at(i).has_point(at):
+			return i
+	return -1
+
+
 func _process(delta: float) -> void:
+	if open and _away():
+		open = false
+	if friends.visible != (open and page == 1) or quests.visible != (open and page == 2) or quests.visible and quests.position.x != roundf((size.x - quests.size.x) * 0.5):
+		_turn()
 	_t = move_toward(_t, 1.0 if open else 0.0, delta * 7.0)
 	_bump = move_toward(_bump, 0.0, delta * 4.0)
 	for s: Dictionary in Bag.slots:
@@ -135,6 +196,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _t > 0.0:
+		_draw_tabs()
+	if _t > 0.0 and page == 0:
 		var p := _panel()
 		p.position.y += (1.0 - _t) * 14.0
 		Hotbar.tray(self, p, _t)
@@ -147,9 +210,30 @@ func _draw() -> void:
 	# a mochila, que da um pulinho ao abrir e cresce um pouco sob o mouse
 	var b := _button().grow((3.0 if _hover else 0.0) + 5.0 * sin(_bump * PI))
 	draw_texture_rect(_icon, b, false)
+	if quests.fresh():      # missao nova
+		var dot := _button().position + Vector2(ICON - 12, 14)
+		draw_circle(dot, 11.0, Color("#3a2416"), true, -1.0, true)
+		draw_circle(dot, 9.0, Color("#c9483c"), true, -1.0, true)
+		draw_string(get_theme_default_font(), dot + Vector2(-9, 6), "!", HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Color("#f6ead2"))
 	# a tecla
 	var key := Rect2(_button().position + Vector2(-18, ICON - 18), Vector2(38, 23))
 	Hotbar.blob(self, Rect2(key.position + Vector2(0, 2), key.size), Vector4(7, 7, 9, 9), Color("#3a2416"), 0.5)
 	Hotbar.blob(self, key.grow(-1.5), Vector4(6, 6, 8, 8), Color("#f1e2bd"), 0.5)
 	var font := get_theme_default_font()
 	draw_string(font, key.position + Vector2(0, 16), "TAB", HORIZONTAL_ALIGNMENT_CENTER, key.size.x, 12, Color("#4a2f1c"))
+
+
+func _draw_tabs() -> void:
+	var font := get_theme_default_font()
+	for i in TABS.size():
+		var on := i == page
+		var r := _tab_at(i)
+		r = r.grow_individual(0, 0 if on else -5, 0, 6)
+		var round := Vector4(13, 15, 3, 3)
+		Hotbar.blob(self, r.grow(2.0), round, Color(Color("#3a2416"), _t), 0.8, i)
+		Hotbar.blob(self, r, round, Color(Color("#b08a4c" if on else "#7a5c33"), _t), 0.8, i)
+		Hotbar.blob(self, r.grow_individual(-4, -4, -4, 0), round - Vector4(3, 3, 0, 0), Color(Color("#5a4334" if on or i == _tab else "#2f211b"), _t), 0.5, i)
+		var text: String = TABS[i]
+		draw_string(font, Vector2(r.position.x, r.position.y + (27 if on else 23)), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18 if on else 16, Color(Color("#ffc46b" if on else "#f6ead2"), _t * (1.0 if on else 0.75)))
+		if i == 2 and quests.fresh():
+			draw_circle(Vector2(r.end.x - 13, r.position.y + 13), 5.0, Color(Color("#c9483c"), _t), true, -1.0, true)

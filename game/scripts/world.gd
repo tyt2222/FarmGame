@@ -57,7 +57,7 @@ var compass := Compass.new()
 var held := HeldFish.new()
 var chat := Chat.new()
 var jonah := FirstCatch.new()
-var quests := Quests.new()
+var hearts := HeartScenes.new()
 var nearby := Nearby.new()
 var board := NoticeBoard.new()
 var day := DayNight.new()
@@ -126,6 +126,8 @@ func _ready() -> void:
 	add_child(chat)
 	jonah.world = self
 	add_child(jonah)
+	hearts.world = self
+	add_child(hearts)
 	board.world = self
 	add_child(board)
 	fishing.film = story.film
@@ -1255,12 +1257,11 @@ func _hud() -> void:
 	layer.add_child(hotbar)
 	layer.add_child(clock)
 	layer.add_child(purse)
-	quests.world = self
-	layer.add_child(quests)
 	nearby.world = self
 	layer.add_child(nearby)
 	compass.world = self
 	layer.add_child(compass)
+	backpack.world = self
 	layer.add_child(backpack)
 	throttle.ship = ship
 	layer.add_child(throttle)

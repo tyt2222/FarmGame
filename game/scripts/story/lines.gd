@@ -1,8 +1,8 @@
 class_name Lines
 ## O que cada morador diz no dia a dia, fora das cenas. nome: como aparece no balao; com: depois de "conversar com"; tint: a cor do nome.
-## Falas: geral, chuva, noite e amizade (de quem ja conversou bastante). Entre *asteriscos* sai destacado. O jogador nunca tem genero.
+## Falas: geral, chuva, noite e amizade (com dois coracoes). Entre *asteriscos* sai destacado. O jogador nunca tem genero.
 
-const FRIEND := 5              # conversas (uma por dia) para ouvir as falas de amizade
+const FRIEND := Affection.CLOSE * Affection.HEART      # pontos para ouvir as falas de amizade
 
 const ALL := {
 	"Ben Hale": {"nome": "Ben", "com": "o Ben", "tint": "#a2553a",

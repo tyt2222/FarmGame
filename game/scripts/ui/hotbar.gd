@@ -36,7 +36,7 @@ func _slot(i: int) -> Rect2:
 
 
 func pick(i: int) -> void:
-	if backpack.open:          # com a mochila aberta o clique guarda nela
+	if backpack.open and backpack.page == 0:          # com a mochila aberta o clique guarda nela
 		Bag.move(i)
 		return
 	if fishing.busy() or i < Bag.TOOLS and not Bag.TOOL[i] in Bag.tools:

@@ -66,7 +66,8 @@ func run() -> void:
 ## Pede tres peixes, reclama se faltam, paga e deixa os peixes; e a aba de missoes liga e desliga o rastreio.
 func _favor(g: Guide) -> void:
 	var c: Chat = world.chat
-	var q: Quests = world.quests
+	var b: Backpack = world.backpack
+	var q: Quests = b.quests
 	await press("acenar")
 	await wait(0.6)
 	check(g.hush and g._slide < 0.1, "conversando, o objetivo some da tela")
@@ -75,8 +76,10 @@ func _favor(g: Guide) -> void:
 	check(Chat.asked and g.goal == "Pesque 3 peixes (0 de 3)", "ele pede os peixes: " + g.goal)
 	await wait(0.6)
 	check(not g.hush and g._slide > 0.9 and g.target.call() == Vector3.INF, "o objetivo volta, sem apontar ninguem")
-	await _tap(q.get_global_rect().get_center())
-	check(q.open and q._all.size() == 1, "a aba abre a lista")
+	check(q.fresh(), "missao nova acende a bolinha na mochila")
+	await key(KEY_TAB)
+	await _tap(b._tab_at(2).get_center())
+	check(b.open and q.visible and q._all.size() == 1 and not q.fresh(), "a aba Missoes da mochila mostra a lista")
 	await wait(0.4)
 	await photo("c_missoes")
 	await _tap(q.global_position + q._row(0).get_center())
@@ -87,7 +90,11 @@ func _favor(g: Guide) -> void:
 	await wait(0.5)
 	check(Quests.tracked == "jonah" and g._slide > 0.9, "e ligar de novo traz de volta")
 	await key(KEY_J)
-	check(not q.open, "J fecha")
+	check(not b.open and not q.visible, "J fecha")
+	await key(KEY_J)
+	check(b.open and b.page == 2, "e abre direto nas missoes")
+	await key(KEY_J)
+	b.page = 0
 	Bag.add("sardinha", 0.05)
 	Bag.add("pargo", 0.9)
 	await _meet("Grandpa Jonah")

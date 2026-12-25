@@ -9,8 +9,10 @@ const COUNTER := 2.6           # com um balcao ou uma bancada no meio
 const LEAVE := 3.8
 const HOOK := 60               # quanto o Otto cobra pelo gancho
 
-static var bonds := {}         # nome -> dias em que conversaram (mais os pedidos atendidos)
+static var bonds := {}         # nome -> pontos de amizade (Affection)
 static var met := {}           # nome -> o ultimo dia
+static var gifts := {}         # nome -> dia do ultimo presente
+static var scenes := {}        # nome -> coracoes da ultima cena especial vista (HeartScenes)
 static var served := {}        # nome -> dia em que recebeu o que pediu
 static var asked := false      # o Jonah ja pediu os peixes (FirstCatch)
 static var paid := false       # e ja pagou
@@ -32,12 +34,14 @@ func _ready() -> void:
 
 
 static func store() -> Dictionary:
-	return {"lacos": bonds, "dias": met, "pedidos": served, "gancho": sent, "jonah": asked, "aula": paid}
+	return {"lacos": bonds, "dias": met, "presentes": gifts, "cenas": scenes, "pedidos": served, "gancho": sent, "jonah": asked, "aula": paid}
 
 
 static func restore(from: Dictionary) -> void:
 	bonds = from.get("lacos", {})
 	met = from.get("dias", {})
+	gifts = from.get("presentes", {})
+	scenes = from.get("cenas", {})
 	served = from.get("pedidos", {})
 	sent = bool(from.get("gancho", false))
 	asked = bool(from.get("jonah", false))
@@ -107,9 +111,15 @@ func talk(name: String) -> void:
 	var first: bool = int(met.get(name, -1)) != DayNight.day
 	if first:
 		met[name] = DayNight.day
-		bonds[name] = int(bonds.get(name, 0)) + 1
+		_warm(name, Affection.TALK)
 	var turn := _turn
-	if name == "Lorraine Pike" and _working(name):
+	if _giftable() and await _gift(turn):
+		pass
+	elif turn != _turn:
+		return
+	elif world.hearts.ready(name):
+		await _invite(turn)
+	elif name == "Lorraine Pike" and _working(name):
 		await _shop(turn)
 	elif name == "Ben Hale" and _working(name) and Story.step == Story.FREE:
 		await _yard(turn)
@@ -491,6 +501,54 @@ func _furniture(turn: int) -> bool:
 	return bought
 
 
+# ------------------------------------------------------------------ amizade
+## Mais amigos: um coracao sobe da cabeca e, quando enche mais um, aparece o aviso.
+func _warm(name: String, n: int) -> void:
+	if Affection.points(name) >= Affection.most(name) * Affection.HEART:
+		return
+	var full := Affection.gain(name, n)
+	var body: ModularCharacter = world.story._body(name)
+	world.story.guide.cheer(func() -> Vector3: return world.story._head(body) if is_instance_valid(body) else Vector3.INF, 3 if full else 2 if n >= Affection.LOVED else 1)
+	if full:
+		var h := Affection.hearts(name)
+		Net.panel.toast("Amizade com %s: %d %s" % [Lines.ALL[name].com, h, "coração" if h == 1 else "corações"])
+
+
+## Com um peixe na mao, da para dar de presente: um por dia. No balcao da Lorraine peixe na mao e venda, e o do pedido e do pedido.
+func _giftable() -> bool:
+	if Story.step != Story.FREE or Bag.hand < 0 or int(gifts.get(who, -1)) == DayNight.day or who == "Lorraine Pike" and _working(who) or who == FirstCatch.WHO and not paid:
+		return false
+	var asks := Lines.asks(DayNight.day)
+	return not (asks.has(who) and not done(who) and asks[who].id == Bag.slots[Bag.hand].id)
+
+
+## Devolve se deu.
+func _gift(turn: int) -> bool:
+	var id: String = Bag.slots[Bag.hand].id
+	var fish: String = Bag.kind(id).name.to_lower()
+	if await _ask(turn, "Olá! O que você tem aí na mão?", [{"text": "É um presente: %s" % fish, "icon": Bag.icons[id]}, {"text": "Nada, só vim conversar"}]) != 0:
+		return false
+	Bag.give(id)
+	gifts[who] = DayNight.day
+	_warm(who, Affection.worth(who, id))
+	Sfx.play(self, "coleta", 0.7)
+	SaveGame.store(world)
+	await _line(turn, Affection.thanks(who, id))
+	return true
+
+
+## Tem uma cena especial para mostrar: leva o jogador, ou espera outro dia.
+func _invite(turn: int) -> void:
+	var name := who
+	var k := await _ask(turn, HeartScenes.waiting(name).invite, [{"text": "Vamos!"}, {"text": "Agora não"}])
+	if k == 0:
+		_end()
+		await world.hearts.play(name)
+	elif k == 1:
+		HeartScenes.later[name] = DayNight.day
+		await _line(turn, "Tudo bem, fica para outro dia.")
+
+
 # ------------------------------------------------------------------ pedidos
 func _asked(turn: int, first: bool) -> void:
 	var ask: Dictionary = Lines.asks(DayNight.day)[who]
@@ -505,7 +563,7 @@ func _asked(turn: int, first: bool) -> void:
 			Bag.give(ask.id)
 		Bag.coins += sum
 		served[who] = DayNight.day
-		bonds[who] = int(bonds.get(who, 0)) + 2
+		_warm(who, Affection.ASK)
 		_pay(sum)
 		await _line(turn, "Era disso que eu precisava! Tome, *%d moedas*. Muito obrigad%s!" % [sum, "o" if str(Lines.ALL[who].com).begins_with("o ") else "a"])
 

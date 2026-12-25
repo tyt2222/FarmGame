@@ -1,24 +1,21 @@
 class_name Quests
 extends Control
-## As missoes: a aba embaixo das moedas abre a lista (clique ou J), e cada uma liga ou desliga o rastreio, que e o objetivo no canto da
+## A aba Missoes da mochila (Backpack; o J abre direto nela): cada uma liga ou desliga o rastreio, que e o objetivo no canto da
 ## tela com o balaozinho (Guide). So uma e rastreada por vez. As missoes: o passo da historia, o favor do Jonah, o gancho do Otto e
 ## os pedidos aceitos no quadro (NoticeBoard).
 
 const OFF := "-"               # o jogador desligou o rastreio
-const TAB := 40.0
 const ROW := 62.0
-const WIDE := 400.0
+const WIDE := 520.0
 
 static var tracked := ""       # id da missao; vazio: a primeira que houver
 static var taken: Array = []   # quem fez os pedidos aceitos no quadro
-static var seen: Array = []    # ids ja vistos na lista: as outras acendem a bolinha na aba
+static var seen: Array = []    # ids ja vistos na lista: as outras acendem a bolinha na mochila
 
 var world
-var open := false
 var _all: Array = []           # {id, title, goal, target}
 var _guiding := false
-var _over := -2                # -1 a aba, 0.. a linha
-var _t := 0.0
+var _over := -1
 
 
 static func store() -> Dictionary:
@@ -44,30 +41,20 @@ static func take(name: String) -> void:
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
-	set_anchors_preset(PRESET_TOP_RIGHT)
 	_fit()
 
 
-func _down() -> float:
-	return 14.0 + Clock.DIGIT.y + 34.0 + Clock.DAY_ROW + 10.0 + 44.0 + 10.0
-
-
-func _tab() -> Rect2:
-	var wide := Clock.STEP * 4.0 + Clock.COLON + 32.0
-	return Rect2(size.x - wide, 0, wide, TAB)
-
-
 func _row(i: int) -> Rect2:
-	return Rect2(14, TAB + 22 + i * ROW, WIDE - 28, ROW - 6)
+	return Rect2(14, 13 + i * ROW, WIDE - 28, ROW - 6)
 
 
-## So a aba, ou a aba e a lista: o que fica de fora continua sendo do jogo.
 func _fit() -> void:
-	var s := Vector2(WIDE, TAB + 36.0 + maxi(1, _all.size()) * ROW) if open else Vector2(Clock.STEP * 4.0 + Clock.COLON + 32.0, TAB)
-	offset_left = -14.0 - s.x
-	offset_right = -14.0
-	offset_top = _down()
-	offset_bottom = _down() + s.y
+	size = Vector2(WIDE, 32.0 + maxi(2, _all.size()) * ROW)
+
+
+## Ha missao que o jogador ainda nao viu na lista?
+func fresh() -> bool:
+	return _all.any(func(q: Dictionary) -> bool: return not q.id in seen)
 
 
 # ------------------------------------------------------------------ as missoes de agora
@@ -106,8 +93,7 @@ func _to(name: String) -> Callable:
 	return func() -> Vector3: return world.board.person(name)
 
 
-func _process(delta: float) -> void:
-	_t += delta
+func _process(_delta: float) -> void:
 	var before := _all.size()
 	_all = list()
 	var ids := _all.map(func(q: Dictionary) -> String: return q.id)
@@ -127,24 +113,14 @@ func _process(delta: float) -> void:
 			guide.goal = ""
 			_guiding = false
 	guide.hush = world.chat.talking or world.board.reading or world.decorate.on or tracked == OFF
-	if open and (world.story.scene or world.chat.talking or world.board.reading or world.backpack.open or world.decorate.on):
-		show_list(false)
-	if open:
+	if is_visible_in_tree():
 		for id: String in ids:
 			if not id in seen:
 				seen.append(id)
 	if before != _all.size():
 		_fit()
-	queue_redraw()
-
-
-func show_list(on: bool) -> void:
-	if on == open:
-		return
-	open = on
-	_over = -2
-	_fit()
-	Sfx.play(self, "escolha", 0.6)
+	if visible:
+		queue_redraw()
 
 
 ## Liga o rastreio desta, ou desliga se ja era ela.
@@ -157,58 +133,30 @@ func following(id: String) -> bool:
 	return tracked == id or tracked == "" and not _all.is_empty() and _all[0].id == id
 
 
-func _unhandled_key_input(e: InputEvent) -> void:
-	if not is_visible_in_tree() or not e.pressed or e.is_echo() or world.story.scene or world.menu != null:
-		return
-	if e.is_action("missoes") and not world.chat.talking and not world.board.reading and not world.decorate.on:
-		show_list(not open)
-	elif open and e.is_action("ui_cancel"):
-		show_list(false)
-	else:
-		return
-	get_viewport().set_input_as_handled()
-
-
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouse:
-		_over = -1 if _tab().has_point(e.position) else -2
-		for i in _all.size() if open else 0:
+		_over = -1
+		for i in _all.size():
 			if _row(i).has_point(e.position):
 				_over = i
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		if _over == -1:
-			show_list(not open)
-		elif _over >= 0:
-			track(_all[_over].id)
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _over >= 0:
+		track(_all[_over].id)
 	accept_event()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
-		_over = -2
+		_over = -1
 
 
 # ------------------------------------------------------------------ desenho
 func _draw() -> void:
 	var font := get_theme_default_font()
 	var ink := Color("#f6ead2")
-	var tab := _tab()
-	Hotbar.tray(self, tab)
-	if _over == -1 or open:
-		Hotbar.blob(self, tab.grow_individual(-7, -7, -7, -8), Vector4(8, 9, 12, 10), Color("#5a4334"), 0.5)
-	draw_string(font, tab.position + Vector2(14, 26), "Missões", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
-	var fresh := _all.any(func(q: Dictionary) -> bool: return not q.id in seen)
-	var dot := Vector2(tab.end.x - 20, tab.position.y + 19.5)
-	if fresh:
-		draw_circle(dot, 9.0 + 0.8 * sin(_t * 4.0), Color("#b8483c"), true, -1.0, true)
-	var many := str(_all.size())
-	draw_string(font, dot + Vector2(-font.get_string_size(many, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * 0.5, 6), many, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink if fresh else Clock.ON)
-	if not open:
-		return
-	Hotbar.tray(self, Rect2(0, TAB + 8, size.x, size.y - TAB - 8))
+	Hotbar.tray(self, Rect2(Vector2.ZERO, size))
 	if _all.is_empty():
-		draw_string(font, Vector2(24, TAB + 44), "Nenhuma missão agora.", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
-		draw_string(font, Vector2(24, TAB + 67), "Veja o quadro de pedidos do prefeito.", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(ink, 0.65))
+		draw_string(font, Vector2(24, 44), "Nenhuma missão agora.", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
+		draw_string(font, Vector2(24, 68), "Veja o quadro de pedidos do prefeito.", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(ink, 0.65))
 	for i in _all.size():
 		var r := _row(i)
 		var on := following(_all[i].id)

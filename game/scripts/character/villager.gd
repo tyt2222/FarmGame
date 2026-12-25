@@ -34,6 +34,7 @@ var _act := ""
 var _stuck := 0.0
 var _opened := false
 var _waiting := false       # parado ate o jogador chegar perto
+var aside := false              # fora da cena especial de outra pessoa (HeartScenes): nao aparece
 
 
 func _ready() -> void:
@@ -123,7 +124,7 @@ func _place(p: Vector3, yaw: float, turn: float) -> void:
 
 ## Aparece? Dentro de casa, so para quem esta na mesma sala.
 func shown() -> bool:
-	if spot.hidden and not walking or spot.work and not walking:
+	if aside or spot.hidden and not walking or spot.work and not walking:
 		return false
 	return crowd.world.houses.inside == (legs[leg].home if walking else spot.home if spot.inside else "")
 

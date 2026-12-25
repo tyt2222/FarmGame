@@ -9,6 +9,7 @@ var target := func() -> Vector3: return Vector3.INF
 var bars := false
 var quiet := false                           # durante uma cena so ficam as faixas
 var hush := false                            # conversando, ou com o rastreio desligado (Quests): some tudo daqui
+var _cheers: Array = []                      # coracoes subindo de alguem: {at, n, t}
 var _shown := 0.0
 var _slide := 0.0
 var _art := Control.new()
@@ -34,8 +35,30 @@ func _process(delta: float) -> void:
 	_art.queue_redraw()
 
 
+## n coracoes sobem deste lugar.
+func cheer(at: Callable, n: int) -> void:
+	_cheers.append({"at": at, "n": n, "t": 0.0})
+
+
+func _draw_cheers() -> void:
+	var cam := _art.get_viewport().get_camera_3d()
+	for c: Dictionary in _cheers:
+		c.t += get_process_delta_time()
+		var p: Vector3 = c.at.call()
+		if not cam or p == Vector3.INF or cam.is_position_behind(p):
+			continue
+		var from := cam.unproject_position(p)
+		for i: int in c.n:
+			var t := clampf((c.t - i * 0.18) / 1.6, 0.0, 1.0)
+			if t > 0.0 and t < 1.0:
+				var at := from + Vector2((i - (c.n - 1) * 0.5) * 30.0 + 44.0 + 5.0 * sin(t * 7.0 + i), 34.0 - 66.0 * t)
+				Affection.heart(_art, at, 24.0 * minf(1.0, t * 6.0), 1.0, Color(Affection.RED, minf(1.0, (1.0 - t) * 3.0)))
+	_cheers = _cheers.filter(func(c: Dictionary) -> bool: return c.t < 2.4)
+
+
 func _paint() -> void:
 	var room := _art.get_viewport_rect().size
+	_draw_cheers()
 	if _shown > 0.0:
 		var h := BAR * smoothstep(0.0, 1.0, _shown)
 		_art.draw_rect(Rect2(0, 0, room.x, h), Color("#120d0f"))
