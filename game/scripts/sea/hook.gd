@@ -320,7 +320,7 @@ func _come_home() -> void:
 	if gift == "-":
 		_say("A mochila está cheia: abra um espaço e tente de novo")
 	elif gift != "":
-		_say("Você achou: %s!" % Bag.STUFF[gift])
+		_say("Você achou: %s!" % Items.name_of(gift))
 	hauled.emit(wood, coins)
 
 

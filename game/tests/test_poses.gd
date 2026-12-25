@@ -87,8 +87,8 @@ func _held_fish() -> void:
 		var held := HeldFish.new()
 		held.look = player.look
 		player.look.add_child(held)
-		for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id) + RARES + BIGGEST:
-			var kind := Bag.kind(id.trim_suffix(" maior"))
+		for id: String in Fish.ALL.map(func(x: Dictionary) -> String: return x.id) + RARES + BIGGEST:
+			var kind := Fish.info(id.trim_suffix(" maior"))
 			held.hold(kind.id, kind.fat * pow(kind.cm[1] * 0.01, 3.0) if id.ends_with(" maior") else 0.0)
 			for gait: String in ["parado", "andar", "correr"]:
 				player.look.play(gait, 1.0, 0.0)

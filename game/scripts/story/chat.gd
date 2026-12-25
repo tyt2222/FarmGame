@@ -340,7 +340,7 @@ func _shop(turn: int) -> void:
 		var n := Bag.count() - kept
 		var mine := {"text": "Vender o que está na mão", "on": held, "note": "nada na mão"}
 		if held:
-			mine.note = "%s%s" % [Bag.kind(Bag.slots[hand].id).name, " ×%d" % Bag.slots[hand].kgs.size() if Bag.slots[hand].kgs.size() > 1 else ""]
+			mine.note = "%s%s" % [Fish.info(Bag.slots[hand].id).name, " ×%d" % Bag.slots[hand].kgs.size() if Bag.slots[hand].kgs.size() > 1 else ""]
 			mine.coins = Bag.worth(hand)
 		var all := {"text": "Vender todos", "on": n > 0, "note": "nenhum peixe"}
 		if n > 0:
@@ -350,7 +350,7 @@ func _shop(turn: int) -> void:
 			all.note = "%d comuns, os raros ficam" % n if n > 0 else "raro só se vende na mão"
 		match await _ask(turn, text, [mine, all, {"text": "Conversar"}, {"text": "Até logo"}]):
 			0:
-				var f := Bag.kind(Bag.slots[hand].id)
+				var f := Fish.info(Bag.slots[hand].id)
 				text = "Que beleza de %s! Aqui estão *%d moedas*." % [str(f.name).to_lower(), _pay(Bag.sell(hand))]
 			1:
 				text = "Levo tudo! São *%d moedas* para você." % _pay(Bag.sell())
@@ -545,7 +545,7 @@ func _furniture(turn: int) -> bool:
 		for id: String in Furniture.SALE:
 			var c: Dictionary = Furniture.KINDS[id]
 			var n := Furniture.owned(id)
-			options.append({"text": c.name, "icon": Bag.icons[id], "coins": c.price, "on": Bag.coins >= c.price,
+			options.append({"text": c.name, "icon": Items.icons[id], "coins": c.price, "on": Bag.coins >= c.price,
 				"note": "faltam %d" % (c.price - Bag.coins) if c.price > Bag.coins else "tem %d" % n if n > 0 else "comprar"})
 		options.append({"text": "Voltar"})
 		var k := await _ask(turn, "Faço tudo de *madeira boa*. Escolha à vontade." if not bought else "Boa escolha! Vai mais algum?", options, from)
@@ -582,8 +582,8 @@ func _giftable() -> bool:
 ## Devolve se deu.
 func _gift(turn: int) -> bool:
 	var id: String = Bag.slots[Bag.hand].id
-	var fish: String = Bag.kind(id).name.to_lower()
-	if await _ask(turn, "Olá! O que você tem aí na mão?", [{"text": "É um presente: %s" % fish, "icon": Bag.icons[id]}, {"text": "Nada, só vim conversar"}]) != 0:
+	var fish: String = Fish.info(id).name.to_lower()
+	if await _ask(turn, "Olá! O que você tem aí na mão?", [{"text": "É um presente: %s" % fish, "icon": Items.icons[id]}, {"text": "Nada, só vim conversar"}]) != 0:
 		return false
 	Bag.give(id)
 	gifts[who] = DayNight.day
@@ -634,7 +634,7 @@ func _pays(ask: Dictionary) -> int:
 	kgs.sort()
 	var worth := 0
 	for kg: float in kgs.slice(0, ask.n):
-		worth += Bag.price(ask.id, kg)
+		worth += Fish.price(ask.id, kg)
 	return maxi(Lines.reward(ask), ceili(worth * Lines.LEAST))
 
 

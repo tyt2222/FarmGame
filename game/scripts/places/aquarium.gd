@@ -33,7 +33,7 @@ static func fill(host: Node3D, where: Transform3D, size: Vector3, kinds: Array) 
 	var long := maxf(size.x, size.z)
 	var wide := minf(size.x, size.z)
 	for i in kinds.size():
-		var f := Fishing.make_part("peixe_" + str(kinds[i]))
+		var f := FishModel.make_part("peixe_" + str(kinds[i]))
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var body := long * (0.15 + 0.03 * (i % 3))
 		f.scale = Vector3.ONE * body / f.mesh.get_aabb().size.y

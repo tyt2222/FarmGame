@@ -160,19 +160,19 @@ func _draw() -> void:
 			blob(self, Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 4.5)), radii - Vector4(2, 2, 2, 2), Color("#3d3a34", k), 0.4, i * 1.7)
 		if i < Bag.TOOLS:
 			if Bag.TOOL[i] in Bag.tools:
-				draw_texture_rect(Bag.icons[Bag.TOOL[i]], r.grow(-2.0), false)
+				draw_texture_rect(Items.icons[Bag.TOOL[i]], r.grow(-2.0), false)
 		else:
 			item(self, r, i)
 	if _hover >= 0 and (_hover >= Bag.TOOLS or Bag.TOOL[_hover] in Bag.tools):
-		tip(self, _slot(_hover), ["Vara", "Gancho"][_hover] if _hover < Bag.TOOLS else Bag.label(_hover))
+		tip(self, _slot(_hover), Items.name_of(Bag.TOOL[_hover]) if _hover < Bag.TOOLS else Bag.label(_hover))
 
 
 ## O que esta guardado neste espaco: o peixe ou o recurso e, se houver mais de um, quantos.
 static func item(ci: CanvasItem, r: Rect2, i: int, a := 1.0) -> void:
 	var s: Dictionary = Bag.slots[i]
-	if s.is_empty() or not Bag.icons.has(s.id):      # o icone de um raro e fotografado quando ele chega (Backpack)
+	if s.is_empty() or not Items.icons.has(s.id):      # o icone de um raro e fotografado quando ele chega (Backpack)
 		return
-	ci.draw_texture_rect(Bag.icons[s.id], r.grow(1.0), false, Color(1, 1, 1, a))
+	ci.draw_texture_rect(Items.icons[s.id], r.grow(1.0), false, Color(1, 1, 1, a))
 	var n := Bag.held(i)
 	if n > 1:
 		var font := ThemeDB.get_default_theme().default_font

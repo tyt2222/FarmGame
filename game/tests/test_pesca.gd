@@ -143,14 +143,14 @@ func _rares(f: Fishing, s) -> void:
 	seed(3)
 	var drawn := {}
 	for i in 20000:
-		var r := Fishing.draw_rare()
+		var r := Fish.draw_rare()
 		drawn[r] = drawn.get(r, 0) + 1
 	print("   em 20000 cardumes: ", drawn)
 	check(drawn.size() == 5 and drawn[""] > 17500 and drawn.ouro < drawn.gigante, "raros sao raros, e o de ouro mais ainda")
 	Bag.restore({})
 	for q: Array in [["sardinha", "gigante"], ["robalo", "mini"], ["atum", "ouro"], ["dourado", "gigante_ouro"]]:
 		var id := "%s:%s" % q
-		var deep: bool = Fishing.kind(q[0]).open
+		var deep: bool = Fish.kind(q[0]).open
 		var goal := _school(f, s, q[0], deep)
 		f._spot.rare = q[1]
 		f._spot.held = false
@@ -163,8 +163,8 @@ func _rares(f: Fishing, s) -> void:
 		f._enter(f.S.WAIT)
 		f._plan_bite()
 		check(f._catch.id == id and f.shade_id() == id, "%s: e ele que vem" % f._catch.name)
-		var most: float = Fishing.kind(q[0]).cm[1]
-		check(q[1] == "ouro" or (f._catch.size > most if q[1] != "mini" else f._catch.size < Fishing.kind(q[0]).cm[0]), "%d cm, fora do comum" % f._catch.size)
+		var most: float = Fish.kind(q[0]).cm[1]
+		check(q[1] == "ouro" or (f._catch.size > most if q[1] != "mini" else f._catch.size < Fish.kind(q[0]).cm[0]), "%d cm, fora do comum" % f._catch.size)
 		f._nibbles.clear()
 		f._bite_in = 6.0
 		var lead: Vector3 = world.spots.leader(f._spot)
@@ -174,8 +174,8 @@ func _rares(f: Fishing, s) -> void:
 		check(world.spots.sizes()[0].z == 1.0, "e os outros ficam")
 		await wait(2.4)
 		await photo("vulto_" + id.replace(":", "_"), goal + Vector3(0, 4.6, 1.0), goal, 40.0)
-		var plain := Bag.price(q[0], f._catch.kg / pow(Fishing.kind(id).get("scale", 1.0), 3.0))
-		check(Bag.price(id, f._catch.kg) > plain * 1.8, "vale mais: %d em vez de %d (%s)" % [Bag.price(id, f._catch.kg), plain, Bag.weigh(f._catch.kg)])
+		var plain := Fish.price(q[0], f._catch.kg / pow(Fish.kind(id).get("scale", 1.0), 3.0))
+		check(Fish.price(id, f._catch.kg) > plain * 1.8, "vale mais: %d em vez de %d (%s)" % [Fish.price(id, f._catch.kg), plain, Fish.weigh(f._catch.kg)])
 		f._enter(f.S.FIGHT)
 		check(f._spot.rare == "", "fisgado, sai do cardume")
 		var time := 0.0
@@ -199,7 +199,7 @@ func _rares(f: Fishing, s) -> void:
 	f._spot.rare = ""
 	f._bite_in = 0.1
 	await until(func() -> bool: return f.state == f.S.BITE, 2.0)
-	check(Fishing.rare(f._catch.id) == "", "levaram antes: vem um comum")
+	check(Fish.rare(f._catch.id) == "", "levaram antes: vem um comum")
 	await wait(0.2)
 	f._enter(f.S.AWAY)
 	Bag.add("pargo", 1.0)
@@ -209,7 +209,7 @@ func _rares(f: Fishing, s) -> void:
 	check(Bag.rares() == 4, "e volta do save")
 	world.backpack.toggle()
 	await wait(0.6)
-	check(Bag.icons.has("atum:ouro"), "com icone")
+	check(Items.icons.has("atum:ouro"), "com icone")
 	await photo("mochila")
 	world.backpack.toggle()
 	Bag.sell()
@@ -294,13 +294,13 @@ func _fights(f: Fishing, s) -> void:
 func _family(s) -> void:
 	var at: Vector3 = s._pier * Vector3(0, 2.6, s.END + 2.0)
 	var i := 0
-	for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id) + ["bau"]:
-		var m := Fishing.make_catch(id)
+	for id: String in Fish.ALL.map(func(x: Dictionary) -> String: return x.id) + ["bau"]:
+		var m := FishModel.make_catch(id)
 		world.add_child(m)
 		var size := 0.62 / maxf(m.get_aabb().size.y, 0.5) if id != "bau" else 1.0
 		if id == "bau":
 			(m.get_node("tampa") as Node3D).rotation.x = -1.4
-		var spin := Basis.IDENTITY if id == "bau" else Fishing.swim_basis(Vector3.LEFT)
+		var spin := Basis.IDENTITY if id == "bau" else FishModel.swim_basis(Vector3.LEFT)
 		var spot := at + Vector3((i % 4 - 1.5) * 0.8, 1.0 - 0.45 * (i / 4), 0)
 		m.global_transform = Transform3D(spin.scaled(Vector3.ONE * size), spot) * Transform3D(Basis.IDENTITY, -m.get_aabb().get_center())
 		i += 1

@@ -25,7 +25,7 @@ func run() -> void:
 	check(DayNight.date() == "3 de verão" and not Errands.due({"hearts": 1}, NINA) and not Errands.due({"after": [BEAR]}, NINA), "coracoes e outra missao antes")
 	for id: String in Errands.ALL:
 		var m: Dictionary = Errands.ALL[id]
-		check(Lines.ALL.has(m.who) and (m.has("fish") and not Bag.kind(m.fish).is_empty() and Bag.icons.has(m.fish) or m.has("item") and Bag.STUFF.has(m.item) and Flotsam.KINDS.has(m.item) and Bag.icons.has(m.item)), id + ": tem pessoa, peca e icone")
+		check(Lines.ALL.has(m.who) and (m.has("fish") and not Fish.info(m.fish).is_empty() and Items.icons.has(m.fish) or m.has("item") and Items.is_stuff(m.item) and Flotsam.KINDS.has(m.item) and Items.icons.has(m.item)), id + ": tem pessoa, peca e icone")
 	DayNight.day = 1
 	DayNight.hour = 10.0
 	await wait(0.5)

@@ -274,7 +274,7 @@ func _make_tool(act: String) -> Node3D:
 			var rod := RodParts.make()
 			RodParts.bend(rod, 0.10)
 			root.add_child(rod)
-			var bob := Fishing.make_part("boia")
+			var bob := FishModel.make_part("boia")
 			bob.name = "boia"
 			root.add_child(bob)
 			_stick(root, Vector3.ZERO, Vector3(0.006, 1.0, 0.006), Color("#e8e2d0"))
