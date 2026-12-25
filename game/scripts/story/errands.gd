@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 		if ALL[id].has("item"):
 			_float(id)
 	if not _bear:
-		_bear = (world.houses._rooms["barlow"] as Node3D).get_meta("t_pelucia", null)
+		_bear = (world.houses.rooms["barlow"] as Node3D).get_meta("t_pelucia", null)
 	if _bear:
 		_bear.visible = not ("ursinho" in asked or open("ursinho"))
 	if _coming != "":

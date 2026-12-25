@@ -228,8 +228,8 @@ func _trades() -> void:
 	c.listen_to = null
 	var m: Fishmonger = _find(world, "Fishmonger")
 	if m:
-		var room: Transform3D = world.houses._rooms["lorraine"].global_transform
-		await world.houses._travel(room * Vector3(0, 0.05, -0.8), room.basis * Vector3.FORWARD, "lorraine")
+		var room: Transform3D = world.houses.rooms["lorraine"].global_transform
+		await world.houses.travel(room * Vector3(0, 0.05, -0.8), room.basis * Vector3.FORWARD, "lorraine")
 		world.villagers.process_mode = Node.PROCESS_MODE_DISABLED      # senao ela some: so aparece com o jogador na loja
 		m.set_working(true)
 		m.show_shop(true)

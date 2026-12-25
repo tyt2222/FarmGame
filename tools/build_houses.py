@@ -6,7 +6,7 @@ Aqui ficam as medidas (HOMES) e a montagem (house); as pecas estao em tools/hous
 
 Cada casa tem a origem no meio da frente do piso, na altura do piso; o mar fica em -Y (+Z no Godot) e a casa em +Y.
 <nome> (estrutura, driftwood), <nome>_paredes, _oitao, _piso, _estacas (driftwood), _telhado, _beiral, _janela e _objetos
-(props). Ver Houses em houses.gd. <nome>_int_* e o interior (outra dimensao, maior que a casa): origem na soleira da porta,
+(props). Ver HouseBuilder em house_builder.gd. <nome>_int_* e o interior (outra dimensao, maior que a casa): origem na soleira da porta,
 sala em +Y. As medidas de cada casa estao em HOMES; use() as poe nas variaveis do modulo antes de montar.
 """
 import math, os, random, sys

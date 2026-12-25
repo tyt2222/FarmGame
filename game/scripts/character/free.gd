@@ -12,7 +12,7 @@ static func busy_screen(world) -> bool:
 ## O corpo esta ocupado: sentado, no barco, no leme, pescando ou passando por uma porta.
 static func busy_body(world) -> bool:
 	var p: Player = world.player
-	return p.busy or p.boat != null or p.ship != null or p.standing or p.seated or p.rooted or p.acting or world.houses._busy or world.lighthouse._busy or world.skipper._busy or world.fishing.busy()
+	return p.busy or p.boat != null or p.ship != null or p.standing or p.seated or p.rooted or p.acting or world.houses.moving or world.lighthouse.moving or world.skipper._busy or world.fishing.busy()
 
 
 static func now(world) -> bool:

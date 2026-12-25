@@ -142,7 +142,7 @@ func _target() -> Vector3:
 
 
 func _room(name: String) -> Transform3D:
-	return (world.houses._rooms[name] as Node3D).global_transform
+	return (world.houses.rooms[name] as Node3D).global_transform
 
 
 # ------------------------------------------------------------------ gente
@@ -241,7 +241,7 @@ func _until(condition: Callable, limit := 30.0) -> void:
 
 
 func _dark(on: bool, time := 0.7) -> void:
-	await create_tween().tween_property(world.houses._fade, "color:a", 1.0 if on else 0.0, time).finished
+	await create_tween().tween_property(world.houses.fade, "color:a", 1.0 if on else 0.0, time).finished
 
 
 ## Leva a camera ate aim visto de eye (funcoes: podem acompanhar o barco). time 0 corta direto.
@@ -513,9 +513,9 @@ func _morning() -> void:
 	var houses: Houses = world.houses
 	await _until(func() -> bool: return world.villagers.ready_to_walk)
 	if houses.inside != "":
-		(houses._rooms[houses.inside] as Node3D).visible = false
+		(houses.rooms[houses.inside] as Node3D).visible = false
 	houses.inside = LOFT
-	(houses._rooms[LOFT] as Node3D).visible = true
+	(houses.rooms[LOFT] as Node3D).visible = true
 	_bring_ship()
 	var room := _room(LOFT)
 	var here := room * (BEDS[0] as Vector3)
@@ -540,7 +540,7 @@ func _morning() -> void:
 	await _dark(true, 0.4)
 	Sfx.play(self, "porta_abre")
 	_call("Jake Fenwick", foot, _yaw(foot, t * Vector3(0, 0, -0.8)))
-	(houses._rooms[LOFT] as Node3D).visible = false
+	(houses.rooms[LOFT] as Node3D).visible = false
 	houses.inside = ""
 	p.global_position = t * Vector3(0, 0.05, -0.5)
 	p.reset_physics_interpolation()

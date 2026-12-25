@@ -61,9 +61,9 @@ func run() -> void:
 	if where.begins_with("casas/") and (room != "" or custom.is_empty()):
 		var id := name.get_slice("/", 0)
 		for r: String in [id, id + world.houses.UPSTAIRS]:
-			if world.houses._rooms.has(r) and (room == "" or (room == "sotao") == r.ends_with(world.houses.UPSTAIRS)):
-				var at: Transform3D = world.houses._rooms[r].global_transform
-				await world.houses._travel(at * Vector3(0, 0.05, -0.8), at.basis * Vector3.FORWARD, r)
+			if world.houses.rooms.has(r) and (room == "" or (room == "sotao") == r.ends_with(world.houses.UPSTAIRS)):
+				var at: Transform3D = world.houses.rooms[r].global_transform
+				await world.houses.travel(at * Vector3(0, 0.05, -0.8), at.basis * Vector3.FORWARD, r)
 				for v: Array in (custom if not custom.is_empty() else INSIDE):
 					await photo(v[0] + ("_sotao" if r != id else ""), at * v[1], at * v[2], v[3] if v.size() > 3 else 60.0 if v[0] == "h_sala" else 45.0)
 	check(true, "fotos de " + where)

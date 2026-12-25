@@ -14,16 +14,16 @@ func run() -> void:
 	_shape.height = 1.3
 	await get_tree().physics_frame
 	var h = world.houses
-	for name: String in h.HOMES:
+	for name: String in Homes.ALL:
 		if not args.is_empty() and not name in args:
 			continue
-		var home: Dictionary = h.HOMES[name]
+		var home: Dictionary = Homes.ALL[name]
 		var room: Vector3 = home.room
-		_visit(name + " dentro", h._rooms[name].global_transform, Rect2(-room.x, 0, room.x * 2.0, room.y), Vector2(0, 0.6), home.inside, func(_q: Vector3) -> float: return 0.0)
+		_visit(name + " dentro", h.rooms[name].global_transform, Rect2(-room.x, 0, room.x * 2.0, room.y), Vector2(0, 0.6), home.inside, func(_q: Vector3) -> float: return 0.0)
 		if home.has("attic"):
 			var up: Vector3 = home.attic.room
 			var arrive: Vector3 = home.attic.arrive[0]
-			_visit(name + " em cima", h._rooms[name + h.UPSTAIRS].global_transform, Rect2(-up.x, 0, up.x * 2.0, up.y), Vector2(arrive.x, -arrive.z), home.attic.inside, func(_q: Vector3) -> float: return 0.0)
+			_visit(name + " em cima", h.rooms[name + h.UPSTAIRS].global_transform, Rect2(-up.x, 0, up.x * 2.0, up.y), Vector2(arrive.x, -arrive.z), home.attic.inside, func(_q: Vector3) -> float: return 0.0)
 		if home.get("kind", "") == "ground":
 			var t: Transform3D = h.at[name]
 			var deck: Vector2 = home.deck

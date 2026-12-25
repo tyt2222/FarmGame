@@ -16,7 +16,7 @@ func run() -> void:
 			Music._ink.visible = on
 			await photo("%s_%s" % [name, "depois" if on else "antes"])
 	var t: Transform3D = world.houses.at["marina"].translated(Houses.AWAY)
-	await world.houses._travel(t * Vector3(0, 0.05, -0.8), t.basis * Vector3.FORWARD, "marina")
+	await world.houses.travel(t * Vector3(0, 0.05, -0.8), t.basis * Vector3.FORWARD, "marina")
 	await wait(0.6)
 	await photo("sala_depois")
 	Music.scale_3d = 0
