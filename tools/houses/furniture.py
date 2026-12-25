@@ -94,25 +94,6 @@ def bench(m, c, u, w=.56, d=.3, h=.48):
     fu.beam([c - u * (w / 2 - .15) + Z * .17, c + u * (w / 2 - .15) + Z * .17], (.07, .035), 3, up=v)
 
 
-def stove(m, c, f, side=0, pot=True):
-    """Fogareiro de ferro numa laje, com a grade acesa e o cano ate o teto. f: a frente; side: lado do cano."""
-    mt, g, st = tex(m, "metais"), tex(m, "objetos"), m.setdefault("pedra", S.Mesh())
-    u = f.cross(Z)
-    st.beam([c - u * .42 + f * .04 + Z * .02, c + u * .42 + f * .04 + Z * .02], (.74, .04), 2, up=Z)
-    for a in (-1, 1):
-        for b in (-1, 1): mt.tube([c + u * a * .23 + f * b * .18 + Z * .035, c + u * a * .23 + f * b * .18 + Z * .17], [.026, .04], 0, n=6)
-    mt.beam([c + Z * .15, c + Z * .62], (.58, .48), 0, up=f)
-    mt.beam([c - u * .335 + Z * .645, c + u * .335 + Z * .645], (.56, .05), 6, up=Z)
-    q = c + f * .25
-    mt.beam([q + Z * .21, q + Z * .52], (.40, .03), 7, up=f)
-    m["pano"].beam([q + f * .017 + Z * .27, q + f * .017 + Z * .46], (.29, .012), 4, up=f)
-    for k in range(4): mt.beam([q + f * .027 + u * (-.105 + .07 * k) + Z * .26, q + f * .027 + u * (-.105 + .07 * k) + Z * .47], (.022, .014), 0, up=f)
-    p = c + u * side * .1 - f * .1
-    mt.tube([p + Z * .66, p + Z * (RH + .2)], .07, 0, n=8)
-    for z in (1.15, 1.85): mt.tube([p + Z * z, p + Z * (z + .04)], .084, 6, n=8)
-    if pot: kettle(m, c - u * (side or 1) * .15 + f * .08 + Z * .67, ENAMEL, (f - u * (side or 1)).normalized())
-
-
 def round_table(m, c, r, h=.75):
     """Mesa redonda de tabuas, com um pe so."""
     fu = m["moveis"]

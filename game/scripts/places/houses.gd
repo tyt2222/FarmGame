@@ -203,8 +203,8 @@ const HOMES := {
 			[Vector3(-3.04, 0.42, -1.45), Vector3(0.7, 0.85, 1.85)], [Vector3(0.5, 0.38, -2.3), Vector3(0.9, 0.76, 0.9)],
 			[Vector3(-0.27, 0.4, -2.4), Vector3(0.46, 0.8, 0.46)], [Vector3(1.28, 0.4, -2.25), Vector3(0.46, 0.8, 0.46)],
 			[Vector3(2.72, 0.45, -4.35), Vector3(1.26, 0.9, 2.0)], [Vector3(2.72, 0.25, -3.02), Vector3(0.88, 0.5, 0.46)]],
-		"porch": [[Vector3(-1.8, 1.0, -1.85), Vector3(1.5, 2.0, 1.3)], [Vector3(-1.42, 0.4, -0.72), Vector3(0.6, 0.8, 0.4)],
-			[Vector3(-2.32, 0.31, -0.62), Vector3(0.46, 0.62, 0.46)], [Vector3(2.0, 0.45, -0.85), Vector3(0.5, 0.9, 0.8)],
+		"porch": [[Vector3(-1.8, 1.0, -1.85), Vector3(1.5, 2.0, 1.3)], [Vector3(1.5, 0.4, -1.12), Vector3(0.46, 0.8, 0.72)],
+			[Vector3(-1.62, 0.32, -0.76), Vector3(0.5, 0.64, 0.5)], [Vector3(2.08, 0.45, -2.04), Vector3(0.5, 0.9, 0.72)],
 			[Vector3(-1.0, 1.2, -0.1), Vector3(0.18, 2.4, 0.18)], [Vector3(1.0, 1.2, -0.1), Vector3(0.18, 2.4, 0.18)],
 			[Vector3(-2.62, 1.2, -0.16), Vector3(0.5, 2.4, 0.5)], [Vector3(2.62, 1.2, -0.16), Vector3(0.5, 2.4, 0.5)],
 			[Vector3(1.85, 0.1, 0.42), Vector3(1.1, 1.1, 0.5)], [Vector3(-3.42, -0.15, -4.92), Vector3(1.05, 0.7, 1.25)]],   # ancora e carvao
@@ -472,6 +472,12 @@ func build() -> void:
 			water.shader = load("res://shaders/fountain.gdshader")
 			water.set_shader_parameter("still", true)
 			_part(model, name + "_agua", water, t, self)
+		if model.find_child(name + "_oleo"):   # barril de tempera do ferreiro
+			var oil := ShaderMaterial.new()
+			oil.shader = load("res://shaders/oil.gdshader")
+			var mid := _part(model, name + "_oleo", oil, t, self).mesh.get_aabb().get_center()
+			oil.set_shader_parameter("middle", Vector2(mid.x, mid.z))
+			oil.set_shader_parameter("fire", (h.fire[0][0] as Vector3) - mid)
 		if model.find_child(name + "_vidro"):
 			_part(model, name + "_vidro", _glass(), t, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for s: Array in h.get("tanks", []):
@@ -1038,8 +1044,10 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 	for from: Node in model.find_children(prefix + "*", "MeshInstance3D"):
 		var tex := str(from.name).trim_prefix(prefix)
 		var mat: Material = _weathered(tex, 0.0, Color(1, 1, 1), foot)
-		if tex in ["lucio", "comidas", "objetos", "cartazes", "armarinho"]:   # desenho miudo: precisa de todos os pixels
+		if tex in ["lucio", "comidas", "objetos", "cartazes", "armarinho", "fogao", "ferraria"]:   # desenho miudo: precisa de todos os pixels
 			(mat as ShaderMaterial).set_shader_parameter("chunk", 1.0)
+		if tex == "ferraria":   # sem a terra clara do pe das paredes: a ancora encosta no chao
+			(mat as ShaderMaterial).set_shader_parameter("foot", -100000.0)
 		if tex == "fish":   # folha mais alta que as outras
 			(mat as ShaderMaterial).set_shader_parameter("chunk", 0.5)
 		if tex == "vitral" and parent != self:   # de dentro o vitral brilha com a luz de fora

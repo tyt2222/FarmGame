@@ -60,7 +60,7 @@ def jonah_inside(rnd):
     bedding(cl, tex(m, "colcha_jonah"), bx0, bx1, by0, by1, .52)
     # fogao no canto do fundo, a esquerda, e a cadeira de balanco virada para ele
     st = P(-RW + .5, RD - .5, 0)
-    stove(m, st, -Y, -1)
+    iron_stove(m, st, -Y, 1, .8)
     ch = P(-RW + .9, RD - 1.75, 0)
     for sx in (-1, 1):  # balanco: dois arcos no chao
         cl.tube([ch + P(sx * .22, -.32 + .64 * i / 6, .03 + .05 * ((i - 3) / 3) ** 2) for i in range(7)], .022, 2, n=5)

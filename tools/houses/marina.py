@@ -66,7 +66,7 @@ def marina_inside(rnd):
     q = plate(fd, t + P(-.15, -.05, .783))
     for s in (-1, 1): taco(fd, q + P(.02 + s * .048, s * .012, .012 * (s < 0)), -math.pi / 2 + .12 * s, .105)
     # fogao de ferro no canto do fundo, a direita, com o cano subindo
-    stove(m, P(RW - .5, RD - .48, 0), -Y, -1)
+    iron_stove(m, P(RW - .5, RD - .48, 0), -Y, 1, .8)
     # prateleira na parede da direita, com potes e livros
     for z in (1.15, 1.6):
         fu.beam([P(RW - .14, 1.2, z), P(RW - .14, 2.4, z)], (.26, .035), 1, up=Z)

@@ -13,7 +13,7 @@ const PLACES := {
 	# trabalho
 	"estaleiro": {"oficio": "carpinteiro"},
 	"peixaria": {"oficio": "peixeira"},
-	"forja": {"casa": "otto", "at": Vector3(-0.72, 0, -0.585), "look": Vector3(-1.42, 0, -0.585), "act": "martelar"},
+	"forja": {"casa": "otto", "at": Vector3(0.8, 0, -1.2), "look": Vector3(1.5, 0, -1.2), "act": "martelar"},
 	"defumadouro": {"casa": "tess", "chao": true, "at": Vector3(3.42, 0, -1.55), "look": Vector3(3.7, 0, -2.27), "act": "mexer"},
 	"salinas": {"casa": "bea", "chao": true, "at": Vector3(6.0, 0, 2.15), "look": Vector3(7.45, 0, 2.15), "act": "rodo"},
 	"balcao_da_taverna": {"dentro": "jo", "at": [Vector3(2.85, 0, -2.3)], "look": Vector3(0, 0, -2.3), "act": "parado"},
@@ -32,7 +32,7 @@ const PLACES := {
 	"fonte": {"list": [Vector2(3.4, 1.2), Vector2(-1.1, 0.9), Vector2(0.3, -2.4), Vector2(2.4, -2.2), Vector2(-0.2, 2.2)], "look": Vector2(1.2, 0.0), "act": "maos_na_cintura"},
 	"conversa": {"list": [Vector2(-0.3, 12.4), Vector2(-0.3, 13.6), Vector2(6.3, 19.9), Vector2(7.4, 19.9), Vector2(-11.0, -8.4), Vector2(-12.0, -7.8)], "pares": true, "act": "parado"},
 	"fregues": {"dentro": "lorraine", "at": [Vector3(-0.8, 0, -1.6), Vector3(-0.8, 0, -3.5), Vector3(0.3, 0, -3.2), Vector3(0.7, 0, -2.0)], "look": Vector3(-2.2, 0, -2.6), "act": "parado"},
-	"fregues_da_forja": {"casa": "otto", "chao": true, "at": Vector3(0.2, 0, 1.6), "look": Vector3(-1.4, 0, -0.7), "act": "parado"},
+	"fregues_da_forja": {"casa": "otto", "chao": true, "at": Vector3(0.2, 0, 1.6), "look": Vector3(1.5, 0, -1.2), "act": "parado"},
 	"fregues_da_tenda": {"list": [Vector2(3.4, 39.6), Vector2(4.5, 39.4)], "look": Vector2(4.6, 41.4), "act": "parado"},
 	"horta": {"pos": Vector2(-4.2, 14.3), "look": Vector2(-5.0, 13.4), "act": "rodo"},
 	"varal": {"pos": Vector2(-4.2, 16.6), "look": Vector2(-5.4, 16.6), "act": "costurar"},

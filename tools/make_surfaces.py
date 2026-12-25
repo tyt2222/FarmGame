@@ -861,6 +861,111 @@ def armarinho():
     Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/armarinho.png")
 
 
+# ------------------------------------------------------------------ fogao e ferraria: cada peca com o seu pedaco (houses/ironwork.py)
+class Sheet:
+    """Folha de 128 x 128 em que cada pedaco e pintado no lugar dele."""
+    def __init__(self, name):
+        self.name, self.r, self.a = name, dice(name), np.zeros((128, 128, 3))
+
+    def tone(self, x, y, w, h, c, amp=.45, grain=4):
+        self.a[y:y + h, x:x + w] = rich(c, brush(self.r, h, w, max(2, h // 8 + 1), max(2, w // 8 + 1), amp))
+        return self.a[y:y + h, x:x + w]
+
+    def bevel(self, p, lit=1.28, dark=.66, n=1):
+        for i in range(n):
+            p[i] *= lit; p[-1 - i] *= dark; p[1:-1, i] *= (1 + lit) / 2; p[1:-1, -1 - i] *= (1 + dark) / 2
+
+    def scratches(self, p, n, lit=1.16, long=(3, 9)):
+        h, w = p.shape[:2]
+        for _ in range(n):
+            i, j, k = self.r.integers(0, w), self.r.integers(1, h - 1), self.r.integers(*long)
+            p[j, i:i + k] *= lit
+
+    def save(self): Image.fromarray(np.clip(self.a, 0, 255).astype(np.uint8)).save(f"{OUT}/{self.name}.png")
+
+
+BRASS_, STEEL_, CAST = (222, 168, 80), (152, 156, 168), (84, 78, 90)
+
+
+def fogao():
+    s = Sheet("fogao")
+    def panel(x, y, w, h):
+        p = s.tone(x, y, w, h, CAST, .5); s.bevel(p, 1.35, .62, 2)
+        p[5, 5:w - 5] *= .62; p[5:h - 5, 5] *= .66; p[h - 6, 5:w - 5] *= 1.30; p[5:h - 5, w - 6] *= 1.22
+        for j in (2, h - 4):
+            for i in (2, w - 4): p[j:j + 2, i:i + 2] = (138, 130, 144); p[j + 1, i + 1] = (58, 52, 64)
+        return p
+    p = panel(0, 0, 64, 44)                             # frente: a gaveta de cinza embaixo da boca
+    q = p[34:41, 14:50]; q[:] = rich((98, 92, 106), brush(s.r, 7, 36, 2, 5, .4)); s.bevel(q, 1.3, .6); q[2:5, 15:21] = BRASS_; q[2, 15:21] = (255, 226, 146); q[5, 15:21] = (52, 46, 58)
+    panel(64, 0, 56, 44)
+    p = s.tone(0, 44, 64, 56, (142, 144, 156), .4); s.bevel(p, 1.22, .74, 2)          # chapa com duas bocas
+    s.scratches(p, 26, 1.10)
+    y, x = np.mgrid[0:56, 0:64]
+    for cx, cy in ((17.5, 24), (46.5, 24)):
+        d = np.hypot(x - cx, y - cy)
+        p[(d < 12.6) & (d > 11.2)] *= .58; p[(d < 11.2) & (d > 10.2)] *= 1.18; p[(d < 6.4) & (d > 5.2)] *= .62; p[d < 11] *= .86
+    p = s.tone(64, 44, 34, 26, (166, 164, 176), .35); s.bevel(p, 1.25, .64, 2)        # moldura da boca e as brasas
+    q = p[5:21, 5:29]; q[:] = (54, 36, 42)
+    for k in range(70):
+        i, j = s.r.integers(0, 22), int(15 - abs(s.r.normal(0, 5.2)))
+        if j < 1: continue
+        c = ((214, 66, 34), (240, 118, 40), (252, 178, 66), (148, 44, 36))[k % 4]
+        q[j - 1:j + 1, i:i + 3] = c
+        q[j - 1, i] = (255, 224, 134) if k % 4 == 2 else np.array(c) * 1.05
+    q[0] = q[0] * .6; q[:, 0] = q[:, 0] * .7
+    p = s.tone(98, 44, 30, 32, (88, 84, 98), .35); p[:, 5:9] *= 1.30; p[:, 9:11] *= 1.12; p[:, 20:28] *= .84; p[0] *= .7
+    p = s.tone(98, 76, 30, 6, (160, 160, 172), .3); s.bevel(p, 1.25, .62)
+    # chaleira: esmalte azul-petroleo com faixa creme de florzinhas, fuligem no pe
+    p = s.tone(0, 100, 64, 28, (52, 122, 134), .3)
+    p[2:5, 4:60:1] *= 1.12
+    for i in (6, 7, 8, 38, 39, 40): p[5:11, i] = (150, 208, 208)
+    p[13:20] = rich((240, 230, 204), brush(s.r, 7, 64, 2, 8, .25)); p[12] = p[20] = (36, 80, 94)
+    for i in range(4, 64, 8):
+        p[15:18, i] = p[16, i - 1:i + 2] = (204, 88, 72); p[16, i] = (246, 200, 98); p[18, i + 2:i + 4] = (98, 140, 92)
+    p[24] *= .8; p[25:] = rich((62, 60, 72), brush(s.r, 3, 64, 2, 8, .5))
+    p = s.tone(64, 100, 16, 16, (52, 122, 134), .3); p[:, 5:8] *= 1.35; p[0:2] = (36, 80, 94)
+    p = s.tone(80, 100, 16, 8, (164, 104, 62), .4); p[2] *= 1.25; p[6:] *= .78
+    p = s.tone(100, 84, 16, 16, (94, 88, 102), .35); p[:, 4:7] *= 1.28; p[:, 12:] *= .8
+    p = s.tone(64, 70, 28, 28, (52, 122, 134), .25)
+    y, x = np.mgrid[0:28, 0:28]; d = np.hypot(x - 13.5, y - 13.5)
+    p[(d > 11.4)] = (36, 80, 94); p[(d > 8.6) & (d < 10)] *= 1.30; p[(d < 5)] *= .82
+    s.save()
+
+
+def ferraria():
+    s = Sheet("ferraria")
+    p = s.tone(0, 0, 64, 16, (104, 102, 116), .45); p[0:2] = (206, 210, 218); p[2] = (164, 166, 178); p[13:] *= .72; s.scratches(p[3:13], 9, 1.18)     # lado da bigorna
+    p = s.tone(0, 16, 32, 24, (76, 72, 86), .55); p[0] *= 1.45; p[1] *= 1.2; p[-3:] *= .8                       # pe e cintura
+    p = s.tone(0, 40, 64, 18, (186, 190, 200), .28); s.bevel(p, 1.18, .72); s.scratches(p, 22, 1.12); s.scratches(p, 10, .88)       # mesa polida, com os dois furos
+    p[6:10, 7:11] = (48, 44, 54); p[10, 7:11] = (222, 224, 230)
+    p[7:10, 16:19] = (48, 44, 54); p[10, 16:19] = (222, 224, 230)
+    p = s.tone(32, 16, 32, 16, (78, 74, 88), .5); p[2:4] *= 1.25; p[-2:] *= .74                                   # ferro escuro
+    p = s.tone(64, 0, 64, 32, (72, 74, 90), .5)                                                                       # ancora: ferro com ferrugem nas manchas
+    b = brush(s.r, 32, 64, 5, 9, 1.0)
+    p[b > 1.12] = rich((150, 88, 58), brush(s.r, 32, 64, 6, 12, .5))[b > 1.12]; p[(b > 1.06) & (b <= 1.12)] = (104, 70, 66)
+    p[:, 2:62:9] *= 1.10
+    # rebolo de lado: pedra em aneis gastos, com a cunha no eixo
+    y, x = np.mgrid[0:48, 0:48]; dx, dy = x - 23.5, y - 23.5
+    R, A = np.hypot(dx, dy), np.arctan2(dy, dx)
+    p = s.tone(64, 32, 48, 48, (184, 170, 150), .35)
+    p[R > 20.5] *= 1.14; p[(R > 18.6) & (R <= 20.5)] *= .80; p[(R > 11) & (R < 12.2)] *= .86
+    for _ in range(46):
+        i, j = s.r.integers(3, 45, 2)
+        if 8 < np.hypot(i - 23.5, j - 23.5) < 20: p[j:j + 2, i:i + 2] *= s.r.choice([.84, 1.12])
+    p[R < 6.8] = (92, 88, 102); p[(R < 6.8) & (R > 5.6)] = (140, 138, 152); p[(np.abs(dx) < 2.6) & (np.abs(dy) < 2.6)] = (52, 46, 56)
+    p = s.tone(0, 60, 64, 12, (184, 170, 150), .35); p[4:8] *= 1.16; p[3] *= .84; p[8] *= .84                    # e a beirada
+    for _ in range(26): i, j = s.r.integers(0, 62), s.r.integers(0, 11); p[j:j + 2, i:i + 2] *= s.r.choice([.86, 1.12])
+    p = s.tone(0, 76, 24, 20, (178, 182, 192), .2)                                                                    # mordente recartilhado
+    y, x = np.mgrid[0:20, 0:24]; p[((x + y) % 6 < 1) | ((x - y) % 6 < 1)] *= .74; s.bevel(p, 1.2, .74)
+    p = s.tone(96, 96, 32, 32, (62, 112, 92), .4); s.bevel(p, 1.5, .62, 2)                                          # tinta verde, gasta nas quinas
+    for i, j, w, h in ((0, 0, 7, 2), (0, 2, 2, 5), (25, 0, 7, 2), (12, 30, 8, 2), (30, 20, 2, 6)): p[j:j + h, i:i + w] = (160, 160, 170)
+    p = s.tone(0, 96, 32, 16, (168, 172, 184), .3); p[3:6] *= 1.20; p[-3:] *= .72; s.scratches(p, 6, 1.12)       # aco
+    p = s.tone(32, 96, 32, 16, (92, 96, 114), .3); p[3:6] *= 1.42; p[-4:] *= .70
+    p = s.tone(64, 80, 32, 16, BRASS_, .3); p[3:6] = (250, 214, 130); p[-4:] *= .72
+    p = s.tone(96, 80, 32, 16, (156, 100, 62), .5); p[4:6] *= 1.18; p[-4:] *= .78; s.scratches(p, 8, .82, (5, 14))
+    s.save()
+
+
 if __name__ == "__main__":
     for f in FULL + ROWS + [vitral]:
         save(f.__name__, f(dice(f.__name__)))
@@ -870,5 +975,7 @@ if __name__ == "__main__":
     comidas()
     objetos()
     armarinho()
+    fogao()
+    ferraria()
     cartazes()
     print("ok")

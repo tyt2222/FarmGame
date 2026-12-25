@@ -357,7 +357,7 @@ def lia_inside(rnd):
         if motif: picture(cl, c + v * h + n * .015, X.cross(Z), v, n, h * 1.1, h * .95, motif)
     # fogareiro e a mesinha do cha, no canto do fundo a direita
     st = P(RW - .5, RD - .5, 0)
-    stove(m, st, -Y, 1)
+    iron_stove(m, st, -Y, -1, .8)
     # poltrona perto da porta, a esquerda
     a = P(-RW + .62, 1.3, 0)
     cl.beam([a + P(-.05, 0, .0), a + P(-.05, 0, .4)], (.66, .688), 4, up=Y)

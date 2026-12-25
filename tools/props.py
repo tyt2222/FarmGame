@@ -10,7 +10,7 @@ import build_houses as H
 import check_model as K
 
 CELL, ROW, TEX = 1.0, 2.3, os.path.join(ROOT, "game", "assets", "textures")
-SHEETS = {"moveis": "driftwood", "estrutura": "driftwood", "pano": "props", "pedra": "stone", "copo": "props", "liquido": "props"}
+SHEETS = {"moveis": "driftwood", "estrutura": "driftwood", "pano": "props", "pedra": "stone", "oleo": "props", "copo": "props", "liquido": "props"}
 
 
 def material(part):

@@ -71,8 +71,7 @@ def barlow_inside(rnd):
         fu.tube([P(x, PY, 1.34), P(x, PY, 1.38), P(x, PY, 1.42)], [.06, .05, .015], 3, n=8)
     # fogao no canto do meio, a esquerda
     st = P(-RW + .5, PY - .45, 0)
-    prop(m, "fogao", "B", st, -Y)
-    pan(m, st + P(.14, -.06, .67), .13, .12, COPPER)
+    iron_stove(m, st, -Y, 1, .8)
     # louceiro com pratos na parede da esquerda
     lc = P(-RW + .24, .9, 0)
     fu.beam([lc, lc + Z * .85], (.82, .42), 3, up=X)

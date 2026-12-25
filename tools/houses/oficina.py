@@ -186,7 +186,7 @@ def bread_box(m, c, f):
 
 # ------------------------------------------------------------------ fogao
 def range_(m, c, f, mouth, side=-1):
-    """O fogareiro das outras casas com a boca aberta de verdade: caixa oca, lenha e fogo dentro."""
+    """Fogareiro de caixa oca, com lenha e fogo dentro ou a porta fechada."""
     mt, st, fu, q = tex(m, "metais"), m.setdefault("pedra", S.Mesh()), m["moveis"], frame_(c, f)
     st.beam([q(-.42, .04, .02), q(.42, .04, .02)], (.74, .04), 2, up=Z)
     for a in (-1, 1):
@@ -379,10 +379,23 @@ def fabric_rolls(m, c, f):
         for i, k in enumerate(kinds): roll(m, q(-.25 + .25 * i, -.13, z + .108), q(-.25 + .25 * i, .160, z + .108), .102, k, 1.1 + 2.2 * i, core=True)
 
 
+def turned_(m, draw, deg):
+    """Desenha e gira em volta da origem, so para ver de outro lado na folha."""
+    draw()
+    for g in m.values(): bmesh.ops.rotate(g.bm, verts=g.bm.verts[:], cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(deg), 3, "Z"))
+
+
 OFICINA = {
     "jarro": {"hoje": lambda m, c, f: jug(m, c, FLORAL, Z.cross(f)), "A": lambda m, c, f: jug_cream(m, c, Z.cross(f)), "B": jug_green, "C": crock},
     "louceiro": {"hoje": lambda m, c, f: cloths(m, c, Z.cross(f), f, .32, .26, (0, 2, 3)), "A": fruit_bowl, "B": towels, "C": bread_box},
-    "fogao": {"hoje": lambda m, c, f: stove(m, c, f, 1, pot=False), "A": lambda m, c, f: range_(m, c, f, "arco"), "B": lambda m, c, f: range_(m, c, f, "porta"), "C": lambda m, c, f: range_(m, c, f, "aberta")},
+    "fogao": {"hoje": iron_stove, "A": lambda m, c, f: range_(m, c, f, "arco"), "B": lambda m, c, f: range_(m, c, f, "porta"), "C": lambda m, c, f: range_(m, c, f, "aberta")},
+    "chaleira": {"A": lambda m, c, f: enamel_kettle(m, c, Z.cross(f))},
+    "ancora": {"A": lambda m, c, f: anchor(m, c, Z, Z.cross(f))},
+    "bigorna": {"A": lambda m, c, f: anvil(m, c, Z.cross(f))},
+    "rebolo": {"A": lambda m, c, f: grindstone(m, m["moveis"], c), "lado": lambda m, c, f: turned_(m, lambda: grindstone(m, m["moveis"], c), 65)},
+    "tempera": {"A": lambda m, c, f: oil_barrel(m, m["moveis"], c)},
+    "morsa": {"A": vise, "lado": lambda m, c, f: vise(m, c, Z.cross(f))},
+    "anzol": {"A": lambda m, c, f: fish_hook(m, c, 1.0), "B": lambda m, c, f: fish_hook(m, c, 1.0, True)},
     "cesto": {"A": yarn_basket, "B": yarn_crate, "C": cloth_basket},
     "costura": {"A": sewing_black, "B": sewing_green, "C": sewing_kit},
     "manequim": {"A": dress_stand, "B": wall_rack, "C": fabric_rolls},

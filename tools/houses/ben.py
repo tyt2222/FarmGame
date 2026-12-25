@@ -267,7 +267,7 @@ def ben_inside(rnd):
         cl.beam([P(-.75 + k * .27, 3.65, .006), P(-.75 + k * .27, 4.75, .006)], (.27, .012), row, up=Z)
     # fogareiro no canto da direita
     st = P(RW - .55, RD - .5, 0)
-    stove(m, st, -Y, 1)
+    iron_stove(m, st, -Y, -1, .8)
     # lenha ao lado
     for k in range(5):
         y = RD - .28
