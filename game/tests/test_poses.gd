@@ -24,6 +24,9 @@ func run() -> void:
 	_filter = args[1] if args.size() > 1 else ""
 	player.set_physics_process(false)
 	player.set_process(false)
+	if only in ["bambu", "alto"]:      # poses/alto-homem: com as outras partes da vara; so quando se pede
+		RodParts.worn = [1, 1, 1] if only == "bambu" else [2, 2, 2]
+		await _rod_poses()
 	for g: String in groups:
 		if only == "" or only == g:
 			await groups[g].call()

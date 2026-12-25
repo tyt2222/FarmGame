@@ -46,6 +46,7 @@ var skipper := Skipper.new()
 var story := Story.new()
 var chart := Chart.new()       # o mapa (M)
 var throttle := Throttle.new()
+var bench := RodBench.new()    # o Otto troca as partes da vara
 var decorate := Decorate.new() # arrumar o quarto dela
 var on_ship := false            # a bordo da traineira, para o save
 var hint := Label.new()
@@ -928,6 +929,7 @@ func _moor() -> void:  # encostado no pier, de proa para o mar
 	for s: Node3D in [boat, ship]:
 		Weather.afloat(s)
 	decorate.world = self
+	bench.world = self
 	skipper.world = self
 	skipper.ship = ship
 	skipper.start = SaveGame.ship()
@@ -1273,5 +1275,9 @@ func _hud() -> void:
 	add_child(above)
 	above.add_child(chart)
 	layer.add_child(decorate)
+	var front := CanvasLayer.new()      # na frente dos coracoes e dos baloes
+	front.layer = 9
+	add_child(front)
+	front.add_child(bench)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH

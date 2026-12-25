@@ -198,12 +198,13 @@ static func label(i: int) -> String:
 
 # ------------------------------------------------------------------ save
 static func store() -> Dictionary:
-	return {"moedas": coins, "ferramentas": tools, "espacos": slots, "recordes": records}
+	return {"moedas": coins, "ferramentas": tools, "espacos": slots, "recordes": records, "vara": RodParts.store()}
 
 
 static func restore(from: Dictionary) -> void:
 	coins = int(from.get("moedas", 0))
 	tools = TOOL.filter(func(t: String) -> bool: return t in from.get("ferramentas", []))
+	RodParts.restore(from.get("vara", {}))
 	slots = _empty()
 	records = from.get("recordes", {})
 	var all: Array = from.get("espacos", [])

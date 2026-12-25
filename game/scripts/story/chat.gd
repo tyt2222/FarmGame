@@ -2,7 +2,7 @@ class_name Chat
 extends Node
 ## Conversa do dia a dia com os moradores: E perto de alguem. Nao e cena: a camera e o jogador ficam livres, e basta se afastar para
 ## encerrar. As falas estao em Lines; a Lorraine, no balcao, compra peixe; o Ben, no estaleiro, conserta e pinta o barco (Refit) e vende moveis (Furniture); quem fez um pedido aceita o peixe na hora.
-## As ferramentas tambem saem daqui (_receive): a vara estava no bau do barco (Story), e o gancho o Otto vende.
+## As ferramentas tambem saem daqui (_receive): a vara estava no bau do barco (Story), e o gancho o Otto vende. Ele tambem troca as partes da vara (RodParts, RodBench).
 
 const REACH := 1.9
 const COUNTER := 2.6           # com um balcao ou uma bancada no meio
@@ -130,7 +130,7 @@ func talk(name: String) -> void:
 		await _yard(turn)
 	elif name == FirstCatch.WHO and Story.step == Story.FREE and not paid:
 		await _favor(turn)
-	elif name == "Otto Brandt" and Story.step == Story.FREE and not "gancho" in Bag.tools:
+	elif name == "Otto Brandt" and Story.step == Story.FREE and not ("gancho" in Bag.tools and _owes(name)):
 		await _smith(turn, first)
 	else:
 		await _usual(turn, first)
@@ -223,16 +223,52 @@ func _favor(turn: int) -> void:
 
 
 func _smith(turn: int, first: bool) -> void:
-	var short := HOOK - Bag.coins
-	var text := "O Ben avisou. *Gancho*, corda boa. Joga no mar, puxa, vem madeira." if sent else "...Hm? Fiz um *gancho* de puxar madeira do mar. Quer?"
-	var k := await _ask(turn, text, [{"text": "Comprar o gancho", "on": short <= 0, "note": "faltam %d" % short if short > 0 else "feito à mão", "coins": HOOK}, {"text": "Conversar"}, {"text": "Até logo"}])
-	if k == 1:
-		await _usual(turn, first)
-	elif k == 0 and Bag.coins >= HOOK:
-		Bag.coins -= HOOK
-		_pay(0)
-		await _receive("gancho", "Gancho", "tecla 2 para pegar e guardar")
-		await _line(turn, "Aguenta barril cheio. Suas costas, não sei.")
+	var text := "Monto peça de *pesca*. Caniço, molinete, linha. Diga."
+	if not "gancho" in Bag.tools:
+		text = "O Ben avisou. *Gancho*, corda boa. Joga no mar, puxa, vem madeira." if sent else "...Hm? Fiz um *gancho* de puxar madeira do mar. Quer?"
+	elif RodParts.news:
+		text = "Hm. *Peça nova*? Deixa comigo. Eu monto."
+	while turn == _turn:
+		var short := HOOK - Bag.coins
+		var does := []
+		var options := []
+		if not "gancho" in Bag.tools:
+			does.append("gancho")
+			options.append({"text": "Comprar o gancho", "on": short <= 0, "note": "faltam %d" % short if short > 0 else "feito à mão", "coins": HOOK})
+		if "vara" in Bag.tools:
+			does.append("vara")
+			options.append({"text": "Trocar peças da vara", "note": "peça nova" if RodParts.news else ""})
+		does.append("conversa")
+		options.append_array([{"text": "Conversar"}, {"text": "Até logo"}])
+		var k := await _ask(turn, text, options)
+		if k < 0 or k >= does.size():
+			return
+		match does[k]:
+			"conversa":
+				await _usual(turn, first)
+				return
+			"gancho":
+				if Bag.coins < HOOK:
+					return
+				Bag.coins -= HOOK
+				_pay(0)
+				await _receive("gancho", "Gancho", "tecla 2 para pegar e guardar")
+				await _line(turn, "Aguenta barril cheio. Suas costas, não sei.")
+				return
+			"vara":
+				world.story.speech.close()
+				world.player.rooted = true
+				var changed: bool = await world.bench.work()
+				if turn != _turn:
+					return
+				world.player.rooted = false
+				text = "Pronto. Montado. Agora é com o peixe. Mais alguma coisa?" if changed else "Hm. Sem pressa. Mais alguma coisa?"
+
+
+## O Otto pediu um peixe no quadro e o jogador ja tem.
+func _owes(name: String) -> bool:
+	var ask: Dictionary = Lines.asks(DayNight.day).get(name, {})
+	return not ask.is_empty() and not done(name) and Bag.count(ask.id) >= ask.n
 
 
 ## Ganhou uma ferramenta: ela aparece na mao, de perto, com o nome. Vai ate o fim mesmo se a conversa acabar.

@@ -105,7 +105,7 @@ func _draw_card() -> void:
 				draw_string_outline(font, part[0] + Vector2(0, 2), part[1], HORIZONTAL_ALIGNMENT_LEFT, -1, part[2], 14, dark)
 			else:
 				draw_string(font, part[0], part[1], HORIZONTAL_ALIGNMENT_LEFT, -1, part[2], part[3])
-	var under := "%d cm%s" % [_card.size, "   ·   raro!" if Fishing.rare(_card.id) != "" else "   ·   o maior até agora!" if _card.record else ""] if not _card.has("coins") else "moedas do fundo do mar"
+	var under := "%d cm%s" % [_card.size, "   ·   raro!" if Fishing.rare(_card.id) != "" else "   ·   o maior até agora!" if _card.record else ""] if not _card.has("coins") else "e veio também: %s!" % RodParts.info(_card.part).name if _card.has("part") else "moedas do fundo do mar"
 	var c := font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	draw_string_outline(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 8, dark)
 	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record or _card.has("coins") or Fishing.rare(_card.id) != "" else CREAM)

@@ -271,12 +271,8 @@ func _make_tool(act: String) -> Node3D:
 			_stick(root, Vector3(0, 0.5, 0), Vector3(0.036, 1.0, 0.036), Color("#a9744a"))
 			_stick(root, Vector3.ZERO, Vector3(0.40, 0.07, 0.06), Color("#7a5232"))
 		"pescar":
-			var rod := Fishing.make_part("vara")
-			rod.name = "vara"
-			var crank := Fishing.make_part("manivela")
-			crank.position = Fishing.CRANK
-			rod.add_child(crank)
-			rod.set_blend_shape_value(0, 0.10)
+			var rod := RodParts.make()
+			RodParts.bend(rod, 0.10)
 			root.add_child(rod)
 			var bob := Fishing.make_part("boia")
 			bob.name = "boia"
@@ -359,7 +355,7 @@ func _hands() -> Dictionary:
 			var shaft := rod.global_transform.basis.y.normalized()
 			var c := rod.global_transform * Transform3D(Basis.IDENTITY, Fishing.CRANK)
 			return {"R": {"point": rod.global_position, "axis": shaft, "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": shaft.cross(-b.x)},
-				"L": {"point": c * Fishing.KNOB, "axis": -c.basis.x.normalized(), "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": b.z}}
+				"L": {"point": c * RodParts.KNOBS[0], "axis": -c.basis.x.normalized(), "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": b.z}}
 	return {}
 
 

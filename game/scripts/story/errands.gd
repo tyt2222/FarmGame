@@ -8,6 +8,7 @@ extends Node
 ## Estacoes: DayNight.SEASONS, 0 = primavera.
 ## call: o que grita ao vir. say: a conversa; a ultima fala espera a resposta yes/no. sure/later: o que diz depois de cada uma.
 ## wait: quando se fala com ela sem ter achado. item: o recurso (Bag.STUFF) que se leva de volta, que boia em at (Errands._where).
+## fish, no lugar de item: um peixe comum desta especie, que ele mesmo pesca. gives: a peca da vara (RodParts) que se ganha. pace: a pressa com que vem.
 ## goal/back: o objetivo antes e depois de achar. thanks: a entrega. coins: a recompensa, alem de Affection.FAVOR.
 const ALL := {
 	"ursinho": {"who": "Nina Barlow", "title": "O ursinho da Nina", "when": {"from": [0, 3], "tools": ["gancho"]},
@@ -18,6 +19,14 @@ const ALL := {
 		"wait": ["Achou o Capitão Pompom? Ele está na água, *atrás do farol*!", "Joga o gancho nele! Mas com carinho, tá?"],
 		"item": "ursinho", "at": "farol", "goal": "Pesque o ursinho com o gancho, atrás do farol", "back": "Leve o ursinho de volta para a Nina",
 		"thanks": ["CAPITÃO POMPOM! Você está todo molhado!", "Ele disse que viu um *peixe gigante*. E que não teve medo. Só um pouquinho.", "Toma, é a minha mesada *inteirinha*. Você é a pessoa mais legal da ilha!"], "coins": 25},
+	"atum": {"who": "Grandpa Jonah", "title": "O caniço guardado", "when": {"from": [0, 6], "tools": ["vara"]}, "pace": 1.7,
+		"call": ["Ô, do barco! Espere aí!", "Um minutinho, por favor!"],
+		"say": ["Vi você pescando. Mas em *alto-mar* o peixe é outro, sabia?", "Eu tenho um *caniço de alto-mar* guardado, dos meus tempos de barco. Está lá, juntando poeira.", "Me traga um *atum*, para eu lembrar do gosto, e ele é seu. Que tal?"],
+		"yes": "Trago um atum!", "no": "Agora não posso",
+		"sure": "O atum nada longe, em *alto-mar*. Vá de barco e procure as bolhas. E tenha paciência com ele!", "later": "Sem pressa. Ele me esperou vinte anos, espera mais um dia.",
+		"wait": ["Nada de atum ainda? É em *alto-mar*, longe da praia.", "Atum mergulha. Quando ele descer, *solte a linha*."],
+		"fish": "atum", "goal": "Pesque um atum em alto-mar para o vovô Jonah", "back": "Leve o atum para o vovô Jonah",
+		"thanks": ["Olha o tamanho disso! Já estou sentindo o cheiro da panela.", "Trato é trato. O *caniço de alto-mar* é seu.", "Leve para o *Otto*, na forja. Ele troca a peça para você."], "coins": 0, "gives": "canico_2"},
 }
 const SEE := 9.0               # de onde a pessoa ve o jogador e vem
 const STOP := 1.5
@@ -66,7 +75,7 @@ static func open(id: String) -> bool:
 
 
 static func found(id: String) -> bool:
-	return id in asked and Bag.stuff(ALL[id].item) > 0
+	return id in asked and (Bag.count(ALL[id].fish) if ALL[id].has("fish") else Bag.stuff(ALL[id].item)) > 0
 
 
 ## A missao que esta pessoa tem para pedir, ou para receber de volta, ou "".
@@ -90,7 +99,8 @@ func _process(delta: float) -> void:
 	if Story.step != Story.FREE or not world.villagers.ready_to_walk:
 		return
 	for id: String in ALL:
-		_float(id)
+		if ALL[id].has("item"):
+			_float(id)
 	if not _bear:
 		_bear = (world.houses._rooms["barlow"] as Node3D).get_meta("t_pelucia", null)
 	if _bear:
@@ -123,7 +133,7 @@ func _start(id: String) -> void:
 	_late = 0.0
 	crowd.held[v.id] = true
 	crowd._release(v.id)
-	v.pace = RUN
+	v.pace = ALL[id].get("pace", RUN)
 	_head_for(v)
 	var d: Dictionary = Lines.ALL[v.id]
 	world.story.speech.say(func() -> Vector3: return world.story._head(v.look), d.nome, ALL[id].call.pick_random(), Color(str(d.tint)), 2.2, v.look)
@@ -173,12 +183,21 @@ func talk(turn: int, id: String) -> void:
 	var c: Chat = world.chat
 	var e: Dictionary = ALL[id]
 	if found(id):
-		Bag.spend(e.item, 1)
+		if e.has("fish"):
+			Bag.give(e.fish)
+		else:
+			Bag.spend(e.item, 1)
+		if e.has("gives"):
+			RodParts.gain(e.gives)
 		asked.erase(id)
 		done.append(id)
 		Bag.coins += e.coins
 		c._warm(e.who, Affection.FAVOR)
-		c._pay(e.coins)
+		if e.coins > 0:
+			c._pay(e.coins)
+		else:
+			Sfx.play(self, "coleta")
+			SaveGame.store(world)
 		for text: String in e.thanks:
 			if not await c._line(turn, text):
 				return

@@ -25,6 +25,8 @@ var _drawn := 0              # o que esta desenhado: so refaz quando muda
 var _hover := false
 var _over := -1              # espaco sob o mouse
 var _tab := -1               # e a aba
+var _rod_icon: Node
+var _rod_code := -1
 
 
 func _ready() -> void:
@@ -42,14 +44,19 @@ func _ready() -> void:
 			Bag.icons.erase(id)
 	for f: Dictionary in Fishing.FISH:
 		Bag.icons[f.id] = _shoot_long(Fishing.make_part("peixe_" + str(f.id)), 62.0, 0.94)
-	var rod := Fishing.make_part("vara")
-	var crank := Fishing.make_part("manivela")
-	rod.add_child(crank)
-	crank.position = Fishing.CRANK
-	Bag.icons["vara"] = _shoot_long(rod, -45.0, 0.76)
+	_shoot_rod()
 	Bag.icons["gancho"] = _shoot(Flotsam.make_part(Hook.MODEL), 0.44, Vector3(0, -0.13, 0), Vector3(0.5, 0.35, 1.0), 128)
 	Bag.icons["ursinho"] = _shoot(Flotsam.make_bear(), 0.32, Vector3(0, 0.145, 0), Vector3(0.45, 0.3, 1.0), 128)
 	Bag.icons["madeira"] = _shoot(Flotsam.make_part("feixe"), 0.80, Vector3(0, 0.02, 0), Vector3(0.8, 0.7, 1.0), 128)
+
+
+## A vara do jogador, com as partes de agora.
+func _shoot_rod() -> void:
+	if _rod_icon:
+		_rod_icon.queue_free()
+	_rod_code = RodParts.code()
+	Bag.icons["vara"] = _shoot_long(RodParts.make(RodParts.worn), -45.0, 0.76)
+	_rod_icon = get_child(-1)
 
 
 ## Peca comprida (deitada ao longo de Y), atravessada no espaco: turn em graus, room a folga em volta.
@@ -190,6 +197,8 @@ func _process(delta: float) -> void:
 		_turn()
 	_t = move_toward(_t, 1.0 if open else 0.0, delta * 7.0)
 	_bump = move_toward(_bump, 0.0, delta * 4.0)
+	if _rod_code != RodParts.code():
+		_shoot_rod()
 	for s: Dictionary in Bag.slots:
 		if not s.is_empty() and not Bag.icons.has(s.id):
 			Bag.icons[s.id] = _shoot_long(Fishing.make_fish(s.id), 62.0, {"mini": 1.7, "ouro": 0.94}.get(Fishing.rare(s.id), 0.78))

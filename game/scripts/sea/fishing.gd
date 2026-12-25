@@ -5,11 +5,10 @@ extends Node3D
 
 enum S { AWAY, RISING, READY, CHARGE, CAST, WAIT, BITE, FIGHT, LAND, SHOW, LOST, REEL, SITTING }
 
-# medidas de tools/build_fishing.py (la a frente e -Y)
+# medidas de tools/houses/rod.py (la a frente e -Y)
 const TIP := Vector3(0, 1.10, 0.166)
 const TIP_BENT := Vector3(0, 0.90, 0.566)
 const CRANK := Vector3(0.037, 0.135, 0.088)
-const KNOB := Vector3(0.044, -0.052, 0)
 const DANGLE := 0.26       # linha solta quando a vara esta recolhida
 const NEAR := 1.2          # alcance do arremesso (m)
 const FAR := 12.0
@@ -68,7 +67,7 @@ const TIRED := 1.5                # depois dela cansa: hora de puxar
 signal landed(id: String, kg: float)   # o peixe foi para a mochila
 
 const MOUSE_REACH := 150.0       # pixels do meio ate a inclinacao toda
-const TOLD := 25                # quantos numeros o tell() manda
+const TOLD := 26                # quantos numeros o tell() manda
 
 var puppet := false             # a pesca de um amigo: so desenha o que o follow() contou
 var player: Player
@@ -86,8 +85,9 @@ var state := S.AWAY
 var rings: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]  # mira e ondinhas, para o water.gdshader
 
 var _t := 0.0                              # tempo no estado atual
-var _rod: MeshInstance3D
+var _rod: MeshInstance3D                   # RodParts.make: o canico, com o resto dentro
 var _crank: MeshInstance3D
+var _parts := []                           # as partes que ela tem agora
 var _bob: MeshInstance3D
 var _fish_mesh: MeshInstance3D
 var _line := MeshInstance3D.new()
@@ -178,7 +178,7 @@ static func golden(id: String) -> bool:
 
 ## Que raro nada num cardume novo; quase sempre nenhum.
 static func draw_rare() -> String:
-	var x := randf()
+	var x := randf() / RodParts.bonus("luck")
 	for r: String in RARE:
 		x -= RARE[r].odds
 		if x < 0.0:
@@ -349,12 +349,7 @@ static func swim_basis(dir: Vector3) -> Basis:
 
 
 func _ready() -> void:
-	_rod = make_part("vara")
-	_crank = make_part("manivela")
-	_rod.add_child(_crank)
-	_crank.position = CRANK
-	_rod.visible = false
-	player.look.skeleton.add_child(_rod)
+	_dress([0, 0, 0] if puppet else RodParts.worn)
 	_bob = make_part("boia")
 	_bob.visible = false
 	add_child(_bob)
@@ -383,12 +378,28 @@ func _ready() -> void:
 		ui.queue_free()
 
 
+## Monta a vara com estas partes, se ja nao for assim.
+func _dress(k: Array) -> void:
+	if k == _parts:
+		return
+	_parts = k.duplicate()
+	var old := _rod
+	_rod = RodParts.make(k)
+	_crank = _rod.get_node("manivela")
+	_rod.visible = false
+	player.look.skeleton.add_child(_rod)
+	if old:
+		_rod.transform = old.transform
+		_rod.visible = old.visible
+		old.queue_free()
+
+
 # ------------------------------------------------------------------ com amigos (Net, Friend)
 func tell() -> PackedFloat32Array:
 	if _shown <= 0.0:
 		return PackedFloat32Array()
 	return PackedFloat32Array([state, _pos.x, _pos.y, _pos.z, _pitch, _roll, _bend, _left, _spin, tension, 1.0 if _holding else 0.0, _bob_at.x, _bob_at.y, _bob_at.z, 1.0 if _thrown else 0.0,
-		hooked.x, hooked.y, hooked.z, hooked.w, hooked_look.x, hooked_look.y, thrash, _catch.get("big", 0.4), _tilt.x, _tilt.y])
+		hooked.x, hooked.y, hooked.z, hooked.w, hooked_look.x, hooked_look.y, thrash, _catch.get("big", 0.4), _tilt.x, _tilt.y, RodParts.code()])
 
 
 func caught() -> String:
@@ -397,6 +408,8 @@ func caught() -> String:
 
 func follow(r: PackedFloat32Array, fish: String) -> void:
 	_told = r
+	if not r.is_empty():
+		_dress(RodParts.from_code(int(r[25])))
 	var next: S = clampi(int(r[0]), 0, S.size() - 1) as S if not r.is_empty() else S.AWAY
 	if next != state:
 		if state == S.CAST and next == S.WAIT or next in [S.BITE, S.LAND]:
@@ -440,7 +453,7 @@ func _mirror(delta: float) -> void:
 		_thrown = _told[14] > 0.5
 		_bob_at = there if _bob_at.distance_to(there) > 6.0 else _bob_at.lerp(there, k)
 	_mirror_fish(delta)
-	_rod.set_blend_shape_value(0, _bend)
+	RodParts.bend(_rod, _bend)
 	_crank.rotation.x = _spin
 	_bob.global_position = _bob_at
 	_move_fish()
@@ -607,6 +620,7 @@ func _enter(next: S) -> void:
 	match state:
 		S.READY:
 			_thrown = false
+			_dress(RodParts.worn)
 			look.play("parado")
 		S.CHARGE:
 			look.play("pescar_armar")
@@ -685,10 +699,13 @@ func _choose(only := "") -> Dictionary:
 	var deep: bool = not _spot.is_empty() and _spot.deep
 	if only == "" and _spot.get("rare", "") != "":      # o raro morde primeiro
 		only = "%s:%s" % [_spot.kind, _spot.rare]
-	if only == CHEST.id or only == "" and not _no_chest and randf() < CHEST_ODDS:
+	if only == CHEST.id or only == "" and not _no_chest and randf() < CHEST_ODDS * RodParts.bonus("luck"):
 		var chest := CHEST.duplicate()
 		var pay: Array = CHEST_COINS[1 if deep else 0]
 		chest.merge({"big": 0.5, "size": 60, "kg": 0.0, "coins": snappedi(randi_range(pay[0], pay[1]), 5)})
+		var part := RodParts.find(deep)
+		if part != "":
+			chest.part = part
 		return chest
 	var id := only if only != "" else str(_spot.kind) if not _spot.is_empty() and randf() < 0.9 else draw(deep)
 	var c: Dictionary = Bag.kind(id).duplicate()
@@ -779,6 +796,8 @@ func _drop_fish() -> void:
 	unfilm.call()
 	if _catch.id == CHEST.id:
 		Bag.coins += int(_catch.coins)
+		if _catch.has("part"):
+			RodParts.gain(_catch.part)
 		Sfx.play(self, "moeda")
 	landed.emit(_catch.id, _catch.kg)
 	var f := _fish_mesh
@@ -797,7 +816,7 @@ func _aim_at_mouse() -> void:
 	flat.y = 0.0
 	if flat.length() > 0.05:
 		_aim = flat.normalized()
-	_target = me + _aim * clampf(flat.length(), NEAR, FAR)
+	_target = me + _aim * clampf(flat.length(), NEAR, FAR * RodParts.bonus("cast"))
 
 
 func _face(dir: Vector3, delta: float, rate: float) -> void:
@@ -832,7 +851,7 @@ func _fly(delta: float) -> void:
 
 
 func _plan_bite() -> void:
-	_bite_in = randf_range(WAIT_BITE[0], WAIT_BITE[1])
+	_bite_in = randf_range(WAIT_BITE[0], WAIT_BITE[1]) * RodParts.bonus("wait")
 	_catch = _choose()
 	var from := spots.leader(_spot)      # o que sai da roda e vem ate a isca
 	if hooked.w <= 0.0:
@@ -972,8 +991,8 @@ func _fight(delta: float) -> void:
 				come = 0.2
 				flee = 1.5
 	if _holding:
-		tension = minf(1.0, tension + (0.24 + 0.14 * pull) * tight * delta)
-		_dist -= REEL_SPEED / pull * come * (1.6 if _stuck else 1.0) * delta
+		tension = minf(1.0, tension + (0.24 + 0.14 * pull * RodParts.bonus("heavy")) * RodParts.bonus("tight") * tight * delta)
+		_dist -= REEL_SPEED * RodParts.bonus("reel") / pull * come * (1.6 if _stuck else 1.0) * delta
 	else:
 		tension = maxf(0.0, tension - 0.9 * delta)
 		_dist += (0.0 if _catch.way == "pesa" else DRIFT + 0.15 * pull) * flee * delta
@@ -1011,7 +1030,7 @@ func _fight(delta: float) -> void:
 		Splash.at(self, at, randf_range(0.6, 0.95) if wild else randf_range(0.3, 0.45))
 		_wave_at(at)
 
-	if _over >= SNAP_TIME:
+	if _over >= SNAP_TIME * RodParts.bonus("snap"):
 		_say("A linha arrebentou!" if rare(_catch.id) == "" else "A linha arrebentou, e o raro fugiu!")
 		Sfx.play(self, "lancamento")
 		_enter(S.LOST)
@@ -1128,7 +1147,7 @@ func _move_rod(delta: float) -> void:
 		_bend_v += ((goal.bend + whip - _bend) * 420.0 - _bend_v * 17.0) * dt
 		_bend += _bend_v * dt
 	_bend = clampf(_bend, -0.6, 1.15)
-	_rod.set_blend_shape_value(0, _bend)
+	RodParts.bend(_rod, _bend)
 	if state == S.FIGHT and _t > 0.5:
 		_spin += (13.0 if _holding else -6.0) * delta
 	elif state in [S.REEL, S.LOST]:
@@ -1169,7 +1188,7 @@ func _hold() -> Dictionary:
 			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face * Vector3(-0.5, 0.1, 1)}
 		else:
 			var c := _crank.global_transform
-			out["L"] = {"point": c * KNOB, "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
+			out["L"] = {"point": c * RodParts.KNOBS[_parts[1]], "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
 	return out
 
 
@@ -1337,7 +1356,7 @@ func _draw_line() -> void:
 	var flying := state == S.CAST and _thrown
 	# a cor avisa: clara, laranja, vermelha
 	var tight := tension if state == S.FIGHT else 0.0
-	var color := Color("#e9dfc4").lerp(Color("#ffa531"), smoothstep(0.35, 0.65, tight))
+	var color := Color(RodParts.COLORS[_parts[2]]).lerp(Color("#ffa531"), smoothstep(0.35, 0.65, tight))
 	_line_mat.albedo_color = color.lerp(Color("#f0291c"), smoothstep(RED - 0.07, RED, tight))
 	var thick := 1.0 + 1.1 * smoothstep(0.4, RED, tight)
 	var eye := camera.global_position

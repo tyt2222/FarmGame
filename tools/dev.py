@@ -45,6 +45,7 @@ MODELS = {
     "tapetes": ("build_rugs.py", "rugs", ["--variants", ""]),
     "sucata": ("build_salvage.py", "salvage", ["--variants", ""]),
     "bau": ("build_trunk.py", "trunk", []),
+    "vara": ("build_rod.py", "rod", ["--variants", ""]),
     "caminho": ("build_path.py", "path", ["--apart", "correio"]),
 }
 for _h in HOMES:

@@ -969,6 +969,28 @@ def sucata():
     s.save()
 
 
+def vara():
+    """As partes da vara de pesca (tools/houses/rod.py): madeiras, bambu, cabo, metais, esmalte e as tres linhas enroladas."""
+    s = Sheet("vara")
+    def wood(x, y, w, h, c, amp=.30):
+        p = s.tone(x, y, w, h, c, amp)
+        for _ in range(3):
+            j, i, k = s.r.integers(3, h - 5), s.r.integers(0, w // 2), s.r.integers(w // 4, w // 2)
+            p[j:j + 2, i:i + k] *= s.r.uniform(.89, .94)
+        p[:2] *= 1.13; p[-2:] *= .82
+    wood(0, 0, 64, 16, (164, 112, 70)); wood(0, 16, 64, 16, (138, 50, 40)); wood(0, 32, 64, 16, (226, 186, 104)); s.tone(0, 48, 64, 8, (170, 122, 62), .3)
+    s.tone(0, 56, 64, 12, (214, 162, 108), .7); s.tone(0, 68, 64, 12, (206, 184, 150), .35); s.tone(0, 80, 64, 12, (62, 62, 84), .4)
+    for y, c in ((92, (112, 116, 134)), (104, (218, 164, 74))):                # metal: brilho largo e a sombra embaixo
+        p = s.tone(0, y, 64, 12, c, .3); p[2:5] *= 1.30; p[-3:] *= .76
+    s.tone(0, 116, 64, 12, (44, 40, 56), .3)
+    for y, c in ((0, (204, 72, 56)), (16, (58, 122, 152))):
+        p = s.tone(64, y, 64, 16, c, .3); p[3:6] *= 1.16; p[-3:] *= .80
+    for y, c in ((32, (238, 226, 198)), (44, (92, 158, 104)), (56, (246, 194, 74))):      # voltas de linha, grossas
+        p = s.tone(64, y, 64, 12, c, .2); p[:, np.arange(64) % 6 >= 4] *= .80
+    wood(64, 68, 64, 16, (222, 178, 120))
+    s.save()
+
+
 def bau():
     """O bau do jogador (tools/houses/trunk.py): madeira laranja, ferro azulado com brilho largo e o fecho."""
     s = Sheet("bau")
@@ -1037,6 +1059,7 @@ if __name__ == "__main__":
     ferraria()
     pelucia()
     sucata()
+    vara()
     bau()
     cartazes()
     print("ok")
