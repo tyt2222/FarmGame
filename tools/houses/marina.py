@@ -92,9 +92,6 @@ def marina_inside(rnd):
         cl.tube([P(RW - .04, y, 1.9), P(RW - .08, y + .02, 1.2), P(RW - .12, y, .5)], .008, 7, n=4)
     for z in (.7, 1.0, 1.3, 1.6):
         cl.tube([P(RW - .06 - .1 * (1.9 - z) / 1.4, .25 + .1 * k, z) for k in range(7)], .008, 7, n=4)
-    # tapete listrado no meio
-    for k, row in enumerate((5, 0, 5, 0, 5)):
-        cl.beam([P(-.9, 1.4 + k * .28, .006), P(.6, 1.4 + k * .28, .006)], (.28, .012), row, up=Z)
     # quadro do trofeu na parede do fundo (o peixe e posto no jogo)
     fu.beam([P(.6, RD - .03, 1.22), P(.6, RD - .03, 1.78)], (.92, .03), 3, up=-Y)
     finish_room("marina", m)

@@ -273,9 +273,7 @@ def lorraine_inside(rnd):
     for k, r in enumerate((.13, .16, .11)):
         c = P(RW - .085, y0 + .25 + k * .4, 1.36)
         frypan(m, c + X * .035, -X, r, (IRON, COPPER, IRON)[k])
-    # tapete da entrada e um barril de sal
-    for k, row in enumerate((5, 0, 5, 0, 5)):
-        cl.beam([P(-.6 + k * .3, .55, .006), P(-.6 + k * .3, 1.35, .006)], (.3, .012), row, up=Z)
+    # um barril de sal
     barrel(fu, P(-RW + .4, 1.0, 0), .22, .55)
     finish_room("lorraine", m)
 
@@ -325,9 +323,6 @@ def lorraine_upstairs(rnd):
     bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, tex(m, "colcha_lorraine"), 2)
     c = P(w - .7, 2.68, 0)
     chest(m, c, X, .9, .42)
-    c = P(.1, 1.95, 0)
-    for r, row, h in ((.95, 5, .006), (.75, 0, .01), (.55, 4, .014), (.3, 0, .018)):
-        cl.tube([c, c + Z * h], r, row, n=20)
     # guarda-roupa no fundo
     c = P(-.35, dep - .3, 0)
     fu.beam([c + Z * .06, c + Z * 1.85], (1.25, .5), 4, up=Y)

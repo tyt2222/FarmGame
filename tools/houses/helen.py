@@ -349,8 +349,6 @@ def helen_inside(rnd):
     fu.beam([c - X * .72, c + X * .72], (.74, .03), 3, up=Y)
     cl.beam([c - X * .66 + Y * .02, c + X * .66 + Y * .02], (.62, .012), 5, up=Y)
     bones(cl, c + Y * .04 + X * .02, X, Y, .8)
-    for r, row, h in ((.9, 6, .006), (.7, 0, .012), (.5, 6, .018)):
-        cl.tube([P(.55, 3.2, 0), P(.55, 3.2, h)], r, row, n=20)
     finish_room("helen", m)
 
 
@@ -407,8 +405,5 @@ def helen_upstairs(rnd):
     bed(fu, cl, w - 1.35, w - .06, 3.0, 5.2, 0, tex(m, "colcha_helen"), 2)
     c = P(w - .7, 2.68, 0)
     chest(m, c, X, .9, .42)
-    c = P(.1, 1.95, 0)
-    for r, row, h in ((.95, 6, .006), (.75, 0, .012), (.55, 5, .018)):
-        cl.tube([c, c + Z * h], r, row, n=20)
     finish_room("helen_sotao", m)
     globals().update(RW=keep[0], RD=keep[1], RH=keep[2])

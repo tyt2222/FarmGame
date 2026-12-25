@@ -630,6 +630,7 @@ func _make_room(model: Node3D, name: String, h: Dictionary, wood: Color, where: 
 		LampFlame.burn(room, s[0], s[1])
 	if h.has("hole"):
 		_stairwell(h.hole, room)
+	Rugs.lay(name, room)
 	_furnish(h, room)
 
 

@@ -263,8 +263,6 @@ def ben_inside(rnd):
     bed(fu, cl, -RW + .06, -RW + 1.25, RD - 2.05, RD - .06, 0, tex(m, "colcha_ben"))
     ch = P(-RW + .62, RD - 2.36, 0)      # bau no pe da cama
     chest(m, ch, X, .8, .4)
-    for k, row in enumerate((5, 0, 5, 0, 5)):
-        cl.beam([P(-.75 + k * .27, 3.65, .006), P(-.75 + k * .27, 4.75, .006)], (.27, .012), row, up=Z)
     # fogareiro no canto da direita
     st = P(RW - .55, RD - .5, 0)
     iron_stove(m, st, -Y, -1, .8)

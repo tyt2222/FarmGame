@@ -457,9 +457,6 @@ def cecily_inside(rnd):
     cl.tube([ring + X * .015 + Y * .27 * math.cos(a * math.pi / 8) + Z * .27 * math.sin(a * math.pi / 8) for a in range(16)], .02, 3, n=5, closed=True)
     medal(m, ring + X * .018, X, Z, .26, "bordado", 16)
     # tapete redondo, balanco virado para o fogo, cesto e bastidor
-    c = P(-1.75, 2.2, 0)
-    for r, row, h in ((.95, 4, .006), (.75, 0, .01), (.55, 5, .014), (.3, 0, .018)):
-        cl.tube([c, c + Z * h], r, row, n=20)
     rocker(fu, cl, P(-1.75, 1.95, .018), (-X + Y * .15).normalized(), 5)
     b = P(-1.95, 2.95, 0)
     cl.tube([b, b + Z * .26], [.17, .22], 7, n=10)
@@ -615,8 +612,6 @@ def cecily_attic(rnd):
     cl.tube([q + P(.3, 0, .98), q + P(.05, 0, 1.08), q + P(.05, 0, 1.08), q + P(-.35, 0, 1.22)], [.035, .035, .05, .05], 3, n=9)
     # cama encostada no oitao da direita, tapete, bau, mala pronta e o remo
     bed(fu, cl, w - 1.1, w - .06, 2.95, 4.95, 0, tex(m, "colcha_jake"))
-    for k, row in enumerate((6, 0, 6, 0, 6)):
-        cl.beam([P(-1.0 + k * .4, 1.6, .006), P(-1.0 + k * .4, 2.6, .006)], (.4, .012), row, up=Z)
     c = P(1.95, .55, 0)
     chest(m, c, X, .8, .45)
     cl.coil(c + Z * .57, Z, .14, .024, 3, .05, n=9)

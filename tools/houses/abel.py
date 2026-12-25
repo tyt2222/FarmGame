@@ -466,8 +466,6 @@ def abel_upstairs(rnd):
     stool(fu, q, .45)
     cloths(m, q + Z * .452, X, Y, .30, .24, (0, 2, 1))      # toalhas
     # luneta apontada para o mar, tapete e poltrona
-    c = P(-1.0, 1.35, 0)
-    for r, row, h in ((.85, 5, .006), (.68, 0, .012), (.48, 3, .018)): cl.tube([c, c + Z * h], r, row, n=20)
     spyglass(fu, cl, P(-1.35, .75, 0), P(0, -1, .16).normalized(), 1.0, .8)
     velvet_chair(wd, te, mt, P(-1.15, 1.75, .018), P(-.15, -1, 0).normalized(), 1.15)
     bookcase(m, rnd, P(-w + .01, .65, 0), P(-w + .01, 1.95, 0), X, .3, 1.9)

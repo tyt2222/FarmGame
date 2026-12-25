@@ -104,8 +104,6 @@ def barlow_inside(rnd):
     prop(m, "cesto", "C", P(RW - .4, .32, 0), -X)
     prop(m, "louceiro", "B", lc + P(.0, -.18, .902), X)
     prop(m, "jarro", "B", lc + P(.0, .22, .902), X)
-    for k, row in enumerate((5, 0, 5, 0, 5)):  # tapete
-        cl.beam([P(-.6 + k * .3, .5, .006), P(-.6 + k * .3, 1.2, .006)], (.3, .012), row, up=Z)
     # quarto: cama de casal no canto da esquerda
     bx0, bx1, by0, by1 = -RW + .06, -RW + 1.7, RD - 2.1, RD - .06
     for x in (bx0 + .05, bx1 - .05):

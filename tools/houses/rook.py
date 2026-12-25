@@ -179,7 +179,7 @@ def rook_things(g, o, rnd):
 
 def rook_inside(rnd):
     """Sala do Rook: rede de dormir, mapa dos naufragios, prateleiras de achados, bau aberto com moedas, bancada com
-    lampiao e bussola e um tapete de corda."""
+    lampiao e bussola e um tapete (Rugs.ROOMS)."""
     m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela")}
     fu, cl = m["moveis"], m["pano"]
     room(m, rnd, [(-1.4, .3)], 2.0, 3.3, port=.26)
@@ -237,7 +237,4 @@ def rook_inside(rnd):
     sheet(m, t + P(.0, -.08, .813), P(.97, .24, 0), P(-.24, .97, 0), .24, .32)
     s = t + P(0, -.7, 0)
     stool(fu, s, .46)
-    # tapete de corda enrolada no meio
-    rc = P(-.5, 1.5, .02)
-    cl.tube([rc + P(r * math.cos(a), r * math.sin(a), 0) for a, r in ((i * .35, .05 + .0058 * i) for i in range(160))], .02, 7, n=4)
     finish_room("rook", m)

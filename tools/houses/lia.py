@@ -310,8 +310,6 @@ def lia_inside(rnd):
     easel(fu, cl, e, f, "barco", .5, .4)
     stool(fu, e + f * 1.05 + X * .1)
     paint_table(fu, cl, P(1.75, 3.2, 0), -Y, .38, .22, m=m)
-    for k, (r, row) in enumerate(((1.15, 4), (.92, 3), (.68, 0), (.42, 6))):   # tapete redondo em aneis
-        cl.tube([P(.55, 2.9, .002), P(.55, 2.9, .008 + .005 * k)], r, row, n=20)
     # galeria na parede da esquerda e nas laterais da porta
     for y, z, w, h, motif in ((2.35, 1.75, .36, .28, "por"), (3.2, 1.5, .27, .34, "flor"), (3.18, 2.2, .26, .2, "barco"), (2.35, 1.12, .3, .2, "peixe")):
         framed(fu, cl, P(-RW, y, z), X, w, h, motif)

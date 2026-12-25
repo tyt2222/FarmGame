@@ -220,9 +220,6 @@ def toby_inside(rnd):
     toby_shelf = P(-RW + .3, 3.25, 1.16)
     for k, row in enumerate((4, 5, 3)):
         lying_book(m, toby_shelf + P(.05, .02 * (k % 2) - .014, .004 + .062 * k), Y, .28 - .02 * k, .2 - .01 * k, .06, (0, 1, 3)[k])
-    c = P(-1.2, 2.5, 0)                 # o tapete comeca depois da pedra da lareira
-    for r, row, h in ((.95, 4, .006), (.76, 0, .01), (.56, 4, .014), (.34, 0, .018)):
-        cl.tube([c, c + Z * h], r, row, n=20)
     rocker(fu, cl, P(-1.2, 2.4, .018), (-X + Y * .1).normalized(), 5)
     # lente velha do farol num pedestal, no canto do fundo
     q = P(-RW + .75, RD - .7, 0)

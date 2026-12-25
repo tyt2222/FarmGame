@@ -472,8 +472,6 @@ def jo_upstairs(rnd):
     jug(m, q, GREEN, X)
     # cama da Jo com colcha de retalhos, bau e tapete
     bed(fu, cl, w - 1.35, w - .06, 3.05, 5.2, 0, tex(m, "colcha_jo"), 2)
-    c = P(0, 2.2, 0)
-    for r, row, h in ((.8, 4, .006), (.62, 0, .012), (.42, 3, .018)): cl.tube([c, c + Z * h], r, row, n=20)
     c = P(-2.55, 5.12, 0)
     wd.beam([c, c + Z * 1.75], (.8, .46), 2, up=Y)
     for s in (-1, 1):

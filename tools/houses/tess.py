@@ -244,9 +244,6 @@ def tess_inside(rnd):
     bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_tess"))
     ch = P(RW - .68, RD - 2.38, 0)
     chest(m, ch, X, .84, .42)
-    c = P(-1.45, 3.0, 0)
-    for r, row, h in ((.78, 3, .006), (.58, 0, .01), (.38, 3, .014)):
-        cl.tube([c, c + Z * h], r, row, n=20)
     # avental e panos nos ganchos, ao lado da porta
     fu.beam([P(-1.75, .035, 1.62), P(-.85, .035, 1.62)], (.09, .04), 3, up=Y)
     for x, row, w, h in ((-1.55, 3, .34, .72), (-1.1, 0, .24, .46)):

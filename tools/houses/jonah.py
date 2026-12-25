@@ -107,7 +107,4 @@ def jonah_inside(rnd):
     jar(m, P(-RW + .14, 3.72, 1.218), 3, 1.2)
     books(m, rnd, P(-RW + .14, 2.95, 0), P(-RW + .14, 3.4, 0), 1.618, .2, X)
     conch(m, P(-RW + .14, 3.65, 1.618), .16, Y)
-    # tapete azul no meio
-    for k, row in enumerate((5, 0, 5, 0, 5)):
-        cl.beam([P(-1.1, 1.0 + k * .26, .006), P(.2, 1.0 + k * .26, .006)], (.26, .012), row, up=Z)
     finish_room("jonah", m)

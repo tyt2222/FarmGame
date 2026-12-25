@@ -169,7 +169,5 @@ def otto_inside(rnd):
     bed(fu, cl, RW - 1.3, RW - .06, RD - 2.05, RD - .06, 0, tex(m, "colcha_otto"))
     ch = P(RW - .68, RD - 2.38, 0)
     chest(m, ch, X, .84, .42)
-    for k, row in enumerate((4, 1, 4, 1, 4, 1)):
-        cl.beam([P(1.05 + k * .16, 3.75, .006), P(1.05 + k * .16, 4.95, .006)], (.16, .012), row, up=Z)
     anchor(m, P(RW - .09, 2.5, 1.12), Z, Y, .78)
     finish_room("otto", m)

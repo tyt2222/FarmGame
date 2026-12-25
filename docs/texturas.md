@@ -56,7 +56,7 @@ Props de dentro das casas: forma simples de poucos lados, um pouco maior que o n
 - `objetos`: folha de 4 x 4 desenhos usada por `tools/houses/objects.py` (`jar`, `cup`, `teapot`, `kettle`, `pan`, `frypan`, `jug`, `basin`, `books`, `lying_book`, `open_book`, `sheet`, `ball`, `scallop`, `conch`, `oil_lamp`, `dial`, `paint_pot`, `cloths`).
 - `armarinho`: panos enrolados, pontas de rolo, linha de carretel, almofada de alfinetes e porta do fogao, usada por `tools/houses/oficina.py` (`roll`, `folded`, `spool`).
 - `fogao` e `ferraria`: um pedaco pintado para cada peca (`px`, em `tools/houses/ironwork.py`): fogao de todas as casas, chaleira, bigorna, ancora, rebolo, morsa e anzois.
-- `tapete_*`: pacote de tapetes prontos (`tools/make_rugs.py` pinta, `tools/build_rugs.py` da a forma). No jogo: `Rugs.make("persa")`; os de pelo usam `rug.gdshader`. Mostruario: `python tools/dev.py testar tapetes --fotos`.
+- `tapete_*`: pacote de tapetes prontos (`tools/make_rugs.py` pinta, `tools/build_rugs.py` da a forma). No jogo: `Rugs.make("persa")`; os de cada casa ficam em `Rugs.ROOMS`; os de pelo usam `rug.gdshader`. Mostruario: `python tools/dev.py testar tapetes --fotos`.
 - `cartazes`: mapas, planta do barco, quadro de peixes, tabela de letras e bordados (`poster` e `medal`; os nomes estao em `POSTERS`).
 - Vidro e bebida vao nas malhas `copo` e `liquido` (`glass.gdshader` e `drink.gdshader`), que recebem luz e sombra.
 - Dentro das casas a luz e sempre a das 9h (`INDOORS` em `day_night.gd`).
