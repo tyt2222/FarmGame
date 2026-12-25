@@ -116,8 +116,8 @@ func _detail(r: Rect2, font: Font, ink: Color) -> void:
 		var k := 0
 		for id: String in Affection.LOVES[chosen][0]:
 			var at := Vector2(x + k * 112.0, y + 8)
-			draw_texture_rect(Bag.icons[id], Rect2(at, Vector2(34, 34)), false)
-			var fish := str(Bag.kind(id).name).trim_prefix("Peixe-").capitalize().get_slice(" ", 0)
+			draw_texture_rect(Items.icons[id], Rect2(at, Vector2(34, 34)), false)
+			var fish := str(Fish.info(id).name).trim_prefix("Peixe-").capitalize().get_slice(" ", 0)
 			draw_string(font, at + Vector2(37, 23), fish, HORIZONTAL_ALIGNMENT_LEFT, 74, 14, ink)
 			k += 1
 	else:

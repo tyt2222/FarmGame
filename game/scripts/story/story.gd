@@ -344,8 +344,7 @@ func _process(delta: float) -> void:
 
 
 func _can_talk() -> bool:
-	var p: Player = world.player
-	return world.menu == null and world.villagers.ready_to_walk and not (p.busy or p.boat or p.standing or p.seated or p.rooted or world.houses.moving or world.fishing.busy())
+	return world.villagers.ready_to_walk and Free.now(world)
 
 
 func _input(e: InputEvent) -> void:      # numa cena so passam as falas, o Esc e a tela cheia

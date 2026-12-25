@@ -2,13 +2,15 @@ class_name Nearby
 extends Control
 ## Quando o E serve para mais de uma coisa ao mesmo tempo (duas pessoas, uma cadeira, uma porta), mostra a lista: a que esta mais na
 ## frente vem marcada, a roda do mouse ou o R troca, e o clique ja faz. So a marcada fica com a dica (hint), e e ela que ouve o E.
-## Roda depois de todos os donos de dica.
+## Roda depois de todos os donos de dica. Coisa nova que responde ao E: um `hint` ("E  fazer isso") nela, o proprio _unhandled_input,
+## que so age com hint, e uma linha de join() no world.gd. Quem tem mais de uma opcao de uma vez (Chat) escreve tambem options() e pick().
 
 const ROW := 32.0
 const STAY := 0.45             # a marcada so perde para outra bem mais perto (m)
 
 var world
-var all: Array = []            # {key, text, at, bias}
+var all: Array = []            # {key, text, at, bias, from}
+var _joined := []              # {key, owner, at, bias, alone}
 var _picked := ""              # escolhida com a roda: fica ate sair de perto
 var _now := ""
 
@@ -17,6 +19,19 @@ func _ready() -> void:
 	process_priority = 100
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+## key: nome unico. at: onde a coisa esta. bias: quanto parece mais longe (m). alone: com ela, nenhuma outra aparece.
+func join(key: String, owner_: Object, at: Callable, bias := 0.0, alone := false) -> void:
+	_joined.append({"key": key, "owner": owner_, "at": at, "bias": bias, "alone": alone})
+
+
+## O que o E faz agora, para a dica de baixo.
+func hint() -> String:
+	for o: Dictionary in all:
+		if o.key == _now:
+			return "E  " + str(o.text)
+	return ""
 
 
 func _process(_delta: float) -> void:
@@ -41,8 +56,7 @@ func _process(_delta: float) -> void:
 
 
 func _free() -> bool:
-	var p: Player = world.player
-	return world.menu == null and not (world.story.scene or world.chat.talking or world.board.reading or world.decorate.on or world.backpack.open or world.ship.steering or p.busy or p.seated)
+	return Free.now(world) and not world.backpack.open
 
 
 ## Mais perto e mais na frente vale mais.
@@ -55,21 +69,19 @@ func _far(o: Dictionary) -> float:
 
 func _find() -> Array:
 	var out := []
-	var me: Vector3 = world.player.global_position
-	if world.story.hint != "":
-		return [{"key": "historia", "text": _bare(world.story.hint), "at": me}]      # a historia nao divide a vez
-	for name: String in world.chat.around:
-		out.append({"key": "fala:" + name, "text": "conversar com " + str(Lines.ALL[name].com), "at": world.story._body(name).global_position})
-	if world.board.hint != "":
-		out.append({"key": "quadro", "text": _bare(world.board.hint), "at": world.board.global_position})
-	if world.skipper.hint.contains("E  "):
-		out.append({"key": "barco", "text": _bare(world.skipper.hint), "at": world.skipper.place(), "bias": -1.1})
-	if world.lighthouse.hint != "":
-		out.append({"key": "farol", "text": _bare(world.lighthouse.hint), "at": world.lighthouse.door(), "bias": -1.1})
-	if world.houses.hint != "":
-		out.append({"key": "porta", "text": _bare(world.houses.hint), "at": world.houses.door(), "bias": -1.1})
-	if world.sitting.hint != "":
-		out.append({"key": "assento", "text": _bare(world.sitting.hint), "at": world.sitting.place(), "bias": 0.5})
+	for j: Dictionary in _joined:
+		if not str(j.owner.hint).contains("E  "):
+			continue
+		var mine := []
+		if j.owner.has_method("options"):
+			mine = j.owner.options()
+		else:
+			mine = [{"key": j.key, "text": _bare(j.owner.hint), "at": j.at.call()}]
+		for o: Dictionary in mine:
+			o.merge({"bias": j.bias, "from": j})
+		if j.alone:
+			return mine
+		out.append_array(mine)
 	return out
 
 
@@ -79,23 +91,15 @@ static func _bare(hint: String) -> String:
 
 ## So a marcada fica com a dica.
 func _apply() -> void:
-	if _now.begins_with("fala:"):
-		world.chat.who = _now.trim_prefix("fala:")
-		world.chat.hint = "E  conversar com " + str(Lines.ALL[world.chat.who].com)
-	else:
-		world.chat.hint = ""
-	if _now != "historia":
-		world.story.hint = ""
-	if _now != "quadro":
-		world.board.hint = ""
-	if _now != "barco" and world.skipper.hint.contains("E  "):
-		world.skipper.hint = world.skipper.hint.get_slice("E  ", 0).strip_edges()
-	if _now != "farol":
-		world.lighthouse.hint = ""
-	if _now != "porta":
-		world.houses.hint = ""
-	if _now != "assento":
-		world.sitting.hint = ""
+	var on := {}
+	for o: Dictionary in all:
+		if o.key == _now:
+			on = o.from
+			if on.owner.has_method("pick"):
+				on.owner.pick(_now)
+	for j: Dictionary in _joined:
+		if j != on and str(j.owner.hint).contains("E  "):
+			j.owner.hint = str(j.owner.hint).get_slice("E  ", 0).strip_edges()
 
 
 ## A linha marcada ja diz o que o E faz: tira isso da dica de baixo.
@@ -146,14 +150,9 @@ func _pick(i: int) -> void:
 	_picked = all[i].key
 	_now = _picked
 	Sfx.play(self, "escolha", 0.4)
-	var text: String = "E  " + str(all[i].text)
-	match _now:
-		"historia": world.story.hint = text
-		"quadro": world.board.hint = text
-		"barco": world.skipper.hint = (world.skipper.hint + "     " + text).strip_edges() if not world.skipper.hint.contains("E  ") else world.skipper.hint
-		"farol": world.lighthouse.hint = text
-		"porta": world.houses.hint = text
-		"assento": world.sitting.hint = text
+	var owner_: Object = all[i].from.owner
+	if not str(owner_.hint).contains("E  "):
+		owner_.hint = (str(owner_.hint) + "     E  " + str(all[i].text)).strip_edges()
 	_apply()
 
 

@@ -60,7 +60,7 @@ static var _meshes := {}
 
 static func fish(kind: String) -> Mesh:
 	if not _meshes.has(kind):
-		var m := Fishing.make_part("peixe_" + kind)
+		var m := FishModel.make_part("peixe_" + kind)
 		_meshes[kind] = m.mesh
 		m.free()
 	return _meshes[kind]

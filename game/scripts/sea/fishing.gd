@@ -21,46 +21,8 @@ const RED := 0.75               # tensao em que a linha fica vermelha
 const SNAP_TIME := 0.8          # segurando no maximo por isso, arrebenta
 const LAND_AT := 1.6            # perto assim, o peixe esta na mao
 const ESCAPE := 4.0             # afastou isso alem de onde fisgou, fugiu
-const LIFT := 1.41              # altura das maos com o peixe acima da cabeca
 const RAISE := 0.32             # segundos ate la em cima
-## Mesma ordem de tools/fish_shapes.py. open: so em alto-mar; pull: forca na linha; fat: quilos por metro cubico de comprimento;
-## price: moedas por peixe e por quilo; tint: a cor do nome.
-## way: o jeito de lutar (ver _temper); lift: grande, erguido acima da cabeca com as duas maos (os outros, pelo rabo com uma so);
-## cell: o vulto dele em fish_shade.png (px).
-const FISH := [
-	{"id": "sardinha", "name": "Sardinha", "cm": [12, 24], "pull": 0.7, "weight": 5.0, "open": false, "fat": 9.5, "price": [5.0, 20.0], "tint": "#a9dcee", "way": "treme", "lift": false, "cell": [0, 0, 40, 20]},
-	{"id": "pargo", "name": "Pargo", "cm": [28, 55], "pull": 1.0, "weight": 3.0, "open": false, "fat": 17.5, "price": [14.0, 12.0], "tint": "#ff9478", "way": "mergulha", "lift": false, "cell": [40, 0, 40, 20]},
-	{"id": "robalo", "name": "Robalo", "cm": [40, 90], "pull": 1.2, "weight": 2.0, "open": false, "fat": 11.0, "price": [18.0, 10.0], "tint": "#ffd257", "way": "corre", "lift": false, "cell": [0, 20, 40, 20]},
-	{"id": "baiacu", "name": "Baiacu", "cm": [15, 32], "pull": 0.9, "weight": 2.0, "open": false, "fat": 27.0, "price": [16.0, 25.0], "tint": "#ffab4a", "way": "incha", "lift": false, "cell": [40, 20, 40, 20]},
-	{"id": "atum", "name": "Atum", "cm": [70, 160], "pull": 1.4, "weight": 3.0, "open": true, "fat": 16.0, "price": [45.0, 3.5], "tint": "#8db4ff", "way": "mergulha", "lift": true, "cell": [0, 40, 40, 20]},
-	{"id": "palhaco", "name": "Peixe-palhaço", "cm": [7, 13], "pull": 0.6, "weight": 1.5, "open": false, "fat": 20.0, "price": [18.0, 60.0], "tint": "#ff9a4d", "way": "treme", "lift": false, "cell": [40, 40, 40, 20]},
-	{"id": "cirurgiao", "name": "Cirurgião-azul", "cm": [14, 28], "pull": 0.85, "weight": 1.5, "open": false, "fat": 22.0, "price": [18.0, 30.0], "tint": "#6fa8ff", "way": "corre", "lift": false, "cell": [0, 60, 40, 20]},
-	{"id": "cavala", "name": "Cavala", "cm": [25, 48], "pull": 0.9, "weight": 3.0, "open": false, "fat": 9.0, "price": [9.0, 14.0], "tint": "#7fdccb", "way": "corre", "lift": false, "cell": [40, 60, 40, 20]},
-	{"id": "garoupa", "name": "Garoupa", "cm": [40, 110], "pull": 1.35, "weight": 1.2, "open": false, "fat": 17.0, "price": [28.0, 5.0], "tint": "#e0a070", "way": "mergulha", "lift": true, "cell": [0, 80, 40, 20]},
-	{"id": "moreia", "name": "Moreia", "cm": [60, 130], "pull": 1.15, "weight": 1.0, "open": false, "fat": 2.5, "price": [24.0, 10.0], "tint": "#e2c469", "way": "treme", "lift": true, "cell": [40, 80, 40, 20]},
-	{"id": "dourado", "name": "Dourado", "cm": [60, 130], "pull": 1.25, "weight": 2.5, "open": true, "fat": 7.5, "price": [30.0, 6.0], "tint": "#ffe05a", "way": "corre", "lift": true, "cell": [0, 100, 40, 20]},
-	{"id": "espada", "name": "Peixe-espada", "cm": [160, 320], "pull": 1.6, "weight": 0.9, "open": true, "fat": 6.0, "price": [90.0, 1.6], "tint": "#9fb6ff", "way": "mergulha", "lift": true, "cell": [0, 120, 80, 40]},
-]
-## Os raros: um por cardume, de vez em quando. O id deles e "especie:raro" (Bag.kind junta os dois), e assim cada um tem o seu
-## espaco na mochila e nenhum pedido dos moradores leva um por engano. pull e worth multiplicam os da especie; cm: o
-## menor e o maior tamanho, cada um como partes do menor e do maior da especie (todo gigante passa do maior comum);
-## shade: o vulto na agua; swim: quao depressa nada; orbit: em que volta do cardume.
-const RARE := {
-	"gigante": {"name": "gigante", "odds": 0.042, "worth": 2.5, "cm": [0.0, 1.15, 0.0, 1.55], "pull": 1.2, "shade": 1.7, "swim": 0.6, "orbit": 0.30, "hang": 1.4},
-	"mini": {"name": "em miniatura", "odds": 0.042, "worth": 2.0, "cm": [0.35, 0.0, 0.70, 0.0], "pull": 0.75, "shade": 0.6, "swim": 2.2, "orbit": 0.30, "hang": 0.5},
-	"ouro": {"name": "de ouro", "odds": 0.0145, "worth": 8.0, "cm": [1.0, 0.0, 0.0, 1.0], "pull": 1.2, "shade": 1.0, "swim": 1.0, "orbit": 0.70, "hang": 1.0},
-	"gigante_ouro": {"name": "gigante de ouro", "odds": 0.0025, "worth": 15.0, "cm": [0.0, 1.15, 0.0, 1.55], "pull": 1.3, "shade": 1.7, "swim": 0.6, "orbit": 0.30, "hang": 1.4},
-}
-const GOLD := "#ffc93a"
-## O bau do tesouro: nao e peixe, nao vai para a mochila; as moedas saem na hora.
-const CHEST := {"id": "bau", "name": "Baú do tesouro", "cm": [60, 60], "pull": 1.2, "tint": "#ffd257", "way": "pesa", "lift": true, "cell": [40, 100, 40, 20]}
-const CHEST_ODDS := 0.07
-const CHEST_COINS := [[40, 120], [120, 280]]     # perto da praia, em alto-mar
 const ANY := "robalo"              # o vulto quando nao ha cardume
-const AHEAD := {"bau": 0.30, "espada": 0.29, "garoupa": 0.27, "atum": 0.23}      # quanto a peca erguida fica para a frente, para nao entrar na cabeca nem no chapeu (as outras: 0.20)
-const HANDS := 0.24               # do meio do peixe erguido a cada mao
-const HINGE := Vector3(0, 0.24, -0.17)
-const TAIL := 0.83                # onde se segura o rabo, da boca para tras
 const BURST := {"treme": 0.9, "corre": 1.6, "incha": 1.9, "mergulha": 1.5, "pesa": 0.0}      # quanto dura cada arrancada
 const TIRED := 1.5                # depois dela cansa: hora de puxar
 
@@ -149,208 +111,18 @@ var _message := ""
 var _message_t := 0.0
 
 
-# ------------------------------------------------------------------ pecas
-static func kind(id: String) -> Dictionary:
-	if id == CHEST.id:
-		return CHEST
-	return Bag.kind(id)
-
-
-## Recorte do vulto em fish_shade.png (0 a 1).
-static func shade_cell(id: String) -> Vector4:
-	var c: Array = kind(id).cell
-	return Vector4(c[0] / 80.0, c[1] / 160.0, c[2] / 80.0, c[3] / 160.0)
-
-
-## "robalo:ouro" -> "robalo"
-static func base(id: String) -> String:
-	return id.get_slice(":", 0)
-
-
-## "robalo:ouro" -> "ouro"; vazio se e um peixe comum.
-static func rare(id: String) -> String:
-	return id.get_slice(":", 1) if ":" in id else ""
-
-
-static func golden(id: String) -> bool:
-	return rare(id).ends_with("ouro")
-
-
-## Que raro nada num cardume novo; quase sempre nenhum.
-static func draw_rare() -> String:
-	var x := randf() / RodParts.bonus("luck")
-	for r: String in RARE:
-		x -= RARE[r].odds
-		if x < 0.0:
-			return r
-	return ""
-
-
 ## O vulto que a agua mostra: o da especie do cardume, ou o do raro. Se morder outra coisa (outra especie, um bau), so se ve na luta.
 func shade_id() -> String:
 	if not state in [S.WAIT, S.BITE, S.FIGHT]:
 		return ANY
-	if puppet or state == S.FIGHT or rare(_catch.get("id", "")) != "":
+	if puppet or state == S.FIGHT or Fish.rare(_catch.get("id", "")) != "":
 		return _catch.get("id", ANY)
 	return str(_spot.get("kind", ANY))
 
 
-## Comprimento do vulto na agua (m).
-static func shade_long(cm: float) -> float:
-	return 0.40 + cm * 0.0050
-
-
-## O de um peixe qualquer da especie, para o cardume.
-static func school_long(id: String) -> float:
-	var f := kind(base(id))
-	return minf(clampf(shade_long((f.cm[0] + f.cm[1]) * 0.5), 0.48, 1.3) * float(RARE.get(rare(id), {}).get("shade", 1.0)), 3.0)
-
-
-## Sorteia uma especie: deep, cardume de alto-mar; perto da praia so os da costa.
-static func draw(deep: bool) -> String:
-	var total := 0.0
-	var odds := FISH.map(func(f: Dictionary) -> float: return f.weight * ((3.0 if f.open else 0.5) if deep else (0.0 if f.open else 1.0)))
-	for w: float in odds:
-		total += w
-	var x := randf() * total
-	for i in FISH.size():
-		x -= odds[i]
-		if x < 0.0:
-			return FISH[i].id
-	return FISH[0].id
-
-
-## O bau, com a tampa e as moedas dentro.
-static func make_chest() -> MeshInstance3D:
-	var box := make_part("bau")
-	var lid := make_part("bau_tampa")
-	lid.name = "tampa"
-	lid.position = HINGE
-	box.add_child(lid)
-	var gold := make_part("bau_ouro")
-	(gold.material_override as ShaderMaterial).set_shader_parameter("tint", Color("#ffb52e"))
-	box.add_child(gold)
-	return box
-
-
-static func make_catch(id: String) -> MeshInstance3D:
-	return make_chest() if id == CHEST.id else make_fish(id)
-
-
-static func make_fish(id: String) -> MeshInstance3D:
-	var m := make_part("peixe_" + base(id))
-	if golden(id):
-		(m.material_override as ShaderMaterial).shader = load("res://shaders/gold.gdshader")
-	return m
-
-
-## Pendurado pelo rabo: o comprimento de verdade (cm). Os miudos crescem um pouco, para nao sumirem no punho; most: ate onde vai sem
-## arrastar no chao (m).
-static func hang_size(id: String, cm: float, most := 0.95) -> float:
-	return clampf(cm * 0.01, minf(0.38 * float(RARE.get(rare(id), {}).get("hang", 1.0)), most), most) / _long(id)
-
-
-## Erguido com as duas maos: o comprimento de verdade (cm) e mais um pouco, para impressionar; acima de 1,60 m cresce so a metade, para caber na tela.
-static func lift_size(id: String, cm: float) -> float:
-	var long := cm * 0.0115
-	return clampf((long if long < 1.6 else 1.6 + (long - 1.6) * 0.5) / _long(id), 1.0, 3.0)
-
-
-## O comprimento do modelo (m).
-static func _long(id: String) -> float:
-	var box := AABB(_tris(id)[0], Vector3.ZERO)
-	for p in _tris(id):
-		box = box.expand(p)
-	return box.size.y
-
-
-## Quantos centimetros tem um peixe deste peso.
-static func length_of(id: String, kg: float) -> float:
-	var f := kind(id)
-	return pow(kg / f.fat, 1.0 / 3.0) * 100.0 if kg > 0.0 else (f.cm[0] + f.cm[1]) * 0.5
-
-
-static func ahead(id: String, size: float) -> float:
-	return AHEAD.get(base(id), 0.20) + 0.13 * maxf(0.0, size - 1.0)
-
-
-## Pendurado pelo rabo, de cabeca para baixo e de lado para quem olha; hand: onde a mao segura.
-static func by_tail(id: String, hand: Vector3, face: Basis, swing: float, size: float) -> Transform3D:
-	var b := (face * Basis(Vector3.BACK, swing) * Basis(Vector3.UP, 0.25) * Basis(Vector3.RIGHT, Vector3.DOWN, Vector3.FORWARD)).scaled(Vector3.ONE * size)
-	return Transform3D(b, hand - b * tail_of(id))
-
-
-## O corpo do peixe cortado em y (a boca em 0, o rabo em -y), sem as barbatanas: x da barriga e das costas.
-static func _slice(tris: PackedVector3Array, y: float) -> Vector2:
-	var out := Vector2(INF, -INF)
-	for i in tris.size():
-		var a := tris[i]
-		var b := tris[i + 1 if i % 3 < 2 else i - 2]
-		if (a.y - y) * (b.y - y) < 0.0:
-			var p := a.lerp(b, (y - a.y) / (b.y - a.y))
-			if absf(p.z) > 0.012:
-				out = Vector2(minf(out.x, p.x), maxf(out.y, p.x))
-	return out
-
-
-static func _tris(id: String) -> PackedVector3Array:
-	id = base(id)
-	if not _faces.has(id):
-		var m := make_part("peixe_" + id)
-		_faces[id] = m.mesh.get_faces()
-		m.free()
-	return _faces[id]
-
-
-## O ponto mais fino antes da nadadeira do rabo: e ali que a mao fecha.
-static func tail_of(id: String) -> Vector3:
-	id = base(id)
-	if not _tails.has(id):
-		var tris := _tris(id)
-		var end := 0.0
-		for p in tris:
-			end = minf(end, p.y)
-		var best := INF
-		_tails[id] = Vector3(0, end * TAIL, 0)
-		for i in 21:
-			var y := end * lerpf(0.70, 0.90, i / 20.0)
-			var cut := _slice(tris, y)
-			if cut.x < cut.y and cut.y - cut.x < best:
-				best = cut.y - cut.x
-				_tails[id] = Vector3((cut.x + cut.y) * 0.5, y, 0)
-	return _tails[id]
-
-
-static var _faces := {}
-static var _tails := {}
-
-
-static func make_part(part: String) -> MeshInstance3D:
-	var model: Node3D = load("res://assets/fishing.glb").instantiate()
-	var m: MeshInstance3D = model.find_child(part)
-	m.owner = null
-	m.get_parent().remove_child(m)
-	model.free()
-	m.transform = Transform3D.IDENTITY
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/part.gdshader")
-	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/%s.png" % ("fish" if part.begins_with("peixe") else "fishing")))
-	m.material_override = mat
-	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return m
-
-
-## Peixe de barriga para baixo com a cabeca em dir (no modelo: cabeca +Y, costas +X).
-static func swim_basis(dir: Vector3) -> Basis:
-	var side := dir.cross(Vector3.UP)
-	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
-	var back := side.cross(dir)
-	return Basis(back, dir, back.cross(dir))
-
-
 func _ready() -> void:
 	_dress([0, 0, 0] if puppet else RodParts.worn)
-	_bob = make_part("boia")
+	_bob = FishModel.make_part("boia")
 	_bob.visible = false
 	add_child(_bob)
 	var mat := _line_mat
@@ -418,11 +190,11 @@ func follow(r: PackedFloat32Array, fish: String) -> void:
 			_from = _bob_at
 		state = next
 		_t = 0.0
-	if state in [S.WAIT, S.BITE, S.FIGHT, S.LAND, S.SHOW] and not kind(fish).is_empty() and (_catch.get("id", "") != fish or state in [S.WAIT, S.BITE, S.FIGHT]):
-		_catch = kind(fish).duplicate()
+	if state in [S.WAIT, S.BITE, S.FIGHT, S.LAND, S.SHOW] and not Fish.kind(fish).is_empty() and (_catch.get("id", "") != fish or state in [S.WAIT, S.BITE, S.FIGHT]):
+		_catch = Fish.kind(fish).duplicate()
 		_catch.big = clampf(r[22], 0.0, 1.0)
 	if state in [S.LAND, S.SHOW] and not _fish_mesh and _catch.get("id", "") == fish and fish != "":
-		_fish_mesh = make_catch(fish)
+		_fish_mesh = FishModel.make_catch(fish)
 		add_child(_fish_mesh)
 	elif not state in [S.LAND, S.SHOW] and _fish_mesh:
 		_fish_mesh.queue_free()
@@ -655,15 +427,15 @@ func _enter(next: S) -> void:
 			_act = ""
 			_run = Vector3.ZERO
 			_mood_t = randf_range(0.8, 1.6)
-			_no_chest = _catch.id == CHEST.id
-			if rare(_catch.id) != "":
+			_no_chest = _catch.id == Fish.CHEST.id
+			if Fish.rare(_catch.id) != "":
 				spots.claim(_spot)
 			Splash.at(self, _bob_at, 1.0)
 		S.LAND:
 			look.play("pescar_fisgar", 0.8, 0.1)
 			spots.take(_spot)
 			_release_spot()
-			_fish_mesh = make_catch(_catch.id)
+			_fish_mesh = FishModel.make_catch(_catch.id)
 			add_child(_fish_mesh)
 			Splash.drip(_fish_mesh)
 			_from = _bob_at
@@ -672,12 +444,12 @@ func _enter(next: S) -> void:
 		S.SHOW:
 			look.play("pescar_mostrar", 1.0, 0.2)
 			Sfx.play(self, "coleta")
-			if _catch.id == CHEST.id:
+			if _catch.id == Fish.CHEST.id:
 				ui.show_card(_catch, false)
 			else:
 				ui.show_card(_catch, Bag.add(_catch.id, _catch.kg))
 			ui.shine = _prize_at
-			film.call(_eye, func() -> Vector3: return _seen(look.global_transform * Vector3(0, 1.30 if _catch.id != CHEST.id else 1.75, 0)))
+			film.call(_eye, func() -> Vector3: return _seen(look.global_transform * Vector3(0, 1.30 if _catch.id != Fish.CHEST.id else 1.75, 0)))
 		S.LOST:
 			look.play("pescar_triste", 1.0, 0.2)
 			_release_spot()
@@ -699,19 +471,19 @@ func _choose(only := "") -> Dictionary:
 	var deep: bool = not _spot.is_empty() and _spot.deep
 	if only == "" and _spot.get("rare", "") != "":      # o raro morde primeiro
 		only = "%s:%s" % [_spot.kind, _spot.rare]
-	if only == CHEST.id or only == "" and not _no_chest and randf() < CHEST_ODDS * RodParts.bonus("luck"):
-		var chest := CHEST.duplicate()
-		var pay: Array = CHEST_COINS[1 if deep else 0]
+	if only == Fish.CHEST.id or only == "" and not _no_chest and randf() < Fish.CHEST_ODDS * RodParts.bonus("luck"):
+		var chest := Fish.CHEST.duplicate()
+		var pay: Array = Fish.CHEST_COINS[1 if deep else 0]
 		chest.merge({"big": 0.5, "size": 60, "kg": 0.0, "coins": snappedi(randi_range(pay[0], pay[1]), 5)})
 		var part := RodParts.find(deep)
 		if part != "":
 			chest.part = part
 		return chest
-	var id := only if only != "" else str(_spot.kind) if not _spot.is_empty() and randf() < 0.9 else draw(deep)
-	var c: Dictionary = Bag.kind(id).duplicate()
+	var id := only if only != "" else str(_spot.kind) if not _spot.is_empty() and randf() < 0.9 else Fish.draw(deep)
+	var c: Dictionary = Fish.info(id).duplicate()
 	c.big = pow(randf(), 0.9 if deep else 1.6)      # de 0, o menor da especie, a 1
 	c.size = roundi(lerpf(c.cm[0], c.cm[1], c.big))
-	c.kg = maxf(0.001 if rare(id) == "mini" else 0.01, snappedf(c.fat * pow(c.size * 0.01, 3.0) * randf_range(0.92, 1.10), 0.001 if rare(id) == "mini" else 0.01))
+	c.kg = maxf(0.001 if Fish.rare(id) == "mini" else 0.01, snappedf(c.fat * pow(c.size * 0.01, 3.0) * randf_range(0.92, 1.10), 0.001 if Fish.rare(id) == "mini" else 0.01))
 	return c
 
 
@@ -757,7 +529,7 @@ func _process(delta: float) -> void:
 			if _t > 0.85:
 				_enter(S.SHOW)
 		S.SHOW:
-			if _catch.id == CHEST.id and _t >= 0.6 and _t - delta < 0.6:
+			if _catch.id == Fish.CHEST.id and _t >= 0.6 and _t - delta < 0.6:
 				Sfx.play(self, "porta_abre")
 			if _t > 4.2:
 				_drop_fish()
@@ -780,21 +552,21 @@ func _process(delta: float) -> void:
 
 ## De frente para quem ergue o peixe, um pouco de lado e acima do chao.
 func _eye() -> Vector3:
-	var p := _seen(player.look.global_transform * Vector3(0.75, 1.50, 3.9) if _catch.id != CHEST.id else player.look.global_transform * Vector3(0.75, 1.75, 4.9))
+	var p := _seen(player.look.global_transform * Vector3(0.75, 1.50, 3.9) if _catch.id != Fish.CHEST.id else player.look.global_transform * Vector3(0.75, 1.75, 4.9))
 	return Vector3(p.x, maxf(p.y, ground.call(p.x, p.z) + 0.7), p.z)
 
 
 func _prize_at() -> Vector3:
 	if not _lifts():
 		return _fish_mesh.global_transform * _fish_mesh.get_aabb().get_center() if _fish_mesh else _seen(player.look.global_transform * _fish_hand())
-	return _seen(player.look.skeleton.global_transform * (lift_at(_catch.id, _lift_size()) + (Vector3.UP * 0.2 if _catch.id == CHEST.id else Vector3.ZERO)))
+	return _seen(player.look.skeleton.global_transform * (FishModel.lift_at(_catch.id, _lift_size()) + (Vector3.UP * 0.2 if _catch.id == Fish.CHEST.id else Vector3.ZERO)))
 
 
 ## O peixe erguido vai para a mochila.
 func _drop_fish() -> void:
 	ui.hide_card()
 	unfilm.call()
-	if _catch.id == CHEST.id:
+	if _catch.id == Fish.CHEST.id:
 		Bag.coins += int(_catch.coins)
 		if _catch.has("part"):
 			RodParts.gain(_catch.part)
@@ -874,7 +646,7 @@ func _wait(delta: float) -> void:
 			_wave_at(_bob_at)
 	if _t >= _bite_in:
 		var swims: String = _spot.get("rare", "")
-		if rare(_catch.id) != "" and rare(_catch.id) != swims:      # um amigo fisgou o raro antes
+		if Fish.rare(_catch.id) != "" and Fish.rare(_catch.id) != swims:      # um amigo fisgou o raro antes
 			_catch = _choose()
 		_enter(S.BITE)
 
@@ -883,7 +655,7 @@ func _wait(delta: float) -> void:
 func _lurk(delta: float) -> void:
 	if _spot.is_empty() or _catch.is_empty():
 		return
-	var long := school_long(shade_id())
+	var long := Fish.school_long(shade_id())
 	var close := smoothstep(_bite_in - 0.45, _bite_in, _t) if state == S.WAIT else 1.0
 	for n in _nibbles:
 		close = maxf(close, 1.0 - smoothstep(0.0, 0.5, absf(_t - n)))
@@ -957,7 +729,7 @@ func pull_goal() -> Vector2:
 
 
 func _shade_now() -> float:
-	return minf(shade_long(_catch.size / float(_catch.get("scale", 1.0))) * float(RARE.get(rare(_catch.id), {}).get("shade", 1.0)), 4.0)
+	return minf(Fish.shade_long(_catch.size / float(_catch.get("scale", 1.0))) * float(Fish.RARE.get(Fish.rare(_catch.id), {}).get("shade", 1.0)), 4.0)
 
 
 ## Segurar puxa e estica a linha; soltar alivia, e o peixe aproveita para se afastar.
@@ -1031,11 +803,11 @@ func _fight(delta: float) -> void:
 		_wave_at(at)
 
 	if _over >= SNAP_TIME * RodParts.bonus("snap"):
-		_say("A linha arrebentou!" if rare(_catch.id) == "" else "A linha arrebentou, e o raro fugiu!")
+		_say("A linha arrebentou!" if Fish.rare(_catch.id) == "" else "A linha arrebentou, e o raro fugiu!")
 		Sfx.play(self, "lancamento")
 		_enter(S.LOST)
 	elif _dist > _start + ESCAPE:
-		_say("O peixe fugiu!" if rare(_catch.id) == "" else "O raro fugiu!")
+		_say("O peixe fugiu!" if Fish.rare(_catch.id) == "" else "O raro fugiu!")
 		_enter(S.LOST)
 	elif _dist <= LAND_AT:
 		_enter(S.LAND)
@@ -1170,7 +942,7 @@ func _hold() -> Dictionary:
 	var step := _step()
 	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch + 0.10 * step)).scaled(Vector3.ONE * (1.0 if up <= 0.0 else 0.01)), moved * (_pos - Vector3(0, 0.026, 0.024) * step))
 	if state == S.SHOW and _lifts():
-		var both := lift_grips(sk, _catch.id, _lift_size())
+		var both := FishModel.lift_grips(sk, _catch.id, _lift_size())
 		for hand: String in both:
 			var low := sk.global_transform * (moved * (_pos if hand == "R" else _fish_hand()))
 			both[hand].point = low.lerp(both[hand].point, up)
@@ -1203,51 +975,11 @@ func _lifts() -> bool:
 
 
 func _lift_size() -> float:
-	return 1.0 if _catch.id == CHEST.id else lift_size(_catch.id, _cm())
+	return 1.0 if _catch.id == Fish.CHEST.id else FishModel.lift_size(_catch.id, _cm())
 
 
 func _cm() -> float:
 	return _catch.size if _catch.has("size") else lerpf(_catch.cm[0], _catch.cm[1], _catch.get("big", 0.4))
-
-
-## Erguido acima da cabeca: o meio dele, no espaco do personagem.
-static func lift_at(id: String, size: float) -> Vector3:
-	return Vector3(0, LIFT - (0.0 if id == CHEST.id else (_under(id, -1.0, size).x + _under(id, 1.0, size).x) * 0.5 * size), ahead(id, size))
-
-
-## Deitado de lado para a camera, inclinado o bastante para a barriga encostar nas duas maos.
-static func laid(id: String, size: float, wave := 0.0) -> Basis:
-	var tilt := (_under(id, -1.0, size).x - _under(id, 1.0, size).x) * size / (2.0 * HANDS)
-	return Basis(Vector3.BACK, tilt - wave) * swim_basis(Vector3.LEFT)
-
-
-## A barriga em cima de cada mao, a partir do meio da peca (x: altura, y: ao longo do corpo, ainda sem o tamanho).
-static func _under(id: String, side: float, size: float) -> Vector2:
-	var key := "%s %d %.2f" % [id, side, size]
-	if not _bellies.has(key):
-		var box := AABB(_tris(id)[0], Vector3.ZERO)
-		for p in _tris(id):
-			box = box.expand(p)
-		var mid := box.get_center()
-		var along := (swim_basis(Vector3.LEFT).inverse() * Vector3(side * HANDS, 0, 0)).y / size
-		var cut := _slice(_tris(id), mid.y + along)
-		_bellies[key] = Vector2((cut.x if cut.x < cut.y else box.position.x) - mid.x, along)
-	return _bellies[key]
-
-
-static var _bellies := {}
-
-
-## As duas maos espalmadas por baixo do que esta erguido; moved: quanto o corpo se mexeu.
-static func lift_grips(sk: Skeleton3D, id: String, size: float, moved := Transform3D.IDENTITY) -> Dictionary:
-	var t := sk.global_transform * moved
-	var b := t.basis.orthonormalized()
-	var out := {}
-	for hand: String in ["R", "L"]:
-		var side := -1.0 if hand == "R" else 1.0
-		var p := Vector3(side * (0.27 if id == CHEST.id else HANDS), LIFT, ahead(id, size))
-		out[hand] = {"point": t * p, "axis": b * Vector3(-side, 0, 0), "weight": 1.0, "shrug": 0.14, "thumb": true, "grasp": 0.3, "bend": 0.95, "fingers": b * Vector3(side * 0.6, 0, -1)}
-	return out
 
 
 ## Um ponto do personagem onde ele esta sendo desenhado (entre dois tiques de fisica).
@@ -1308,16 +1040,16 @@ func _move_fish() -> void:
 	var face := player.look.get_global_transform_interpolated().basis.orthonormalized()
 	var swing := (0.30 * exp(-_t * 2.5) if state == S.SHOW else 0.2) * sin(_t * (5.0 if state == S.SHOW else 8.0))
 	var hung := Transform3D(face * Basis(Vector3.BACK, swing) * Basis(Vector3.UP, 0.12 * sin(_t * 3.0) * exp(-_t * 2.5)), hand)      # grande: pela boca, antes de erguer
-	if _catch.id == CHEST.id:
+	if _catch.id == Fish.CHEST.id:
 		hung = Transform3D(face, hand - face * Vector3(0.1, 0.1, -0.1))
 	elif not _lifts():
-		hung = by_tail(_catch.id, hand, face, swing * 0.6, hang_size(_catch.id, _cm()))
+		hung = FishModel.by_tail(_catch.id, hand, face, swing * 0.6, FishModel.hang_size(_catch.id, _cm()))
 	if state == S.LAND:
 		var k := clampf(_t / 0.8, 0.0, 1.0)
 		var arc := func(u: float) -> Vector3: return _from.lerp(hung.origin, u) + Vector3.UP * 4.4 * u * (1.0 - u)
 		var p: Vector3 = arc.call(k)
 		var dir: Vector3 = (arc.call(k + 0.03) - p).normalized()
-		var fly := face * Basis(Vector3.RIGHT, _t * 1.2 * (1.0 - k)) if _catch.id == CHEST.id else swim_basis(dir)
+		var fly := face * Basis(Vector3.RIGHT, _t * 1.2 * (1.0 - k)) if _catch.id == Fish.CHEST.id else FishModel.swim_basis(dir)
 		var turn := fly.get_rotation_quaternion().slerp(hung.basis.get_rotation_quaternion(), smoothstep(0.45, 1.0, k))
 		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, hung.basis.get_scale().x, k)), p)
 	elif not _lifts():
@@ -1326,12 +1058,12 @@ func _move_fish() -> void:
 		var k := clampf(_t / RAISE, 0.0, 1.0)
 		var over := 1.0 + 2.4 * pow(k - 1.0, 3.0) + 1.4 * pow(k - 1.0, 2.0)
 		var size := _lift_size()
-		var top := _seen(player.look.skeleton.global_transform * (lift_at(_catch.id, size)))
-		var lying := face if _catch.id == CHEST.id else face * laid(_catch.id, size)
+		var top := _seen(player.look.skeleton.global_transform * (FishModel.lift_at(_catch.id, size)))
+		var lying := face if _catch.id == Fish.CHEST.id else face * FishModel.laid(_catch.id, size)
 		var turn := hung.basis.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), smoothstep(0.0, 0.8, k))
-		var middle := Vector3.ZERO if _catch.id == CHEST.id else _fish_mesh.get_aabb().get_center()
+		var middle := Vector3.ZERO if _catch.id == Fish.CHEST.id else _fish_mesh.get_aabb().get_center()
 		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, size, k)), hand.lerp(top, over) + face.z * 0.18 * sin(PI * k)) * Transform3D(Basis.IDENTITY, -middle * k)
-	if _catch.id == CHEST.id:
+	if _catch.id == Fish.CHEST.id:
 		var open := smoothstep(0.6, 0.95, _t) if state == S.SHOW else 0.0
 		(_fish_mesh.get_node("tampa") as Node3D).rotation.x = -1.75 * open - 0.06 * open * sin(_t * 9.0) * exp(-_t)
 		return

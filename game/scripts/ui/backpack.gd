@@ -39,15 +39,16 @@ func _ready() -> void:
 	var model: Node3D = load("res://assets/backpack.glb").instantiate()
 	model.rotation.y = -0.5
 	_icon = _shoot(model, 1.5, Vector3(0, 0.64, 0), Vector3(0, 0.45, 1.0), int(ICON * 2.0))
-	for id: String in Bag.icons.keys():
+	for id: String in Items.icons.keys():
 		if ":" in id:
-			Bag.icons.erase(id)
-	for f: Dictionary in Fishing.FISH:
-		Bag.icons[f.id] = _shoot_long(Fishing.make_part("peixe_" + str(f.id)), 62.0, 0.94)
+			Items.icons.erase(id)
+	for f: Dictionary in Fish.ALL:
+		Items.icons[f.id] = _shoot_long(FishModel.make_part("peixe_" + str(f.id)), 62.0, 0.94)
 	_shoot_rod()
-	Bag.icons["gancho"] = _shoot(Flotsam.make_part(Hook.MODEL), 0.44, Vector3(0, -0.13, 0), Vector3(0.5, 0.35, 1.0), 128)
-	Bag.icons["ursinho"] = _shoot(Flotsam.make_bear(), 0.32, Vector3(0, 0.145, 0), Vector3(0.45, 0.3, 1.0), 128)
-	Bag.icons["madeira"] = _shoot(Flotsam.make_part("feixe"), 0.80, Vector3(0, 0.02, 0), Vector3(0.8, 0.7, 1.0), 128)
+	for id: String in Items.ALL:
+		if Items.ALL[id].has("icon"):
+			var i: Dictionary = Items.ALL[id].icon
+			Items.icons[id] = _shoot(Flotsam.make_piece(i.model, i.get("tex", "")), i.wide, i.mid, i.from, 128)
 
 
 ## A vara do jogador, com as partes de agora.
@@ -55,7 +56,7 @@ func _shoot_rod() -> void:
 	if _rod_icon:
 		_rod_icon.queue_free()
 	_rod_code = RodParts.code()
-	Bag.icons["vara"] = _shoot_long(RodParts.make(RodParts.worn), -45.0, 0.76)
+	Items.icons["vara"] = _shoot_long(RodParts.make(RodParts.worn), -45.0, 0.76)
 	_rod_icon = get_child(-1)
 
 
@@ -133,7 +134,7 @@ func _turn() -> void:
 
 ## Conversa, cena ou arrumacao: a mochila fecha.
 func _away() -> bool:
-	return world.menu != null or world.story.scene or world.chat.talking or world.board.reading or world.decorate.on
+	return Free.busy_screen(world)
 
 
 ## Algo novo caiu aqui dentro: um pulinho.
@@ -200,9 +201,9 @@ func _process(delta: float) -> void:
 	if _rod_code != RodParts.code():
 		_shoot_rod()
 	for s: Dictionary in Bag.slots:
-		if not s.is_empty() and not Bag.icons.has(s.id):
-			Bag.icons[s.id] = _shoot_long(Fishing.make_fish(s.id), 62.0, {"mini": 1.7, "ouro": 0.94}.get(Fishing.rare(s.id), 0.78))
-	var now := hash([_t, _bump, _hover, _over, _tab, page, open, size, quests.fresh(), Bag.slots if _t > 0.0 and page == 0 else [], Bag.icons.size()])
+		if not s.is_empty() and not Items.icons.has(s.id):
+			Items.icons[s.id] = _shoot_long(FishModel.make_fish(s.id), 62.0, {"mini": 1.7, "ouro": 0.94}.get(Fish.rare(s.id), 0.78))
+	var now := hash([_t, _bump, _hover, _over, _tab, page, open, size, quests.fresh(), Bag.slots if _t > 0.0 and page == 0 else [], Items.icons.size()])
 	if now != _drawn:
 		_drawn = now
 		queue_redraw()

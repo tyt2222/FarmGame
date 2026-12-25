@@ -88,8 +88,8 @@ func _draw_card() -> void:
 	var pop := 1.0 - pow(1.0 - k, 3.0) + 0.14 * sin(k * PI)
 	var kg: float = _card.kg * clampf((_card_t - 0.25) / 0.6, 0.0, 1.0)
 	var name: String = _card.name
-	var weight := "  " + Bag.weigh(kg if _card_t < 0.85 else _card.kg)
-	var full := "  " + Bag.weigh(_card.kg)
+	var weight := "  " + Fish.weigh(kg if _card_t < 0.85 else _card.kg)
+	var full := "  " + Fish.weigh(_card.kg)
 	if _card.has("coins"):
 		full = "  +%d" % _card.coins
 		weight = "  +%d" % roundi(_card.coins * clampf((_card_t - 0.7) / 0.7, 0.0, 1.0))
@@ -105,10 +105,10 @@ func _draw_card() -> void:
 				draw_string_outline(font, part[0] + Vector2(0, 2), part[1], HORIZONTAL_ALIGNMENT_LEFT, -1, part[2], 14, dark)
 			else:
 				draw_string(font, part[0], part[1], HORIZONTAL_ALIGNMENT_LEFT, -1, part[2], part[3])
-	var under := "%d cm%s" % [_card.size, "   ·   raro!" if Fishing.rare(_card.id) != "" else "   ·   o maior até agora!" if _card.record else ""] if not _card.has("coins") else "e veio também: %s!" % RodParts.info(_card.part).name if _card.has("part") else "moedas do fundo do mar"
+	var under := "%d cm%s" % [_card.size, "   ·   raro!" if Fish.rare(_card.id) != "" else "   ·   o maior até agora!" if _card.record else ""] if not _card.has("coins") else "e veio também: %s!" % RodParts.info(_card.part).name if _card.has("part") else "moedas do fundo do mar"
 	var c := font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	draw_string_outline(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 8, dark)
-	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record or _card.has("coins") or Fishing.rare(_card.id) != "" else CREAM)
+	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record or _card.has("coins") or Fish.rare(_card.id) != "" else CREAM)
 	draw_set_transform(Vector2.ZERO)
 
 

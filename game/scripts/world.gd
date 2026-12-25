@@ -247,10 +247,10 @@ func _process(delta: float) -> void:
 	var gold := PackedFloat32Array()
 	for f in _anglers():
 		hooked.append(f.hooked)
-		cells.append(Fishing.shade_cell(f.shade_id()))
+		cells.append(Fish.shade_cell(f.shade_id()))
 		looks.append(f.hooked_look)
 		thrash.append(f.thrash)
-		gold.append(1.0 if Fishing.golden(f.shade_id()) else 0.0)
+		gold.append(1.0 if Fish.golden(f.shade_id()) else 0.0)
 	hooked.resize(4)
 	cells.resize(4)
 	looks.resize(4)
@@ -439,7 +439,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if chart.can_open():
 			chart.unroll()
 	elif e.is_action_pressed("barco"):
-		if player.busy or player.standing or fishing.busy():
+		if player.busy or player.standing or fishing.busy() or Free.busy_screen(self):
 			return
 		if not player.boat:
 			if _near_boat():
@@ -1142,6 +1142,8 @@ func _boat_hint() -> void:
 		text = "F  descer" if not _spot.is_empty() else ""
 	elif _near_boat():
 		text = "F  entrar no barco"
+	if text == "" and not player.busy:      # coisa nova que so se registrou em nearby
+		text = nearby.hint()
 	if skipper.spare != "" and (text == "" or text == sitting.hint and not sitting.seated):
 		text = skipper.spare + ("     " + text if text != "" else "")
 	text = nearby.trim(text)
@@ -1226,7 +1228,7 @@ func _people() -> void:
 	shore.player = player
 	flora.player = player
 	lighthouse.player = player
-	lighthouse.can_use = func() -> bool: return not (player.busy or player.standing or player.boat or fishing.busy())
+	lighthouse.can_use = func() -> bool: return Free.now(self)
 	lighthouse.camera = camera
 	houses.player = player
 	houses.can_use = lighthouse.can_use
@@ -1264,6 +1266,13 @@ func _hud() -> void:
 	layer.add_child(purse)
 	nearby.world = self
 	layer.add_child(nearby)
+	nearby.join("historia", story, func() -> Vector3: return player.global_position, 0.0, true)
+	nearby.join("fala", chat, chat.where)
+	nearby.join("quadro", board, func() -> Vector3: return board.global_position)
+	nearby.join("barco", skipper, skipper.place, -1.1)
+	nearby.join("farol", lighthouse, lighthouse.door, -1.1)
+	nearby.join("porta", houses, houses.door, -1.1)
+	nearby.join("assento", sitting, sitting.place, 0.5)
 	compass.world = self
 	layer.add_child(compass)
 	backpack.world = self

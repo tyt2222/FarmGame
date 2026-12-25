@@ -67,6 +67,42 @@ func run() -> void:
 	await press("acenar")
 	await wait(0.3)
 	check(player.seated, "e com o banco marcado, o E senta")
+	check(not Free.now(world), "sentado, o jogador nao esta livre")
+	player.set_physics_process(true)
+	Input.action_press("cima")
+	await until(func() -> bool: return not player.seated and not player.busy, 4.0)
+	Input.action_release("cima")
+	await _new_thing()
+
+
+## Uma coisa que o jogo ainda nao conhece: basta ter hint e entrar com join().
+func _new_thing() -> void:
+	var n: Nearby = world.nearby
+	var thing := NewThing.new()
+	add_child(thing)
+	n.join("novidade", thing, func() -> Vector3: return player.global_position + Vector3(0, 0, 0.1), -50.0)
+	await wait(0.2)
+	check(n._now == "novidade" and n.hint() == "E  usar a novidade", "coisa nova entra na lista so com o join (%s)" % n.hint())
+	check(n.all.size() > 1 or world.hint.text.contains("usar a novidade"), "e aparece na tela")
+	await press("acenar")
+	check(thing.used == 1, "e ouve o E")
+	world.board.reading = true
+	check(not Free.now(world) and not world.chart.can_open(), "lendo o quadro, nem o mapa abre")
+	world.board.reading = false
+	thing.queue_free()
+	n._joined.pop_back()
+
+
+class NewThing extends Node:
+	var hint := ""
+	var used := 0
+
+	func _process(_delta: float) -> void:
+		hint = "E  usar a novidade"
+
+	func _unhandled_input(e: InputEvent) -> void:
+		if hint != "" and e.is_action_pressed("acenar"):
+			used += 1
 
 
 func _mouse(button: MouseButton, at: Vector2) -> void:

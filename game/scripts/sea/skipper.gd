@@ -123,8 +123,7 @@ func below() -> bool:
 
 
 func _free() -> bool:
-	var p: Player = world.player
-	return world.menu == null and not _busy and not world.houses.moving and not (p.busy or p.boat or p.standing or p.seated or p.rooted or world.fishing.busy())
+	return Free.now(world)
 
 
 func _process(delta: float) -> void:
