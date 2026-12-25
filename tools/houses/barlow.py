@@ -123,11 +123,7 @@ def barlow_inside(rnd):
         fu.beam([P(x, ny0, .25), P(x, ny1, .25)], (.12, .05), 3, up=X)
     cl.beam([P(nx0 + .08, (ny0 + ny1) / 2, .36), P(nx1 - .08, (ny0 + ny1) / 2, .36)], (ny1 - ny0 - .1, .14), 0, up=Z)
     bedding(cl, tex(m, "colcha_nina"), nx0, nx1, ny0, ny1, .43, hang=.2)
-    bb = P(nx0 + .3, ny1 - .62, .475)
-    cl.tube([bb, bb + Z * .12, bb + Z * .16], [.07, .06, .0], 3, n=8)
-    cl.tube([bb + Z * h for h in (.14, .18, .23, .26)], [.045, .066, .062, .03], 3, n=8)
-    for s in (-1, 1): cl.tube([bb + P(s * .045, 0, .24), bb + P(s * .052, 0, .28)], [.024, .012], 3, n=6)
-    medal(m, bb + P(0, -.069, .205), -Y, Z, .052, "urso", 10)
+    prop(m, "ursinho", "B", P(nx0 + .34, ny1 - .62, .475), -Y)
     for z in (1.2, 1.55):
         fu.beam([P(RW - .14, 3.75, z), P(RW - .14, 4.55, z)], (.24, .035), 1, up=Z)
         for k in range(5):

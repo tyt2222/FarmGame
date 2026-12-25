@@ -913,6 +913,37 @@ def fogao():
     s.save()
 
 
+def pelucia():
+    """Ursinhos: uma fileira de 32 pixels para cada: barriga, pelo, focinho e quatro pedacos de 16 (pano claro, um vazio, olho e nariz)."""
+    s = Sheet("pelucia")
+    y, x = np.mgrid[0:32, 0:32]
+    dx = np.abs(x - 15.5)
+
+    def plush(X, Y, w, h, c):
+        """Pelucia: gominhos baixos, com luz de um lado e sombra do outro."""
+        p = s.tone(X, Y, w, h, c, .16)
+        b = s.r.random((h + 1, w + 1)); b = (b[:-1, :-1] + b[1:, :-1] + b[:-1, 1:] + b[1:, 1:]) / 4
+        p *= (1 + .22 * (b - np.roll(b, 1, (0, 1))))[..., None]
+        return p
+    for k, (fur, soft) in enumerate((((226, 154, 120), (250, 214, 164)), ((166, 108, 70), (238, 206, 156)), ((236, 222, 198), (252, 240, 218)))):
+        Y, seam = 32 * k, np.array(fur) * .70
+        p = plush(0, Y, 32, 32, fur)                                           # corpo: a barriga clara, com a costura em volta
+        top, low = 4, 26
+        half = np.interp(y, (4, 9, 18, 23, 26), (5.0, 6.6, 9.4, 8.6, 5.0))
+        panel = (y >= top) & (y <= low) & (dx <= half)
+        rim = (y >= top - 1) & (y <= low + 1) & (dx <= half + 1.0) & ~panel
+        light = plush(32, Y, 32, 32, soft).copy()
+        p[panel] = light[panel]; p[rim] = seam
+        p[28:, 15:17] = seam
+        plush(32, Y, 32, 32, fur)
+        q = plush(64, Y, 32, 32, fur)                                          # focinho: a boca em ^ e a costura do nariz
+        for j, i in ((12, 15), (13, 15), (14, 15), (15, 14), (16, 13), (17, 12), (17, 11)): q[j, i] = q[j, 31 - i] = np.array(fur) * .52
+        plush(96, Y, 16, 16, soft)
+        e = s.tone(96, Y + 16, 16, 16, (40, 32, 42), .2); e[3:6, 4:7] = (222, 216, 226)
+        e = s.tone(112, Y + 16, 16, 16, (40, 32, 42), .2); e[2:4, 4:10] = (124, 112, 128)
+    s.save()
+
+
 def ferraria():
     s = Sheet("ferraria")
     p = s.tone(0, 0, 64, 16, (104, 102, 116), .45); p[0:2] = (206, 210, 218); p[2] = (164, 166, 178); p[13:] *= .72; s.scratches(p[3:13], 9, 1.18)     # lado da bigorna
@@ -958,5 +989,6 @@ if __name__ == "__main__":
     armarinho()
     fogao()
     ferraria()
+    pelucia()
     cartazes()
     print("ok")

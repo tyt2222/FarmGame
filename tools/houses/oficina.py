@@ -379,6 +379,87 @@ def fabric_rolls(m, c, f):
         for i, k in enumerate(kinds): roll(m, q(-.25 + .25 * i, -.13, z + .108), q(-.25 + .25 * i, .160, z + .108), .102, k, 1.1 + 2.2 * i, core=True)
 
 
+# ------------------------------------------------------------------ ursinho de pelucia (pelucia.png)
+def stuffed(g, rings, uv, ends=(None, None)):
+    """Peca costurada: aneis de pontos com o mesmo tanto de pontos; uv(ponto, normal). ends: a pintura das tampas."""
+    old = set(g.bm.verts)
+    n = len(rings[0])
+    mids = [sum(r, V()) / n for r in rings]
+    for r0, r1, m0, m1 in zip(rings, rings[1:], mids, mids[1:]):
+        for i in range(n):
+            q = [r0[i], r0[(i + 1) % n], r1[(i + 1) % n], r1[i]]
+            out = sum(q, V()) / 4 - (m0 + m1) / 2
+            faces(g, q, [(0, 1, 2, 3)], [[uv(p, out) for p in q]], (m0 + m1) / 2)
+    for r, m_, o, cap in ((rings[0], mids[0], mids[1], ends[0]), (rings[-1], mids[-1], mids[-2], ends[1])):
+        faces(g, r, [tuple(range(n))], [[(cap or uv)(p, m_ - o) for p in r]], o)
+    bmesh.ops.remove_doubles(g.bm, verts=[v for v in g.bm.verts if v not in old], dist=1e-5)
+
+
+def oval(c, u, v, a, b, n=12, square=2.0):
+    """Anel oval; square maior que 2 deixa os lados retos."""
+    k = 2 / square
+    lift = lambda x: math.copysign(abs(x) ** k, x)
+    return [c + u * a * lift(math.cos(2 * math.pi * (i + .5) / n)) + v * b * lift(math.sin(2 * math.pi * (i + .5) / n)) for i in range(n)]
+
+
+def teddy(m, c, f, k=0, s=1.0):
+    """Ursinho de pelucia sentado, 28 cm: cabeca larga encostada no corpo em pera, bracos grossos caidos, pernas abertas de sola
+    chata. k: a fileira da pintura (0 rosado, 1 marrom, 2 creme)."""
+    g, q0, y = tex(m, "pelucia"), frame_(c, f), 32 * k
+    q = lambda a, b, z: q0(a * s, b * s, (z + .022 * min(1, max(0, (z - .05) / .08))) * s)      # tronco mais comprido
+    side = q0(1, 0, 0) - c
+    body, fur, snout, soft = px(0, y, 32, 32), px(32, y, 32, 32), px(64, y, 32, 32), px(96, y, 16, 16)
+    eye, nose = px(96, y + 16, 16, 16), px(112, y + 16, 16, 16)
+    lim = lambda x: min(1, max(0, x))
+    def local(p):
+        z = (p - c).z / s
+        return (p - c).dot(side) / s, (p - c).dot(f) / s, z if z < .05 else .05 + (z - .05) * .08 / .102 if z < .152 else z - .022
+
+    def seen(front, a, z0, z1):
+        """Pintura vista de frente; dos lados e atras, so o pelo."""
+        def at(p, out):
+            x, b, z = local(p)
+            ahead = out.dot(f) > .35 * out.length
+            return (front if ahead else fur)(lim(.5 + (x if ahead or abs(out.dot(side)) < abs(out.dot(f)) else b) / (2 * a)), lim((z - z0) / (z1 - z0)))
+        return at
+    level = lambda z, a, b, b0=0: oval(q(0, b0, z), side, f, a * s, b * s, 14, 2.6)
+    stuffed(g, [level(.002, .044, .040), level(.012, .064, .055), level(.040, .072, .062), level(.080, .067, .056), level(.120, .055, .047), level(.156, .045, .040)], seen(body, .072, .002, .150))
+    stuffed(g, [level(.146, .050, .044, .003), level(.163, .069, .058, .003), level(.190, .070, .060, .003), level(.220, .066, .057, .002), level(.243, .054, .048), level(.256, .034, .031), level(.260, .014, .013)], seen(fur, .072, .146, .262))
+    ahead = lambda b, a, h, z: oval(q(0, b, z), side, Z, a * s, h * s, 12, 2.4)
+    stuffed(g, [ahead(.045, .040, .029, .181), ahead(.066, .035, .025, .180), ahead(.076, .025, .018, .180), ahead(.080, .012, .009, .181)], seen(snout, .040, .152, .210))
+    dark = lambda p, out: nose(lim(.5 + local(p)[0] / .032), lim((local(p)[2] - .186) / .018))
+    flat3 = lambda b, w0, w1, z0, z1: [q(-w1, b, z1), q(w1, b, z1), q(w0, b, z0), q(-w0, b, z0)]
+    stuffed(g, [flat3(.066, .008, .015, .186, .202), flat3(.081, .007, .014, .187, .202), flat3(.085, .005, .010, .190, .199)], dark)
+    for t in (-1, 1):
+        if t:                                                                    # olhos: contas pretas
+            o = q(t * .0225, .0605, .213)
+            stuffed(g, [oval(o + f * b * s, side, Z, a * s, a * s, 8) for b, a in ((-.006, .0078), (.001, .0078), (.0045, .0042))], lambda p, out, o=o: eye(lim(.5 + (p - o).dot(side) / (.0156 * s)), lim(.5 + (p - o).z / (.0156 * s))))
+        u = (side - Z * t * .28).normalized()                                   # orelhas: disco com o miolo claro
+        v = f.cross(u) * -1
+        if v.z < 0: v = -v
+        o = q(t * .054, -.004, .250)
+        ring = lambda b, r: oval(o + f * b * s, u, v, r * s, r * s, 10)
+        plain = lambda p, out, o=o: fur(lim(.5 + (p - o).dot(u) / (.06 * s)), lim(.5 + (p - o).dot(v) / (.06 * s)))
+        light = lambda p, out, o=o: soft(lim(.5 + (p - o).dot(u) / (.04 * s)), lim(.5 + (p - o).dot(v) / (.04 * s)))
+        stuffed(g, [ring(-.010, .021), ring(-.003, .0275), ring(.007, .0265), ring(.0085, .0205), ring(.0095, .0190)], plain, (None, light))
+        limb = lambda x_, a, b, o: (lambda p, out: fur(lim(.5 + (p - o).dot(x_ if abs(out.dot(x_)) < .7 * out.length else b.cross(x_)) / (.09 * s)), lim((p - o).dot(b) / (a * s))))
+        a0, a1 = q(t * .040, .000, .138), q(t * .100, .026, .046)               # bracos caidos para fora
+        d = (a1 - a0).normalized()
+        u, v = d.cross(f).normalized(), f
+        v = u.cross(d).normalized()
+        L = (a1 - a0).length / s
+        arm = [oval(a0 + d * x * s, u, v, r * s, r * .92 * s, 10) for x, r in ((0, .017), (L * .28, .026), (L * .60, .032), (L * .84, .031), (L * 1.0, .022), (L * 1.06, .010))]
+        stuffed(g, arm, limb(u, L * 1.06, d, a0))
+        h0, h1 = q(t * .024, .012, .036), q(t * .072, .116, .045)               # pernas que abrem ate a sola
+        d = (h1 - h0).normalized()
+        u = Z.cross(d).normalized()
+        v = d.cross(u).normalized()
+        L = (h1 - h0).length / s
+        leg = [oval(h0 + d * x * s, u, v, r * s, r * s, 10) for x, r in ((0, .028), (L * .45, .035), (L * .88, .0445), (L * .97, .0435), (L, .0365))]
+        sole = lambda p, out, o=h1, u=u, v=v: soft(lim(.5 + (p - o).dot(u) / (.075 * s)), lim(.5 + (p - o).dot(v) / (.075 * s)))
+        stuffed(g, leg, limb(u, L, d, h0), (None, sole))
+
+
 def turned_(m, draw, deg):
     """Desenha e gira em volta da origem, so para ver de outro lado na folha."""
     draw()
@@ -390,6 +471,8 @@ OFICINA = {
     "louceiro": {"hoje": lambda m, c, f: cloths(m, c, Z.cross(f), f, .32, .26, (0, 2, 3)), "A": fruit_bowl, "B": towels, "C": bread_box},
     "fogao": {"hoje": iron_stove, "A": lambda m, c, f: range_(m, c, f, "arco"), "B": lambda m, c, f: range_(m, c, f, "porta"), "C": lambda m, c, f: range_(m, c, f, "aberta")},
     "padrao": {"A": iron_stove, "lado": lambda m, c, f: turned_(m, lambda: iron_stove(m, c, f), 35)},
+    "ursinho": {"A": teddy, "B": lambda m, c, f: teddy(m, c, f, 1), "C": lambda m, c, f: teddy(m, c, f, 2)},
+    "ursinho_lado": {v: lambda m, c, f, k=k: turned_(m, lambda: teddy(m, c, f, k), 38) for k, v in enumerate("ABC")},
     "chaleira": {"A": lambda m, c, f: enamel_kettle(m, c, Z.cross(f))},
     "ancora": {"A": lambda m, c, f: anchor(m, c, Z, Z.cross(f))},
     "bigorna": {"A": lambda m, c, f: anvil(m, c, Z.cross(f))},
