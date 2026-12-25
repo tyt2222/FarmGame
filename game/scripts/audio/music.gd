@@ -7,9 +7,10 @@ const SONGS := {"mar": "ocean", "noite": "night", "taverna": "tavern"}     # ale
 const FPS := [0, 60, 120, 144]                       # 0 = sem limite
 const MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 const SCALES := [1.0, 0.85, 0.7, 0.5]                # resolucao do 3D em relacao a da tela
+const PIXELS := 3                                    # a de SCALES que e o estilo do jogo: pixel nitido, com o traco do pixel_ink
 const CONTROLS := [["WASD / setas", "correr"], ["Shift", "caminhar"], ["Botão direito", "girar a câmera"], ["Scroll", "zoom"],
 	["E", "conversar e acenar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
-	["B", "arrumar os móveis do barco"], ["C", "personalizar"], ["F9", "trocar o filtro"], ["F11", "tela cheia"], ["Esc", "este menu"]]
+	["B", "arrumar os móveis do barco"], ["C", "personalizar"], ["F11", "tela cheia"], ["Esc", "este menu"]]
 
 var music_level := 1.0
 var sea_level := 1.0
@@ -18,8 +19,7 @@ var fullscreen := false
 var vsync := true
 var fps := 0              # indices/valores das listas acima
 var msaa := 0
-var scale_3d := 0
-var filter := Filters.START      # o estilo da imagem (Filters.ALL)
+var scale_3d := PIXELS
 var place := "ilha"   # que musica toca: ilha (este no), mar, noite ou taverna. O world.gd diz
 var _songs := {}      # nome -> AudioStreamPlayer
 var _mix := {}        # nome -> 0 calada, 1 cheia
@@ -28,7 +28,6 @@ var _to_title: Button
 var _fresh: Button
 var _stuck: Button
 var _ink := MeshInstance3D.new()
-var _filters := Filters.new()
 
 
 func _ready() -> void:
@@ -46,11 +45,9 @@ func _ready() -> void:
 		vsync = cfg.get_value("video", "vsync", true)
 		fps = clampi(cfg.get_value("video", "fps", 0), 0, FPS.size() - 1)
 		msaa = clampi(cfg.get_value("video", "bordas", 0), 0, MSAA.size() - 1)
-		filter = cfg.get_value("video", "filtro", "")
-		scale_3d = clampi(cfg.get_value("video", "escala", 0), 0, SCALES.size() - 1)
-		if not Filters.ALL.has(filter):   # antes dos filtros, 50% ja era o estilo em pixels
-			filter = Filters.START if scale_3d == 3 or not cfg.has_section_key("video", "escala") else "Nenhum"
-			scale_3d = 0 if scale_3d == 3 else scale_3d
+		scale_3d = clampi(cfg.get_value("video", "escala", PIXELS), 0, SCALES.size() - 1)
+		if cfg.has_section_key("video", "filtro"):   # quem abriu a versao com filtros volta ao estilo em pixels
+			scale_3d = PIXELS
 	_songs.ilha = self
 	for k: String in SONGS:
 		var other: AudioStreamOggVorbis = load("res://assets/%s.ogg" % SONGS[k])
@@ -64,8 +61,6 @@ func _ready() -> void:
 	_apply()
 	play()
 	_make_ink()
-	_filters.ink = _ink
-	add_child(_filters)
 	_apply_video()
 	_build_menu()
 
@@ -82,10 +77,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F11:
 		_toggle_fullscreen()
-		get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F9:
-		_next_filter()
-		_filters.tell()
 		get_viewport().set_input_as_handled()
 
 
@@ -135,18 +126,6 @@ func _toggle_fullscreen() -> void:
 	fullscreen = not fullscreen
 	_apply_video()
 	_save()
-	_refresh()
-
-
-func _next_filter() -> void:
-	filter = Filters.after(filter)
-	_apply_video()
-	_save()
-	_refresh()
-
-
-## Os botoes do menu mostram a opcao atual.
-func _refresh() -> void:
 	for b in _menu.find_children("*", "Button", true, false):
 		if b.has_meta("text"):
 			b.text = b.get_meta("text").call()
@@ -161,8 +140,9 @@ func _apply_video() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = FPS[fps]
 	get_viewport().msaa_3d = MSAA[msaa]
-	_filters.menu_scale = SCALES[scale_3d]
-	_filters.use(filter)
+	get_viewport().scaling_3d_scale = SCALES[scale_3d]
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if scale_3d == PIXELS else Viewport.SCALING_3D_MODE_BILINEAR
+	_ink.visible = scale_3d == PIXELS
 
 
 ## O traco em volta das coisas: um quadro que o shader cola na frente de qualquer camera.
@@ -220,7 +200,6 @@ func _save() -> void:
 	cfg.set_value("video", "fps", fps)
 	cfg.set_value("video", "bordas", msaa)
 	cfg.set_value("video", "escala", scale_3d)
-	cfg.set_value("video", "filtro", filter)
 	cfg.save(CONFIG)
 
 
@@ -255,8 +234,7 @@ func _build_menu() -> void:
 	_option(box, func() -> String: return "V-Sync: %s" % ("sim" if vsync else "não"), func() -> void: vsync = not vsync)
 	_option(box, func() -> String: return "Limite de FPS: %s" % (str(FPS[fps]) if fps else "sem limite"), func() -> void: fps = (fps + 1) % FPS.size())
 	_option(box, func() -> String: return "Suavizar bordas: %s" % ["não", "2x", "4x"][msaa], func() -> void: msaa = (msaa + 1) % MSAA.size())
-	_option(box, func() -> String: return "Resolução do 3D: %s" % ("a do filtro" if Filters.own_size(filter) else "%d%%" % roundi(SCALES[scale_3d] * 100)), func() -> void: scale_3d = (scale_3d + 1) % SCALES.size())
-	_option(box, func() -> String: return "Filtro: %s" % filter, _next_filter)
+	_option(box, func() -> String: return "Resolução do 3D: %d%%%s" % [roundi(SCALES[scale_3d] * 100), " (pixel)" if scale_3d == PIXELS else ""], func() -> void: scale_3d = (scale_3d + 1) % SCALES.size())
 	_title(box, "Som")
 	_slider(box, "Música", music_level, func(v: float) -> void:
 		music_level = v
@@ -315,7 +293,7 @@ func _button(box: VBoxContainer, text: String, pressed: Callable) -> Button:
 func _option(box: VBoxContainer, text: Callable, change: Callable) -> void:
 	var b := _button(box, text.call(), change)
 	b.set_meta("text", text)
-	if change not in [_toggle_fullscreen, _next_filter]:  # estes ja aplicam e gravam
+	if change != _toggle_fullscreen:  # a tela cheia ja aplica e grava
 		b.pressed.connect(func() -> void:
 			_apply_video()
 			_save())
