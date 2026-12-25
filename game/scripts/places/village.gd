@@ -37,7 +37,7 @@ const BENCHES := [48.0, 104.0, 128.0]  # em volta da praca, olhando para a fonte
 ## Cercas brancas dos quintais e muretas: pontos no mundo; null abre um portao.
 const FENCES := [
 	[Vector2(-8.4, 21.2), Vector2(-3.4, 21.2), Vector2(-3.4, 10.2), Vector2(-12.7, 10.2), Vector2(-12.7, 21.2), Vector2(-10.6, 21.2)],   # Barlow
-	[Vector2(9.4, 16.2), Vector2(8.0, 16.2)], [Vector2(8.0, 14.6), Vector2(8.0, 7.4), Vector2(16.3, 7.4), Vector2(16.3, 12.0)],                                  # Cecily
+	[Vector2(11.3, 19.1), Vector2(8.0, 19.1), Vector2(8.0, 7.4), Vector2(16.3, 7.4), Vector2(16.3, 19.1), Vector2(13.3, 19.1)],         # Cecily: sai do arco de rosas e volta nele
 ]
 const WALLS := [
 	[Vector2(-2.9, 22.7), Vector2(-6.9, 22.7)], [Vector2(1.3, 22.7), Vector2(4.3, 22.9)],      # dos lados do portal
@@ -184,11 +184,18 @@ func _run(panel: String, post: String, points: Array) -> void:
 		var b: Vector2 = points[i + 1]
 		var n := maxi(1, roundi(a.distance_to(b)))
 		for k in n:
-			_put(panel, a.lerp(b, (k + 0.5) / n), -(b - a).angle(), a.distance_to(b) / n)
+			var from := a.lerp(b, float(k) / n)
+			var to := a.lerp(b, (k + 1.0) / n)
+			_put(panel, (from + to) * 0.5, -(b - a).angle(), a.distance_to(b) / n, [ground.call(from.x, from.y), ground.call(to.x, to.y)])
 
 
-func _put(prop: String, at: Vector2, yaw: float, stretch := 1.0) -> void:
+## ends: altura do chao nas duas pontas; a peca acompanha a ladeira (as ripas continuam de pe) e emenda na vizinha.
+func _put(prop: String, at: Vector2, yaw: float, stretch := 1.0, ends := []) -> void:
 	var where := Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3(stretch, 1, 1)), Vector3(at.x, ground.call(at.x, at.y), at.y))
+	var upright := where.orthonormalized()
+	if not ends.is_empty():
+		where.origin.y = (ends[0] + ends[1]) * 0.5
+		where.basis.x.y = ends[1] - ends[0]
 	for part: MeshInstance3D in _model.find_children(prop + "_*", "MeshInstance3D"):
 		var kind := str(part.name).trim_prefix(prop + "_")
 		if not _tools.has(kind):
@@ -204,7 +211,7 @@ func _put(prop: String, at: Vector2, yaw: float, stretch := 1.0) -> void:
 		var box := BoxShape3D.new()
 		box.size = (b[1] as Vector3) * Vector3(stretch, 1, 1)
 		c.shape = box
-		c.transform = where.orthonormalized() * Transform3D(Basis.IDENTITY, b[0])
+		c.transform = upright * Transform3D(Basis.IDENTITY, b[0])
 		_body.add_child(c)
 
 

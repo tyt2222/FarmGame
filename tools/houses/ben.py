@@ -176,13 +176,7 @@ def ben_things(g, o, rnd):
     for s in (-1, 1):
         d = P(0, s * .74, .67).normalized()
         paddle(o, P(x + (.045 if s > 0 else 0), cy, cz_) - d * 1.12, d, None, X, 2.2, 5 if s > 0 else 4)
-    ring = [P(x + .1, cy + .27 * math.cos(k * math.pi / 8), cz_ + .27 * math.sin(k * math.pi / 8)) for k in range(16)]
-    o.tube(ring, .07, 0, n=8, closed=True)
-    for k in range(4):
-        i = 2 + 4 * k
-        a = ring[i]
-        d = (ring[(i + 1) % 16] - ring[i - 1]).normalized()
-        o.tube([a - d * .06, a + d * .06], .079, 4, n=8)
+    S.life_ring(o, o, P(x + .1, cy, cz_), X, .27, .07)
     # madeira empilhada do outro lado da casa
     sx = -W - .5
     for y in (2.2, 4.2):

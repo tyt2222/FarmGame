@@ -328,11 +328,7 @@ def funnel(m, c, r, h):
 
 def buoy_ring(m, c, n):
     """Boia salva-vidas na parede. n: para fora."""
-    u = n.cross(Z).normalized()
-    for k in range(4):
-        for mat, a, b in (("boia", .14, .86), ("listra", -.14, .14)):
-            pts = [c + n * .03 + (u * math.cos(t) + Z * math.sin(t)) * .20 for t in (math.pi / 2 * (k + a + (b - a) * i / 4) for i in range(5))]
-            m[mat].tube(pts, .052 if mat == "boia" else .058, 0, n=8)
+    S.life_ring(m["boia"], m["listra"], c + n * .03, n, .20, .052, (0, 0))
 
 
 def lantern(m, c):

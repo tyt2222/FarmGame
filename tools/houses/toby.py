@@ -145,12 +145,7 @@ def toby_things(g, o, rnd):
     o.beam([h - d * .3, h - d * .16, h + d * .02, h + d * .2, h + d * .3], [(.03, .02), (.15, .03), (.19, .03), (.05, .02), (.2, .02)], 3, up=d.cross(Z))
     # boia na empena que olha para a torre
     x, y, z = W + .11, 4.35, 1.3
-    ring = [P(x, y + .25 * math.cos(k * math.pi / 8), z + .25 * math.sin(k * math.pi / 8)) for k in range(16)]
-    o.tube(ring, .06, 0, n=8, closed=True)
-    for k in range(4):
-        i = 2 + 4 * k
-        d = (ring[(i + 1) % 16] - ring[i - 1]).normalized()
-        o.tube([ring[i] - d * .055, ring[i] + d * .055], .068, 4, n=8)
+    S.life_ring(o, o, P(x, y, z), X, .25, .06)
 
 
 def toby_dress(o, rnd):
@@ -260,10 +255,5 @@ def toby_inside(rnd):
     fu.tube([q, q + Y * .04], .2, 3, n=12)
     dial(m, q + Y * .04, Y, Z, .17)
     k = P(-1.5, .08, 1.6)
-    ring = [k + P(.26 * math.cos(i * math.pi / 8), 0, .26 * math.sin(i * math.pi / 8)) for i in range(16)]
-    cl.tube(ring, .06, 0, n=8, closed=True)
-    for j in range(4):
-        i = 2 + 4 * j
-        d = (ring[(i + 1) % 16] - ring[i - 1]).normalized()
-        cl.tube([ring[i] - d * .055, ring[i] + d * .055], .068, 4, n=8)
+    S.life_ring(cl, cl, k, Y, .26, .06)
     finish_room("toby", m)

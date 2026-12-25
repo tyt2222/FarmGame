@@ -312,36 +312,33 @@ def cecily_dress(paint, g, o, rnd):
             n = P(-1, rnd.uniform(-.35, .35), rnd.uniform(-.1, .45)).normalized()
             sprout(q, "muda_%d" % ((i + j) % 2), rnd.uniform(.8, 1.05), n)
             if (i * 2 + j) % 4 == 0: rose(q + n * .19 + P(0, .1, .1), n, 1.3)
-    # canteiros dos dois lados da escada e cerquinha em volta
+    # canteiros dos dois lados da escada, com lugar para passar entre eles e a cerca
     for sx in (-1, 1):
         a, b = sx * 1.12, sx * (W + .1)
-        o.beam([P(a, -.52, G - .02), P(b, -.52, G - .02)], (.6, .16), 2, up=Z)
+        o.beam([P(a, -.36, G - .02), P(b, -.36, G - .02)], (.6, .16), 2, up=Z)
         for i in range(8):
-            q = P(a + (b - a) * (i + .5) / 8, -.86 + .02 * (i % 2), G + .02)
+            q = P(a + (b - a) * (i + .5) / 8, -.70 + .02 * (i % 2), G + .02)
             o.beam([q - X * .1, q + X * .1], (.13, .16 + .02 * (i % 3)), 1, up=Z)
         for i in range(6):
-            q = P(a + (b - a) * (i + .5) / 6, -.42 - .2 * (i % 2), G + .062)
+            q = P(a + (b - a) * (i + .5) / 6, -.26 - .2 * (i % 2), G + .062)
             if i in (1, 4): sprout(q, "folhagem", .55)
             else: sprout(q, "flores_%d" % ((i + (0 if sx < 0 else 2)) % 5), rnd.uniform(.75, .95))
-        x0, x1 = sx * 1.0, sx * (W + .55)   # a cerca sai do arco, da a volta no jardim e encosta na pedra da casa
-        picket(paint, P(x0, -1.7, G), P(x1, -1.7, G))
-        picket(paint, P(x1, -1.7, G), P(x1, .5, G))
-        picket(paint, P(x1, .5, G), P(sx * (W + .17), .5, G), end=False)
-        # arco de rosas na entrada
-        for y in (-1.98, -1.42):
+        x0 = sx * 1.0
+        # arco de rosas na entrada; a cerca do quintal sai dele (FENCES, em village.gd)
+        for y in (-2.26, -1.70):
             paint.beam([P(x0, y, G - .2), P(x0, y, 1.75)], (.09, .09), 0, up=X)
         for z in (.35, .75, 1.15, 1.5):
-            paint.beam([P(x0, -1.98, z), P(x0, -1.42, z)], (.05, .04), 0, up=X)
+            paint.beam([P(x0, -2.26, z), P(x0, -1.70, z)], (.05, .04), 0, up=X)
         for i in range(6):
-            q = P(x0 + sx * .06, -1.7 + .14 * (-1) ** i, -.1 + i * .33)
+            q = P(x0 + sx * .06, -1.98 + .14 * (-1) ** i, -.1 + i * .33)
             sprout(q, "muda_%d" % (i % 2), .5, P(sx, .2 * (-1) ** i, .3).normalized())
             if i % 2: rose(q + P(sx * .1, .08, .1), P(sx, 0, .3).normalized())
-    for y in (-1.98, -1.42):
+    for y in (-2.26, -1.70):
         paint.beam([P(-1.2, y, 1.79), P(1.2, y, 1.79)], (.09, .1), 0, up=Z)
     for k in range(7):
-        paint.beam([P(-1.05 + .35 * k, -2.14, 1.87), P(-1.05 + .35 * k, -1.26, 1.87)], (.07, .07), 0, up=Z)
+        paint.beam([P(-1.05 + .35 * k, -2.42, 1.87), P(-1.05 + .35 * k, -1.54, 1.87)], (.07, .07), 0, up=Z)
     for k in range(9):
-        q = P(-1.1 + .275 * k, -1.7 + .2 * (-1) ** k, 1.9)
+        q = P(-1.1 + .275 * k, -1.98 + .2 * (-1) ** k, 1.9)
         sprout(q, "muda_%d" % (k % 2), .55, P(0, .25 * (-1) ** k, 1).normalized())
         if k % 2 == 0: rose(q + P(.1, 0, .09), Z)
     pot(o, rnd, P(1.12, .42, 0))

@@ -89,15 +89,30 @@ class Mesh:
     def tube(self, path, radii, row, n=6, closed=False, **kw):
         rings = []
         m = len(path)
+        flat = sum((path[i - 1].cross(p) for i, p in enumerate(path)), V()).normalized() if closed else None     # normal do plano do aro
         for i, p in enumerate(path):
             a, b = (path[i - 1], path[(i + 1) % m]) if closed else (path[max(i - 1, 0)], path[min(i + 1, m - 1)])
             d = (b - a).normalized()
             x = d.cross(V((0, 0, 1)) if abs(d.z) < .8 else V((1, 0, 0))).normalized()
+            if closed and abs(flat.z) < .8: x = (flat - d * flat.dot(d)).normalized()   # aro em pe: a mesma referencia na volta toda, senao ele torce
             y = d.cross(x)
             r = radii[i] if isinstance(radii, list) else radii
             rings.append([p + (x * math.cos(2 * math.pi * k / n) + y * math.sin(2 * math.pi * k / n)) * r for k in range(n)])
         if closed: rings.append([q.copy() for q in rings[0]])
         self.loft(rings, row, round_=True, **kw)
+
+    def hoop(self, c, n, r, thick, row, t0=0.0, t1=2 * math.pi, m=32, sides=10):
+        """Rosquinha (ou um pedaco dela, de t0 a t1) com o furo virado para n, sem torcer nem abrir."""
+        n = n.normalized()
+        u = n.cross(V((0, 0, 1)) if abs(n.z) < .8 else V((1, 0, 0))).normalized()
+        w = n.cross(u)
+        steps = max(2, round(m * (t1 - t0) / (2 * math.pi)))
+        rings = []
+        for i in range(steps + 1):
+            t = t0 + (t1 - t0) * i / steps
+            out = u * math.cos(t) + w * math.sin(t)
+            rings.append([c + out * (r + thick * math.cos(2 * math.pi * k / sides)) + n * (thick * math.sin(2 * math.pi * k / sides)) for k in range(sides)])
+        self.loft(rings, row, round_=True)
 
     def coil(self, center, axis, radius, thick, turns, pitch, n=10):
         x = axis.cross(V((0, 0, 1)) if abs(axis.z) < .8 else V((1, 0, 0))).normalized()

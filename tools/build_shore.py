@@ -11,6 +11,14 @@ from mathutils import Vector as V
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_boat as B
 
+def life_ring(body, stripe, c, n, r, thick, rows=(0, 4)):
+    """Boia salva-vidas: a rosca inteira e quatro faixas mais grossas que a abracam. n: para onde olha o furo."""
+    body.hoop(c, n, r, thick, rows[0])
+    for k in range(4):
+        t = math.pi / 4 + k * math.pi / 2
+        stripe.hoop(c, n, r, thick * 1.12, rows[1], t - .21, t + .21, m=60)
+
+
 class Mesh(B.Mesh):
     """Como a do barco, mas tubos grossos repetem a fileira em volta (ida e volta, sem emenda) para o pixel nao esticar."""
     def tube(self, path, radii, row, n=6, closed=False, span=1, **kw):
