@@ -42,6 +42,7 @@ MODELS = {
     "vila": ("build_village.py", "village", ["--variants", "fonte,poste,banco,canteiro,cerca,mourao,mureta,pilar,portal,seta,bandeirinhas,carroca,varal,horta"]),
     "farol": ("build_lighthouse.py", "lighthouse", ["--apart", "int_"]),
     "mochila": ("build_backpack.py", "backpack", []),
+    "tapetes": ("build_rugs.py", "rugs", ["--variants", ""]),
     "caminho": ("build_path.py", "path", ["--apart", "correio"]),
 }
 for _h in HOMES:
