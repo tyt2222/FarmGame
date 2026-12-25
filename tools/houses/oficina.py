@@ -389,6 +389,7 @@ OFICINA = {
     "jarro": {"hoje": lambda m, c, f: jug(m, c, FLORAL, Z.cross(f)), "A": lambda m, c, f: jug_cream(m, c, Z.cross(f)), "B": jug_green, "C": crock},
     "louceiro": {"hoje": lambda m, c, f: cloths(m, c, Z.cross(f), f, .32, .26, (0, 2, 3)), "A": fruit_bowl, "B": towels, "C": bread_box},
     "fogao": {"hoje": iron_stove, "A": lambda m, c, f: range_(m, c, f, "arco"), "B": lambda m, c, f: range_(m, c, f, "porta"), "C": lambda m, c, f: range_(m, c, f, "aberta")},
+    "padrao": {"A": iron_stove, "lado": lambda m, c, f: turned_(m, lambda: iron_stove(m, c, f), 35)},
     "chaleira": {"A": lambda m, c, f: enamel_kettle(m, c, Z.cross(f))},
     "ancora": {"A": lambda m, c, f: anchor(m, c, Z, Z.cross(f))},
     "bigorna": {"A": lambda m, c, f: anvil(m, c, Z.cross(f))},

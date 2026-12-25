@@ -895,24 +895,13 @@ def fogao():
         for j in (2, h - 4):
             for i in (2, w - 4): p[j:j + 2, i:i + 2] = (138, 130, 144); p[j + 1, i + 1] = (58, 52, 64)
         return p
-    p = panel(0, 0, 64, 44)                             # frente: a gaveta de cinza embaixo da boca
-    q = p[34:41, 14:50]; q[:] = rich((98, 92, 106), brush(s.r, 7, 36, 2, 5, .4)); s.bevel(q, 1.3, .6); q[2:5, 15:21] = BRASS_; q[2, 15:21] = (255, 226, 146); q[5, 15:21] = (52, 46, 58)
+    p = s.tone(0, 0, 44, 34, (150, 148, 160), .3); s.bevel(p, 1.25, .62)               # porta: ferro liso com moldura clara
+    p[3:31, 3:41] = rich((98, 92, 106), brush(s.r, 28, 38, 5, 6, .4))
+    for j in (1, 31):
+        for i in (1, 41): p[j:j + 2, i:i + 2] = (206, 204, 214); p[j + 1, i + 1] = (103, 102, 107)
     panel(64, 0, 56, 44)
-    p = s.tone(0, 44, 64, 56, (142, 144, 156), .4); s.bevel(p, 1.22, .74, 2)          # chapa com duas bocas
+    p = s.tone(0, 44, 64, 56, (142, 144, 156), .4); s.bevel(p, 1.22, .74, 2)          # chapa lisa
     s.scratches(p, 26, 1.10)
-    y, x = np.mgrid[0:56, 0:64]
-    for cx, cy in ((17.5, 24), (46.5, 24)):
-        d = np.hypot(x - cx, y - cy)
-        p[(d < 12.6) & (d > 11.2)] *= .58; p[(d < 11.2) & (d > 10.2)] *= 1.18; p[(d < 6.4) & (d > 5.2)] *= .62; p[d < 11] *= .86
-    p = s.tone(64, 44, 34, 26, (166, 164, 176), .35); s.bevel(p, 1.25, .64, 2)        # moldura da boca e as brasas
-    q = p[5:21, 5:29]; q[:] = (54, 36, 42)
-    for k in range(70):
-        i, j = s.r.integers(0, 22), int(15 - abs(s.r.normal(0, 5.2)))
-        if j < 1: continue
-        c = ((214, 66, 34), (240, 118, 40), (252, 178, 66), (148, 44, 36))[k % 4]
-        q[j - 1:j + 1, i:i + 3] = c
-        q[j - 1, i] = (255, 224, 134) if k % 4 == 2 else np.array(c) * 1.05
-    q[0] = q[0] * .6; q[:, 0] = q[:, 0] * .7
     p = s.tone(98, 44, 30, 32, (88, 84, 98), .35); p[:, 5:9] *= 1.30; p[:, 9:11] *= 1.12; p[:, 20:28] *= .84; p[0] *= .7
     p = s.tone(98, 76, 30, 6, (160, 160, 172), .3); s.bevel(p, 1.25, .62)
     # chaleira: esmalte azul-petroleo com faixa creme de florzinhas, fuligem no pe

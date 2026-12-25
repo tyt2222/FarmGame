@@ -46,7 +46,7 @@ def label(text, at, size, mat):
 def main(names):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     H.use("barlow")
-    H.RH = 1.0                                           # canos cortados: na folha so interessa o fogao
+    H.RH = 1.35                                          # canos cortados: na folha so interessa o fogao
     H.B.MAT = bpy.data.materials.new("base")
     unknown = [n for n in names if n not in H.OFICINA]
     if unknown: sys.exit("Error: prop desconhecido %s; existem: %s" % (unknown, ", ".join(H.OFICINA)))

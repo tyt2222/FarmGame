@@ -7,7 +7,7 @@ def px(x, y, w, h):
     return lambda a, b: ((x + .5 + a * (w - 1)) / 128, 1 - (y + h - .5 - b * (h - 1)) / 128)
 
 
-U_FRONT, U_SIDE, U_PLATE, U_DOOR, U_PIPE, U_COLLAR = px(0, 0, 64, 44), px(64, 0, 56, 44), px(0, 44, 64, 56), px(64, 44, 34, 26), px(98, 44, 30, 32), px(98, 76, 30, 6)
+U_DOOR, U_SIDE, U_PLATE, U_PIPE, U_COLLAR = px(0, 0, 44, 34), px(64, 0, 56, 44), px(0, 44, 64, 56), px(98, 44, 30, 32), px(98, 76, 30, 6)
 U_KETTLE, U_ENAMEL, U_GRIP, U_LEG, U_POTLID = px(0, 100, 64, 28), px(64, 100, 16, 16), px(80, 100, 16, 8), px(100, 84, 16, 16), px(64, 70, 28, 28)
 U_ANVIL, U_WAIST, U_FACE, U_IRON, U_RUSTY = px(0, 0, 64, 16), px(0, 16, 32, 24), px(0, 40, 64, 18), px(32, 16, 32, 16), px(64, 0, 64, 32)
 U_DISC, U_RIM, U_JAW, U_PAINTED = px(64, 32, 48, 48), px(0, 60, 64, 12), px(0, 76, 24, 20), px(96, 96, 32, 32)
@@ -93,24 +93,24 @@ def enamel_kettle(m, c, d, s=1.0):
 
 
 def iron_stove(m, c, f=X, side=1, s=1.0):
-    """Fogao de ferro de todas as casas (o Otto que fez): boca de brasa com grade, gaveta de cinza, chapa de duas bocas, cano
-    ate o teto e a chaleira. c: no chao; f: para onde olha a boca; side: lado do cano, para quem olha de frente; s: tamanho."""
+    """Fogao de ferro de todas as casas (o Otto que fez): porta lisa fechada, cano no meio do fundo
+    ate o teto e a chaleira. c: no chao; f: para onde olha a boca; side: a chaleira fica do outro lado, para quem olha de frente; s: tamanho."""
     g, q0 = tex(m, "fogao"), frame_(c, f)
     q = lambda a, b, z: q0(a * s, b * s, z * s)
     u = q0(1, 0, 0) - c
     m.setdefault("pedra", S.Mesh()).beam([q(0, -.5, .025), q(0, .55, .025)], (1.25 * s, .05 * s), 2, up=Z)
     for a in (-.33, .33):
         for b in (-.26, .26): torno(g, q(a, b, .045), [(.036 * s, 0), (.030 * s, .04 * s), (.050 * s, .17 * s)], U_LEG, 8)
-    box(g, q(0, 0, .2), u * .42 * s, f * .32 * s, Z * .58 * s, U_FRONT, U_SIDE, U_LEG)
+    box(g, q(0, 0, .2), u * .42 * s, f * .32 * s, Z * .58 * s, U_SIDE, U_SIDE, U_LEG)
     box(g, q(0, 0, .776), u * .47 * s, f * .37 * s, Z * .065 * s, U_COLLAR, U_COLLAR, U_PLATE)
-    box(g, q(0, .325, .345), u * .235 * s, f * .022 * s, Z * .325 * s, U_DOOR, U_COLLAR, U_COLLAR)
-    for k in range(4): tubo(g, [q(-.115 + .077 * k, .358, .385), q(-.115 + .077 * k, .358, .63)], .013 * s, f, U_LEG, 6)
-    for z in (.385, .63): tubo(g, [q(-.165, .356, z), q(.165, .356, z)], .013 * s, f, U_LEG, 6)
-    p = q(side * .22, -.18, .83)
+    box(g, q(0, .318, .275), u * .285 * s, f * .026 * s, Z * .44 * s, U_DOOR, U_COLLAR, U_COLLAR)                       # porta fechada: dobradicas a direita, puxador a esquerda
+    for z in (.355, .615): tubo(g, [q(.293, .335, z - .035), q(.293, .335, z + .035)], .019 * s, f, U_LEG, 8)
+    tubo(g, [q(-.215, b, .495) for b in (.336, .355, .368, .392, .412, .420)], [r * s for r in (.018, .018, .034, .042, .030, .012)], Z, U_GRIP, 10)
+    p = q(0, -.25, .83)
     z, top = p.z, RH + .1
     k = max(1, round((top - z) / .45))
     for i in range(k): torno(g, P(p.x, p.y, 0), [(.085 * s, z + (top - z) * i / k), (.085 * s, z + (top - z) * (i + 1) / k)], U_PIPE, 12)
-    for h in (z + .002, z + (top - z) / k, z + (top - z) * 2 / k): torno(g, P(p.x, p.y, 0), [(.086 * s, h), (.104 * s, h + .006), (.104 * s, h + .044), (.086 * s, h + .05)], U_COLLAR, 12)
+    for h in (z + .002, z + (top - z) / k, z + (top - z) * 2 / k)[:k + 1]: torno(g, P(p.x, p.y, 0), [(.086 * s, h), (.104 * s, h + .006), (.104 * s, h + .044), (.086 * s, h + .05)], U_COLLAR, 12)
     enamel_kettle(m, q(-side * .2, .06, .8415), (f - u * side).normalized(), s)
 
 
