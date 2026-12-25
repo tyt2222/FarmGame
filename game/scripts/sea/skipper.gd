@@ -17,6 +17,7 @@ const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
 const HOLD_NEW := {"inner": ["driftwood", Color(1.04, 1.0, 0.94)], "lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(1.2, 1.6, -1.0), 0.8, 4.2]],
 	"inside": [[Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
 const LADDER := Vector3(0.55, 0.05, -2.45)
+const TRUNK := Vector3(1.40, 0, -2.25)     # o bau do antigo pescador, no quarto velho
 const BED := Vector3(-0.2, 0, -2.4)        # ao lado da cama
 
 var world
@@ -30,6 +31,7 @@ var _spot_t := 0.0
 var _look := 0                             # qual de ALONG olhar agora, e quantos seguidos falharam
 var _missed := 0
 var _grip: RowGrip
+var trunk: Trunk                           # no quarto velho; no novo e um movel (Furniture)
 var _busy := false
 var _view := 1.0
 var _walls: MeshInstance3D
@@ -56,7 +58,14 @@ func _furnish() -> void:
 	var model: Node3D = load("res://assets/trawler_room%s.glb" % ("_new" if fixed else "")).instantiate()
 	houses._make_room(model, ROOM, HOLD.merged(HOLD_NEW, true) if fixed else HOLD, Color.WHITE, Transform3D(Basis.IDENTITY, ROOM_AT))
 	var room: Node3D = houses._rooms[ROOM]
-	if fixed:
+	if not fixed:
+		trunk = Trunk.new()
+		room.add_child(trunk)
+		trunk.position = TRUNK
+		trunk.rotation.y = -PI * 0.5
+		trunk.solid()
+	else:
+		Furniture.keep_trunk()
 		_walls = room.get_child(0)      # a parede e a primeira peca de _make_room
 		_paint = _walls.material_override
 		_paper = ShaderMaterial.new()
@@ -147,6 +156,8 @@ func _process(delta: float) -> void:
 				hint = "E  subir"
 			elif _by_bed(q):
 				hint = "E  dormir" if not Net.visiting() else "Só quem abriu o mundo pode passar a noite"
+			if Story.step != Story.FREE:      # o Ben ainda esta entregando o barco: so descer e subir
+				hint = "E  subir" if hint == "E  subir" and world.story.hint == "" else ""
 			if Refit.done.has("quarto"):
 				hint = "B  arrumar" + ("     " + hint if hint != "" else "")
 		elif ship.in_cabin(p.global_position):
@@ -154,6 +165,8 @@ func _process(delta: float) -> void:
 			hint = "F  pegar o leme"
 			if _flat(q, Trawler.HATCH) < 0.85:
 				hint += "     E  descer"
+			if Story.step != Story.FREE:
+				hint = "E  descer" if hint.ends_with("descer") else ""
 		elif Refit.done.has("quarto") and not ship.gliding() and ship.aboard(p.global_position) and Furniture.for_deck():
 			spare = "B  arrumar"
 	var pace := ship.speed / Trawler.SPEED      # quanto mais depressa, mais longe se ve, e mais para a frente
@@ -201,8 +214,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # ------------------------------------------------------------------ leme
 func take_helm() -> void:
 	var p: Player = world.player
-	if world.fishing.state == Fishing.S.READY:
-		world.fishing.put_away()
+	world.fishing.stow()
 	p.busy = true
 	p.ship = ship
 	p.velocity = Vector3.ZERO

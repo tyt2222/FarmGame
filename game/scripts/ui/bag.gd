@@ -1,13 +1,17 @@
 class_name Bag
 extends RefCounted
-## O que o jogador carrega: moedas e peixes. Os oito primeiros espacos sao a barra (o 0 e o da vara) e os outros a mochila.
-## Peixes da mesma especie dividem o espaco, cada um com o seu peso.
+## O que o jogador carrega: moedas, peixes e recursos. Os oito primeiros espacos sao a barra (o 0 e o da vara, o 1 o do gancho) e os
+## outros a mochila. Peixes da mesma especie dividem o espaco, cada um com o seu peso; os recursos (STUFF) so tem a conta.
 
 const BAR := 8
 const SLOTS := BAR + 24
+const TOOLS := 2                       # os primeiros da barra, que nao guardam nada
+const TOOL := ["vara", "gancho"]     # o que vai em cada um deles, depois de ganhar
+const STUFF := {"madeira": "Madeira"}  # recurso -> nome
 
 static var coins := 0
-static var slots: Array = _empty()     # {} ou {id, kgs: pesos}
+static var tools: Array = []           # as ferramentas que ja ganhou (TOOL)
+static var slots: Array = _empty()     # {}, {id, kgs: pesos} ou {id, n}
 static var hand := -1                  # espaco do peixe que esta na mao, ou -1
 static var records := {}               # especie -> maior peso
 static var _rares := {}                # "especie:raro" -> os dados dos dois juntos
@@ -62,7 +66,7 @@ static func add(id: String, kg: float) -> bool:
 	var best: bool = kg > float(records.get(id, 0.0))
 	records[id] = maxf(kg, float(records.get(id, 0.0)))
 	var free := -1
-	for i in range(1, SLOTS):
+	for i in range(TOOLS, SLOTS):
 		if slots[i].get("id", "") == id:
 			slots[i].kgs.append(kg)
 			return best
@@ -78,7 +82,7 @@ static func add(id: String, kg: float) -> bool:
 static func count(id := "") -> int:
 	var n := 0
 	for s: Dictionary in slots:
-		if not s.is_empty() and (id == "" or s.id == id):
+		if s.has("kgs") and (id == "" or s.id == id):
 			n += s.kgs.size()
 	return n
 
@@ -101,6 +105,43 @@ static func rares() -> int:
 	return n
 
 
+# ------------------------------------------------------------------ recursos
+## Quantos ha neste espaco, de peixe ou de recurso.
+static func held(i: int) -> int:
+	return int(slots[i].get("n", slots[i].get("kgs", []).size()))
+
+
+static func stuff(id: String) -> int:
+	var n := 0
+	for s: Dictionary in slots:
+		n += int(s.get("n", 0)) if s.get("id", "") == id else 0
+	return n
+
+
+## Guarda n deste recurso, na mochila se ainda nao houver. Devolve se coube.
+static func stow(id: String, n: int) -> bool:
+	for s: Dictionary in slots:
+		if s.get("id", "") == id:
+			s.n += n
+			return true
+	for i: int in range(BAR, SLOTS) + range(TOOLS, BAR):
+		if slots[i].is_empty():
+			slots[i] = {"id": id, "n": n}
+			return true
+	return false
+
+
+## Gasta n deste recurso; sem o bastante, nao gasta nada.
+static func spend(id: String, n: int) -> bool:
+	for i in SLOTS:
+		if slots[i].get("id", "") == id and int(slots[i].get("n", 0)) >= n:
+			slots[i].n -= n
+			if slots[i].n <= 0:
+				slots[i] = {}
+			return true
+	return false
+
+
 ## Todos os comuns.
 static func worth_all() -> int:
 	var sum := 0
@@ -113,7 +154,7 @@ static func worth_all() -> int:
 static func sell(i := -1) -> int:
 	var paid := 0
 	for k in SLOTS:
-		if i < 0 and not is_rare(k) or k == i:
+		if slots[k].has("kgs") and (i < 0 and not is_rare(k) or k == i):
 			paid += worth(k)
 			slots[k] = {}
 	coins += paid
@@ -134,9 +175,9 @@ static func give(id: String) -> int:
 
 ## Da barra para a mochila e de volta, no primeiro espaco livre do outro lado.
 static func move(i: int) -> void:
-	if i <= 0 or slots[i].is_empty():
+	if i < TOOLS or slots[i].is_empty():
 		return
-	for k in (range(BAR, SLOTS) if i < BAR else range(1, BAR)):
+	for k in (range(BAR, SLOTS) if i < BAR else range(TOOLS, BAR)):
 		if slots[k].is_empty():
 			slots[k] = slots[i]
 			slots[i] = {}
@@ -147,6 +188,8 @@ static func label(i: int) -> String:
 	var s: Dictionary = slots[i]
 	if s.is_empty():
 		return ""
+	if s.has("n"):
+		return "%s  ×%d" % [STUFF[s.id], s.n]
 	var sum := 0.0
 	for kg: float in s.kgs:
 		sum += kg
@@ -155,14 +198,22 @@ static func label(i: int) -> String:
 
 # ------------------------------------------------------------------ save
 static func store() -> Dictionary:
-	return {"moedas": coins, "espacos": slots, "recordes": records}
+	return {"moedas": coins, "ferramentas": tools, "espacos": slots, "recordes": records}
 
 
 static func restore(from: Dictionary) -> void:
 	coins = int(from.get("moedas", 0))
+	tools = TOOL.filter(func(t: String) -> bool: return t in from.get("ferramentas", []))
 	slots = _empty()
 	records = from.get("recordes", {})
 	var all: Array = from.get("espacos", [])
 	for i in mini(all.size(), SLOTS):
 		if not kind(str(all[i].get("id", ""))).is_empty() and all[i].get("kgs") is Array and not all[i].kgs.is_empty():
 			slots[i] = {"id": all[i].id, "kgs": all[i].kgs}
+		elif STUFF.has(str(all[i].get("id", ""))) and int(all[i].get("n", 0)) > 0:
+			slots[i] = {"id": all[i].id, "n": int(all[i].n)}
+	for i in TOOLS:      # save de antes do gancho: o que estava no lugar dele muda de espaco
+		for k in range(TOOLS, SLOTS):
+			if not slots[i].is_empty() and slots[k].is_empty():
+				slots[k] = slots[i]
+				slots[i] = {}

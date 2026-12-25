@@ -944,6 +944,52 @@ def pelucia():
     s.save()
 
 
+def sucata():
+    """Madeira do mar, caixas, corda e ferro do gancho (tools/houses/salvage.py)."""
+    s = Sheet("sucata")
+    def wood(x, y, w, h, c, amp=.30):
+        p = s.tone(x, y, w, h, c, amp)
+        for _ in range(3):                                                    # veio largo e macio
+            j, i, k = s.r.integers(2, h - 4), s.r.integers(0, w // 2), s.r.integers(w // 4, w // 2)
+            p[j:j + 2, i:i + k] *= s.r.uniform(.91, .95)
+        p[:2] *= 1.12; p[-2:] *= .84
+    wood(0, 0, 64, 16, (186, 146, 104)); wood(0, 16, 64, 16, (150, 108, 74)); wood(0, 32, 64, 16, (124, 96, 78))
+    s.tone(0, 48, 64, 24, (112, 78, 58), .55)
+    wood(64, 24, 64, 16, (222, 178, 116)); wood(64, 40, 64, 16, (204, 154, 96)); wood(64, 56, 64, 16, (86, 142, 164), .4); wood(64, 72, 64, 16, (196, 70, 56), .4)
+    y, x = np.mgrid[0:24, 0:24]                                                # topo da tora
+    R = np.hypot(x - 11.5, y - 11.5)
+    ends = np.where((R > 9.6)[..., None], (112, 78, 58), np.where(((R // 2.4) % 2 == 0)[..., None], (226, 184, 126), (204, 156, 102)))
+    s.a[0:24, 64:88] = ends * brush(s.r, 24, 24, 3, 3, .25)[..., None]
+    s.tone(88, 0, 40, 12, (232, 194, 138), .3); s.tone(88, 12, 16, 12, (54, 38, 38), .3)
+    y, x = np.mgrid[0:12, 0:64]                                                # corda torcida
+    s.a[72:84, 0:64] = np.array((222, 190, 132)) * np.where((x + y) % 8 < 3, .78, 1.0)[..., None] * brush(s.r, 12, 64, 2, 8, .2)[..., None]
+    p = s.tone(0, 84, 64, 12, (112, 114, 130), .35); p[2:4] *= 1.32; p[9:] *= .8
+    p = s.tone(0, 96, 64, 12, (128, 96, 88), .5); p[2:4] *= 1.25; p[9:] *= .8
+    wood(0, 108, 64, 16, (178, 120, 70))
+    s.save()
+
+
+def bau():
+    """O bau do jogador (tools/houses/trunk.py): madeira laranja, ferro azulado com brilho largo e o fecho."""
+    s = Sheet("bau")
+    def wood(x, y, w, h, c, amp=.30):
+        p = s.tone(x, y, w, h, c, amp)
+        for _ in range(3):
+            j, i, k = s.r.integers(3, h - 5), s.r.integers(0, w // 2), s.r.integers(w // 4, w // 2)
+            p[j:j + 2, i:i + k] *= s.r.uniform(.89, .94)
+        p[:2] *= 1.13; p[-2:] *= .80
+    wood(0, 0, 64, 16, (206, 112, 48)); wood(0, 16, 64, 16, (184, 92, 42)); wood(0, 32, 64, 16, (224, 134, 62)); wood(0, 48, 64, 16, (206, 114, 50))
+    wood(0, 64, 64, 16, (122, 48, 34)); s.tone(0, 80, 64, 16, (74, 38, 34), .35)
+    wood(64, 48, 64, 16, (222, 176, 112)); wood(64, 64, 64, 16, (204, 152, 92))
+    across = np.interp(np.arange(16), [0, 2, 5, 10, 13, 15], [.70, .95, 1.25, 1.25, .95, .70])[:, None, None]      # cinta: mais clara no meio
+    for y, low, high in ((0, (40, 84, 98), (52, 98, 112)), (16, (44, 88, 102), (190, 212, 222))):
+        k = np.interp(np.arange(64), [0, 26, 40, 52, 63], [0, .10, 1, .35, 0])[None, :, None]      # o brilho na curva da frente
+        s.a[y:y + 16, 64:128] = (np.array(low) * (1 - k) + np.array(high) * k) * across ** (1 - .6 * k) * brush(s.r, 16, 64, 5, 12, .25)[..., None]
+    p = s.tone(64, 32, 32, 16, (146, 162, 172), .3); p[:3] *= 1.22; p[-3:] *= .76
+    s.tone(96, 32, 16, 16, (66, 30, 34), .3)
+    s.save()
+
+
 def ferraria():
     s = Sheet("ferraria")
     p = s.tone(0, 0, 64, 16, (104, 102, 116), .45); p[0:2] = (206, 210, 218); p[2] = (164, 166, 178); p[13:] *= .72; s.scratches(p[3:13], 9, 1.18)     # lado da bigorna
@@ -990,5 +1036,7 @@ if __name__ == "__main__":
     fogao()
     ferraria()
     pelucia()
+    sucata()
+    bau()
     cartazes()
     print("ok")

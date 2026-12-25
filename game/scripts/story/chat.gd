@@ -2,14 +2,19 @@ class_name Chat
 extends Node
 ## Conversa do dia a dia com os moradores: E perto de alguem. Nao e cena: a camera e o jogador ficam livres, e basta se afastar para
 ## encerrar. As falas estao em Lines; a Lorraine, no balcao, compra peixe; o Ben, no estaleiro, conserta e pinta o barco (Refit) e vende moveis (Furniture); quem fez um pedido aceita o peixe na hora.
+## As ferramentas tambem saem daqui (_receive): a vara estava no bau do barco (Story), e o gancho o Otto vende.
 
 const REACH := 1.9
 const COUNTER := 2.6           # com um balcao ou uma bancada no meio
 const LEAVE := 3.8
+const HOOK := 60               # quanto o Otto cobra pelo gancho
 
 static var bonds := {}         # nome -> dias em que conversaram (mais os pedidos atendidos)
 static var met := {}           # nome -> o ultimo dia
 static var served := {}        # nome -> dia em que recebeu o que pediu
+static var taught := false     # a aula do Jonah ja foi (Lesson)
+static var task := {}          # o passo da aula, para o objetivo na tela: {who, goal, at: para onde aponta}
+static var sent := false       # o Ben ja mandou falar com o Otto
 
 var world
 var hint := ""
@@ -26,13 +31,27 @@ func _ready() -> void:
 
 
 static func store() -> Dictionary:
-	return {"lacos": bonds, "dias": met, "pedidos": served}
+	return {"lacos": bonds, "dias": met, "pedidos": served, "gancho": sent, "aula": taught}
 
 
 static func restore(from: Dictionary) -> void:
 	bonds = from.get("lacos", {})
 	met = from.get("dias", {})
 	served = from.get("pedidos", {})
+	sent = bool(from.get("gancho", false))
+	taught = bool(from.get("aula", false))
+	task = {}
+
+
+## O que ainda falta aprender ou ganhar: {who, goal}, para o objetivo na tela (NoticeBoard).
+static func errand() -> Dictionary:
+	if Story.step != Story.FREE:
+		return {}
+	if not taught:
+		return task if not task.is_empty() else {"who": Lesson.WHO, "goal": "Fale com o vovô Jonah no píer"}
+	if sent and not "gancho" in Bag.tools:
+		return {"who": "Otto Brandt", "goal": "Compre um gancho com o Otto, na forja (%d moedas)" % HOOK}
+	return {}
 
 
 func _process(_delta: float) -> void:
@@ -104,12 +123,21 @@ func talk(name: String) -> void:
 		await _shop(turn)
 	elif name == "Ben Hale" and _working(name) and Story.step == Story.FREE:
 		await _yard(turn)
-	elif Lines.asks(DayNight.day).has(name) and not done(name):
+	elif name == Lesson.WHO and Story.step == Story.FREE and not taught:
+		await _school(turn)
+	elif name == "Otto Brandt" and Story.step == Story.FREE and not "gancho" in Bag.tools:
+		await _smith(turn, first)
+	else:
+		await _usual(turn, first)
+	if turn == _turn:
+		_end()
+
+
+func _usual(turn: int, first: bool) -> void:
+	if Lines.asks(DayNight.day).has(who) and not done(who):
 		await _asked(turn, first)
 	else:
 		await _line(turn, _next(first))
-	if turn == _turn:
-		_end()
 
 
 func _end() -> void:
@@ -165,6 +193,76 @@ func _ask(turn: int, text: String, options: Array, from := 0) -> int:
 	return k
 
 
+# ------------------------------------------------------------------ ferramentas
+func _school(turn: int) -> void:
+	if not world.lesson.on and not await _line(turn, "Esse equipamento era do *antigo pescador*. Ele ia gostar de ver de volta no mar."):
+		return
+	match await _ask(turn, "Já pescou alguma vez?", [{"text": "Nunca. Me ensina?"}, {"text": "Já sei pescar"}, {"text": "Agora não"}]):
+		0:
+			world.lesson.begin()
+		1:
+			world.lesson.finish()
+			await _line(turn, "Então bons ventos! O que pescar, leve para a *Lorraine*. Ela compra tudo.")
+
+
+func _smith(turn: int, first: bool) -> void:
+	var short := HOOK - Bag.coins
+	var text := "O Ben avisou. *Gancho*, corda boa. Joga no mar, puxa, vem madeira." if sent else "...Hm? Fiz um *gancho* de puxar madeira do mar. Quer?"
+	var k := await _ask(turn, text, [{"text": "Comprar o gancho", "on": short <= 0, "note": "faltam %d" % short if short > 0 else "feito à mão", "coins": HOOK}, {"text": "Conversar"}, {"text": "Até logo"}])
+	if k == 1:
+		await _usual(turn, first)
+	elif k == 0 and Bag.coins >= HOOK:
+		Bag.coins -= HOOK
+		_pay(0)
+		await _receive("gancho", "Gancho", "tecla 2 para pegar e guardar")
+		await _line(turn, "Aguenta barril cheio. Suas costas, não sei.")
+
+
+## Ganhou uma ferramenta: ela aparece na mao, de perto, com o nome. Vai ate o fim mesmo se a conversa acabar.
+func _receive(tool: String, title: String, how: String) -> void:
+	var p: Player = world.player
+	var f: Fishing = world.fishing
+	if not tool in Bag.tools:
+		Bag.tools.append(tool)
+	SaveGame.store(world)
+	world.story.speech.close()
+	f.stow()
+	var from := p.look.global_position + Vector3.UP * 0.95
+	var eye := Vector3.ZERO
+	var most := -1
+	for far: float in [3.0, 2.5, 2.1]:      # de onde se ve melhor a pessoa inteira, e mais ainda a mao direita
+		for turn: float in [0.9, -0.9, 1.3, -1.3, 1.8, -1.8, 2.4, -2.4, PI]:
+			var way := p.look.global_basis.z.rotated(Vector3.UP, turn)
+			var at := from + way * far + Vector3.UP * 0.5
+			var side := way.cross(Vector3.UP) * 0.35
+			var seen := 0
+			for part: Vector3 in [Vector3.UP * 0.4, side, -side, side * 0.7 + Vector3.DOWN * 0.3, side * 1.2 + Vector3.DOWN * 0.3, side + Vector3.DOWN * 0.45, -side + Vector3.DOWN * 0.45]:
+				if p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from + part, at, 1 | Villagers.LAYER, [p.get_rid()])).is_empty():
+					seen += 1
+			if seen > most:
+				most = seen
+				eye = at
+	p.look.create_tween().tween_property(p.look, "rotation:y", p.look.rotation.y + angle_difference(p.look.rotation.y, atan2(eye.x - from.x, eye.z - from.z)), 0.3)
+	world.story.film(func() -> Vector3: return eye, func() -> Vector3: return from + Vector3.UP * (0.18 if eye.distance_to(from) > 2.8 else 0.0), 0.6)
+	world.hotbar.visible = false
+	if tool == "vara":
+		f.take_out()
+	else:
+		world.hook.take_out()
+	p.rooted = true
+	for n: Node in [f, world.hook]:      # um clique agora nao joga nada
+		n.set_process_unhandled_input(false)
+	f.ui.show_card({"name": title, "gift": how, "tint": "#ffd257", "at": func() -> Vector3: return p.look.global_transform * Vector3(-0.25, 0.75, 0.2)}, false)
+	Sfx.play(self, "coleta")
+	await get_tree().create_timer(3.0).timeout
+	f.ui.hide_card()
+	world.hotbar.visible = true
+	for n: Node in [f, world.hook]:
+		n.set_process_unhandled_input(true)
+	p.rooted = false
+	await world.story.unfilm()
+
+
 # ------------------------------------------------------------------ peixaria
 func _shop(turn: int) -> void:
 	var text := "Olha quem chegou! O que tem para mim hoje?" if Bag.count() > 0 else "Sem peixe hoje? Pesque uns e traga aqui, que eu *compro todos*!"
@@ -216,6 +314,14 @@ func _yard(turn: int) -> void:
 		text = "Já separei as ferramentas. Deixe o barco *no píer da cidade* e durma, que de manhã está pronto."
 	elif Refit.finished():
 		text = "Barco bom merece *cor bonita*. O que vai ser hoje?"
+	elif not "gancho" in Bag.tools:
+		sent = true
+		SaveGame.store(world)
+		if not await _line(turn, "Seu barco ainda está sofrendo, hein? Eu conserto, mas me falta *madeira*. Tem um monte boiando no mar."):
+			return
+		text = "Peça um *gancho* para o Otto, na forja, e puxe umas para cá."
+	elif Bag.stuff("madeira") < Refit.WOOD[Refit.WORKS.keys().filter(func(k: String) -> bool: return not Refit.done.has(k))[0]]:
+		text = "Ainda falta *madeira*. Jogue o gancho no mar e traga o que vier."
 	while turn == _turn:
 		var works := []
 		var options := []
@@ -226,9 +332,11 @@ func _yard(turn: int) -> void:
 			var o := {"text": {"casco": "Consertar o casco", "quarto": "Reformar o quarto"}[k], "on": false, "note": "pago, falta dormir"}
 			if not k in Refit.orders:
 				var short: int = Refit.WORKS[k] - Bag.coins
-				o.on = short <= 0
+				var logs: int = Refit.WOOD[k] - Bag.stuff("madeira")
+				o.on = short <= 0 and logs <= 0
 				o.coins = Refit.WORKS[k]
-				o.note = "faltam %d" % short if short > 0 else "de um dia para o outro"
+				o.wood = Refit.WOOD[k]
+				o.note = "falta madeira e moedas" if short > 0 and logs > 0 else "faltam %d madeiras" % logs if logs > 0 else "faltam %d moedas" % short if short > 0 else "de um dia para o outro"
 			options.append(o)
 		var ready := Refit.finished()
 		var more := ["casa", "quarto"] if ready else ["nada"]

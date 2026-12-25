@@ -11,6 +11,8 @@ func start() -> void:
 	skip_menu = not "menu" in args
 	if "manha" in args:
 		step = "manha"
+		tools = []
+		taught = false
 	await super.start()
 
 
@@ -101,22 +103,69 @@ func _delivery(st: Story, free: Callable) -> void:
 	var where: Vector3 = st._jake.position
 	await wait(1.5)
 	check(st._jake.walking and st._jake.position.distance_to(where) < 0.1, "o Jake espera quem fica para tras")
+	# o ritmo do jogador: correndo ele corre, andando ele anda
+	for run: bool in [true, false]:
+		if not run:
+			hold("caminhar")
+		var gait: float = Player.RUN if run else Player.WALK
+		await put(st._jake.position - Vector3(sin(st._jake._heading()), 0, cos(st._jake._heading())) * 2.8 + Vector3.UP * 0.1)
+		var ran := Vector3.ZERO
+		for k in 3:
+			ran = st._jake.position
+			await walk(st._jake.position, func() -> bool: return st._jake.position.distance_to(player.position) < 1.2, 1.0)
+		var fast: float = st._jake.pace
+		check(st._jake.walking and fast > gait * 0.95 and fast < gait * 1.25 and st._jake.look._anim == ("correr" if run else "andar"), "o Jake %s com o jogador (%.1f m/s, %s)" % ["corre" if run else "anda", fast, st._jake.look._anim])
+		await photo("i_corre" if run else "i_anda")
+		if not run:
+			hold("caminhar", false)
 	st._jake.leash = 0.0
-	await wait(0.6)
-	var ran: Vector3 = st._jake.position
-	await wait(1.0)
-	var fast: float = st._jake.position.distance_to(ran)
-	check(fast > Player.RUN * 0.85 and st._jake.look._anim == "correr", "o Jake corre como o jogador (%.1f m/s)" % fast)
-	check(await until(func() -> bool: return not st._jake.walking, 60.0), "o Jake chegou ao pier")
-	await put(st._pier(0, 6.0) + Vector3.UP * 0.1)
-	await talk(func() -> bool: return st.speech._bubble != null and st.speech._bubble.text.begins_with("Bom dia") or world.villagers.held.has("Ben Hale"), {1: "j_barco"}, 14.0)
-	for i in 3:
-		await photo("j_escotilha%d" % i)
-		await wait(0.7)
-	await talk(func() -> bool: return st.speech._bubble != null and st.speech._bubble.text.begins_with("Bom dia"), {}, 40.0)
-	await talk(func() -> bool: return Story.step == "livre" and free.call(), {1: "k_ben", 6: "l_fim"})
+	st._jake.s = maxf(st._jake.s, st._jake.length() - 4.0)
+	await until(func() -> bool:
+		if st._jake:
+			st._jake.leash = 0.0
+			player.global_position = st._jake.position + Vector3(0, 0.1, -2.0)
+		return st.scene, 30.0)
+	check(st.scene, "o Jake chegou ao pier")
+	await talk(func() -> bool: return Story.step == "barco" and free.call(), {1: "j_barco", 2: "j_alcapao"}, 40.0)
+	check(Story.step == "barco" and st.guide.goal.contains("alçapão"), "o Jake manda descer: " + st.guide.goal)
+	await put(world.ship.to_global(Trawler.HATCH + Vector3(-0.4, 0.1, 0.0)))
+	check(await until(func() -> bool: return world.skipper.hint == "E  descer", 3.0), "o alcapao abre, sem leme ainda (%s)" % world.skipper.hint)
+	await press("acenar")
+	await until(func() -> bool: return st.scene, 6.0)
+	var ben: Villager = world.villagers.all["Ben Hale"]
+	await wait(1.6)
+	check(ben.visible and ben._act == "martelar", "o Ben martela a parede")
+	await photo("k_martela")
+	await talk(func() -> bool: return ben._act == "", {}, 12.0)
+	await wait(0.1)
+	await photo("k_susto")
+	await talk(func() -> bool: return st._met and free.call(), {2: "k_ben", 7: "k_bau"}, 60.0)
+	check(st._met and not "vara" in Bag.tools, "o Ben fala do bau")
+	var trunk: Trunk = world.skipper.trunk
+	check(await walk(trunk.global_position + Vector3(-0.8, 0, 0), func() -> bool: return st.hint != ""), "da para chegar ao bau")
+	check(st.hint == "E  abrir o baú" and world.skipper.hint == "", "dica do bau: " + st.hint)
+	await press("acenar")
+	await wait(1.25)
+	check(trunk.opened, "a tampa abre")
+	await photo("l_aberto")
+	check(await until(func() -> bool: return "vara" in Bag.tools, 4.0), "a vara sai do bau")
+	await wait(1.4)
+	await photo("l_vara")
+	await talk(func() -> bool: return Story.step == "livre" and free.call(), {}, 30.0)
 	check(Story.step == "livre" and world.ship.moored and world.ship.model == "trawler", "o barco e do jogador")
-	check(await walk(world.ship.to_global(Vector3(2.2, 0.6, -1.75))) and await walk(world.ship.to_global(Vector3(0.7, 0.48, -1.75))), "sobe no barco")
+	await photo("l_quarto")
+	await until(func() -> bool: return st._can_talk(), 5.0)
+	await put(Skipper.ROOM_AT + Skipper.LADDER)
+	check(await until(func() -> bool: return world.skipper.hint == "E  subir", 3.0), "e da para subir")
+	await press("acenar")
+	await until(func() -> bool: return world.houses.inside == "" and not world.skipper._busy, 6.0)
+	var jonah: Villager = world.villagers.all["Grandpa Jonah"]
+	check(jonah.visible and not jonah.walking and jonah.position.distance_to(world.shore._pier * Vector3(-2.7, 0, 9.9)) < 1.0, "o Jonah ja esta no pier")
+	check(not world.villagers.held.has("Ben Hale") and ben.visible, "e o Ben voltou para a ilha")
+	check(await until(func() -> bool: return st.speech._bubble != null and (st.speech._bubble.text.contains("Ei") or st.speech._bubble.text.contains("Aqui")), 8.0), "o Jonah chama")
+	await wait(0.8)
+	await photo("m_jonah")
+	check(await walk(world.ship.to_global(Vector3(0.7, 0.48, -1.75))) or world.ship.aboard(player.global_position), "anda no barco")
 	await _saving()
 
 

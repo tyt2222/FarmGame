@@ -214,8 +214,8 @@ func _rares(f: Fishing, s) -> void:
 	world.backpack.toggle()
 	Bag.sell()
 	check(Bag.count() == 4, "vender todos guarda os raros")
-	var id := str(Bag.slots[1].id)
-	Bag.sell(1)
+	var id := str(Bag.slots[2].id)
+	Bag.sell(2)
 	check(Bag.count(id) == 0 and Bag.rares() == 3, "na mao, vende")
 
 

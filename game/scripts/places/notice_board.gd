@@ -154,7 +154,12 @@ func _guide() -> void:
 		marked = ""
 	var guide: Guide = world.story.guide
 	if marked == "":
-		if _guiding:
+		var errand := Chat.errand()
+		if not errand.is_empty() and (_guiding or guide.goal == ""):
+			_guiding = true
+			guide.goal = errand.goal
+			guide.target = func() -> Vector3: return errand.get("at", _person(errand.who))
+		elif _guiding:
 			guide.goal = ""
 			_guiding = false
 		return
@@ -165,14 +170,18 @@ func _guide() -> void:
 	guide.target = _where
 
 
-## Em cima de quem pediu ou, se a pessoa esta numa casa, da porta dela.
 func _where() -> Vector3:
 	if marked == "" or Bag.count(Lines.asks(DayNight.day)[marked].id) < Lines.asks(DayNight.day)[marked].n:
 		return Vector3.INF
-	var v: Villager = world.villagers.all[marked]
+	return _person(marked)
+
+
+## Em cima da pessoa ou, se ela esta numa casa, da porta.
+func _person(name: String) -> Vector3:
+	var v: Villager = world.villagers.all[name]
 	if v.spot.is_empty():
 		return Vector3.INF
-	var body: ModularCharacter = world.story._body(marked)
+	var body: ModularCharacter = world.story._body(name)
 	if body.is_visible_in_tree():
 		return world.story._head(body)
 	var home: String = v.legs[v.leg].home if v.walking else v.spot.home

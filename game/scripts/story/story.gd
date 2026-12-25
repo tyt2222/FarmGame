@@ -3,9 +3,10 @@ extends Node3D
 ## O comeco do jogo: a chegada no barco do correio, o prefeito no pier, o Ben no estaleiro, a noite na taverna e a entrega do barco.
 ## Cada passo de STEPS fica no save; quem volta no meio de uma cena a ve de novo desde o comeco.
 
-const STEPS := ["chegada", "ben", "taverna", "quarto", "manha", "livre"]
+const STEPS := ["chegada", "ben", "taverna", "quarto", "manha", "barco", "livre"]
 const FREE := "livre"
 const WAKE := 7.0
+const BEN_AT := Vector3(1.18, 0, -0.80)    # consertando a parede do quarto do barco
 const FROM := Vector3(-25, 0, 5)           # de onde vem o barco do correio, a partir da vaga
 const AWAY := Vector3(34, 0, 13)
 const VOYAGE := 12.0                       # segundos
@@ -32,6 +33,7 @@ var guide := Guide.new()
 var _cam := Camera3D.new()
 var _shot := {}                            # {eye, aim: Callables, from, t, time, fov}
 var _postman: ModularCharacter
+var _met := false                          # o Ben ja levou o susto e falou do bau
 var _jake: Villager                        # guiando o jogador
 var _called := 0.0
 var _save := 0.0
@@ -45,8 +47,10 @@ func _ready() -> void:
 	_cam.far = OrbitCamera.FAR
 	if step == FREE:
 		return
-	_lock_ship(true)
+	_lock_ship(step != "barco")
 	match step:
+		"barco":
+			pass      # o barco ja esta no pier, com o Ben la dentro
 		"chegada":
 			_board()
 		"manha":     # a cena comeca na cama
@@ -65,6 +69,9 @@ func begin() -> void:
 		_take()
 		await _dark(true, 0.4)
 		_morning()
+	elif step == "barco":
+		await _until(func() -> bool: return world.villagers.ready_to_walk)
+		_ben_below()
 
 
 func _lock_ship(locked: bool) -> void:
@@ -102,13 +109,13 @@ func _to(next: String) -> void:
 ## O que falta fazer neste passo e para onde o balaozinho aponta.
 func _wish() -> void:
 	guide.goal = {"ben": "Fale com o Ben no estaleiro", "taverna": "Vá até a taverna e fale com a Jo", "quarto": "Suba e durma numa das camas",
-		"manha": "Siga o Jake até o píer"}.get(step, "")
+		"manha": "Siga o Jake até o píer", "barco": "Desça pelo alçapão do barco e fale com o Ben"}.get(step, "")
 	guide.target = _target
 	# quem a historia precisa encontrar fica no lugar, seja que hora for
 	world.villagers.plans = {"Jo Marsh": "balcao_da_taverna"} if step in ["chegada", "ben", "taverna", "quarto"] else {}
 	if step in ["chegada", "ben"]:
 		world.villagers.plans["Ben Hale"] = "estaleiro"
-	if step in ["chegada", "manha"]:      # ninguem pescando no caminho do barco
+	if step in ["chegada", "manha", "barco"]:      # ninguem pescando no caminho do barco
 		world.villagers.plans["Grandpa Jonah"] = "casa"
 
 
@@ -127,6 +134,10 @@ func _target() -> Vector3:
 			return door if into == "" else _room("jo") * Vector3(1.5, 1.3, -5.6) if into == "jo" else Vector3.INF
 		"manha":
 			return _head(_jake.look) if _jake and into == "" else Vector3.INF
+		"barco":
+			if into == Skipper.ROOM:
+				return world.skipper.trunk.global_position + Vector3.UP * 1.1 if _met else Vector3.INF
+			return world.ship.to_global(Trawler.HATCH + Vector3.UP * 1.6) if into == "" else Vector3.INF
 	return Vector3.INF
 
 
@@ -191,8 +202,7 @@ func _take() -> void:
 	var p: Player = world.player
 	scene = true
 	hint = ""
-	if world.fishing.state == Fishing.S.READY:
-		world.fishing.put_away()
+	world.fishing.stow()
 	p.busy = true
 	p.acting = true
 	guide.bars = true
@@ -326,6 +336,11 @@ func _process(delta: float) -> void:
 						hint = "E  dormir"
 		"manha":
 			_follow(delta)
+		"barco":
+			if world.skipper.below() and not _met and world.villagers.held.has("Ben Hale"):
+				_surprise()
+			elif world.skipper.below() and _met and p.distance_to(world.skipper.trunk.global_position) < 1.15:
+				hint = "E  abrir o baú"
 
 
 func _can_talk() -> bool:
@@ -344,6 +359,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	match step:
+		"barco":
+			_open_trunk()
 		"ben":
 			_ben()
 		"taverna":
@@ -535,8 +552,8 @@ func _morning() -> void:
 	await _wait(0.4)
 	_dark(false, 0.5)
 	_give()
-	_jake.pace = Player.RUN
-	_jake.leash = 6.5
+	_jake.pace = Player.WALK
+	_jake.leash = 4.5
 	_walk_to(_jake, _pier(-0.85, 7.0), 0.0)
 	speech.say(func() -> Vector3: return _head(_jake.look), "Jake", "Por aqui!", TINTS.Jake, 2.5, _jake.look)
 
@@ -554,12 +571,16 @@ func _bring_ship() -> void:
 	s.moor(s.plank_from(world.skipper.berth.pos, PI * 0.5, false))
 
 
-## O Jake espera quem fica para tras; no pier, a cena comeca quando o jogador chega.
+## O Jake vai no ritmo do jogador, andando ou correndo, e espera quem fica para tras; no pier, a cena comeca quando o jogador chega.
 func _follow(delta: float) -> void:
 	if not _jake:
 		return
 	var away: float = _jake.position.distance_to(world.player.global_position)
 	_called -= delta
+	var fast := Vector2(world.player.velocity.x, world.player.velocity.z).length() > Player.WALK * 1.4
+	var want: float = (Player.RUN if fast else Player.WALK) * (1.15 if away < 2.0 else 1.0)      # sempre um pouco a frente
+	_jake.pace = move_toward(_jake.pace, want, delta * 7.0)
+	_jake.leash = 6.5 if fast else 4.5
 	if _jake.walking and away > _jake.leash and _called <= 0.0 and world.houses.inside == "":
 		_called = 7.0
 		speech.say(func() -> Vector3: return _head(_jake.look), "Jake", ["Vem! É por aqui!", "Estou te esperando!", "Anda, o Ben está lá!"].pick_random(), TINTS.Jake, 2.5, _jake.look)
@@ -579,69 +600,85 @@ func _delivery() -> void:
 	_look(func() -> Vector3: return _pier(-2.3, 3.4) + Vector3.UP * 3.0, func() -> Vector3: return _pier(0.4, 10.2) + Vector3.UP * 1.1, 1.6, 48.0)
 	await p.lead_to(_pier(0.1, 8.1))
 	p.face(s.global_position)
-	await _say(jake.look, "Jake", "Ben! A gente chegou!")
 	for i in 3:
 		Sfx.play(self, "martelo", 0.7)
 		await _wait(0.45)
-	var hole := func() -> Vector3: return s.to_global(Trawler.HATCH + Vector3.UP * 0.5)
-	await speech.say(hole, "Ben", "Já vou, já vou!", TINTS.Ben)
+	jake.spot.yaw = _yaw(jake.position, p.global_position)
+	await _say(jake.look, "Jake", "Ouviu? O Ben está *lá dentro* desde cedo, martelando.")
 	_look(func() -> Vector3: return s.to_global(Vector3(2.6, 3.6, -2.6)), cabin, 1.4, 42.0)
-	Sfx.play(self, "porta_abre")
-	s.swing_lid(true)
-	await _wait(0.4)
-	# sobe pela escotilha, sai da cabine e passa pela prancha
-	var deck := Trawler.DECK
-	var out := Trawler.HATCH
-	var ben := _call("Ben Hale", s.to_global(out - Vector3.UP * 1.5), s.rotation.y + PI)
-	ben.spot.act = "andar"
-	await _carry(ben, s, [out - Vector3.UP * 1.5, out], 1.5)
-	await _carry(ben, s, [out, Vector3(-0.39, deck, 0.75)], 0.8)
-	s.swing_lid(false)
-	Sfx.play(self, "porta_fecha")
-	var stand := _pier(0.0, 9.6)
-	_look(func() -> Vector3: return _pier(4.6, 9.0) + Vector3.UP * 1.75, func() -> Vector3: return _pier(0, 8.55) + Vector3.UP * 1.3, 2.6, 42.0)     # o Jonah pesca do outro lado
-	await _carry(ben, s, [Vector3(-0.39, deck, 0.75), Vector3(-0.39, deck, -0.5), Vector3(0.1, deck, -1.75), Vector3(1.38, deck + 0.13, -1.75), s.to_local(_pier(0, 10.4)), s.to_local(stand)], 4.6)
+	await _say(jake.look, "Jake", "Pode entrar! É só descer pelo *alçapão da cabine*. Eu espero aqui.")
 	s.open_up = false
-	ben.settle(_place("Ben Hale", stand, _yaw(stand, p.global_position)))
-	p.face(stand)
-	jake.spot.yaw = _yaw(jake.position, stand)
-	await _say(ben.look, "Ben", "Bom dia. Eu estava lá embaixo dando os últimos retoques.")
-	await _me("Ficou pronto mesmo?")
-	await _say(ben.look, "Ben", "Mais ou menos. Tentei consertar tudo, mas estava *quebrado demais*.")
-	await _say(ben.look, "Ben", "O motor pega e ele não afunda. Já a ferrugem e o quarto... vão ter que esperar.")
-	await _me("Para mim está ótimo. Já dá para morar!")
-	ben.spot.act = "maos_na_cintura"
-	await _say(ben.look, "Ben", "Tem uma cama lá embaixo. É só descer pelo *alçapão da cabine*.")
-	await _say(ben.look, "Ben", "E quando quiser arrumar mais o barco, ou reformar, me procure. Pode contar *comigo* sempre.")
-	await _say(jake.look, "Jake", "Agora ele é seu! Boa sorte no mar!")
-	_to(FREE)
+	_jake = null
+	jake.pace = Villager.PACE * float(Routines.ALL["Jake Fenwick"].get("passo", 1.0))
+	_to("barco")
+	_ben_below()
 	_lock_ship(false)
 	await _look_back()
 	_give()
-	_jake = null
-	jake.pace = Villager.PACE * float(Routines.ALL["Jake Fenwick"].get("passo", 1.0))
+
+
+## O Ben no quarto do barco, de costas, martelando a parede.
+func _ben_below() -> void:
+	_met = false
+	_call("Ben Hale", Skipper.ROOM_AT + BEN_AT, PI * 0.5, "martelar", Skipper.ROOM)
+
+
+## Quem desce o assusta. Enquanto isso, sem ninguem ver, o Jonah vai para o pier.
+func _surprise() -> void:
+	_take()
+	var p: Player = world.player
+	var ben: Villager = world.villagers.all["Ben Hale"]
+	var at := Skipper.ROOM_AT
+	var crowd: Villagers = world.villagers
+	var jonah: Villager = crowd.all["Grandpa Jonah"]
+	crowd.plans["Grandpa Jonah"] = "pesca_no_pier"
+	crowd._leave_work(jonah)
+	jonah.settle(crowd.spot("Grandpa Jonah", "pesca_no_pier"))
+	_look(func() -> Vector3: return at + Vector3(-1.1, 2.0, 1.9), func() -> Vector3: return at + Vector3(0.65, 0.85, -1.5), 0.9, 46.0)
+	p.face(ben.position)
+	await _wait(2.4)
+	await _me("Ben?")
+	_look(func() -> Vector3: return at + Vector3(-1.0, 1.75, -2.5), func() -> Vector3: return at + Vector3(0.95, 1.05, -1.15), 0.35, 50.0)      # o rosto dele
+	Sfx.play(self, "caneca")
+	ben.spot.act = "parado"
+	ben.look.rotation.y = _yaw(ben.position, p.global_position)
+	ben.spot.yaw = ben.look.rotation.y
+	var hop := create_tween()
+	hop.tween_property(ben, "position:y", at.y + 0.26, 0.11).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	hop.tween_property(ben, "position:y", at.y, 0.14).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	await _say(ben.look, "Ben", "AAAH! ...Ufa, é você. Quase martelei o *dedo*!")
+	await _me("Desculpe! Ficou pronto?")
+	await _say(ben.look, "Ben", "Mais ou menos. Tentei consertar tudo, mas estava *quebrado demais*.")
+	await _say(ben.look, "Ben", "O motor pega e ele não afunda. Já a ferrugem e o quarto... vão ter que esperar.")
+	await _me("Para mim está ótimo. Já dá para morar!")
+	ben.spot.yaw = _yaw(ben.position, world.skipper.trunk.global_position)
+	await _say(ben.look, "Ben", "Ah, e aquele *baú* era do antigo pescador. Nunca tive coragem de mexer.")
+	ben.spot.yaw = _yaw(ben.position, p.global_position)
+	ben.spot.act = "maos_na_cintura"
+	await _say(ben.look, "Ben", "A *vara de pesca* dele deve estar aí dentro. Agora é sua. Pode abrir!")
+	_met = true
+	guide.goal = "Abra o baú"
+	await _look_back()
+	_give()
+
+
+func _open_trunk() -> void:
+	var p: Player = world.player
+	var ben: Villager = world.villagers.all["Ben Hale"]
+	var trunk: Trunk = world.skipper.trunk
+	_take()
+	guide.goal = ""
+	p.face(trunk.global_position)
+	await _wait(0.35)
+	trunk.open()
+	await _wait(1.0)
+	await world.chat._receive("vara", "Vara de pescar", "tecla 1 ou Q para pegar e guardar")
+	await _say(ben.look, "Ben", "Olha só, *inteirinha*! E o baú também é seu.")
+	await _say(ben.look, "Ben", "Quando quiser arrumar mais o barco, me procure no estaleiro. Pode contar *comigo* sempre.")
+	trunk.open(false)
+	_to(FREE)
+	_give()
+	await _until(func() -> bool: return not world.skipper.below(), INF)
+	_call("Ben Hale", _pier(0, -4.0), PI)      # na tela escura: ele volta para o estaleiro
 	for name: String in ["Ben Hale", "Jake Fenwick"]:
 		world.villagers.free_again(name)
-	guide.goal = "O barco é seu! Suba a bordo"
-	await _until(func() -> bool: return world.skipper.aboard(), 60.0)
-	guide.goal = ""
-
-
-## Leva a pessoa por pontos no espaco do barco, que balanca.
-func _carry(v: Villager, s: Trawler, points: Array, time: float) -> void:
-	var total := 0.0
-	for i in points.size() - 1:
-		total += (points[i] as Vector3).distance_to(points[i + 1])
-	var move := func(d: float) -> void:
-		for i in points.size() - 1:
-			var a: Vector3 = points[i]
-			var b: Vector3 = points[i + 1]
-			var long := a.distance_to(b)
-			if d <= long or i == points.size() - 2:
-				v.position = s.get_global_transform_interpolated() * a.lerp(b, clampf(d / long, 0.0, 1.0))
-				var way := s.global_basis * (b - a)
-				if Vector2(way.x, way.z).length() > 0.1:
-					v.spot.yaw = atan2(way.x, way.z)
-				return
-			d -= long
-	await create_tween().tween_method(move, 0.0, total, time).finished

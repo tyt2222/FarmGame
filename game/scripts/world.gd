@@ -56,6 +56,7 @@ var purse := Purse.new()
 var compass := Compass.new()
 var held := HeldFish.new()
 var chat := Chat.new()
+var lesson := Lesson.new()
 var board := NoticeBoard.new()
 var day := DayNight.new()
 var weather := Weather.new()
@@ -65,6 +66,8 @@ var menu: MainMenu              # menu principal, enquanto aberto
 var _screen := CanvasLayer.new()
 var spots := FishSpots.new()
 var fishing := Fishing.new()
+var flotsam := Flotsam.new()
+var hook := Hook.new()
 var _wake: Array[Vector4] = []  # rastro do barco (ver wake_path em water.gdshader)
 var _wake_t := 0.0
 var _wake_big := false
@@ -119,11 +122,16 @@ func _ready() -> void:
 	add_child(story)
 	chat.world = self
 	add_child(chat)
+	lesson.world = self
+	add_child(lesson)
 	board.world = self
 	add_child(board)
 	fishing.film = story.film
 	fishing.unfilm = story.unfilm
 	fishing.landed.connect(func(_id: String, _kg: float) -> void:
+		backpack.bump()
+		SaveGame.store(self))
+	hook.hauled.connect(func(_wood: int, _coins: int) -> void:
 		backpack.bump()
 		SaveGame.store(self))
 	held.look = player.look
@@ -143,7 +151,7 @@ func _ready() -> void:
 func _wait_for_player(wait: bool) -> void:
 	player.set_physics_process(not wait)
 	day.running = not wait
-	for n: Node in [fishing, spots]:
+	for n: Node in [fishing, spots, hook, flotsam]:
 		n.process_mode = PROCESS_MODE_DISABLED if wait else PROCESS_MODE_INHERIT
 	_screen.visible = not wait
 
@@ -216,14 +224,14 @@ func _process(delta: float) -> void:
 	else:
 		_leave_wake(big * Vector3(0, 0, -2.5), lead.speed, true, delta)
 	Music.place = _song()
-	var arms_free := not (player.busy or player.boat or player.standing or player.seated or player.acting or player.ship) and fishing.state == Fishing.S.AWAY
+	var arms_free := not (player.busy or player.boat or player.standing or player.seated or player.acting or player.ship) and fishing.state == Fishing.S.AWAY and hook.state == Hook.S.AWAY
 	held.hold(str(Bag.slots[Bag.hand].id) if arms_free and Bag.hand > 0 and not Bag.slots[Bag.hand].is_empty() else "")
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = 0.25
 		_spot = _dock() if player.boat and not player.busy else {}
 	sea_material.set_shader_parameter("fish_spots", spots.for_shader())
-	sea_material.set_shader_parameter("rings", fishing.rings)
+	sea_material.set_shader_parameter("rings", _rings())
 	var hooked := PackedVector4Array()      # o meu peixe e os dos amigos
 	var cells := PackedVector4Array()
 	var looks := PackedVector2Array()
@@ -309,7 +317,7 @@ func _share_sea(mid: Vector2, hits: PackedVector4Array) -> void:
 	var busy := PackedVector3Array([Vector3(boat.position.x, boat.position.z, 9.0)])      # x, z e ate onde vai
 	for s in _hulls():
 		busy.append(Vector3(s.position.x, s.position.z, 8.0 if s.moored else 28.0))
-	for f: Vector4 in Array(spots.for_shader()) + Array(fishing.rings):
+	for f: Vector4 in Array(spots.for_shader()) + Array(_rings()):
 		if f.w > 0.0:
 			busy.append(Vector3(f.x, f.y, f.z + 1.0))
 	for f in _anglers():
@@ -332,6 +340,11 @@ func _share_sea(mid: Vector2, hits: PackedVector4Array) -> void:
 		var want := _quiet_sea if plain else sea_material
 		if s.material_override != want:
 			s.material_override = want
+
+
+## A mira e as ondinhas do que esta na mao: a vara ou o gancho.
+func _rings() -> Array[Vector4]:
+	return fishing.rings if hook.state == Hook.S.AWAY else hook.rings
 
 
 ## A minha traineira e as dos amigos.
@@ -407,7 +420,7 @@ func _show_island(on: bool) -> void:
 		return
 	_island = on
 	camera.far = OrbitCamera.FAR if on else 45.0
-	for n: Node3D in ([flora, village, shore, shipyard, ground] as Array) + _seas:
+	for n: Node3D in ([flora, village, shore, shipyard, ground, flotsam] as Array) + _seas:
 		n.visible = on
 
 
@@ -422,8 +435,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		if not player.boat:
 			if _near_boat():
-				if fishing.state == Fishing.S.READY:
-					fishing.put_away()
+				fishing.stow()
 				player.enter_boat(boat, _boarding_side())
 		else:
 			var spot := _dock()
@@ -980,6 +992,29 @@ func _start_fishing() -> void:
 	fishing.ground = _bottom
 	fishing.open_sea = _open_sea
 	add_child(fishing)
+	flotsam.player = player
+	flotsam.sea_level = _sea_level
+	flotsam.ground = _bottom
+	flotsam.shove = _shove
+	add_child(flotsam)
+	hook.player = player
+	hook.camera = camera
+	hook.flotsam = flotsam
+	hook.sea_level = _sea_level
+	hook.ground = _bottom
+	add_child(hook)
+	fishing.hook = hook
+
+
+## Para onde os cascos empurram o que boia aqui: para o lado, para fora deles.
+func _shove(p: Vector2) -> Vector2:
+	for s in _hulls():
+		var side := s.global_basis.x.normalized() * signf(s.to_local(Vector3(p.x, s.global_position.y, p.y)).x + 0.001)
+		var out := Vector2(side.x, side.z).normalized()
+		if s.hit(p - out * 0.45) > 0.0:
+			return out * s.hit(p - out * 0.45)
+	var gap := _boat_gap(p) - 0.35
+	return (p - Vector2(boat.position.x, boat.position.z)).normalized() * -gap if gap < 0.0 and boat.visible else Vector2.ZERO
 
 
 func _near_boat() -> bool:
@@ -1077,7 +1112,7 @@ func _boat_hint() -> void:
 		text = chat.hint
 	elif board.hint != "":
 		text = board.hint
-	elif skipper.hint != "" and (ship.steering or fishing.state == Fishing.S.AWAY):
+	elif skipper.hint != "" and (ship.steering or fishing.state == Fishing.S.AWAY and hook.state == Hook.S.AWAY):
 		text = skipper.hint
 		if sitting.hint != "":
 			text += "     " + sitting.hint
@@ -1091,6 +1126,8 @@ func _boat_hint() -> void:
 		text = sitting.hint
 	elif fishing.state != Fishing.S.AWAY and (fishing.busy() or player.boat or not _near_boat()):
 		text = fishing.hint_text()
+	elif hook.state != Hook.S.AWAY and (hook.busy() or player.boat or not _near_boat()):
+		text = hook.hint_text()
 	elif player.boat:
 		text = "F  descer" if not _spot.is_empty() else ""
 	elif _near_boat():
@@ -1207,6 +1244,7 @@ func _hud() -> void:
 	layer.add_child(hint)
 	layer.add_child(fishing.ui)
 	hotbar.fishing = fishing
+	hotbar.hook = hook
 	hotbar.player = player
 	hotbar.backpack = backpack
 	fishing.mouse_needed = func() -> bool: return backpack.open

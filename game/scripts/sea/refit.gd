@@ -5,7 +5,8 @@ extends RefCounted
 ## conjuntos de cores, estampas do casco, latas de tinta (uma vale para qualquer peca), e no quarto cores e papeis de parede.
 ## Vale sempre a ultima escolha: um conjunto cobre as cores das pecas, uma estampa traz a cor de casco que combina com ela.
 
-const WORKS := {"casco": 450, "quarto": 300}
+const WORKS := {"casco": 250, "quarto": 180}
+const WOOD := {"casco": 20, "quarto": 12}      # madeira, alem das moedas
 const TOWN := 8.0              # ate esta distancia da vaga do pier o Ben acha o barco
 ## A primeira e a de sempre. colors: o que muda em Trawler.PAINTS; a ordem vai pela rede (Net).
 const COATS := {
@@ -72,7 +73,7 @@ static func finished() -> bool:
 
 
 static func order(work: String) -> bool:
-	if done.has(work) or work in orders or Bag.coins < WORKS[work]:
+	if done.has(work) or work in orders or Bag.coins < WORKS[work] or not Bag.spend("madeira", WOOD[work]):
 		return false
 	Bag.coins -= WORKS[work]
 	orders.append(work)

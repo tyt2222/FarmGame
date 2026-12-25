@@ -100,8 +100,7 @@ func start(outside := false) -> void:
 	deck = outside
 	world.ship.open_up = deck      # sem teto na frente
 	var p: Player = world.player
-	if world.fishing.state == Fishing.S.READY:
-		world.fishing.put_away()
+	world.fishing.stow()
 	on = true
 	visible = true
 	world.hotbar.visible = false
@@ -217,7 +216,7 @@ func drop_back() -> void:
 
 
 func stow(p: Dictionary) -> void:
-	if p.id == "cama":
+	if p.id in ["cama", "bau"]:
 		return
 	var e := _entry(p)
 	(e.node as Node3D).queue_free()
@@ -323,7 +322,7 @@ func _click(e: InputEventMouseButton) -> void:
 			bring(Furniture.SALE[k], _floor(e.position))
 		elif _panel().has_point(e.position):
 			if not held.is_empty():
-				if held.id == "cama":
+				if held.id in ["cama", "bau"]:
 					drop_back()
 				else:
 					stow(held)

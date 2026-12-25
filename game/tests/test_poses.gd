@@ -16,7 +16,7 @@ var _bodies: Array = BODIES.keys()
 
 
 func run() -> void:
-	var groups := {"peixe": _held_fish, "vara": _rod_poses, "oficio": _trades, "barco": _helm, "clipes": _clips}
+	var groups := {"peixe": _held_fish, "vara": _rod_poses, "gancho": _hook_poses, "oficio": _trades, "barco": _helm, "clipes": _clips}
 	# peixe-homem: o grupo num corpo so, para dividir em processos
 	var only := args[0].get_slice("-", 0) if args else ""
 	if only and "-" in args[0]:
@@ -140,6 +140,37 @@ func _rod_poses() -> void:
 			await press("pescar")
 			await until(func() -> bool: return f.state == f.S.READY, 4.0)
 	f._enter(f.S.AWAY)
+
+
+func _hook_poses() -> void:
+	var h: Hook = world.hook
+	var s = world.shore
+	await put(s._pier * Vector3(0, 0.9, s.END - 0.5))
+	player.set_physics_process(false)
+	world.camera.yaw = 180.0
+	h._enter(h.S.READY)
+	for body: String in _bodies:
+		await _dress(body)
+		for gait: String in ["parado", "andar", "correr"]:
+			player.look.play(gait, 1.0, 0.0)
+			await wait(0.5)
+			await _try("gancho na mao %s %s" % [gait, body], player.look, h._grip, [h._mesh], 45)
+		hold("pescar")
+		h._enter(h.S.CHARGE)
+		await wait(0.4)
+		await _try("gancho gira %s" % body, player.look, h._grip, [h._mesh], 45)
+		hold("pescar", false)
+		await _try("gancho arremessa %s" % body, player.look, h._grip, [], 40, Callable(), THROW)
+		for pull: bool in [false, true]:
+			hold("pescar", pull)
+			h._at = s._pier * Vector3(0, 0, s.END + 9.0)
+			h._thrown = true
+			h._enter(h.S.OUT)
+			await wait(0.6)
+			await _try("gancho %s %s" % ["puxa" if pull else "espera", body], player.look, h._grip, [], 80)
+		hold("pescar", false)
+		h._enter(h.S.READY)
+	h.put_away()
 
 
 func _ready_at(f: Fishing, s, open: Vector3, state: int) -> void:

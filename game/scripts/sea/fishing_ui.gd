@@ -75,12 +75,15 @@ func _draw_card() -> void:
 	var lens := get_viewport().get_camera_3d()
 	var glow := Color(str(_card.tint))
 	if lens and _card_t > 0.25:
-		var mid := lens.unproject_position(shine.call())
+		var mid := lens.unproject_position((_card.get("at", shine) as Callable).call())
 		for i in 7:
 			var beat := fmod(_card_t * 0.8 + i * 0.37, 1.0)
 			var p := mid + Vector2.from_angle(i * 2.4 + 0.4) * Vector2(room.y * 0.17, room.y * 0.10) * (0.85 + 0.25 * sin(i * 5.0))
 			_spark(p, 11.0 * sin(beat * PI), Color(glow.lerp(Color.WHITE, 0.6), 0.95 * sin(beat * PI)))
 	if k <= 0.0:
+		return
+	if _card.has("gift"):
+		_draw_gift(font, k)
 		return
 	var pop := 1.0 - pow(1.0 - k, 3.0) + 0.14 * sin(k * PI)
 	var kg: float = _card.kg * clampf((_card_t - 0.25) / 0.6, 0.0, 1.0)
@@ -106,6 +109,18 @@ func _draw_card() -> void:
 	var c := font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	draw_string_outline(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 8, dark)
 	draw_string(font, Vector2(-c * 0.5, 33), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#ffe08a") if _card.record or _card.has("coins") or Fishing.rare(_card.id) != "" else CREAM)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Uma ferramenta nova: o nome e como se pega.
+func _draw_gift(font: Font, k: float) -> void:
+	var room := get_viewport_rect().size
+	var pop := 1.0 - pow(1.0 - k, 3.0) + 0.14 * sin(k * PI)
+	draw_set_transform(Vector2(room.x * 0.5, room.y * 0.86), 0.0, Vector2.ONE * maxf(pop, 0.01))
+	for line: Array in [[_card.name, 0.0, 50, 14, Color(str(_card.tint))], [_card.gift, 35.0, 21, 8, CREAM]]:
+		var at := Vector2(-font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, line[2]).x * 0.5, line[1])
+		draw_string_outline(font, at + Vector2(0, 2), line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, line[2], line[3], Color("#2a1a18"))
+		draw_string(font, at, line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, line[2], line[4])
 	draw_set_transform(Vector2.ZERO)
 
 

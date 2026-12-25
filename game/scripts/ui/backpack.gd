@@ -33,6 +33,8 @@ func _ready() -> void:
 	rod.add_child(crank)
 	crank.position = Fishing.CRANK
 	Bag.icons["vara"] = _shoot_long(rod, -45.0, 0.76)
+	Bag.icons["gancho"] = _shoot(Flotsam.make_part(Hook.MODEL), 0.44, Vector3(0, -0.13, 0), Vector3(0.5, 0.35, 1.0), 128)
+	Bag.icons["madeira"] = _shoot(Flotsam.make_part("feixe"), 0.80, Vector3(0, 0.02, 0), Vector3(0.8, 0.7, 1.0), 128)
 
 
 ## Peca comprida (deitada ao longo de Y), atravessada no espaco: turn em graus, room a folga em volta.

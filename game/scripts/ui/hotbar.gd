@@ -1,7 +1,7 @@
 class_name Hotbar
 extends Control
 ## Barra de itens no pe da tela, com forma feita a mao: cantos diferentes em cima e embaixo e bordas levemente tortas.
-## Teclas 1 a 8 ou clique escolhem. O primeiro espaco e o da vara; peixe escolhido vai para os bracos do personagem (HeldFish).
+## Teclas 1 a 8 ou clique escolhem. O primeiro espaco e o da vara e o segundo o do gancho; peixe escolhido vai para os bracos do personagem (HeldFish).
 
 const SLOTS := 8
 const SIDE := 40.0           # lado de cada espaco
@@ -10,6 +10,7 @@ const EDGE := Vector4(10.0, 8.0, 10.0, 11.0)   # moldura: esquerda, cima, direit
 const KEYS_ORDER := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8]
 
 var fishing: Fishing
+var hook: Hook
 var player: Player
 var backpack: Backpack
 var picked := -1
@@ -38,27 +39,41 @@ func pick(i: int) -> void:
 	if backpack.open:          # com a mochila aberta o clique guarda nela
 		Bag.move(i)
 		return
-	if fishing.busy():
+	if fishing.busy() or i < Bag.TOOLS and not Bag.TOOL[i] in Bag.tools:
 		return
-	if fishing.state == Fishing.S.READY:
-		fishing.put_away()
-		if i == 0:
+	var now := _tool()
+	if now >= 0 and i < Bag.TOOLS and i != now:      # de um para o outro, sem sentar no barco
+		if now == 0:
+			fishing.drop()
+		else:
+			hook.drop()
+	elif now >= 0:
+		fishing.stow()
+		if i == now:
 			picked = -1
 			return
-	elif i == 0 and fishing.state == Fishing.S.AWAY and not player.busy:
-		fishing.take_out()
+	if not player.busy:
+		if i == 0:
+			fishing.take_out()
+		elif i == 1:
+			hook.take_out()
 	picked = -1 if i == picked else i
+
+
+## O espaco do que esta na mao: 0 a vara, 1 o gancho, -1 nenhum.
+func _tool() -> int:
+	return 0 if fishing.state != Fishing.S.AWAY else 1 if hook.state != Hook.S.AWAY else -1
 
 
 func _process(delta: float) -> void:
 	# a tecla Q tambem tira e guarda a vara: a selecao acompanha
-	if fishing.state != Fishing.S.AWAY:
-		picked = 0
-	elif picked == 0:
+	if _tool() >= 0:
+		picked = _tool()
+	elif picked >= 0 and picked < Bag.TOOLS:
 		picked = -1
 	for i in SLOTS:
 		_lift[i] = move_toward(_lift[i], 1.0 if i == picked else 0.0, delta * 8.0)
-	Bag.hand = picked if picked > 0 and not Bag.slots[picked].is_empty() else -1
+	Bag.hand = picked if picked >= Bag.TOOLS and Bag.slots[picked].has("kgs") else -1
 	queue_redraw()
 
 
@@ -143,25 +158,27 @@ func _draw() -> void:
 		if k > 0.0:   # escolhido: so um fio azulado em volta
 			blob(self, r, radii, Color(Color("#8fb0b4"), 0.9 * k), 0.5, i * 1.7)
 			blob(self, Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 4.5)), radii - Vector4(2, 2, 2, 2), Color("#3d3a34", k), 0.4, i * 1.7)
-		if i == 0:
-			draw_texture_rect(Bag.icons["vara"], r.grow(-2.0), false)
+		if i < Bag.TOOLS:
+			if Bag.TOOL[i] in Bag.tools:
+				draw_texture_rect(Bag.icons[Bag.TOOL[i]], r.grow(-2.0), false)
 		else:
 			item(self, r, i)
-	if _hover > 0:
-		tip(self, _slot(_hover), Bag.label(_hover))
+	if _hover >= 0 and (_hover >= Bag.TOOLS or Bag.TOOL[_hover] in Bag.tools):
+		tip(self, _slot(_hover), ["Vara", "Gancho"][_hover] if _hover < Bag.TOOLS else Bag.label(_hover))
 
 
-## O que esta guardado neste espaco: o peixe e, se houver mais de um, quantos.
+## O que esta guardado neste espaco: o peixe ou o recurso e, se houver mais de um, quantos.
 static func item(ci: CanvasItem, r: Rect2, i: int, a := 1.0) -> void:
 	var s: Dictionary = Bag.slots[i]
 	if s.is_empty() or not Bag.icons.has(s.id):      # o icone de um raro e fotografado quando ele chega (Backpack)
 		return
 	ci.draw_texture_rect(Bag.icons[s.id], r.grow(1.0), false, Color(1, 1, 1, a))
-	if s.kgs.size() > 1:
+	var n := Bag.held(i)
+	if n > 1:
 		var font := ThemeDB.get_default_theme().default_font
 		var at := r.position + Vector2(0, r.size.y - 4.0)
-		ci.draw_string_outline(font, at, str(s.kgs.size()), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, 6, Color(Color("#241813"), a))
-		ci.draw_string(font, at, str(s.kgs.size()), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, Color(Color("#ffe08a"), a))
+		ci.draw_string_outline(font, at, str(n), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, 6, Color(Color("#241813"), a))
+		ci.draw_string(font, at, str(n), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0, 15, Color(Color("#ffe08a"), a))
 
 
 ## Etiqueta com o nome e o peso, em cima do espaco.

@@ -70,6 +70,19 @@ func take(s: Dictionary) -> void:
 		s.life = 0.0
 
 
+## A aula do Jonah: um cardume de sardinhas neste ponto, que nao vai embora. Numa visita quem manda nos cardumes e o dono do mundo.
+func teach(p: Vector2) -> Dictionary:
+	if Net.visiting():
+		return {}
+	for s: Dictionary in _all():      # os que estiverem em cima dali vao embora
+		if s.pos.distance_to(p) < 5.0:
+			s.life = 0.0
+	var s: Dictionary = spots[COUNT - 1]
+	s.merge({"id": _next, "pos": p, "radius": 1.5, "life": 9999.0, "show": 0.0, "fish": 99, "held": false, "wait": 0.0, "deep": false, "kind": "sardinha", "rare": ""}, true)
+	_next += 1
+	return s
+
+
 ## Um amigo tirou um peixe deste.
 func taken(id: int) -> void:
 	for s: Dictionary in _all():

@@ -1,0 +1,174 @@
+extends "res://tests/test.gd"
+## Do pier: pega o gancho na barra, joga perto de uma tora e de uma caixa, puxa e guarda a madeira na mochila; a madeira nao se vende
+## com os peixes e volta do save; no barco a remo troca pela vara sem sentar. gancho/boia: cada peca na agua, de perto.
+
+
+func run() -> void:
+	var h: Hook = world.hook
+	var w: Flotsam = world.flotsam
+	var s = world.shore
+	await put(world.shore._pier * Vector3(0, 0.9, world.shore.END - 0.5))
+	await wait(4.0)
+	var many := w.items.filter(func(i: Dictionary) -> bool: return i.node != null).size()
+	check(many >= 8, "ha madeira boiando em volta (%d)" % many)
+	await photo("mar")
+	check(w.items.all(func(i: Dictionary) -> bool: return i.node == null or world._bottom(i.pos.x, i.pos.y) < -0.3), "nenhuma no seco")
+	world.camera.yaw = 270.0      # para o lado do pier, longe da traineira
+	var kinds := Flotsam.KINDS.keys()
+	var at := func(x: float, z: float) -> Vector2:
+		var p: Vector3 = s._pier * Vector3(z, 0, s.END - 0.5 + x)
+		return Vector2(p.x, p.z)
+	for i in w.items.size():      # o resto para longe, para o teste nao depender do sorteio
+		w.remove(w.items[i], 999.0)
+	if "boia" in args:
+		for i in kinds.size():
+			w.spawn(w.items[i], kinds[i], at.call(-2.0 + 2.0 * (i % 3), 4.0 + 2.0 * (i / 3)))
+		await wait(3.0)
+		var c: Vector3 = s._pier * Vector3(5.0, 0, s.END - 0.5)
+		await photo("boia", c + Vector3(0, 3.0, -4.5), c, 45.0)
+		await photo("boia_2", c + Vector3(3.0, 1.0, 3.0), c, 45.0)
+		return
+	await key(KEY_2)
+	await _steady(h)
+	await key(KEY_2)
+	w.spawn(w.items[0], "tora", at.call(0.3, 7.9))
+	w.spawn(w.items[1], "caixote", at.call(-0.2, 5.4))
+	w.spawn(w.items[2], "tabuas", at.call(3.6, 6.0))
+	await wait(2.0)
+	await key(KEY_2)
+	check(h.state == h.S.READY, "2 tira o gancho")
+	await wait(0.6)
+	await photo("a_mao")
+	await _close("a_perto")
+	await wait(0.4)      # a camera do jogo volta
+	var goal: Vector3 = s._pier * Vector3(8.6, 0, s.END - 0.4)
+	var e := InputEventMouseMotion.new()
+	e.position = get_viewport().get_screen_transform() * (world.camera.unproject_position(Vector3(goal.x, -0.1, goal.z)) as Vector2)
+	e.global_position = e.position
+	Input.parse_input_event(e)
+	await wait(0.2)
+	if DisplayServer.get_name() == "headless":
+		check(Vector2(h._target.x - goal.x, h._target.z - goal.z).length() < 0.6, "a mira vai para o mouse")
+	else:      # na janela escondida das fotos o mouse nao vale: mira direto
+		h._aim = (goal - player.look.global_position).slide(Vector3.UP).normalized()
+		h._target = Vector3(goal.x, player.look.global_position.y, goal.z)
+	hold("pescar")
+	await wait(0.5)
+	await _close("b_gira")
+	w.items[0].pos = at.call(0.3, 7.9)      # voltam da deriva
+	w.items[1].pos = at.call(-0.2, 5.4)
+	hold("pescar", false)
+	await wait(0.45)
+	await photo("c_voa")
+	await _side("c_lado")
+	check(await until(func() -> bool: return h.state == h.S.OUT, 4.0), "o gancho cai na agua")
+	await wait(0.4)
+	var stay := h._at
+	await wait(0.5)
+	check(Vector2(h._at.x - stay.x, h._at.z - stay.z).length() < 0.1, "sem segurar, fica onde caiu")
+	hold("pescar")
+	check(await until(func() -> bool: return h._stuck.size() == 2, 8.0), "a tora e a caixa grudam")
+	await photo("d_puxa")
+	await _side("d_lado")
+	check(await until(func() -> bool: return h.state == h.S.HOME, 8.0), "chega perto de quem puxa")
+	await wait(0.3)
+	await photo("e_vem")
+	check(await until(func() -> bool: return h.state == h.S.READY, 4.0), "tudo vai para a mochila")
+	hold("pescar", false)
+	await photo("f_ganhou")
+	var wood := Bag.stuff("madeira")
+	check(wood >= 3 and Bag.coins >= 5, "madeira e moedas (%d e %d)" % [wood, Bag.coins])
+	check(w.items[2].node != null and not w.items[2].held, "o que nao foi tocado fica na agua")
+	# mochila
+	Bag.add("robalo", 1.0)
+	Bag.sell()
+	check(Bag.count() == 0 and Bag.stuff("madeira") == wood, "vender os peixes nao leva a madeira")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(Bag.store()))
+	Bag.restore(kept)
+	check(Bag.stuff("madeira") == wood, "a madeira volta do save")
+	Bag.restore({"ferramentas": ["vara", "gancho"], "espacos": [{}, {"id": "robalo", "kgs": [1.0]}, {"id": "atum", "kgs": [9.0]}]})
+	check(Bag.slots[1].is_empty() and Bag.count("robalo") == 1 and Bag.count("atum") == 1, "save antigo: o peixe sai do lugar do gancho")
+	check(not Bag.spend("madeira", 1), "nao gasta o que nao tem")
+	Bag.stow("madeira", 5)
+	check(Bag.spend("madeira", 5) and Bag.stuff("madeira") == 0, "gasta a madeira")
+	Bag.stow("madeira", 12)
+	world.backpack.toggle()
+	await wait(0.4)
+	await photo("g_mochila")
+	world.backpack.toggle()
+	# do conves da traineira, por cima da amurada
+	var ship: Trawler = world.ship
+	await put(ship.global_transform * Vector3(0, Trawler.DECK + 0.1, 2.0))
+	var side := ship.global_basis.x.normalized() * (1.0 if world._shore(ship.global_position.x + ship.global_basis.x.x * 8.0, ship.global_position.z + ship.global_basis.x.z * 8.0) < world._shore(ship.global_position.x, ship.global_position.z) else -1.0)
+	var out: Vector3 = player.global_position + side * 7.0
+	w.spawn(w.items[3], "barril", Vector2(out.x, out.z))
+	await wait(2.0)
+	h._enter(h.S.READY)
+	h._aim = side
+	h._target = out
+	h._enter(h.S.CAST)
+	check(await until(func() -> bool: return h.state == h.S.OUT, 4.0), "joga do conves")
+	hold("pescar")
+	check(await until(func() -> bool: return h._stuck.size() == 1, 6.0), "o barril gruda")
+	var t: Vector3 = player.look.global_position + Vector3(0, 1.0, 0)
+	await photo("i_conves", t + side * 3.0 + side.cross(Vector3.UP) * 5.0 + Vector3.UP * 1.6, t + side * 2.6 - Vector3.UP * 0.6, 50.0)
+	check(await until(func() -> bool: return h.state == h.S.READY, 8.0) and Bag.stuff("madeira") == 13, "e vem para bordo")
+	hold("pescar", false)
+	# Q troca e guarda
+	await press("vara")
+	check(h.state == h.S.AWAY and world.fishing.state == Fishing.S.AWAY, "Q guarda o gancho")
+	# no barco a remo
+	world.use_rowboat(true)
+	await put(world.boat.side_point(world._boarding_side()) + Vector3.UP * 0.1)
+	await press("barco")
+	await until(func() -> bool: return player.boat != null and not player.busy, 6.0)
+	await key(KEY_2)
+	check(await until(func() -> bool: return h.state == h.S.READY, 6.0), "no barco, fica em pe com o gancho")
+	await key(KEY_1)
+	check(world.fishing.state == Fishing.S.READY and h.state == h.S.AWAY and player.standing, "troca pela vara sem sentar")
+	await key(KEY_2)
+	check(h.state == h.S.READY and world.fishing.state == Fishing.S.AWAY, "e de volta")
+	await wait(0.5)
+	await photo("h_barco")
+	await key(KEY_2)
+	check(await until(func() -> bool: return h.state == h.S.AWAY and not player.standing, 6.0), "guarda e senta")
+
+
+## Na mao, parado, andando e correndo: o gancho balanca sem tremer e nao desgruda do punho.
+func _steady(h: Hook) -> void:
+	player.set_physics_process(false)
+	var fist := [Vector3.ZERO]
+	h._grip.held = func(side: String, _firm: Transform3D, now: Transform3D) -> void:
+		if side == "R":
+			fist[0] = now.origin
+	for gait: String in ["parado", "andar", "correr"]:
+		player.look.play(gait, 1.0, 0.0)
+		await wait(1.0)
+		var was: Array[Vector3] = []
+		var shake := 0.0
+		var swing := 0.0
+		var gaps := Vector2(9.0, 0.0)
+		for i in 120:
+			await get_tree().process_frame
+			var inv: Transform3D = player.look.get_global_transform_interpolated().affine_inverse()
+			var gap := (fist[0] as Vector3).distance_to(h._mesh.global_transform * Vector3(0, h.HANG, 0))
+			gaps = Vector2(minf(gaps.x, gap), maxf(gaps.y, gap))
+			was.append(inv * (h._mesh.global_transform * Vector3(0, -0.3, 0)) - inv * h._mesh.global_position)
+			if i > 1:
+				swing = maxf(swing, was[i].distance_to(was[0]))
+				shake = maxf(shake, (was[i] - 2.0 * was[i - 1] + was[i - 2]).length())
+		check(shake < 0.004 and swing > (0.01 if gait == "parado" else 0.05) and gaps.y - gaps.x < 0.03, "na mao, %s: balanca %.0f mm, treme %.1f mm, desgruda %.1f mm" % [gait, swing * 1000.0, shake * 1000.0, (gaps.y - gaps.x) * 1000.0])
+	h._grip.held = Callable()
+	player.look.play("parado")
+	player.set_physics_process(true)
+
+
+func _side(tag: String) -> void:      # a corda inteira, vista de lado
+	var p: Vector3 = player.look.global_position
+	var mid: Vector3 = (p + world.hook._at) * 0.5
+	await photo(tag, mid + Vector3(-1.0, 2.2, -6.0), mid + Vector3.UP * 0.3, 50.0)
+
+
+func _close(tag: String) -> void:
+	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+	await photo(tag, t * Vector3(-1.5, 1.4, 1.7), t * Vector3(0, 0.75, 0.15), 45.0)

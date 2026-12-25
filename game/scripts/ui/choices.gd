@@ -8,7 +8,7 @@ signal looked(which: int)      # a opcao marcada mudou
 const ROW := 38.0
 const SIZE := 19
 
-var options: Array = []        # {text, note, on, coins, dots: cores, icon: textura}
+var options: Array = []        # {text, note, on, coins, wood, dots: cores, icon: textura}
 var aside := false             # a esquerda, para deixar ver o que se escolhe
 var _at := 0
 var _t := 0.0
@@ -39,7 +39,7 @@ func _box() -> Rect2:
 	var wide := 0.0
 	for o: Dictionary in options:
 		var note := font.get_string_size(o.get("note", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
-		wide = maxf(wide, font.get_string_size(o.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x + _dots(o) + (note + 46.0 if note > 0.0 else 0.0) + (font.get_string_size(str(o.coins), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x + 34.0 if o.has("coins") else 0.0))
+		wide = maxf(wide, font.get_string_size(o.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x + _dots(o) + (note + 46.0 if note > 0.0 else 0.0) + (font.get_string_size(str(o.coins), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x + 34.0 if o.has("coins") else 0.0) + (62.0 if o.has("wood") else 0.0))
 	var s := Vector2(wide + 74.0, options.size() * ROW + 26.0)
 	return Rect2(Vector2(36.0, (size.y - s.y) * 0.5) if aside else Vector2((size.x - s.x) * 0.5, size.y - s.y - 88.0), s)
 
@@ -134,5 +134,12 @@ func _draw() -> void:
 				x -= 14.0
 				Purse.coin(self, Vector2(x, r.position.y + r.size.y * 0.5), 7.5)
 				x -= 20.0
+				if options[i].has("wood"):
+					var logs := str(options[i].wood)
+					x -= font.get_string_size(logs, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+					draw_string(font, Vector2(x, base), logs, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(Color("#e0b184"), a))
+					x -= 30.0
+					draw_texture_rect(Bag.icons.madeira, Rect2(x, r.position.y + r.size.y * 0.5 - 14.0, 28, 28), false, Color(1, 1, 1, a))
+					x -= 12.0
 			x -= font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 			draw_string(font, Vector2(x, base), note, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(ink, ink.a * 0.7))

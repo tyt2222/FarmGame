@@ -26,7 +26,11 @@ static func read() -> void:
 	DayNight.day = int(data.get("dia", 0))
 	DayNight.hour = float(data.get("hora", 9.0))
 	Bag.restore(data.get("mochila", {}))
+	if Story.step == Story.FREE and not data.get("mochila", {}).has("ferramentas"):      # save de quando todos ja tinham a vara
+		Bag.tools = ["vara"]
 	Chat.restore(data.get("conversas", {}))
+	if Story.step == Story.FREE and not data.get("conversas", {}).has("aula"):      # e de antes da aula do Jonah
+		Chat.taught = true
 	Refit.restore(data.get("reforma", {}))
 	Furniture.restore(data.get("moveis", {}))
 	Chart.restore(data.get("mapa", {}))

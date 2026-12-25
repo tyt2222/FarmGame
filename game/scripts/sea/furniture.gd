@@ -14,11 +14,12 @@ const RIM := 0.20              # da borda falsa ate um movel
 ## No conves ficam livres a cabine, a frente da porta e os dois portalos.
 const DECK_KEEP := [{"pos": Vector2(0, 1.2), "yaw": 0.0, "size": Vector2(2.12, 2.26)}, {"pos": Vector2(-0.39, -0.16), "yaw": 0.0, "size": Vector2(0.74, 0.56)},
 	{"pos": Vector2(1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}, {"pos": Vector2(-1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}]
-## size: largura e fundo; tall: altura. A cama ja vem com o barco e nao se guarda.
+## size: largura e fundo; tall: altura. A cama e o bau ja vem com o barco e nao se guardam.
 const KINDS := {
 	"cama": {"name": "Cama", "price": 0, "size": Vector2(1.30, 1.99), "tall": 0.8},
 	"mesa": {"name": "Mesa", "price": 90, "size": Vector2(1.04, 0.84), "tall": 0.77},
 	"cadeira": {"name": "Cadeira", "price": 45, "size": Vector2(0.46, 0.48), "tall": 0.9},
+	"bau": {"name": "Baú", "price": 0, "size": Vector2(0.74, 0.52), "tall": 0.54},
 	"relogio": {"name": "Relógio de chão", "price": 160, "size": Vector2(0.56, 0.42), "tall": 1.9},
 }
 const SALE := ["mesa", "cadeira", "relogio"]
@@ -31,6 +32,18 @@ static var placed := _start()              # {id, pos, yaw, deck: no conves, com
 
 static func _start() -> Array:
 	return [{"id": "cama", "pos": Vector2(-1.13, -2.345), "yaw": 0.0}]
+
+
+## O bau do antigo pescador continua no quarto depois da reforma, no primeiro canto livre.
+static func keep_trunk() -> void:
+	if owned("bau") > 0:
+		return
+	for at: Vector3 in [Vector3(1.52, -2.98, -PI * 0.5), Vector3(1.52, -2.2, -PI * 0.5), Vector3(1.52, -0.6, -PI * 0.5), Vector3(1.52, -1.4, -PI * 0.5), Vector3(-1.52, -0.6, PI * 0.5), Vector3(1.4, -3.08, 0.0), Vector3(-0.6, -0.4, PI)]:
+		var p := {"id": "bau", "pos": Vector2(at.x, at.y), "yaw": at.z}
+		p.pos = inside(p)
+		if fits(p):
+			placed.append(p)
+			return
 
 
 static func owned(id: String) -> int:
@@ -164,6 +177,8 @@ static func settle(node: Node3D, p: Dictionary) -> void:
 
 
 static func make(id: String, houses: Houses) -> Node3D:
+	if id == "bau":
+		return Trunk.new()
 	var out := Node3D.new()
 	out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var model: Node3D = load("res://assets/cabin_furniture.glb").instantiate()
@@ -207,6 +222,6 @@ static func restore(from: Dictionary) -> void:
 			stored[id] = int(kept[id])
 	for p: Variant in from.get("postos", []):
 		if p is Array and p.size() >= 4 and KINDS.has(p[0]) and not (p[0] == "cama" and not bed().is_empty()):
-			placed.append({"id": str(p[0]), "pos": Vector2(p[1], p[2]), "yaw": float(p[3]), "deck": p.size() > 4 and p[4] == true and p[0] != "cama"})
+			placed.append({"id": str(p[0]), "pos": Vector2(p[1], p[2]), "yaw": float(p[3]), "deck": p.size() > 4 and p[4] == true and not p[0] in ["cama", "bau"]})
 	if bed().is_empty():
 		placed = _start() + placed

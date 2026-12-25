@@ -9,7 +9,7 @@ const MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 const SCALES := [1.0, 0.85, 0.7, 0.5]                # resolucao do 3D em relacao a da tela
 const PIXELS := 3                                    # a de SCALES que e o estilo do jogo: pixel nitido, com o traco do pixel_ink
 const CONTROLS := [["WASD / setas", "correr"], ["Shift", "caminhar"], ["Botão direito", "girar a câmera"], ["Scroll", "zoom"],
-	["E", "conversar e acenar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
+	["E", "conversar e acenar"], ["F", "entrar e sair do barco"], ["Q", "pegar e guardar a vara"], ["2", "gancho: jogar na água e puxar madeira"], ["Clique / Espaço", "jogar e fisgar (segure para puxar)"],
 	["B", "arrumar os móveis do barco"], ["C", "personalizar"], ["F11", "tela cheia"], ["Esc", "este menu"]]
 
 var music_level := 1.0

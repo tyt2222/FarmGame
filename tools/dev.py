@@ -43,12 +43,14 @@ MODELS = {
     "farol": ("build_lighthouse.py", "lighthouse", ["--apart", "int_"]),
     "mochila": ("build_backpack.py", "backpack", []),
     "tapetes": ("build_rugs.py", "rugs", ["--variants", ""]),
+    "sucata": ("build_salvage.py", "salvage", ["--variants", ""]),
+    "bau": ("build_trunk.py", "trunk", []),
     "caminho": ("build_path.py", "path", ["--apart", "correio"]),
 }
 for _h in HOMES:
     MODELS["casas/" + _h] = ("build_houses.py", "houses/" + _h, ["--apart", _h + "_int_", "--apart", _h + "_sotao_"])
 # erros que o Godot sempre da ao fechar, sem relacao com o jogo
-POSES = ["poses/" + g for g in ("oficio", "peixe-mulher", "peixe-homem", "vara-mulher", "vara-homem", "barco", "clipes")]   # o verificador de animacao, um grupo por processo
+POSES = ["poses/" + g for g in ("oficio", "peixe-mulher", "peixe-homem", "vara-mulher", "vara-homem", "gancho", "barco", "clipes")]   # o verificador de animacao, um grupo por processo
 NOISE = ("ObjectDB instances", "resources still in use", "leaked at exit", "RID allocations")
 
 

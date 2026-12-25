@@ -74,6 +74,8 @@ var puppet := false             # a pesca de um amigo: so desenha o que o follow
 var player: Player
 var camera: OrbitCamera
 var spots: FishSpots
+var lesson := false            # a aula do Jonah: so sardinha, que nao escapa (Lesson)
+var hook: Hook                 # o outro que ocupa as maos; so o do jogador
 var ui := FishingUI.new()
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
 var ground := func(_x: float, _z: float) -> float: return -2.0
@@ -454,7 +456,15 @@ func _mirror_fish(delta: float) -> void:
 
 # ------------------------------------------------------------------ comandos
 func busy() -> bool:
-	return state != S.AWAY and state != S.READY
+	return state != S.AWAY and state != S.READY or hook != null and hook.busy()
+
+
+## Guarda a vara, ou o gancho, se estiver so na mao.
+func stow() -> void:
+	if state == S.READY:
+		put_away()
+	if hook and hook.state == Hook.S.READY:
+		hook.put_away()
 
 
 func _input(e: InputEvent) -> void:      # na luta o mouse e a vara; com o botao direito, gira a camera
@@ -502,7 +512,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("vara"):
 		if state == S.READY:
 			put_away()
-		elif state == S.AWAY and not player.busy:
+		elif state == S.AWAY and not player.busy and "vara" in Bag.tools:
 			take_out()
 	elif e.is_action_pressed("pescar"):
 		match state:
@@ -518,10 +528,15 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func take_out() -> void:
-	if player.boat:
+	if player.boat and not player.standing:
 		_stand_up()
 	else:
 		_enter(S.READY)
+
+
+## Troca pelo gancho sem sentar no barco.
+func drop() -> void:
+	_enter(S.AWAY)
 
 
 func put_away() -> void:
@@ -658,6 +673,8 @@ func _release_spot() -> void:
 ## O que vem na linha: o raro que nada ali, ou quase sempre a especie do cardume; de vez em quando outra, ou um bau.
 func _choose(only := "") -> Dictionary:
 	var deep: bool = not _spot.is_empty() and _spot.deep
+	if lesson:
+		only = "sardinha"
 	if only == "" and _spot.get("rare", "") != "":      # o raro morde primeiro
 		only = "%s:%s" % [_spot.kind, _spot.rare]
 	if only == CHEST.id or only == "" and not _no_chest and randf() < CHEST_ODDS:
@@ -952,6 +969,9 @@ func _fight(delta: float) -> void:
 	else:
 		tension = maxf(0.0, tension - 0.9 * delta)
 		_dist += (0.0 if _catch.way == "pesa" else DRIFT + 0.15 * pull) * flee * delta
+	if lesson:
+		tension = minf(tension, 0.97)
+		_dist = minf(_dist, _start + 1.5)
 	_over = _over + delta if tension >= 1.0 else 0.0
 
 	# nada de um lado para o outro, e vem (ou vai) na direcao do personagem

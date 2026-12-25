@@ -61,8 +61,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func sit() -> void:
 	var p: Player = world.player
-	if world.fishing.state == Fishing.S.READY:
-		world.fishing.put_away()
+	world.fishing.stow()
 	var s: Dictionary = Seats.of(world, _place)[_k]
 	world.villagers.hold_seat(_place, _k)
 	seated = true
