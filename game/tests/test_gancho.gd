@@ -9,21 +9,36 @@ func run() -> void:
 	var s = world.shore
 	await put(world.shore._pier * Vector3(0, 0.9, world.shore.END - 0.5))
 	await wait(4.0)
-	var many := w.items.filter(func(i: Dictionary) -> bool: return i.node != null).size()
-	check(many >= 8, "ha madeira boiando em volta (%d)" % many)
+	var many := func() -> int: return w.items.filter(func(i: Dictionary) -> bool: return i.node != null).size()
+	check(many.call() == 0, "do pier nao se ve tralha no mar")
+	var berth: Vector3 = world.ship.global_position
+	check(w.to_shore.call(berth.x, berth.z) < Flotsam.OUT_AT - 3.0, "nem do barco atracado (%.0f m da beira)" % w.to_shore.call(berth.x, berth.z))
 	await photo("mar")
-	check(w.items.all(func(i: Dictionary) -> bool: return i.node == null or world._bottom(i.pos.x, i.pos.y) < -0.3), "nenhuma no seco")
-	check(w.items.all(func(i: Dictionary) -> bool: return i.node == null or w.to_shore.call(i.pos.x, i.pos.y) > Flotsam.AWAY - 0.5), "nem perto da praia")
+	var real := w.player
+	var ghost := Node3D.new()      # como se o jogador estivesse no mar alto
+	add_child(ghost)
+	var off := Vector2.from_angle(PI * 0.5)
+	var far := 20.0
+	while w.to_shore.call(off.x * far, off.y * far) < 60.0:
+		far += 1.0
+	ghost.position = Vector3(off.x * far, 0, off.y * far)
+	w.player = ghost
+	await wait(8.0)
+	var afloat := w.items.filter(func(i: Dictionary) -> bool: return i.node != null)
+	check(afloat.size() >= 4 and afloat.size() <= Flotsam.COUNT, "de barco ha madeira em volta (%d)" % afloat.size())
+	check(afloat.all(func(i: Dictionary) -> bool: return w.to_shore.call(i.pos.x, i.pos.y) > Flotsam.AWAY - 0.5), "longe da praia")
+	check(afloat.all(func(i: Dictionary) -> bool: return afloat.all(func(o: Dictionary) -> bool: return is_same(i, o) or i.pos.distance_to(o.pos) > Flotsam.APART - 3.0)), "e nunca amontoada")
+	w.player = real
+	await wait(2.5)
+	check(many.call() == 0, "voltando para terra, some")
 	world.camera.yaw = 270.0      # para o lado do pier, longe da traineira
 	var kinds := Flotsam.KINDS.keys()
 	var at := func(x: float, z: float) -> Vector2:
 		var p: Vector3 = s._pier * Vector3(z, 0, s.END - 0.5 + x)
 		return Vector2(p.x, p.z)
-	for i in w.items.size():      # o resto para longe, para o teste nao depender do sorteio
-		w.remove(w.items[i], 999.0)
 	if "boia" in args:
 		for i in kinds.size():
-			w.spawn(w.items[i], kinds[i], at.call(-2.0 + 2.0 * (i % 3), 4.0 + 2.0 * (i / 3)))
+			w.pin(kinds[i], at.call(-2.0 + 2.0 * (i % 3), 4.0 + 2.0 * (i / 3)))
 		await wait(3.0)
 		var c: Vector3 = s._pier * Vector3(5.0, 0, s.END - 0.5)
 		await photo("boia", c + Vector3(0, 3.0, -4.5), c, 45.0)
@@ -32,9 +47,9 @@ func run() -> void:
 	await key(KEY_2)
 	await _steady(h)
 	await key(KEY_2)
-	w.spawn(w.items[0], "tora", at.call(0.3, 7.9))
-	w.spawn(w.items[1], "caixote", at.call(-0.2, 5.4))
-	w.spawn(w.items[2], "tabuas", at.call(3.6, 6.0))
+	w.pin("tora", at.call(0.3, 7.9))
+	w.pin("caixote", at.call(-0.2, 5.4))
+	w.pin("tabuas", at.call(3.6, 6.0))
 	await wait(2.0)
 	await key(KEY_2)
 	check(h.state == h.S.READY, "2 tira o gancho")
@@ -56,19 +71,21 @@ func run() -> void:
 	hold("pescar")
 	await wait(0.5)
 	await _close("b_gira")
-	w.items[0].pos = at.call(0.3, 7.9)      # voltam da deriva
-	w.items[1].pos = at.call(-0.2, 5.4)
 	hold("pescar", false)
 	await wait(0.45)
+	check(_belly(h) < 0.16, "voando, a corda vai quase reta (%.2f m)" % _belly(h))
 	await photo("c_voa")
 	await _side("c_lado")
 	check(await until(func() -> bool: return h.state == h.S.OUT, 4.0), "o gancho cai na agua")
 	await wait(0.4)
 	var stay := h._at
 	await wait(0.5)
+	check(_belly(h) < 0.27 and _dry(h), "na agua, pouca folga e nada debaixo dela (%.2f m)" % _belly(h))
+	await _side("d_solta")
 	check(Vector2(h._at.x - stay.x, h._at.z - stay.z).length() < 0.1, "sem segurar, fica onde caiu")
 	hold("pescar")
 	check(await until(func() -> bool: return h._stuck.size() == 2, 8.0), "a tora e a caixa grudam")
+	check(_belly(h) < 0.10 and _dry(h), "puxando, esticada (%.2f m)" % _belly(h))
 	await photo("d_puxa")
 	await _side("d_lado")
 	check(await until(func() -> bool: return h.state == h.S.HOME, 8.0), "chega perto de quem puxa")
@@ -79,7 +96,7 @@ func run() -> void:
 	await photo("f_ganhou")
 	var wood := Bag.stuff("madeira")
 	check(wood >= 3 and Bag.coins >= 5, "madeira e moedas (%d e %d)" % [wood, Bag.coins])
-	check(w.items[2].node != null and not w.items[2].held, "o que nao foi tocado fica na agua")
+	check(not w.pinned("tabuas").is_empty() and not w.pinned("tabuas").held, "o que nao foi tocado fica na agua")
 	# mochila
 	Bag.add("robalo", 1.0)
 	Bag.sell()
@@ -102,7 +119,7 @@ func run() -> void:
 	await put(ship.global_transform * Vector3(0, Trawler.DECK + 0.1, 2.0))
 	var side := ship.global_basis.x.normalized() * (1.0 if world._shore(ship.global_position.x + ship.global_basis.x.x * 8.0, ship.global_position.z + ship.global_basis.x.z * 8.0) < world._shore(ship.global_position.x, ship.global_position.z) else -1.0)
 	var out: Vector3 = player.global_position + side * 7.0
-	w.spawn(w.items[3], "barril", Vector2(out.x, out.z))
+	w.pin("barril", Vector2(out.x, out.z))
 	await wait(2.0)
 	h._enter(h.S.READY)
 	h._aim = side
@@ -173,3 +190,15 @@ func _side(tag: String) -> void:      # a corda inteira, vista de lado
 func _close(tag: String) -> void:
 	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
 	await photo(tag, t * Vector3(-1.5, 1.4, 1.7), t * Vector3(0, 0.75, 0.15), 45.0)
+
+
+## Quanto a corda se afasta da linha reta entre a mao e o gancho.
+func _belly(h: Hook) -> float:
+	var worst := 0.0
+	for p in h._line:
+		worst = maxf(worst, p.distance_to(Geometry3D.get_closest_point_to_segment(p, h._line[0], h._line[-1])))
+	return worst
+
+
+func _dry(h: Hook) -> bool:
+	return h._line.all(func(p: Vector3) -> bool: return p.y > world._sea_level(p.x, p.z) - 0.02)

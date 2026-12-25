@@ -47,6 +47,8 @@ var _pulling := false
 var _pull := 0.0                  # 0 parado, 1 puxando
 var _haul := 0.0                  # relogio das maos na corda
 var _right := HELD
+var _slack := 0.0                 # quanto a corda pende no meio (m); muda aos poucos
+var _line: Array[Vector3] = []    # a corda, da mao ao gancho
 var _left := 0.0                  # quanto a mao esquerda segura a corda
 var _stuck: Array[Dictionary] = []      # {item, off: lugar em volta do gancho, from}
 var _ripple := 9.0
@@ -189,6 +191,7 @@ func _process(delta: float) -> void:
 	_haul += delta * _pull
 	_move_hands(delta)
 	_move_hook(delta)
+	_loosen(delta)
 	if not _shown():
 		_draw_rope()
 	_update_rings(delta)
@@ -221,7 +224,7 @@ func _fly(delta: float) -> void:
 	var level: float = sea_level.call(_to.x, _to.z)
 	var land: float = ground.call(_to.x, _to.z)
 	_to.y = maxf(level, land + 0.05)
-	_at = _from.lerp(_to, _flying) + Vector3.UP * (0.5 + 0.06 * far) * 4.0 * _flying * (1.0 - _flying)
+	_at = _from.lerp(_to, _flying) + Vector3.UP * (0.35 + 0.035 * far) * 4.0 * _flying * (1.0 - _flying)
 	if _flying < 1.0:
 		return
 	if land > level - 0.10:
@@ -299,7 +302,7 @@ func _come_home() -> void:
 		var got := Flotsam.loot(s.item.kind)
 		wood += got.wood
 		coins += got.coins
-		flotsam.remove(s.item, randf_range(12.0, 25.0))
+		flotsam.remove(s.item, randf_range(6.0, 12.0))
 	var any := not _stuck.is_empty()
 	_stuck.clear()
 	_enter(S.READY)
@@ -460,6 +463,19 @@ func _lay() -> void:
 	_mesh.global_transform = Transform3D(Basis(x, up, x.cross(up)), _at)
 
 
+## A folga da corda: quase reta no ar, um pouco solta na agua e esticada ao puxar.
+func _loosen(delta: float) -> void:
+	var far := _hand(_right).distance_to(_at)
+	var goal := 0.0
+	if state == S.CAST and _thrown:
+		goal = minf(0.02 * far, 0.15)
+	elif state == S.OUT:
+		goal = minf(0.03 * far, 0.25) * (1.0 - _pull)
+	elif state == S.HOME:
+		goal = minf(0.04 * far, 0.20)
+	_slack = lerpf(_slack, goal, 1.0 - exp(-7.0 * delta))
+
+
 func _draw_rope() -> void:
 	var im: ImmediateMesh = _rope.mesh
 	im.clear_surfaces()
@@ -472,9 +488,6 @@ func _draw_rope() -> void:
 		return
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := clampi(int(far / 0.4), 2, 24)
-	var sag := 0.0
-	if _thrown:
-		sag = minf(0.10 * far * (1.0 - 0.75 * _pull), maxf(0.05, (hand.y - tail.y) * 0.6)) if state == S.OUT else -0.05 * far
 	var pts: Array[Vector3] = []
 	if _left > 0.3 and state == S.OUT:      # sobra da corda, caindo da mao de tras
 		var other := _hand(_haul_at(1.0))
@@ -482,9 +495,14 @@ func _draw_rope() -> void:
 		var back := other if other.distance_to(tail) > hand.distance_to(tail) else hand
 		pts.append_array([foot, foot.lerp(back, 0.5) + (foot - back).slide(Vector3.UP) * 0.2, back])
 		hand = hand if back == other else other
+	_line.clear()
 	for i in n + 1:
 		var k := i / float(n)
-		pts.append(hand.lerp(tail, k) + Vector3.DOWN * sag * 4.0 * k * (1.0 - k))
+		var p := hand.lerp(tail, k) + Vector3.DOWN * _slack * 4.0 * k * (1.0 - k)
+		if state == S.OUT:      # por cima da agua
+			p.y = maxf(p.y, sea_level.call(p.x, p.z) + 0.02)
+		_line.append(p)
+	pts.append_array(_line)
 	for i in pts.size() - 1:
 		_piece(im, pts[i], pts[i + 1])
 	im.surface_end()

@@ -1,6 +1,6 @@
 class_name Flotsam
 extends Node3D
-## Madeira e caixas boiando em volta do jogador, a deriva. O gancho (Hook) as puxa; aqui fica o sorteio, a boia e o que cada uma da.
+## Madeira e caixas boiando em volta de quem esta no mar, a deriva; de terra nao se ve nenhuma. O gancho (Hook) as puxa; aqui fica o sorteio, a boia e o que cada uma da.
 ## Cada jogador ve as suas: ainda nao passam pela rede. Modelos: salvage.glb (tools/build_salvage.py).
 
 ## wood e coins: de quanto a quanto; high: quanto o meio fica acima da agua; heavy: quanto pesa na corda; odds: peso no sorteio.
@@ -13,12 +13,12 @@ const KINDS := {
 	"barril": {"wood": [1, 1], "coins": [5, 20], "high": 0.04, "heavy": 1.4, "odds": 1.2},
 	"ursinho": {"wood": [0, 0], "coins": [0, 0], "high": 0.02, "heavy": 0.6, "odds": 0.0, "gives": "ursinho"},      # so numa missao (Errands)
 }
-const COUNT := 10
-const NEAR_SHORE := 4      # com o jogador em terra, quantos ficam a vista dali
-const AWAY := 18.0         # nada boia a menos disso da beira (m): e coisa de quem sai de barco
+const COUNT := 5
+const OUT_AT := 26.0       # so ha com o jogador a mais disso da beira (m): mais longe que o pier e o barco atracado
+const AWAY := 30.0         # nada boia a menos disso da beira (m): e coisa de quem sai de barco
 const FORGET := 60.0       # longe do jogador, some e nasce outro perto
 const SHALLOW := -0.60     # nao boia em agua mais rasa (m)
-const APART := 5.0
+const APART := 14.0
 const DRIFT := 0.10        # m/s
 
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
@@ -91,17 +91,18 @@ static func draw() -> String:
 func _process(delta: float) -> void:
 	_t += delta
 	var me := Vector2(player.global_position.x, player.global_position.z)
+	var at_sea: bool = to_shore.call(me.x, me.y) > OUT_AT
 	for i in COUNT:
 		var s := items[i]
 		if not s.node:
 			s.wait -= delta
-			if s.wait <= 0.0 and not _place(s, i < NEAR_SHORE, me):
+			if s.wait <= 0.0 and at_sea and not _place(s, me):
 				s.wait = 1.0
 			continue
 		if s.held:
 			continue
 		s.life -= delta
-		if s.pos.distance_to(me) > FORGET:
+		if not at_sea or s.pos.distance_to(me) > FORGET:
 			s.life = 0.0
 		s.show = move_toward(s.show, 1.0 if s.life > 0.0 else 0.0, delta / 1.6)
 		if s.show <= 0.0:
@@ -135,17 +136,9 @@ func lay(s: Dictionary, sway := 1.0) -> void:
 	s.node.global_transform = Transform3D(tilt * Basis(Vector3.UP, s.yaw), Vector3(s.pos.x, y + KINDS[s.kind].high + 0.015 * sin(_t * 2.1 + s.seed) - sunk, s.pos.y))
 
 
-func _place(s: Dictionary, shore: bool, me: Vector2) -> bool:
+func _place(s: Dictionary, me: Vector2) -> bool:
 	for attempt in 10:
-		var p := Vector2.ZERO
-		if shore and me.length() < 60.0:
-			var dir := Vector2.from_angle(me.angle() + randf_range(-0.8, 0.8))
-			var r := 18.0
-			while to_shore.call(dir.x * r, dir.y * r) < AWAY and r < 90.0:
-				r += 0.5
-			p = dir * (r + randf_range(1.0, 9.0))
-		else:
-			p = me + Vector2.from_angle(randf() * TAU) * randf_range(9.0, 34.0)
+		var p := me + Vector2.from_angle(randf() * TAU) * randf_range(14.0, 45.0)
 		if _free(p, s):
 			spawn(s, draw(), p)
 			return true
@@ -195,6 +188,9 @@ func unpin(s: Dictionary) -> void:
 
 
 func remove(s: Dictionary, wait: float) -> void:
+	if not items.slice(0, COUNT).any(func(o: Dictionary) -> bool: return is_same(o, s)):
+		unpin(s)
+		return
 	if s.node:
 		s.node.queue_free()
 	s.merge({"node": null, "held": false, "wait": wait, "show": 0.0}, true)
