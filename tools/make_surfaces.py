@@ -991,6 +991,24 @@ def vara():
     s.save()
 
 
+def fundo():
+    """O fundo do mar (tools/houses/wreck.py): madeira afogada, limo, ferrugem, pedra, corais e algas."""
+    s = Sheet("fundo")
+    def wood(y, c):
+        p = s.tone(0, y, 64, 16, c, .45)
+        for _ in range(3):
+            j, i, k = s.r.integers(3, 11), s.r.integers(0, 32), s.r.integers(16, 32)
+            p[j:j + 2, i:i + k] *= s.r.uniform(.84, .92)
+        p[:2] *= 1.14; p[-2:] *= .78
+    wood(0, (150, 122, 96)); wood(16, (124, 100, 86)); wood(32, (84, 66, 66)); wood(48, (112, 128, 84))
+    s.tone(0, 64, 64, 16, (52, 44, 52), .3); s.tone(0, 80, 64, 16, (150, 88, 62), .7)
+    s.tone(0, 96, 64, 32, (118, 122, 134), .7); s.tone(64, 96, 64, 32, (132, 120, 122), .7)
+    light = np.interp(np.arange(32), [0, 8, 31], [1.26, 1.06, .74])[:, None, None]      # as pontas mais claras
+    for x, y, c in ((64, 0, (232, 104, 128)), (96, 0, (242, 142, 70)), (64, 32, (150, 106, 190)), (96, 32, (240, 208, 150)), (64, 64, (96, 142, 62)), (96, 64, (70, 128, 86))):
+        p = s.tone(x, y, 32, 32, c, .45); p *= light
+    s.save()
+
+
 def bau():
     """O bau do jogador (tools/houses/trunk.py): madeira laranja, ferro azulado com brilho largo e o fecho."""
     s = Sheet("bau")
@@ -1060,6 +1078,7 @@ if __name__ == "__main__":
     pelucia()
     sucata()
     vara()
+    fundo()
     bau()
     cartazes()
     print("ok")

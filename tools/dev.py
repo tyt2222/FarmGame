@@ -1,6 +1,7 @@
 """Uma porta so para gerar modelos, testar, fotografar e abrir o jogo. Rode da raiz do projeto.
 
   python tools/dev.py modelo casas/cecily [barco ...]   gera no Blender, confere so as pecas novas desde o ultimo commit e importa no Godot
+  python tools/dev.py fundo [A B C]                      os naufragios de tools/houses/wreck.py dentro d'agua: build/testes/fundo_*.png
   python tools/dev.py prop [jarro fogao ...]            so os props da oficina (tools/houses/oficina.py), todas as versoes numa folha: build/testes/props.png
   python tools/dev.py conferir casas [--tudo]           so confere (--tudo lista tambem os defeitos ja aceitos)
   python tools/dev.py aceitar casas/cecily              os defeitos de agora passam a ser os conhecidos
@@ -316,6 +317,11 @@ def main(argv):
         print("\n".join(l for l in log.splitlines() if re.match(r"ZFIGHT|FRESTA|PROPS_OK|.*Error|  File .*tools", l)))
         print("FOTOS   build/testes/props.png (%.0f s)" % (time.time() - t))
         return code == 0 and "PROPS_OK" in log
+    if what == "fundo":
+        code, log = run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/seabed_preview.py", "--"] + rest)
+        print("\n".join(l for l in log.splitlines() if re.match(r"ZFIGHT|FRESTA|NAUFRAGIO|FUNDO_OK|.*Error|  File .*tools", l)))
+        print("FOTOS   build/testes/fundo_*.png")
+        return code == 0 and "FUNDO_OK" in log
     if what in ("conferir", "aceitar"):
         flags = [r for r in rest if r.startswith("--")]
         return check(pick([r for r in rest if not r.startswith("--")] or list(MODELS)), what == "aceitar", "--tudo" in flags)
