@@ -381,6 +381,11 @@ func _process(delta: float) -> void:
 		camera.closeness = want
 
 
+## A porta (ou o alcapao) da dica de agora.
+func door() -> Vector3:
+	return _room.transform * Vector3(0, 0, RI) if inside else at * HATCH if hint == "E  descer" else at * Vector3(0, 0, R0)
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if hint == "" or _busy or not e.is_action_pressed("acenar") or not can_use.call():
 		return

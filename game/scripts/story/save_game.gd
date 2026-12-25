@@ -29,18 +29,19 @@ static func read() -> void:
 	if Story.step == Story.FREE and not data.get("mochila", {}).has("ferramentas"):      # save de quando todos ja tinham a vara
 		Bag.tools = ["vara"]
 	Chat.restore(data.get("conversas", {}))
-	if Story.step == Story.FREE and not data.get("conversas", {}).has("aula"):      # e de antes da aula do Jonah
-		Chat.taught = true
+	if Story.step == Story.FREE and not data.get("conversas", {}).has("aula"):      # e de antes do favor do Jonah
+		Chat.paid = true
 	Refit.restore(data.get("reforma", {}))
 	Furniture.restore(data.get("moveis", {}))
 	Chart.restore(data.get("mapa", {}))
+	Quests.restore(data.get("missoes", {}))
 
 
 static func store(world: Node) -> void:
 	if not on or world.menu != null:
 		return
 	var at: Vector3 = world.last_position
-	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y], "mochila": Bag.store(), "conversas": Chat.store(), "reforma": Refit.store(), "moveis": Furniture.store(), "mapa": Chart.store()}
+	data = {"versao": 1, "passo": Story.step, "dia": DayNight.day, "hora": DayNight.hour, "lugar": [at.x, at.z, at.y], "mochila": Bag.store(), "conversas": Chat.store(), "reforma": Refit.store(), "moveis": Furniture.store(), "mapa": Chart.store(), "missoes": Quests.store()}
 	if Story.step == Story.FREE:
 		var s: Trawler = world.ship
 		data.barco = [s.position.x, s.position.z, s.rotation.y, s.moored]
@@ -79,6 +80,7 @@ static func wipe() -> void:
 	data = {}
 	Bag.restore({})
 	Chat.restore({})
+	Quests.restore({})
 	Refit.restore({})
 	Furniture.restore({})
 	Chart.restore({})

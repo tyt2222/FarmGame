@@ -12,14 +12,15 @@ const HOOK := 60               # quanto o Otto cobra pelo gancho
 static var bonds := {}         # nome -> dias em que conversaram (mais os pedidos atendidos)
 static var met := {}           # nome -> o ultimo dia
 static var served := {}        # nome -> dia em que recebeu o que pediu
-static var taught := false     # a aula do Jonah ja foi (Lesson)
-static var task := {}          # o passo da aula, para o objetivo na tela: {who, goal, at: para onde aponta}
+static var asked := false      # o Jonah ja pediu os peixes (FirstCatch)
+static var paid := false       # e ja pagou
 static var sent := false       # o Ben ja mandou falar com o Otto
 
 var world
 var hint := ""
 var talking := false
 var who := ""
+var around: Array = []         # com quem da para falar daqui, do mais perto ao mais longe; o Nearby escolhe
 var choices := Choices.new()
 var _said := {}
 var _turn := 0                 # muda quando a conversa acaba: a que estava esperando a tecla desiste
@@ -31,7 +32,7 @@ func _ready() -> void:
 
 
 static func store() -> Dictionary:
-	return {"lacos": bonds, "dias": met, "pedidos": served, "gancho": sent, "aula": taught}
+	return {"lacos": bonds, "dias": met, "pedidos": served, "gancho": sent, "jonah": asked, "aula": paid}
 
 
 static func restore(from: Dictionary) -> void:
@@ -39,42 +40,32 @@ static func restore(from: Dictionary) -> void:
 	met = from.get("dias", {})
 	served = from.get("pedidos", {})
 	sent = bool(from.get("gancho", false))
-	taught = bool(from.get("aula", false))
-	task = {}
-
-
-## O que ainda falta aprender ou ganhar: {who, goal}, para o objetivo na tela (NoticeBoard).
-static func errand() -> Dictionary:
-	if Story.step != Story.FREE:
-		return {}
-	if not taught:
-		return task if not task.is_empty() else {"who": Lesson.WHO, "goal": "Fale com o vovô Jonah no píer"}
-	if sent and not "gancho" in Bag.tools:
-		return {"who": "Otto Brandt", "goal": "Compre um gancho com o Otto, na forja (%d moedas)" % HOOK}
-	return {}
+	asked = bool(from.get("jonah", false))
+	paid = bool(from.get("aula", false))
 
 
 func _process(_delta: float) -> void:
 	hint = ""
+	around = []
 	if talking:
 		if not is_instance_valid(_body) or not _body.is_visible_in_tree() or world.story.scene or world.player.busy or world.player.global_position.distance_to(_body.global_position) > LEAVE:
 			_end()
 	elif _free():
-		who = _nearest()
-		if who != "":
+		around = _around()
+		if not around.is_empty():
+			who = around[0]
 			hint = "E  conversar com " + str(Lines.ALL[who].com)
 	world.player.quiet = talking or hint != ""
 
 
 func _free() -> bool:
-	return not world.story.scene and world.story.hint == "" and world.houses.hint == "" and world.lighthouse.hint == "" and not world.skipper.hint.contains("E  ") and world.story._can_talk()
+	return not world.story.scene and world.story._can_talk()
 
 
-func _nearest() -> String:
+func _around() -> Array:
 	var p: Player = world.player
 	var front := Vector3(sin(p.look.global_rotation.y), 0, cos(p.look.global_rotation.y))
-	var best := ""
-	var least := INF
+	var out := []
 	for name: String in world.villagers.all:
 		if world.villagers.held.has(name) or (world.villagers.all[name] as Villager).spot.is_empty():
 			continue
@@ -86,10 +77,9 @@ func _nearest() -> String:
 		var reach := COUNTER if _working(name) else REACH
 		if far > reach or absf(to.y) > 1.2 or front.dot(Vector3(to.x, 0, to.z).normalized()) < 0.15:
 			continue
-		if far < least:
-			least = far
-			best = name
-	return best
+		out.append([far, name])
+	out.sort()
+	return out.map(func(o: Array) -> String: return o[1])
 
 
 func _working(name: String) -> bool:
@@ -123,8 +113,8 @@ func talk(name: String) -> void:
 		await _shop(turn)
 	elif name == "Ben Hale" and _working(name) and Story.step == Story.FREE:
 		await _yard(turn)
-	elif name == Lesson.WHO and Story.step == Story.FREE and not taught:
-		await _school(turn)
+	elif name == FirstCatch.WHO and Story.step == Story.FREE and not paid:
+		await _favor(turn)
 	elif name == "Otto Brandt" and Story.step == Story.FREE and not "gancho" in Bag.tools:
 		await _smith(turn, first)
 	else:
@@ -194,15 +184,25 @@ func _ask(turn: int, text: String, options: Array, from := 0) -> int:
 
 
 # ------------------------------------------------------------------ ferramentas
-func _school(turn: int) -> void:
-	if not world.lesson.on and not await _line(turn, "Esse equipamento era do *antigo pescador*. Ele ia gostar de ver de volta no mar."):
-		return
-	match await _ask(turn, "Já pescou alguma vez?", [{"text": "Nunca. Me ensina?"}, {"text": "Já sei pescar"}, {"text": "Agora não"}]):
-		0:
-			world.lesson.begin()
-		1:
-			world.lesson.finish()
-			await _line(turn, "Então bons ventos! O que pescar, leve para a *Lorraine*. Ela compra tudo.")
+func _favor(turn: int) -> void:
+	var left := FirstCatch.NEED - Bag.count()
+	if not asked:
+		if not await _line(turn, "Então é você que ficou com o barco! Essa vara era do *antigo pescador*, sabia?"):
+			return
+		if not await _line(turn, "Me faça um favor: pesque *%d peixes* e traga aqui para eu ver. Pago uns trocados." % FirstCatch.NEED):
+			return
+		asked = true
+		Quests.tracked = "jonah"
+		SaveGame.store(world)
+		await _line(turn, "Procure as *bolhas* na água. É ali que eles ficam.")
+	elif left > 0:
+		await _line(turn, "Ainda %s! Onde tem *bolhas* na água, tem peixe." % ("falta *um*" if left == 1 else "faltam *%d*" % left))
+	else:
+		world.jonah.finish()
+		if not await _line(turn, "Olha só que beleza! O *antigo pescador* ia gostar de ver. Tome, *%d moedas*." % FirstCatch.PAY):
+			return
+		if await _line(turn, "E pode ficar com os peixes, são seus!"):
+			await _line(turn, "Leve para a *Lorraine*, na peixaria. Ela compra tudo.")
 
 
 func _smith(turn: int, first: bool) -> void:
@@ -317,7 +317,7 @@ func _yard(turn: int) -> void:
 	elif not "gancho" in Bag.tools:
 		sent = true
 		SaveGame.store(world)
-		if not await _line(turn, "Seu barco ainda está sofrendo, hein? Eu conserto, mas me falta *madeira*. Tem um monte boiando no mar."):
+		if not await _line(turn, "Seu barco ainda está sofrendo, hein? Eu conserto, mas me falta *madeira*. Tem um monte boiando *longe da praia*."):
 			return
 		text = "Peça um *gancho* para o Otto, na forja, e puxe umas para cá."
 	elif Bag.stuff("madeira") < Refit.WOOD[Refit.WORKS.keys().filter(func(k: String) -> bool: return not Refit.done.has(k))[0]]:

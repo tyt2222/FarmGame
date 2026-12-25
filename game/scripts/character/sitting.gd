@@ -26,7 +26,7 @@ func _process(_delta: float) -> void:
 
 func _free() -> bool:
 	var p: Player = world.player
-	return world.menu == null and world.houses.hint == "" and world.lighthouse.hint == "" and world.chat.hint == "" and not world.skipper.hint.contains("E  ") and not world.chat.talking and not (p.busy or p.standing or p.rooted or p.boat or world.fishing.busy())
+	return world.menu == null and not world.chat.talking and not (p.busy or p.standing or p.rooted or p.boat or world.fishing.busy())
 
 
 func _find() -> void:
@@ -57,6 +57,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func place() -> Vector3:
+	return Seats.of(world, _place)[_k].top
 
 
 func sit() -> void:

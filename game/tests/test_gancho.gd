@@ -13,6 +13,7 @@ func run() -> void:
 	check(many >= 8, "ha madeira boiando em volta (%d)" % many)
 	await photo("mar")
 	check(w.items.all(func(i: Dictionary) -> bool: return i.node == null or world._bottom(i.pos.x, i.pos.y) < -0.3), "nenhuma no seco")
+	check(w.items.all(func(i: Dictionary) -> bool: return i.node == null or w.to_shore.call(i.pos.x, i.pos.y) > Flotsam.AWAY - 0.5), "nem perto da praia")
 	world.camera.yaw = 270.0      # para o lado do pier, longe da traineira
 	var kinds := Flotsam.KINDS.keys()
 	var at := func(x: float, z: float) -> Vector2:

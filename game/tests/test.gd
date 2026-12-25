@@ -11,7 +11,7 @@ var failed := 0
 var skip_menu := true
 var step := "livre"            # em que ponto da historia comeca (Story.STEPS)
 var tools: Array = ["vara", "gancho"]      # as ferramentas que o jogador ja tem
-var taught := true             # ja teve a aula do Jonah
+var paid := true               # ja fez o favor do Jonah
 var _cam: Camera3D
 
 
@@ -24,7 +24,7 @@ func start() -> void:
 	load("res://scripts/story/save_game.gd").on = false
 	load("res://scripts/story/story.gd").step = step
 	Bag.tools = tools
-	Chat.taught = taught
+	Chat.paid = paid
 	load("res://scripts/world.gd").started = skip_menu
 	CharacterPresets._fresh = false
 	get_tree().change_scene_to_file("res://world.tscn")

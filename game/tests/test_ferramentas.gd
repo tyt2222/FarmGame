@@ -1,10 +1,10 @@
 extends "res://tests/test.gd"
-## De maos vazias, depois com a vara do bau: a aula de pesca do vovo Jonah jogada de verdade, o Ben fala da madeira, o Otto vende o gancho, e o save lembra de tudo.
+## De maos vazias, depois com a vara do bau: o favor do vovo Jonah (3 peixes) e a aba de missoes, o Ben fala da madeira, o Otto vende o gancho, e o save lembra de tudo.
 
 
 func start() -> void:
 	tools = []
-	taught = false
+	paid = false
 	await super()
 
 
@@ -25,8 +25,7 @@ func run() -> void:
 	await wait(0.5)
 	await _meet("Grandpa Jonah")
 	check(world.villagers.all["Grandpa Jonah"].spot.plan == "pesca_no_pier", "ele espera no pier a qualquer hora")
-	await _learn(g)
-	check(g.goal == "" and Chat.taught and not world.villagers.plans.has("Grandpa Jonah"), "a aula acabou")
+	await _favor(g)
 	await _meet("Ben Hale")
 	await press("acenar")
 	await _read(func() -> bool: return c.choices.visible)
@@ -64,73 +63,61 @@ func run() -> void:
 	check(Bag.tools == ["vara", "gancho"] and Chat.sent, "as ferramentas voltam do save")
 
 
-## A aula inteira: pega a vara, erra uma vez, acerta as bolhas, fisga e traz a sardinha.
-func _learn(g: Guide) -> void:
+## Pede tres peixes, reclama se faltam, paga e deixa os peixes; e a aba de missoes liga e desliga o rastreio.
+func _favor(g: Guide) -> void:
 	var c: Chat = world.chat
-	var l: Lesson = world.lesson
-	var f: Fishing = world.fishing
+	var q: Quests = world.quests
 	await press("acenar")
-	await _read(func() -> bool: return c.choices.visible)
-	await wait(0.4)
-	await photo("b_pergunta")
-	await press("acenar")
-	await until(func() -> bool: return l.on and not c.talking, 3.0)
-	check(l.on and g.goal.begins_with("Pegue a vara"), "comeca a aula: " + g.goal)
-	var me: Vector3 = world.shore._pier * Vector3(-2.3, 0.1, 8.6)
-	await put(me)
-	await press("vara")
-	await wait(1.8)
-	var pool := Vector3(l._shoal.pos.x, 0, l._shoal.pos.y)
-	var far := Vector2(pool.x - me.x, pool.z - me.z).length()
-	check(l._shoal.show > 0.9 and l._shoal.kind == "sardinha" and far < Fishing.FAR, "bolhas de sardinha ao alcance (%.1f m)" % far)
-	check(g.goal.contains("bolhas") and g.target.call().distance_to(pool) < 1.5, "o balaozinho aponta para as bolhas")
-	await photo("c_bolhas")
-	await _throw(f, me + (pool - me).rotated(Vector3.UP, 0.75))
-	check(l._step == "fora", "errou: ele manda recolher")
-	await press("pescar")
-	await until(func() -> bool: return f.state == Fishing.S.READY, 3.0)
-	await _throw(f, pool)
-	check(l._step == "esperar" and f._spot == l._shoal, "acertou: ele manda esperar")
-	await until(func() -> bool: return f.state == Fishing.S.BITE, 20.0)
-	await get_tree().process_frame
-	check(g.goal == "Clique!", "a boia afundou")
-	hold("pescar")
-	await until(func() -> bool: return f.state == Fishing.S.FIGHT, 1.0)
-	check(f._catch.id == "sardinha", "e uma sardinha")
-	await wait(0.8)
-	await photo("d_puxa")
-	await until(func() -> bool: return f.tension > 0.96, 8.0)
-	await wait(2.5)
-	check(f.state in [Fishing.S.FIGHT, Fishing.S.LAND, Fishing.S.SHOW], "na aula a linha nao arrebenta")
-	hold("pescar", false)
-	for k in 60 * 40:
-		if f.state != Fishing.S.FIGHT:
-			break
-		hold("pescar", f.tension < 0.6)
-		await get_tree().process_frame
-	hold("pescar", false)
-	check(await until(func() -> bool: return Bag.count("sardinha") == 1 and not l.on, 9.0), "pescou a primeira sardinha")
-	await wait(1.0)
-	await photo("e_pescou")
-	check(await until(func() -> bool: return world.story.speech._bubble != null and world.story.speech._bubble.text.contains("Lorraine"), 8.0), "e manda vender para a Lorraine")
-	check(not f.lesson, "depois da aula a pesca volta ao normal")
-	await press("vara")
-	await wait(0.4)
-
-
-func _throw(f: Fishing, to: Vector3) -> void:
-	hold("pescar")
 	await wait(0.6)
-	var me: Vector3 = player.look.global_position
-	f._aim = Vector3(to.x - me.x, 0, to.z - me.z).normalized()
-	f._target = Vector3(to.x, me.y, to.z)
-	f.set_process(false)
-	hold("pescar", false)
-	f._enter(Fishing.S.CAST)
-	f.set_process(true)
-	await until(func() -> bool: return f.state == Fishing.S.WAIT, 4.0)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	check(g.hush and g._slide < 0.1, "conversando, o objetivo some da tela")
+	await photo("b_conversa")
+	await _read(func() -> bool: return not c.talking)
+	check(Chat.asked and g.goal == "Pesque 3 peixes (0 de 3)", "ele pede os peixes: " + g.goal)
+	await wait(0.6)
+	check(not g.hush and g._slide > 0.9 and g.target.call() == Vector3.INF, "o objetivo volta, sem apontar ninguem")
+	await _tap(q.get_global_rect().get_center())
+	check(q.open and q._all.size() == 1, "a aba abre a lista")
+	await wait(0.4)
+	await photo("c_missoes")
+	await _tap(q.global_position + q._row(0).get_center())
+	await wait(0.5)
+	check(Quests.tracked == Quests.OFF and g.hush and g._slide < 0.1, "desligar o rastreio tira o objetivo da tela")
+	await photo("c_desligada")
+	await _tap(q.global_position + q._row(0).get_center())
+	await wait(0.5)
+	check(Quests.tracked == "jonah" and g._slide > 0.9, "e ligar de novo traz de volta")
+	await key(KEY_J)
+	check(not q.open, "J fecha")
+	Bag.add("sardinha", 0.05)
+	Bag.add("pargo", 0.9)
+	await _meet("Grandpa Jonah")
+	await press("acenar")
+	await _read(func() -> bool: return not c.talking)
+	check(not Chat.paid and Bag.coins == 0, "com dois ainda nao vale")
+	Bag.add("robalo", 1.5)
+	await wait(0.2)
+	check(g.goal.begins_with("Leve") and g.target.call() != Vector3.INF, "com tres, aponta para ele: " + g.goal)
+	await _meet("Grandpa Jonah")
+	await press("acenar")
+	await wait(0.8)
+	await photo("d_paga")
+	await _read(func() -> bool: return world.story.speech._bubble != null and world.story.speech._bubble.text.contains("Lorraine"))
+	check(world.story.speech._bubble != null and world.story.speech._bubble.text.contains("Lorraine"), "e diz onde vender")
+	await _read(func() -> bool: return not c.talking)
+	check(Chat.paid and Bag.coins == FirstCatch.PAY and Bag.count() == 3, "paga e deixa os peixes")
+	await wait(0.2)
+	check(g.goal == "" and q._all.is_empty() and not world.villagers.plans.has("Grandpa Jonah"), "missao cumprida")
+	Bag.coins = 0
+
+
+func _tap(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := _click(down)
+		e.position = get_viewport().get_screen_transform() * at
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+	await wait(0.1)
 
 
 func _click(down: bool) -> InputEventMouseButton:

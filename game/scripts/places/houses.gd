@@ -866,6 +866,11 @@ func _process(_delta: float) -> void:
 		camera.closeness = want
 
 
+## A porta da dica de agora.
+func door() -> Vector3:
+	return (_rooms[_near] as Node3D).global_position if inside != "" else (at[_near] as Transform3D) * Vector3(0, 0, -(HOMES[_near].body as Vector3).y)
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if hint == "" or _busy or not e.is_action_pressed("acenar") or not can_use.call():
 		return

@@ -37,13 +37,13 @@ func run() -> void:
 	var who: String = asks.keys()[0]
 	var ask: Dictionary = asks[who]
 	check(not b.reading and player.look.visible and not player.rooted and world.camera.current, "e fecha")
-	check(NoticeBoard.marked == who and world.story.guide.goal.begins_with("Pesque"), "o pedido marcado vira objetivo: " + world.story.guide.goal)
-	check(b._where() == Vector3.INF, "sem os peixes nao aponta ninguem")
+	check(Quests.tracked == "pedido:" + who and world.story.guide.goal.begins_with("Pesque"), "o pedido marcado vira objetivo: " + world.story.guide.goal)
+	check(world.story.guide.target.call() == Vector3.INF, "sem os peixes nao aponta ninguem")
 	await photo("marcado")
 	for i in ask.n:
 		Bag.add(ask.id, 0.5)
 	await wait(0.6)
-	check(world.story.guide.goal.begins_with("Leve") and b._where() != Vector3.INF, "com os peixes aponta quem pediu: " + world.story.guide.goal)
+	check(world.story.guide.goal.begins_with("Leve") and world.story.guide.target.call() != Vector3.INF, "com os peixes aponta quem pediu: " + world.story.guide.goal)
 	await photo("leve")
 	# entrega: chama a pessoa para perto do quadro
 	var v: Villager = world.villagers.all[who]
@@ -65,7 +65,7 @@ func run() -> void:
 	check(Bag.coins - before >= Lines.reward(ask) and Bag.count(ask.id) == 0, "paga o prometido (%d)" % (Bag.coins - before))
 	await press("acenar")
 	await press("acenar")
-	check(Chat.done(who) and NoticeBoard.marked == "" and world.story.guide.goal == "", "pedido cumprido, objetivo some")
+	check(Chat.done(who) and Quests.taken.is_empty() and world.story.guide.goal == "", "pedido cumprido, objetivo some")
 	world.houses.inside = ""
 	await wait(0.3)
 	check(not b._papers[who].visible and b._papers.size() == 3, "o papel sai do quadro")
@@ -78,7 +78,7 @@ func run() -> void:
 	await photo("lista_2")
 	await press("ui_cancel")
 	await wait(0.8)
-	check(not b.reading and NoticeBoard.marked == "", "Esc fecha sem marcar")
+	check(not b.reading and Quests.taken.is_empty(), "Esc fecha sem marcar")
 	DayNight.day = 2
 	await wait(0.2)
 	check(b._papers.size() == 3 and b._papers.values().all(func(p: Node3D) -> bool: return p.visible), "no dia seguinte, papeis novos")

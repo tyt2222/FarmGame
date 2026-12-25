@@ -12,7 +12,7 @@ func start() -> void:
 	if "manha" in args:
 		step = "manha"
 		tools = []
-		taught = false
+		paid = false
 	await super.start()
 
 

@@ -7,6 +7,7 @@ const AT := Vector3(-0.30, 0.80, 0.23)     # a mao que segura o rabo, no espaco 
 
 var look: ModularCharacter
 var id := ""
+var _cm := 0.0
 var _mesh: MeshInstance3D
 var _grip := RowGrip.new()
 
@@ -17,10 +18,13 @@ func _ready() -> void:
 	look.skeleton.add_child(_grip)
 
 
-func hold(fish: String) -> void:
-	if fish == id:
+## kg: o peso dele, que da o tamanho; sem ele, o do meio da especie.
+func hold(fish: String, kg := 0.0) -> void:
+	var cm := Fishing.length_of(fish, kg) if fish != "" else 0.0
+	if fish == id and cm == _cm:
 		return
 	id = fish
+	_cm = cm
 	if _mesh:
 		_mesh.queue_free()
 		_mesh = null
@@ -37,17 +41,16 @@ func _lifts() -> bool:
 
 
 func _size() -> float:
-	return maxf(1.05, Fishing.lift_size(id, 0.0))
+	return Fishing.lift_size(id, _cm)
 
 
 func _place() -> void:
-	var size := 1.05
 	if _lifts():
-		size = _size()
+		var size := _size()
 		var lying := Fishing.laid(id, size).scaled(Vector3.ONE * size)
 		_mesh.transform = _body() * Transform3D(lying, Fishing.lift_at(id, size)) * Transform3D(Basis.IDENTITY, -_mesh.get_aabb().get_center())
 		return
-	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.0, size * Fishing.hang_size(_mesh, id))
+	_mesh.transform = Fishing.by_tail(id, _body() * AT, Basis.IDENTITY, 0.0, Fishing.hang_size(id, _cm, 0.58))
 
 
 ## Quanto o tronco se mexeu: o peixe vai com ele, mas gira so a metade.

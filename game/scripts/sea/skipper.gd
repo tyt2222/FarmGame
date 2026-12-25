@@ -179,6 +179,13 @@ func _process(delta: float) -> void:
 			world.camera.closeness = view
 
 
+## Onde esta o que o E faz agora: o alcapao, a escada ou a cama.
+func place() -> Vector3:
+	if not below():
+		return ship.to_global(Trawler.HATCH)
+	return ROOM_AT + (LADDER if hint.ends_with("subir") else bedside())
+
+
 static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 

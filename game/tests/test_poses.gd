@@ -73,6 +73,7 @@ func _dress(body: String) -> void:
 
 # ------------------------------------------------------------------ grupos
 const RARES := ["sardinha:gigante", "pargo:gigante", "robalo:gigante", "atum:gigante", "garoupa:gigante", "moreia:gigante", "espada:gigante", "atum:mini", "palhaco:mini"]
+const BIGGEST := ["robalo maior", "atum maior", "garoupa maior", "moreia maior", "dourado maior", "espada maior"]      # o maior de cada
 
 
 func _held_fish() -> void:
@@ -83,8 +84,9 @@ func _held_fish() -> void:
 		var held := HeldFish.new()
 		held.look = player.look
 		player.look.add_child(held)
-		for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id) + RARES:
-			held.hold(id)
+		for id: String in Fishing.FISH.map(func(x: Dictionary) -> String: return x.id) + RARES + BIGGEST:
+			var kind := Bag.kind(id.trim_suffix(" maior"))
+			held.hold(kind.id, kind.fat * pow(kind.cm[1] * 0.01, 3.0) if id.ends_with(" maior") else 0.0)
 			for gait: String in ["parado", "andar", "correr"]:
 				player.look.play(gait, 1.0, 0.0)
 				await wait(0.1)

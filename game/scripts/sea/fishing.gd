@@ -74,7 +74,6 @@ var puppet := false             # a pesca de um amigo: so desenha o que o follow
 var player: Player
 var camera: OrbitCamera
 var spots: FishSpots
-var lesson := false            # a aula do Jonah: so sardinha, que nao escapa (Lesson)
 var hook: Hook                 # o outro que ocupa as maos; so o do jogador
 var ui := FishingUI.new()
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
@@ -245,23 +244,34 @@ static func make_fish(id: String) -> MeshInstance3D:
 	return m
 
 
-## Os miudos crescem um pouco, para nao sumirem no punho; os raros mudam de tamanho, sem arrastar no chao.
-static func hang_size(m: MeshInstance3D, id: String) -> float:
-	var long := m.get_aabb().size.y
-	var size := maxf(1.0, 0.38 / long)
-	var r := rare(id)
-	if r == "":
-		return size
-	return minf(size * RARE[r].hang, 0.80 / long if r == "mini" else maxf(size, 0.80 / long))
+## Pendurado pelo rabo: o comprimento de verdade (cm). Os miudos crescem um pouco, para nao sumirem no punho; most: ate onde vai sem
+## arrastar no chao (m).
+static func hang_size(id: String, cm: float, most := 0.95) -> float:
+	return clampf(cm * 0.01, minf(0.38 * float(RARE.get(rare(id), {}).get("hang", 1.0)), most), most) / _long(id)
 
 
-## Erguido com as duas maos; big: de 0 a 1, o tamanho dentro da especie.
-static func lift_size(id: String, big: float) -> float:
-	return lerpf(1.5, 1.75, big) if rare(id).begins_with("gigante") else lerpf(1.0, 1.35, big)
+## Erguido com as duas maos: o comprimento de verdade (cm) e mais um pouco, para impressionar; acima de 1,60 m cresce so a metade, para caber na tela.
+static func lift_size(id: String, cm: float) -> float:
+	var long := cm * 0.0115
+	return clampf((long if long < 1.6 else 1.6 + (long - 1.6) * 0.5) / _long(id), 1.0, 3.0)
+
+
+## O comprimento do modelo (m).
+static func _long(id: String) -> float:
+	var box := AABB(_tris(id)[0], Vector3.ZERO)
+	for p in _tris(id):
+		box = box.expand(p)
+	return box.size.y
+
+
+## Quantos centimetros tem um peixe deste peso.
+static func length_of(id: String, kg: float) -> float:
+	var f := kind(id)
+	return pow(kg / f.fat, 1.0 / 3.0) * 100.0 if kg > 0.0 else (f.cm[0] + f.cm[1]) * 0.5
 
 
 static func ahead(id: String, size: float) -> float:
-	return AHEAD.get(base(id), 0.20) + 0.2 * maxf(0.0, size - 1.35)
+	return AHEAD.get(base(id), 0.20) + 0.13 * maxf(0.0, size - 1.0)
 
 
 ## Pendurado pelo rabo, de cabeca para baixo e de lado para quem olha; hand: onde a mao segura.
@@ -673,8 +683,6 @@ func _release_spot() -> void:
 ## O que vem na linha: o raro que nada ali, ou quase sempre a especie do cardume; de vez em quando outra, ou um bau.
 func _choose(only := "") -> Dictionary:
 	var deep: bool = not _spot.is_empty() and _spot.deep
-	if lesson:
-		only = "sardinha"
 	if only == "" and _spot.get("rare", "") != "":      # o raro morde primeiro
 		only = "%s:%s" % [_spot.kind, _spot.rare]
 	if only == CHEST.id or only == "" and not _no_chest and randf() < CHEST_ODDS:
@@ -969,9 +977,6 @@ func _fight(delta: float) -> void:
 	else:
 		tension = maxf(0.0, tension - 0.9 * delta)
 		_dist += (0.0 if _catch.way == "pesa" else DRIFT + 0.15 * pull) * flee * delta
-	if lesson:
-		tension = minf(tension, 0.97)
-		_dist = minf(_dist, _start + 1.5)
 	_over = _over + delta if tension >= 1.0 else 0.0
 
 	# nada de um lado para o outro, e vem (ou vai) na direcao do personagem
@@ -1179,7 +1184,11 @@ func _lifts() -> bool:
 
 
 func _lift_size() -> float:
-	return 1.0 if _catch.id == CHEST.id else lift_size(_catch.id, _catch.get("big", 0.4))
+	return 1.0 if _catch.id == CHEST.id else lift_size(_catch.id, _cm())
+
+
+func _cm() -> float:
+	return _catch.size if _catch.has("size") else lerpf(_catch.cm[0], _catch.cm[1], _catch.get("big", 0.4))
 
 
 ## Erguido acima da cabeca: o meio dele, no espaco do personagem.
@@ -1283,7 +1292,7 @@ func _move_fish() -> void:
 	if _catch.id == CHEST.id:
 		hung = Transform3D(face, hand - face * Vector3(0.1, 0.1, -0.1))
 	elif not _lifts():
-		hung = by_tail(_catch.id, hand, face, swing * 0.6, hang_size(_fish_mesh, _catch.id) * lerpf(1.0, 1.2, _catch.get("big", 0.4)))
+		hung = by_tail(_catch.id, hand, face, swing * 0.6, hang_size(_catch.id, _cm()))
 	if state == S.LAND:
 		var k := clampf(_t / 0.8, 0.0, 1.0)
 		var arc := func(u: float) -> Vector3: return _from.lerp(hung.origin, u) + Vector3.UP * 4.4 * u * (1.0 - u)

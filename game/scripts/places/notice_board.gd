@@ -1,21 +1,18 @@
 class_name NoticeBoard
 extends Node3D
 ## O quadro de pedidos na frente do casarao do prefeito: um papel por pedido do dia (Lines.asks), que some quando e entregue.
-## E mostra a lista; o pedido marcado vira o objetivo no canto da tela e, com os peixes na mochila, o balaozinho aponta quem pediu.
+## E mostra a lista; o pedido aceito vira missao (Quests), ja rastreada.
 
 const HOME := "abel"
 const AT := Vector3(3.0, -0.45, 1.95)          # o pe do quadro, no espaco da casa (notice_board em tools/houses/abel.py)
 const PINS := [[Vector2(-0.43, 1.07), 0.05], [Vector2(0.01, 1.03), -0.04], [Vector2(0.44, 1.08), 0.03]]     # meio e giro de cada papel
 const PAPER := Vector2(0.37, 0.50)
 
-static var marked := ""        # quem fez o pedido que o jogador esta seguindo
-
 var world
 var hint := ""
 var reading := false
 var _papers := {}              # nome -> papel
 var _day := -1
-var _guiding := false
 
 
 func _ready() -> void:
@@ -32,11 +29,10 @@ func _process(_delta: float) -> void:
 	hint = "E  ver os pedidos" if _free() and _near() else ""
 	if reading or hint != "":
 		world.player.quiet = true
-	_guide()
 
 
 func _free() -> bool:
-	return visible and not reading and Story.step == Story.FREE and not world.story.scene and not world.chat.talking and world.chat.hint == "" and world.story._can_talk()
+	return visible and not reading and Story.step == Story.FREE and not world.story.scene and not world.chat.talking and world.story._can_talk()
 
 
 func _near() -> bool:
@@ -135,11 +131,11 @@ func read() -> void:
 		var over := Chat.done(name)
 		var note := "entregue" if over else "tem %d de %d" % [mini(Bag.count(ask.id), ask.n), ask.n]
 		options.append({"text": "%s quer %s" % [Lines.ALL[name].nome, Lines.wish(ask)], "icon": Bag.icons[ask.id], "on": not over,
-			"note": "marcado,  " + note if name == marked and not over else note, "coins": Lines.reward(ask)})
+			"note": "aceito,  " + note if name in Quests.taken and not over else note, "coins": Lines.reward(ask)})
 	options.append({"text": "Voltar"})
 	var k := await choices.ask(options)
 	if k >= 0 and k < asks.size():
-		marked = "" if marked == asks.keys()[k] else str(asks.keys()[k])
+		Quests.take(str(asks.keys()[k]))
 	choices.aside = false
 	reading = false
 	p.look.visible = true
@@ -147,37 +143,8 @@ func read() -> void:
 	world.story.unfilm()
 
 
-# ------------------------------------------------------------------ o pedido marcado
-func _guide() -> void:
-	var asks := Lines.asks(DayNight.day) if marked != "" else {}
-	if marked != "" and (not asks.has(marked) or Chat.done(marked)):
-		marked = ""
-	var guide: Guide = world.story.guide
-	if marked == "":
-		var errand := Chat.errand()
-		if not errand.is_empty() and (_guiding or guide.goal == ""):
-			_guiding = true
-			guide.goal = errand.goal
-			guide.target = func() -> Vector3: return errand.get("at", _person(errand.who))
-		elif _guiding:
-			guide.goal = ""
-			_guiding = false
-		return
-	var ask: Dictionary = asks[marked]
-	var have := Bag.count(ask.id)
-	_guiding = true
-	guide.goal = "%s %s para %s" % ["Leve" if have >= ask.n else "Pesque", Lines.wish(ask), Lines.ALL[marked].com] + (" (%d de %d)" % [have, ask.n] if have < ask.n else "")
-	guide.target = _where
-
-
-func _where() -> Vector3:
-	if marked == "" or Bag.count(Lines.asks(DayNight.day)[marked].id) < Lines.asks(DayNight.day)[marked].n:
-		return Vector3.INF
-	return _person(marked)
-
-
 ## Em cima da pessoa ou, se ela esta numa casa, da porta.
-func _person(name: String) -> Vector3:
+func person(name: String) -> Vector3:
 	var v: Villager = world.villagers.all[name]
 	if v.spot.is_empty():
 		return Vector3.INF

@@ -8,6 +8,7 @@ var goal := ""                               # vazio: nada a fazer
 var target := func() -> Vector3: return Vector3.INF
 var bars := false
 var quiet := false                           # durante uma cena so ficam as faixas
+var hush := false                            # conversando, ou com o rastreio desligado (Quests): some tudo daqui
 var _shown := 0.0
 var _slide := 0.0
 var _art := Control.new()
@@ -26,7 +27,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_shown = move_toward(_shown, 1.0 if bars else 0.0, delta / 0.5)
-	var want := goal if not quiet else ""
+	var want := goal if not (quiet or hush) else ""
 	if want != "" and _text != want and _slide <= 0.0:
 		_text = want
 	_slide = move_toward(_slide, 1.0 if want != "" and _text == want else 0.0, delta / 0.35)
@@ -48,7 +49,7 @@ func _paint() -> void:
 	Hotbar.tray(_art, box, k)
 	_art.draw_circle(box.position + Vector2(24, 23), 5.0, Color("#ffc46b"), true, -1.0, true)
 	_art.draw_string(font, box.position + Vector2(38, 30), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("#f6ead2"))
-	if not quiet:
+	if not (quiet or hush):
 		_marker(room)
 
 

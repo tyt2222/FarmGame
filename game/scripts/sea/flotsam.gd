@@ -13,7 +13,8 @@ const KINDS := {
 	"barril": {"wood": [1, 1], "coins": [5, 20], "high": 0.04, "heavy": 1.4, "odds": 1.2},
 }
 const COUNT := 10
-const NEAR_SHORE := 4      # quantos ficam ao alcance de quem joga da praia ou do pier
+const NEAR_SHORE := 4      # com o jogador em terra, quantos ficam a vista dali
+const AWAY := 18.0         # nada boia a menos disso da beira (m): e coisa de quem sai de barco
 const FORGET := 60.0       # longe do jogador, some e nasce outro perto
 const SHALLOW := -0.60     # nao boia em agua mais rasa (m)
 const APART := 5.0
@@ -21,6 +22,7 @@ const DRIFT := 0.10        # m/s
 
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
 var ground := func(_x: float, _z: float) -> float: return -2.0
+var to_shore := func(_x: float, _z: float) -> float: return 99.0   # metros ate a beira
 var shove := func(_p: Vector2) -> Vector2: return Vector2.ZERO      # para onde um casco empurra o que esta neste ponto
 var player: Node3D
 var items: Array[Dictionary] = []   # {node, kind, pos, yaw, go: rumo da deriva, seed, show, life, wait, held}
@@ -92,7 +94,7 @@ func _process(delta: float) -> void:
 func _float(s: Dictionary, delta: float) -> void:
 	var step := Vector2.from_angle(s.go) * DRIFT * delta
 	var ahead: Vector2 = s.pos + Vector2.from_angle(s.go) * 0.8
-	if ground.call(ahead.x, ahead.y) > SHALLOW:      # raso, pier ou casco na frente: volta
+	if ground.call(ahead.x, ahead.y) > SHALLOW or to_shore.call(ahead.x, ahead.y) < AWAY:      # beira, pier ou casco na frente: volta
 		s.go += 2.0 * delta
 		step = Vector2.ZERO
 	var push: Vector2 = shove.call(s.pos)
@@ -115,9 +117,9 @@ func _place(s: Dictionary, shore: bool, me: Vector2) -> bool:
 		if shore and me.length() < 60.0:
 			var dir := Vector2.from_angle(me.angle() + randf_range(-0.8, 0.8))
 			var r := 18.0
-			while ground.call(dir.x * r, dir.y * r) > SHALLOW and r < 60.0:
+			while to_shore.call(dir.x * r, dir.y * r) < AWAY and r < 90.0:
 				r += 0.5
-			p = dir * (r + randf_range(2.5, 8.0))
+			p = dir * (r + randf_range(1.0, 9.0))
 		else:
 			p = me + Vector2.from_angle(randf() * TAU) * randf_range(9.0, 34.0)
 		if _free(p, s):
@@ -127,6 +129,8 @@ func _place(s: Dictionary, shore: bool, me: Vector2) -> bool:
 
 
 func _free(p: Vector2, s: Dictionary) -> bool:
+	if to_shore.call(p.x, p.y) < AWAY:
+		return false
 	for i in 9:      # no meio e em volta
 		var q := p + (Vector2.from_angle(TAU * i / 8.0) * 1.4 if i < 8 else Vector2.ZERO)
 		if ground.call(q.x, q.y) > SHALLOW or shove.call(q) != Vector2.ZERO:

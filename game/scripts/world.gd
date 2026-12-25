@@ -6,7 +6,7 @@ const EDITOR := "res://demo.tscn"
 const SIZE := 140                # lado do terreno (m)
 const ISLAND := 1.4              # escala da ilha: a beira fica a 29 m x isto do centro, a faixa de areia nao muda
 const KEYS := {"cima": [KEY_W, KEY_UP], "baixo": [KEY_S, KEY_DOWN], "esquerda": [KEY_A, KEY_LEFT], "direita": [KEY_D, KEY_RIGHT],
-	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE], "arrumar": [KEY_B], "mapa": [KEY_M]}
+	"caminhar": [KEY_SHIFT], "acenar": [KEY_E], "personalizar": [KEY_C], "barco": [KEY_F], "vara": [KEY_Q], "pescar": [KEY_SPACE], "arrumar": [KEY_B], "mapa": [KEY_M], "missoes": [KEY_J], "trocar": [KEY_R]}
 
 static var last_position := Vector3(0, 0, 4)
 static var started := false     # ja passou pelo menu principal
@@ -56,7 +56,9 @@ var purse := Purse.new()
 var compass := Compass.new()
 var held := HeldFish.new()
 var chat := Chat.new()
-var lesson := Lesson.new()
+var jonah := FirstCatch.new()
+var quests := Quests.new()
+var nearby := Nearby.new()
 var board := NoticeBoard.new()
 var day := DayNight.new()
 var weather := Weather.new()
@@ -122,8 +124,8 @@ func _ready() -> void:
 	add_child(story)
 	chat.world = self
 	add_child(chat)
-	lesson.world = self
-	add_child(lesson)
+	jonah.world = self
+	add_child(jonah)
 	board.world = self
 	add_child(board)
 	fishing.film = story.film
@@ -225,7 +227,7 @@ func _process(delta: float) -> void:
 		_leave_wake(big * Vector3(0, 0, -2.5), lead.speed, true, delta)
 	Music.place = _song()
 	var arms_free := not (player.busy or player.boat or player.standing or player.seated or player.acting or player.ship) and fishing.state == Fishing.S.AWAY and hook.state == Hook.S.AWAY
-	held.hold(str(Bag.slots[Bag.hand].id) if arms_free and Bag.hand > 0 and not Bag.slots[Bag.hand].is_empty() else "")
+	held.hold(str(Bag.slots[Bag.hand].id) if arms_free and Bag.hand > 0 and not Bag.slots[Bag.hand].is_empty() else "", (Bag.slots[Bag.hand].get("kgs", [0.0]) as Array).max())
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = 0.25
@@ -996,6 +998,7 @@ func _start_fishing() -> void:
 	flotsam.sea_level = _sea_level
 	flotsam.ground = _bottom
 	flotsam.shove = _shove
+	flotsam.to_shore = spots.to_shore
 	add_child(flotsam)
 	hook.player = player
 	hook.camera = camera
@@ -1134,6 +1137,7 @@ func _boat_hint() -> void:
 		text = "F  entrar no barco"
 	if skipper.spare != "" and (text == "" or text == sitting.hint and not sitting.seated):
 		text = skipper.spare + ("     " + text if text != "" else "")
+	text = nearby.trim(text)
 	hint.text = text
 	hint.visible = text != ""
 
@@ -1251,6 +1255,10 @@ func _hud() -> void:
 	layer.add_child(hotbar)
 	layer.add_child(clock)
 	layer.add_child(purse)
+	quests.world = self
+	layer.add_child(quests)
+	nearby.world = self
+	layer.add_child(nearby)
 	compass.world = self
 	layer.add_child(compass)
 	layer.add_child(backpack)
