@@ -671,7 +671,7 @@ func _dune_grass(model: Node3D, mat: Material) -> void:
 		_spread(model, "tufo_%d@areia" % kind, lists[kind], mat, kind == 3)
 
 
-## Altura da malha do terreno (triangulos de 1 m, como em world._terrain), que nao e bem a de ground no meio deles.
+## Altura da malha do terreno (triangulos de 1 m, como em terrain.gd), que nao e bem a de ground no meio deles.
 func _floor(p: Vector2) -> float:
 	var i := floorf(p.x)
 	var j := floorf(p.y)

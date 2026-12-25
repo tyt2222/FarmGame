@@ -132,8 +132,8 @@ func _take_photo() -> void:
 		cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 		_photo.add_child(cam)
 		add_child(_photo)
-		_ink.set_shader_parameter("shore_map", world.sea_material.get_shader_parameter("shore_map"))
-		_ink.set_shader_parameter("shore_span", world.sea_material.get_shader_parameter("shore_span"))
+		_ink.set_shader_parameter("shore_map", world.sea.material.get_shader_parameter("shore_map"))
+		_ink.set_shader_parameter("shore_span", world.sea.material.get_shader_parameter("shore_span"))
 	var people: Array[Node3D] = [world.player]
 	people.append_array(world.villagers.all.values())
 	var was := {}
@@ -142,8 +142,8 @@ func _take_photo() -> void:
 			was[m] = m.layers
 			m.layers = Weather.AFLOAT
 	if _shots == 1:
-		was[world.ground] = world.ground.layers
-		world.ground.layers = Weather.AFLOAT
+		was[world.terrain.ground] = world.terrain.ground.layers
+		world.terrain.ground.layers = Weather.AFLOAT
 	_photo.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	var img := _photo.get_texture().get_image()

@@ -235,6 +235,6 @@ func _where(place: String) -> Vector2:
 	var light: Lighthouse = world.lighthouse
 	var out := light.center.normalized().rotated(-0.52)
 	var r := 4.0
-	while light.islet(light.center.x + out.x * r, light.center.y + out.y * r) > -5.0 or world._bottom(light.center.x + out.x * r, light.center.y + out.y * r) > Flotsam.SHALLOW:
+	while light.islet(light.center.x + out.x * r, light.center.y + out.y * r) > -5.0 or world.terrain.bottom(light.center.x + out.x * r, light.center.y + out.y * r) > Flotsam.SHALLOW:
 		r += 0.25
 	return light.center + out * r

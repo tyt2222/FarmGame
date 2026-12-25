@@ -21,7 +21,7 @@ func _island() -> void:
 	for i in 6000:
 		var x := rng.randf_range(-70, 70)
 		var z := rng.randf_range(-70, 70)
-		var got := [world.height(x, z), world._road(x, z), world._beach_trail(x, z), world._grass(x, z), world._forecourt(x, z)]
+		var got := [world.height(x, z), world.terrain.road(x, z), world.terrain.beach_trail(x, z), world.terrain.grass(x, z), world.terrain.forecourt(x, z)]
 		for k in 5:
 			sums[k] += absf(float(got[k])) * (1.0 + 0.001 * (i % 97))
 	var plants := Vector3.ZERO
@@ -30,7 +30,7 @@ func _island() -> void:
 		for i in m.multimesh.instance_count:
 			plants += m.multimesh.get_instance_transform(i).origin
 			many += 1
-	var mesh: Array = world.ground_mesh.surface_get_arrays(0)
+	var mesh: Array = world.terrain.mesh.surface_get_arrays(0)
 	var high := 0.0
 	for v: Vector3 in mesh[Mesh.ARRAY_VERTEX]:
 		high += v.y

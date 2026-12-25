@@ -89,13 +89,13 @@ static func storm_at(day: int, hour: float) -> float:
 	return out
 
 
-## Quanto da tempestade ha onde o mar ja e isto de aberto (World._open_sea). A mesma conta esta no water.gdshader.
+## Quanto da tempestade ha onde o mar ja e isto de aberto (Sea.open). A mesma conta esta no water.gdshader.
 func gale_from(off: float) -> float:
 	return storm * smoothstep(0.25, 0.62, off)
 
 
 func gale_at(x: float, z: float) -> float:
-	return gale_from(world._open_sea(x, z))
+	return gale_from(world.sea.open(x, z))
 
 
 ## Onde o jogador esta no mundo: no quarto do barco, e o lugar do barco.

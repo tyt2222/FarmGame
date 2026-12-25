@@ -117,7 +117,7 @@ func run() -> void:
 	# do conves da traineira, por cima da amurada
 	var ship: Trawler = world.ship
 	await put(ship.global_transform * Vector3(0, Trawler.DECK + 0.1, 2.0))
-	var side := ship.global_basis.x.normalized() * (1.0 if world._shore(ship.global_position.x + ship.global_basis.x.x * 8.0, ship.global_position.z + ship.global_basis.x.z * 8.0) < world._shore(ship.global_position.x, ship.global_position.z) else -1.0)
+	var side := ship.global_basis.x.normalized() * (1.0 if world.terrain.shore(ship.global_position.x + ship.global_basis.x.x * 8.0, ship.global_position.z + ship.global_basis.x.z * 8.0) < world.terrain.shore(ship.global_position.x, ship.global_position.z) else -1.0)
 	var out: Vector3 = player.global_position + side * 7.0
 	w.pin("barril", Vector2(out.x, out.z))
 	await wait(2.0)
@@ -201,4 +201,4 @@ func _belly(h: Hook) -> float:
 
 
 func _dry(h: Hook) -> bool:
-	return h._line.all(func(p: Vector3) -> bool: return p.y > world._sea_level(p.x, p.z) - 0.02)
+	return h._line.all(func(p: Vector3) -> bool: return p.y > world.sea.level(p.x, p.z) - 0.02)

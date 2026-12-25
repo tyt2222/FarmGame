@@ -407,7 +407,7 @@ func _process(delta: float) -> void:
 			var b := PackedFloat32Array()
 			if _on_island() and world.rowboat:
 				b = [world.boat.position.x, world.boat.position.z, world.boat.rotation.y]
-			_clock.rpc(DayNight.day, DayNight.hour, b, PackedFloat32Array([Weather.forced, Weather.storm_forced, world._swell_time if _on_island() else -1.0]))
+			_clock.rpc(DayNight.day, DayNight.hour, b, PackedFloat32Array([Weather.forced, Weather.storm_forced, world.sea.swell_time if _on_island() else -1.0]))
 			if _on_island() and world.menu == null:
 				_shoals.rpc(world.spots.tell())
 	if not online() or not _on_island():
@@ -438,8 +438,8 @@ func _clock(day: int, hour: float, b: PackedFloat32Array, sky: PackedFloat32Arra
 	if sky.size() == 3 and is_finite(sky[0]) and is_finite(sky[1]) and is_finite(sky[2]):
 		Weather.obey(sky[0], sky[1])
 		if sky[2] >= 0.0 and _on_island():      # as mesmas vagas: acerta aos poucos, ou de uma vez se esta longe
-			var late: float = sky[2] - world._swell_time
-			world._swell_time += late if absf(late) > 2.0 else late * 0.2
+			var late: float = sky[2] - world.sea.swell_time
+			world.sea.swell_time += late if absf(late) > 2.0 else late * 0.2
 
 
 # ------------------------------------------------------------------ ceu, raios e cardumes

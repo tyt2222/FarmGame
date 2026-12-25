@@ -57,12 +57,12 @@ func run() -> void:
 		if c[0] == "canteiro" and c[2] == 0.0:
 			var most := 0.0
 			for s: Vector2 in [Vector2(-0.85, -0.45), Vector2(0.85, -0.45), Vector2(-0.85, 0.45), Vector2(0.85, 0.45)]:
-				most = maxf(most, world._path(c[1].x + s.x, c[1].y + s.y))
+				most = maxf(most, world.terrain.path(c[1].x + s.x, c[1].y + s.y))
 			check(most < 0.35, "floreira em %s fora da trilha (%.2f)" % [c[1], most])
 	await photo("portal", Vector3(-0.8, 11.0, 32.0), Vector3(-0.8, 0.5, 23.0), 45.0)
 	check(world.mail.at.size() == world.houses.HOMES.size() - 3 and not world.mail.at.has("ignatius") and not world.mail.at.has("jo") and not world.mail.at.has("abel"), "uma caixa por casa, menos a taverna, a capela e o casarao")
 	for name: String in world.mail.at:
 		var o: Vector3 = world.mail.at[name].origin
 		var p := Vector2(o.x, o.z)
-		check(o.y > 0.1 and world._path(o.x, o.z) < 0.6 and (name == "toby" or not world.houses.covers(p, 0.0)) and not world.market.covers(p, 0.0) and not world.shipyard.covers(p),
-				"caixa de %s em (%.1f, %.1f): chao %.2f, caminho %.2f" % [name, p.x, p.y, o.y, world._path(o.x, o.z)])
+		check(o.y > 0.1 and world.terrain.path(o.x, o.z) < 0.6 and (name == "toby" or not world.houses.covers(p, 0.0)) and not world.market.covers(p, 0.0) and not world.shipyard.covers(p),
+				"caixa de %s em (%.1f, %.1f): chao %.2f, caminho %.2f" % [name, p.x, p.y, o.y, world.terrain.path(o.x, o.z)])

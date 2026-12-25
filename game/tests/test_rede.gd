@@ -114,7 +114,7 @@ func _host() -> void:
 	await photo("e_vara", world.boat.position + Vector3(3, 2.5, 3), world.boat.position + Vector3.UP * 0.8)
 	await told("ceu")
 	check(Weather.storm_forced == 1.0, "a visita chama a tempestade e ela vem para todos")
-	check(absf(_number("vagas") - world._swell_time) < 1.0, "com as mesmas vagas (%.2f s de diferenca)" % (_number("vagas") - world._swell_time))
+	check(absf(_number("vagas") - world.sea.swell_time) < 1.0, "com as mesmas vagas (%.2f s de diferenca)" % (_number("vagas") - world.sea.swell_time))
 	var same := 0
 	var theirs: Array = JSON.parse_string(FileAccess.get_file_as_string(out + "/cardumes.txt"))
 	for t: Array in theirs:
@@ -125,7 +125,7 @@ func _host() -> void:
 	await told("briga")
 	await wait(0.5)
 	check(f._rod.state == Fishing.S.FIGHT and f._rod.hooked.w > 0.5 and f._rod.shade_id() == "atum", "vejo o amigo brigando com o atum dele")
-	check(f._rod.hooked.w > 0.0 and world.sea_material.get_shader_parameter("hooked")[1].w > 0.5, "e o vulto na agua")
+	check(f._rod.hooked.w > 0.0 and world.sea.material.get_shader_parameter("hooked")[1].w > 0.5, "e o vulto na agua")
 	var shoal: Dictionary = {}
 	for s: Dictionary in world.spots._all():
 		if s.id == f.shoal():
@@ -234,7 +234,7 @@ func _visit() -> void:
 	check(await until(func() -> bool: return Weather.storm_forced == 1.0, 3.0), "a tempestade pedida volta do dono")
 	check(await until(func() -> bool: return world.spots._known.size() >= 3, 8.0), "ouve os cardumes do dono")
 	_write("cardumes", JSON.stringify(world.spots._known.values().map(func(s: Dictionary) -> Array: return [s.id, s.pos.x, s.pos.y, s.kind, s.rare])))
-	_write("vagas", str(world._swell_time))
+	_write("vagas", str(world.sea.swell_time))
 	mark("ceu")
 	var fishing: Fishing = world.fishing
 	fishing._spot = world.spots._known.values()[0]

@@ -88,7 +88,7 @@ func _sound(kind: String, wait: float, loud: float) -> void:
 
 func _show(b: Dictionary) -> void:
 	var t: float = b.age
-	var y: float = world._sea_level(b.at.x, b.at.y)
+	var y: float = world.sea.level(b.at.x, b.at.y)
 	for n: String in ["bolt", "burst", "light"]:
 		if not is_instance_valid(b[n]):
 			continue
@@ -101,8 +101,8 @@ func _show(b: Dictionary) -> void:
 	(b.light as OmniLight3D).visible = glow > 0.01
 	(b.burst as Node3D).visible = t < 2.6
 	((b.burst as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("age", t)
-	var tilt := Vector2(world._sea_level(b.at.x + 2.5, b.at.y) - world._sea_level(b.at.x - 2.5, b.at.y),
-		world._sea_level(b.at.x, b.at.y + 2.5) - world._sea_level(b.at.x, b.at.y - 2.5)) / 5.0
+	var tilt := Vector2(world.sea.level(b.at.x + 2.5, b.at.y) - world.sea.level(b.at.x - 2.5, b.at.y),
+		world.sea.level(b.at.x, b.at.y + 2.5) - world.sea.level(b.at.x, b.at.y - 2.5)) / 5.0
 	((b.burst as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("slope", tilt)
 
 

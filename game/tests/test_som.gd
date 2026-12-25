@@ -5,7 +5,7 @@ extends "res://tests/test.gd"
 func run() -> void:
 	var a: Ambience = world.ambience
 	var bus := AudioServer.get_bus_index(Ambience.OUTSIDE)
-	check(world.sea_sound.bus == Ambience.OUTSIDE, "o mar toca pelo canal de fora")
+	check(world.sea.sound.bus == Ambience.OUTSIDE, "o mar toca pelo canal de fora")
 	DayNight.hour = 12.0
 	await wait(2.0)
 	check(a.level.vento > 0.2 and a.level.grilos < 0.01, "de dia ha vento e nenhum grilo")

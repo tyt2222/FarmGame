@@ -147,7 +147,7 @@ func _beach(s: Trawler, k: Skipper) -> void:
 	for deg: float in [20.0, 60.0, 125.0, 155.0, 200.0, 250.0, 300.0, 340.0]:
 		var dir := Vector2.from_angle(deg_to_rad(deg))
 		var r := 30.0
-		while world._shore(dir.x * r, dir.y * r) > -7.0:
+		while world.terrain.shore(dir.x * r, dir.y * r) > -7.0:
 			r += 0.5
 		s.position = Vector3(dir.x * r, 0, dir.y * r)
 		s.rotation.y = atan2(-dir.x, -dir.y)

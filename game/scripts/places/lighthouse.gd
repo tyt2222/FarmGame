@@ -79,7 +79,7 @@ func place(main_shore: Callable) -> void:
 		_shape[i] += HOME * exp(-pow(angle_difference(a, dir.angle() - PI / 2.0) / 0.8, 2.0))
 
 
-## Metros ate a beira da ilhota (negativo = mar), no mesmo jeito que World._shore.
+## Metros ate a beira da ilhota (negativo = mar), no mesmo jeito que Terrain.shore.
 func islet(x: float, z: float) -> float:
 	if _shape.is_empty():
 		return -INF
