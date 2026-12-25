@@ -68,6 +68,22 @@ static func random() -> Dictionary:
 		"shape": {"feminino": randf(), "robusto": randf() * randf(), "altura": randf_range(0.9, 1.08), "cabeca": randf_range(0.95, 1.08)}}
 
 
+const CHOSEN := "user://carta_lida"      # existe depois que o primeiro personagem foi criado (o nome e de quando havia uma carta)
+static var _fresh := not FileAccess.file_exists(CHOSEN)
+
+
+## Primeira vez neste computador: ainda nao criou o personagem.
+static func fresh() -> bool:
+	return _fresh
+
+
+static func keep() -> void:
+	_fresh = false
+	var f := FileAccess.open(CHOSEN, FileAccess.WRITE)
+	if f:
+		f.store_string("1")
+
+
 ## O corpo do jogador: altura no maximo, sem robustez e cabeca no meio. So a forma feminina ou masculina se escolhe.
 static func fit(cfg: Dictionary) -> Dictionary:
 	var out := cfg.duplicate(true)

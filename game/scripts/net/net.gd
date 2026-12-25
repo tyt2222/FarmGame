@@ -169,7 +169,7 @@ func _reload() -> void:
 	Music.open_menu(false)
 	get_tree().paused = false
 	load("res://scripts/world.gd").started = true
-	get_tree().change_scene_to_file.call_deferred("res://world.tscn")
+	Loading.go.call_deferred("res://world.tscn")
 
 
 ## Quem conecta e nao se apresenta e mandado embora; e a rede aguenta os segundos em que a ilha carrega.

@@ -191,30 +191,47 @@ def toy_lighthouse(o, c, s=1.0):
     o.tube([c + Z * .49 * s, c + Z * .57 * s], [.055 * s, .008], 4, n=10)
 
 
+def old_lens(m, q):
+    """A lanterna velha da torre, aposentada: redoma de vidro entre aros e barras de latao, alca em cima e uma vela grossa acesa,
+    sobre um caixote de tabuas."""
+    fu, gl, mt = m["moveis"], m.setdefault("copo", S.Mesh()), tex(m, "metais")
+    for k in range(3):
+        fu.beam([q + P(-.29, -.195 + .195 * k, .21), q + P(.29, -.195 + .195 * k, .21)], (.4, .19), (1, 4, 1)[k], up=Y)
+    for s in (-1, 1):
+        fu.beam([q + P(s * .3, -.31, .21), q + P(s * .3, .31, .21)], (.44, .04), 3, up=X)
+    fu.beam([q + P(-.35, 0, .45), q + P(.35, 0, .45)], (.7, .06), 3, up=Z)
+    shape = ((.20, .60), (.30, .74), (.345, .95), (.345, 1.10), (.30, 1.31), (.20, 1.45))     # raio, altura do vidro
+    mt.tube([q + Z * z for z in (.48, .52, .55, .60)], [.31, .31, .24, .22], 1, n=14)        # pe
+    gl.tube([q + Z * z for r, z in shape], [r for r, z in shape], 0, n=14)
+    for r, z in ((.31, .74), (.31, 1.31)):                                                       # aros, vazados
+        mt.tube([q + Z * z + P(math.cos(a), math.sin(a), 0) * r for a in (2 * math.pi * k / 14 for k in range(14))], .026, 1, n=6, closed=True)
+    for k in range(4):                                                                            # barras
+        a = k * math.pi / 2 + .5
+        d = P(math.cos(a), math.sin(a), 0)
+        mt.tube([q + d * (r + .006) + Z * z for r, z in shape], .015, 1, n=5)
+    mt.tube([q + Z * z for z in (1.45, 1.50, 1.58, 1.64)], [.225, .24, .13, .05], 1, n=14)      # tampa
+    mt.tube([q + Z * 1.72 + (X * math.cos(a) + Z * math.sin(a)) * .10 for a in (2 * math.pi * k / 12 for k in range(12))], .018, 1, n=6, closed=True)   # alca
+    m["pano"].tube([q + Z * .58, q + Z * .88], .10, 0, n=10)
+    flame(m, q + Z * .885, .27)
+
+
 def toby_inside(rnd):
     """Dentro do Toby: lareira com cadeira de balanco, a lente velha do farol, escrivaninha com o diario, carta nautica e cama."""
     m = {k: S.Mesh() for k in ("parede", "piso", "moveis", "pano", "janela", "pedra")}
     fu, cl = m["moveis"], m["pano"]
     room(m, rnd, [(-.1, .38)], .85, 1.55)
     fireplace(m, 2.5)
-    toy_lighthouse(cl, P(-RW + .32, 2.0, 1.16), 1.0)
-    toby_shelf = P(-RW + .3, 2.95, 1.16)
+    toy_lighthouse(cl, P(-RW + .3, 1.75, 1.16), 1.0)       # dos lados da chamine, que ocupa o meio da prateleira
+    toby_shelf = P(-RW + .3, 3.25, 1.16)
     for k, row in enumerate((4, 5, 3)):
         lying_book(m, toby_shelf + P(.05, .02 * (k % 2) - .014, .004 + .062 * k), Y, .28 - .02 * k, .2 - .01 * k, .06, (0, 1, 3)[k])
-    c = P(-1.65, 2.5, 0)
+    c = P(-1.2, 2.5, 0)                 # o tapete comeca depois da pedra da lareira
     for r, row, h in ((.95, 4, .006), (.76, 0, .01), (.56, 4, .014), (.34, 0, .018)):
         cl.tube([c, c + Z * h], r, row, n=20)
-    rocker(fu, cl, P(-1.6, 2.35, .018), (-X + Y * .1).normalized(), 5)
+    rocker(fu, cl, P(-1.2, 2.4, .018), (-X + Y * .1).normalized(), 5)
     # lente velha do farol num pedestal, no canto do fundo
     q = P(-RW + .75, RD - .7, 0)
-    fu.tube([q, q + Z * .1], .42, 3, n=12)
-    fu.tube([q + Z * .1, q + Z * .62], [.26, .2], 3, n=10)
-    fu.tube([q + Z * .62, q + Z * .7], .36, 1, n=12)
-    for k, r in enumerate((.2, .26, .3, .32, .3, .26, .2)):   # aneis de vidro e latao
-        z = .73 + k * .115
-        cl.tube([q + Z * z, q + Z * (z + .05), q + Z * (z + .1)], [r - .03, r, r - .03], 0 if k % 2 else 5, n=14)
-        cl.tube([q + Z * (z - .012), q + Z * (z + .004)], r - .005, 3, n=14)
-    cl.tube([q + Z * 1.53, q + Z * 1.58, q + Z * 1.68], [.22, .2, .03], 3, n=12)
+    old_lens(m, q)
     # escrivaninha embaixo da janela da direita: diario, tinteiro, lampiao e luneta de mao
     dx, y0, y1 = RW - .36, .85, 2.3
     for y in (y0 + .07, y1 - .07):

@@ -1,6 +1,5 @@
 extends "res://tests/test.gd"
-## A primeira vez: Jogar abre a criacao de personagem, o Pronto mostra a carta e dela se vai para a ilha. Depois, Jogar vai direto,
-## a carta volta pelo menu do Esc e os atalhos dela funcionam.
+## A primeira vez: Jogar abre a criacao de personagem e o Pronto leva para a ilha. Depois, Jogar vai direto.
 
 
 func _init() -> void:
@@ -8,10 +7,10 @@ func _init() -> void:
 
 
 func run() -> void:
-	var letter: GDScript = load("res://scripts/ui/letter.gd")
-	if FileAccess.file_exists(letter.FILE):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(letter.FILE))
-	letter.fresh = true
+	var file := ProjectSettings.globalize_path(CharacterPresets.CHOSEN)
+	if FileAccess.file_exists(CharacterPresets.CHOSEN):
+		DirAccess.remove_absolute(file)
+	CharacterPresets._fresh = true
 	await press("ui_down")
 	await press("ui_accept")
 	check(await until(func() -> bool: return get_tree().current_scene and "hero" in get_tree().current_scene, 20.0), "na primeira vez Jogar abre a criacao de personagem")
@@ -22,26 +21,17 @@ func run() -> void:
 	maker._load_config(CharacterPresets.ALL["Praiana"])
 	var look := JSON.stringify(CharacterPresets.fit(maker.hero.get_config()))
 	(maker.find_child("Pronto", true, false) as Button).pressed.emit()
-	await wait(0.6)
-	var page: Array = maker.get_children().filter(func(n: Node) -> bool: return n is Letter)
-	check(page.size() == 1 and letter.fresh, "o Pronto mostra a carta")
-	await photo("b_carta")
-	await key(KEY_ENTER)
-	check(await until(func() -> bool: return get_tree().current_scene and get_tree().current_scene.get("player") != null, 20.0), "da carta se vai para a ilha")
+	await wait(0.3)
+	check(Loading.visible, "a tela de carregar cobre a troca")
+	await photo("b_carregando")
+	check(await until(func() -> bool: return get_tree().current_scene and get_tree().current_scene.get("player") != null, 20.0), "o Pronto leva para a ilha")
 	world = get_tree().current_scene
 	player = world.player
-	check(world.menu == null and not letter.fresh and FileAccess.file_exists(letter.FILE), "e ela nao aparece mais sozinha")
+	check(world.menu == null and not CharacterPresets.fresh() and FileAccess.file_exists(CharacterPresets.CHOSEN), "e a criacao nao aparece mais sozinha")
 	check(JSON.stringify(player.look.get_config()) == look, "com o personagem criado")
-	await wait(0.5)
+	check(await until(func() -> bool: return not Loading.visible, 3.0) and not get_tree().paused, "a tela de carregar sai e o jogo anda")
 	Music.open_menu(true)
 	await photo("c_menu")
-	var again := Letter.new()
-	Music.add_child(again)
-	await wait(0.6)
-	check(get_tree().paused, "a carta aberta pelo menu nao solta o jogo")
-	await key(KEY_ESCAPE)
-	await wait(0.1)
-	check(not is_instance_valid(again) and Music.busy(), "Esc fecha a carta e volta para o menu")
 	Music.open_menu(false)
 	var coins: int = Bag.coins
 	var hour: float = DayNight.hour

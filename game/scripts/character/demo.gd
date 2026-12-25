@@ -168,12 +168,12 @@ func _build_ui() -> void:
 	col.add_child(grid)
 	for p: String in CharacterPresets.ALL:
 		_button(p, func() -> void: _load_config(CharacterPresets.ALL[p]), grid)
-	if not Letter.fresh:
+	if not CharacterPresets.fresh():
 		_build_residents(col)
 	var bar := HBoxContainer.new()
 	col.add_child(bar)
 	_button("Aleatório", func() -> void: _load_config(CharacterPresets.random()), bar)
-	if Letter.fresh:
+	if CharacterPresets.fresh():
 		_welcome(layer, theme)
 	else:
 		_button("Salvar", _save, bar)
@@ -195,7 +195,7 @@ func _build_ui() -> void:
 	sc.add_child(rows)
 
 
-## Na primeira vez: o convite no alto, o Pronto embaixo do personagem e, depois dele, a carta.
+## Na primeira vez: o convite no alto e o Pronto embaixo do personagem, que leva para a ilha.
 func _welcome(layer: CanvasLayer, theme: Theme) -> void:
 	for t: Array in [["Crie seu personagem", 40, 26, "#f6ead2"], ["Arraste para girar.\nRoda do mouse: zoom.\nNa ilha, a tecla C volta aqui.", 18, 82, "#d9c3a5"]]:
 		var l := Label.new()
@@ -214,12 +214,8 @@ func _welcome(layer: CanvasLayer, theme: Theme) -> void:
 	layer.add_child(ready)
 	ready.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 36)
 	ready.pressed.connect(func() -> void:
-		var letter := Letter.new()
-		letter.closing = "Jogar"
-		letter.closed.connect(func() -> void:
-			Letter.keep()
-			_play())
-		add_child(letter))
+		CharacterPresets.keep()
+		_play())
 
 
 ## Moradores da ilha: escolhe na lista ou passa um por um com as setas.
@@ -273,7 +269,7 @@ func _load() -> void:
 
 func _play() -> void:
 	_save()
-	get_tree().change_scene_to_file("res://world.tscn")
+	Loading.go("res://world.tscn")
 
 
 func _title(text: String) -> void:

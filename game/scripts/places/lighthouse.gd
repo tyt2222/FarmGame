@@ -40,6 +40,7 @@ const INNER := {
 var center := Vector2.ZERO        # meio da ilhota
 var at := Transform3D.IDENTITY    # do modelo para o mundo (origem no meio da torre, no chao)
 var ground := func(_x: float, _z: float) -> float: return 0.0
+const STEPS_RUN := 0.96            # quanto os degraus da porta saem da base
 var can_use := func() -> bool: return true   # o mundo diz se da para usar a porta (nao no barco, nem pescando)
 var player: Player
 var camera: OrbitCamera
@@ -293,6 +294,15 @@ func _walls(tower: Node3D) -> void:
 	for k in 40:  # grade
 		_box(body, TAU * (k + 0.5) / 40.0, GALLERY, ZT, ZT + 1.0, 0.14, TAU * GALLERY / 40.0 + 0.04)
 	_column(body, 0.32, ZT, ZT + 1.6)
+	# rampa por baixo dos degraus da porta
+	var run := STEPS_RUN * 1.25
+	var fall := 0.4875
+	var a := atan2(fall, run)
+	var ramp := CollisionShape3D.new()
+	ramp.shape = BoxShape3D.new()
+	(ramp.shape as BoxShape3D).size = Vector3(1.8, 0.3, Vector2(run, fall).length())
+	ramp.transform = Transform3D(Basis(Vector3.RIGHT, a), Vector3(0, Z0 - fall * 0.5, R0 + 0.13 + run * 0.5) - Vector3(0, cos(a), sin(a)) * 0.15)
+	body.add_child(ramp)
 
 
 func _inner_walls() -> void:
@@ -460,7 +470,8 @@ func paved(p: Vector3) -> bool:
 	if inside:
 		return (_room.transform.affine_inverse() * p).y <= 0.1
 	var q := at.affine_inverse() * p
-	return Vector2(q.x, q.z).length() < R0 + 0.15 and q.y > -0.2 and q.y < Z0 + 0.2
+	var stairs := absf(q.x) < 1.0 and q.z > 0.0 and q.z < R0 + 0.13 + STEPS_RUN
+	return (Vector2(q.x, q.z).length() < R0 + 0.15 or stairs) and q.y > (-0.3 if stairs else -0.2) and q.y < Z0 + 0.2
 
 
 ## Para o chao em volta: a torre.

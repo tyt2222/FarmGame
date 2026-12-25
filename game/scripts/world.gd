@@ -275,7 +275,7 @@ func _light_sea() -> void:
 	if _sea_lamps.is_empty():
 		for o: OmniLight3D in find_children("*", "OmniLight3D", true, false):
 			var at := o.global_position
-			if at.y < o.omni_range and _shore(at.x, at.z) < o.omni_range and not ship.is_ancestor_of(o) and not lightning.is_ancestor_of(o):
+			if at.y < o.omni_range and _shore(at.x, at.z) < o.omni_range and not ship.is_ancestor_of(o) and not lightning.is_ancestor_of(o) and not (menu and menu.is_ancestor_of(o)):
 				_sea_lamps.append(o)
 	var lit: Array[OmniLight3D] = []
 	for s in _hulls():
@@ -461,7 +461,7 @@ func _level_x(x: float, z: float) -> float:
 
 
 func height(x: float, z: float) -> float:
-	x = _level_x(x, z)
+	x = _level_x(x, z) if z > _south - 10.0 else x
 	var s := _shore(x, z)
 	var h := clampf(s * (0.10 if s > 0.0 else 0.16), -2.2, 0.55) + smoothstep(9.0, 12.0, s) * 0.35
 	return shore.bridge.flatten(x, z, houses.flatten(x, z, market.flatten(x, z, h + smoothstep(12.0, 20.0, s) * noise.get_noise_2d(x * 1.5 + 90, z * 1.5) * 0.8)))
@@ -542,10 +542,39 @@ func _stilt_distance(x: float, z: float) -> float:
 func _trail_distance(trails: Array, x: float, z: float) -> float:
 	var q := Vector2(x, z)
 	var d := INF
+	var near := _near_trail(trails, q)
+	for i in range(0, near.size(), 2):
+		d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, near[i], near[i + 1])))
+	return d
+
+
+## So os trechos que podem ser o mais perto de alguem neste quadrado de 2 m: a conta da trilha e feita dezenas de milhares de vezes.
+var _trail_cells := {}
+const TRAIL_CELL := 2.0
+
+
+func _near_trail(trails: Array, q: Vector2) -> PackedVector2Array:
+	var name := 0 if is_same(trails, MEADOW_TRAILS) else 1 if is_same(trails, STILT_TRAILS) else 2
+	var cell := Vector3i(floori(q.x / TRAIL_CELL), floori(q.y / TRAIL_CELL), name)
+	var known: Variant = _trail_cells.get(cell)
+	if known != null:
+		return known
+	var mid := (Vector2(cell.x, cell.y) + Vector2.ONE * 0.5) * TRAIL_CELL
+	var far := PackedFloat32Array()
+	var least := INF
 	for t: Array in trails:
 		for i in t.size() - 1:
-			d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, t[i], t[i + 1])))
-	return d
+			far.append(mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, t[i], t[i + 1])))
+			least = minf(least, far[-1])
+	var out := PackedVector2Array()
+	var n := 0
+	for t: Array in trails:
+		for i in t.size() - 1:
+			if far[n] <= least + TRAIL_CELL * 1.42:     # a diagonal do quadrado
+				out.append_array([t[i], t[i + 1]])
+			n += 1
+	_trail_cells[cell] = out
+	return out
 
 
 ## 1 em cima da trilha principal, 0 longe: o caminho das palafitas sai dela forte e vai se apagando.
@@ -592,27 +621,57 @@ func _grass(x: float, z: float) -> float:
 	return smoothstep(mid - 2.4, mid + 2.4, _shore(x, z)) * (1.0 - smoothstep(-0.8, 0.8, z - _border(x)))
 
 
-func _terrain() -> void:
+## O que nao muda enquanto o jogo esta aberto: a malha do chao, a colisao dela e o mapa da beira. Voltar para a ilha nao refaz.
+static var _land := []
+
+
+func _land_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side := SIZE + 1
+	for i in side:
+		for j in side:
+			var x := float(i) - SIZE / 2.0
+			var z := float(j) - SIZE / 2.0
+			st.set_color(Color(_grass(x, z), _road(x, z), maxf(_beach_trail(x, z), _forecourt(x, z)), _junction(x, z)))
+			st.set_uv(Vector2(_town(x, z), 0.0))
+			st.add_vertex(Vector3(x, height(x, z), z))
 	for i in SIZE:
 		for j in SIZE:
-			for k in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
-				var x := float(i + k[0]) - SIZE / 2.0
-				var z := float(j + k[1]) - SIZE / 2.0
-				st.set_color(Color(_grass(x, z), _road(x, z), maxf(_beach_trail(x, z), _forecourt(x, z)), _junction(x, z)))
-				st.set_uv(Vector2(_town(x, z), 0.0))
-				st.add_vertex(Vector3(x, height(x, z), z))
-	st.index()
+			for k: int in [0, side, side + 1, 0, side + 1, 1]:
+				st.add_index(i * side + j + k)
 	st.generate_normals()
+	return st.commit()
+
+
+## Distancia ate a beira, de 50 em 50 cm.
+func _shore_map() -> ImageTexture:
+	var cells := SIZE * 2
+	var map := Image.create_empty(cells, cells, false, Image.FORMAT_RH)
+	for i in cells:
+		for j in cells:
+			var x := (i + 0.5) * 0.5 - SIZE * 0.5
+			var z := (j + 0.5) * 0.5 - SIZE * 0.5
+			map.set_pixel(i, j, Color(_shore(_level_x(x, z), z), 0, 0))
+	return ImageTexture.create_from_image(map)
+
+
+func _terrain() -> void:
+	if _land.is_empty():
+		var mesh := _land_mesh()
+		_land = [mesh, mesh.create_trimesh_shape(), _shore_map()]
 	var m := MeshInstance3D.new()
 	ground = m
-	m.mesh = st.commit()
+	m.mesh = _land[0]
 	ground_mesh = m.mesh
 	ground_material.shader = load("res://shaders/terrain.gdshader")
 	m.material_override = ground_material
 	add_child(m)
-	m.create_trimesh_collision()
+	var rock := StaticBody3D.new()
+	var solid := CollisionShape3D.new()
+	solid.shape = _land[1]
+	rock.add_child(solid)
+	m.add_child(rock)
 
 	# 120 x 120 m em volta do jogador, com um vertice a cada 50 cm, em blocos: so os que aparecem na tela sao desenhados
 	sea_material.shader = load("res://shaders/water.gdshader")
@@ -620,14 +679,7 @@ func _terrain() -> void:
 	_far_sea.shader = load("res://shaders/water_far.gdshader")
 	for u: Dictionary in sea_material.shader.get_shader_uniform_list():
 		_sea_keys.append(StringName(u.name))
-	var cells := SIZE * 2
-	var map := Image.create_empty(cells, cells, false, Image.FORMAT_RH)  # distancia ate a beira, de 50 em 50 cm
-	for i in cells:
-		for j in cells:
-			var x := (i + 0.5) * 0.5 - SIZE * 0.5
-			var z := (j + 0.5) * 0.5 - SIZE * 0.5
-			map.set_pixel(i, j, Color(_shore(_level_x(x, z), z), 0, 0))
-	var shore_map := ImageTexture.create_from_image(map)
+	var shore_map: ImageTexture = _land[2]
 	sea_material.set_shader_parameter("shore_map", shore_map)
 	sea_material.set_shader_parameter("shore_span", float(SIZE))
 	ground_material.set_shader_parameter("shore_span", float(SIZE))
@@ -640,11 +692,11 @@ func _terrain() -> void:
 		_sea_piece(plane, Vector2(i % 6, i / 6) * 20.0 - Vector2(50, 50))
 
 	# mar ate o horizonte: quatro placas em volta da malha, na mesma altura e sem sobrepor
-	for side: Array in [[Vector2(0, -560), Vector2(2120, 1000)], [Vector2(0, 560), Vector2(2120, 1000)],
+	for away: Array in [[Vector2(0, -560), Vector2(2120, 1000)], [Vector2(0, 560), Vector2(2120, 1000)],
 			[Vector2(-560, 0), Vector2(1000, 120)], [Vector2(560, 0), Vector2(1000, 120)]]:
 		var slab := PlaneMesh.new()
-		slab.size = side[1]
-		_sea_piece(slab, side[0])
+		slab.size = away[1]
+		_sea_piece(slab, away[0])
 
 
 func _sea_piece(mesh: Mesh, offset: Vector2) -> void:

@@ -14,14 +14,16 @@ config/name="Saltwick"
 config/version="0.1.0"
 run/main_scene="res://world.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
-boot_splash/bg_color=Color(0.083, 0.28, 0.4, 1)
-boot_splash/show_image=false
+boot_splash/bg_color=Color(0.29, 0.267, 0.408, 1)
+boot_splash/stretch_mode=4
+boot_splash/image="res://assets/ui/abertura.png"
 config/icon="res://assets/icon.png"
 
 [autoload]
 
 Music="*res://scripts/audio/music.gd"
 Net="*res://scripts/net/net.gd"
+Loading="*res://scripts/ui/loading.gd"
 
 [display]
 

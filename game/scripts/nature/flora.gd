@@ -700,6 +700,32 @@ func _settle(p: Vector2, wide: float) -> Transform3D:
 ## Gramado: canteiros naturais na beira da areia e das trilhas (moita grande, menores ao lado, mudas, um macico de flores
 ## da mesma especie e capim), poucos no gramado aberto, pes encostados nas construcoes e lajes na beira da trilha.
 func _meadow(model: Node3D) -> void:
+	if _garden.is_empty():
+		_garden = [_plan_meadow(), bushes_at]
+	var lists: Dictionary = _garden[0]
+	bushes_at = _garden[1]
+	var bush := _material("foliage", 0.06, 0.9)
+	bush.set_shader_parameter("glow", 0.25)
+	bush.set_shader_parameter("like_ground", true)
+	bush.set_shader_parameter("part_way", 0.5)  # abre quando o personagem atravessa, como o capim
+	_grass.append(bush)
+	var soft := _material("foliage", 0.07, 1.2)
+	soft.set_shader_parameter("part_way", 0.30)
+	_grass.append(soft)
+	var blades := _material("plants", 0.07, 1.6)
+	blades.set_shader_parameter("glow", 0.5)
+	blades.set_shader_parameter("part_way", 0.42)
+	_grass.append(blades)
+	var stones := _material("stone", 0.0, 1.0)
+	for part: String in lists:
+		var mat: Material = bush if part.begins_with("moita") or part.begins_with("muda") else blades if part.begins_with("tufo") else stones if part.begins_with("laje") or part.begins_with("seixo") else soft
+		_spread(model, part + "@gramado", lists[part], mat, not part.begins_with("tufo"))
+
+
+static var _garden := []      # os lugares, sempre os mesmos: calculados so na primeira vez que a ilha e montada
+
+
+func _plan_meadow() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 53
 	var used: Array[Vector3] = []  # x, z e raio de cada coisa posta
@@ -790,8 +816,10 @@ func _meadow(model: Node3D) -> void:
 	# lajes na beira da trilha, em trechos, com folgas
 	for i in 20000:
 		var p := Vector2(rng.randf_range(-34, 34), rng.randf_range(-34, 34))
+		if sin(p.x * 0.9 + p.y * 0.7) < -0.5:
+			continue
 		var t: float = edge.call(p.x, p.y)
-		if t < 0.03 or t > 0.14 or sin(p.x * 0.9 + p.y * 0.7) < -0.5 or not free.call(p, 0.5, true):
+		if t < 0.03 or t > 0.14 or not free.call(p, 0.5, true):
 			continue
 		put.call("laje_%d" % (i % 3), p, 0.5, true, rng.randf_range(1.1, 1.4))
 	# miudezas em manchas: capim de varios portes, uma florzinha ou pedrinha no meio, e gramado limpo entre elas
@@ -818,19 +846,6 @@ func _meadow(model: Node3D) -> void:
 			put.call(blooms[int(absf(p.x + p.y) / 9.0) % blooms.size()], p, 0.15, true, rng.randf_range(0.6, 0.8))
 		else:
 			put.call("seixo_%d" % (i % 2), p, 0.15, true, rng.randf_range(1.3, 2.0))
-	var bush := _material("foliage", 0.06, 0.9)
-	bush.set_shader_parameter("glow", 0.25)
-	bush.set_shader_parameter("like_ground", true)
-	bush.set_shader_parameter("part_way", 0.5)  # abre quando o personagem atravessa, como o capim
-	_grass.append(bush)
-	var soft := _material("foliage", 0.07, 1.2)
-	soft.set_shader_parameter("part_way", 0.30)
-	_grass.append(soft)
-	var blades := _material("plants", 0.07, 1.6)
-	blades.set_shader_parameter("glow", 0.5)
-	blades.set_shader_parameter("part_way", 0.42)
-	_grass.append(blades)
-	var stones := _material("stone", 0.0, 1.0)
 	bushes_at = bushes_at.filter(func(b: Vector3) -> bool: return not bare.call(Vector2(b.x, b.y)) and not _by_tree(Vector2(b.x, b.y), 1.3))
 	for part: String in lists:
 		lists[part] = lists[part].filter(func(e: Array) -> bool: return not bare.call(Vector2(e[0].origin.x, e[0].origin.z)) and not _by_tree(Vector2(e[0].origin.x, e[0].origin.z), 1.3 if part.begins_with("moita") else 0.8))
@@ -838,8 +853,7 @@ func _meadow(model: Node3D) -> void:
 			for m: Array in MOVED:
 				if Vector2(e[0].origin.x, e[0].origin.z).distance_to(m[0]) < 0.02:
 					e[0].origin = Vector3(m[1].x, _floor(m[1]) - 0.01, m[1].y)
-		var mat: Material = bush if part.begins_with("moita") or part.begins_with("muda") else blades if part.begins_with("tufo") else stones if part.begins_with("laje") or part.begins_with("seixo") else soft
-		_spread(model, part + "@gramado", lists[part], mat, not part.begins_with("tufo"))
+	return lists
 
 
 ## Caranguejos: direcoes (graus). Longe do pier, onde ha sempre gente.

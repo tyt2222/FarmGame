@@ -45,6 +45,7 @@ static var day := 0       # dias desde o comeco; o primeiro e uma segunda-feira
 var env: Environment
 var sun: DirectionalLight3D
 var running := true       # parado no menu principal
+var shown := -1.0         # hora mostrada no lugar da verdadeira (fim de tarde do menu); < 0 = a verdadeira
 var lamps := 0.0          # 0 de dia, 1 com tudo aceso
 var village: Village
 var houses: Houses
@@ -92,7 +93,7 @@ func _show_sky() -> void:
 	env.background_mode = Environment.BG_SKY if up else Environment.BG_COLOR
 
 
-func _paint_sky() -> void:
+func _paint_sky(hour: float) -> void:
 	var i := 0
 	while hour >= SKY[i + 1][0]:
 		i += 1
@@ -123,9 +124,12 @@ func _process(delta: float) -> void:
 
 
 func refresh() -> void:
+	var hour := shown if shown >= 0.0 else DayNight.hour
 	lamps = maxf(smoothstep(17.5, 18.8, hour), 1.0 - smoothstep(5.3, 6.3, hour))
+	if shown >= 0.0:      # no menu as janelas acendem mais cedo
+		lamps = maxf(lamps, smoothstep(16.5, 17.2, hour))
 	_shine(INDOORS if inside() else hour)
-	_paint_sky()
+	_paint_sky(hour)
 	RenderingServer.global_shader_parameter_set("daylight", _daylight())
 	RenderingServer.global_shader_parameter_set("lamps", lamps)
 	village.light_up(lamps)

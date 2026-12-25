@@ -54,6 +54,7 @@ var _bounds: Array[Vector3] = []                # x, z, raio
 var _mats := {}
 var bridge := Bridge.new()
 var _pier := Transform3D.IDENTITY
+var _beaches := {}              # direcao -> distancia ja medida
 var _glow: OmniLight3D
 
 
@@ -64,8 +65,7 @@ func _ready() -> void:
 	_build_pier(model)
 	_build_old_pier(model)
 	model.free()
-	_build_bridge()
-	_draw_foam()
+	_build_bridge()      # a espuma e desenhada depois da rampa do estaleiro (Shipyard.build)
 
 
 func _rocks(model: Node3D, groups: Array, from: Vector2, near: float) -> void:
@@ -81,9 +81,20 @@ func _rocks(model: Node3D, groups: Array, from: Vector2, near: float) -> void:
 
 ## Distancia do meio da ilha (ou de from) ate a beira da agua nesta direcao.
 func beach(dir: Vector2, from := Vector2.ZERO, near := 20.0) -> float:
+	var key := [dir, from, near]
+	if _beaches.has(key):
+		return _beaches[key]
 	var r := near
+	while true:      # de metro em metro, e o ultimo de 10 em 10 cm
+		var next := r
+		for i in 10:
+			next += 0.1
+		if ground.call(from.x + dir.x * next, from.y + dir.y * next) <= -0.12:
+			break
+		r = next
 	while ground.call(from.x + dir.x * r, from.y + dir.y * r) > -0.12:
 		r += 0.1
+	_beaches[key] = r
 	return r
 
 
@@ -253,6 +264,35 @@ func _float_line(m: MeshInstance3D, apart := 0.0) -> void:
 
 ## Distancia ate o contorno mais proximo: 1 encostado, 0 a FOAM_REACH ou mais.
 func _draw_foam() -> void:
+	var key := hash([_outlines, _bounds, FOAM_SIZE, FOAM_SPAN, FOAM_REACH])
+	if _foam_key != key:
+		_foam = _kept_foam(key)
+		_foam_key = key
+	foam_map = ImageTexture.create_from_image(_foam)
+
+
+static var _foam: Image          # a mesma ao sair da ilha e voltar
+static var _foam_key := 0
+const FOAM_FILE := "user://espuma.bin"
+
+
+## O mapa gravado na ultima vez, se as pedras e os piers ainda sao os mesmos; senao desenha de novo e grava.
+func _kept_foam(key: int) -> Image:
+	var f := FileAccess.open_compressed(FOAM_FILE, FileAccess.READ, FileAccess.COMPRESSION_ZSTD) if FileAccess.file_exists(FOAM_FILE) else null
+	if f and f.get_64() == key:
+		var kept := f.get_buffer(FOAM_SIZE * FOAM_SIZE)
+		if kept.size() == FOAM_SIZE * FOAM_SIZE:
+			return Image.create_from_data(FOAM_SIZE, FOAM_SIZE, false, Image.FORMAT_R8, kept)
+	f = null
+	var img := _paint_foam()
+	f = FileAccess.open_compressed(FOAM_FILE, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if f:
+		f.store_64(key)
+		f.store_buffer(img.get_data())
+	return img
+
+
+func _paint_foam() -> Image:
 	var img := Image.create_empty(FOAM_SIZE, FOAM_SIZE, false, Image.FORMAT_R8)
 	var k := FOAM_SIZE / FOAM_SPAN
 	for n in _bounds.size():
@@ -270,7 +310,7 @@ func _draw_foam() -> void:
 				var v := 1.0 - sqrt(near) / FOAM_REACH
 				if v > img.get_pixel(x, y).r:
 					img.set_pixel(x, y, Color(v, 0, 0))
-	foam_map = ImageTexture.create_from_image(img)
+	return img
 
 
 ## Quanto o casco do barco entra em algum enfeite: 0 livre, 1 no meio.

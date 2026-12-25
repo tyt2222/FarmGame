@@ -22,6 +22,7 @@ ring = lambda r, a, z: P(r * math.cos(a), r * math.sin(a), z)
 R0, R1 = 1.75, 1.5           # raio de fora da torre no pe e no alto
 WALL = .25
 Z0, ZT = .22, 11.0           # piso de baixo (em cima da base) e piso da sala de cima
+STEPS_OUT, RUN_OUT, RISE_OUT = 3, .32, .13   # degraus da porta, quanto cada um sai e a altura dele
 DOOR = (math.radians(-90), .48, Z0, Z0 + 1.95)
 WINDOWS = [(math.radians(-55), .22, 2.85, 3.55), (math.radians(-125), .22, 5.25, 5.95), (math.radians(-80), .22, 7.65, 8.35),
            (math.radians(95), .22, 3.0, 3.7), (math.radians(-110), .22, 9.95, 10.6), (math.radians(70), .22, 7.8, 8.5)]
@@ -219,6 +220,18 @@ def base(g, rnd):
         stone(g, out, Z0 - .05, rnd, sink=0, bottom=-.37)
 
 
+def steps(g, rnd):
+    """Tres degraus largos de pedra na frente da porta; lighthouse.gd poe uma rampa por baixo."""
+    for k in range(STEPS_OUT):
+        z = Z0 - RISE_OUT * (k + 1)
+        half, y0, y1 = .82 + .14 * k, -(R0 - .1), -(R0 + .13 + RUN_OUT * (k + 1))
+        n = 3 + k % 2                       # blocos lado a lado, com as juntas desencontradas
+        for i in range(n):
+            a, b = -half + 2 * half * i / n, -half + 2 * half * (i + 1) / n
+            stone(g, [V((a + .005, y1)), V((b - .005, y1)), V((b - .005, y0 - .03 * k - .007 * i)), V((a + .005, y0 - .03 * k - .007 * i))], z, rnd, sink=.008, bottom=-.55 - .05 * k - .011 * i)
+        stone(g, [V((-half + .02, y1 + .03)), V((half - .02, y1 + .03)), V((half - .02, y0 - .05 - .02 * k)), V((-half + .02, y0 - .05 - .02 * k))], z - .04, rnd, sink=0, bottom=-.47 - .02 * k)
+
+
 def top(g, roof, floor, pedestal, lens, panes):
     """Lanterna como a de farol de verdade: balcao escuro com grade de ferro, mureta baixa, vidro alto com montantes finos,
     faixa branca e cupula bordo com uma haste fina."""
@@ -390,6 +403,7 @@ if __name__ == "__main__":
     frames(fora)
     glass(vidro)
     base(pedra, rnd)
+    steps(pedra, random.Random(5))
     top(topo, telhado, piso, pedestal, lente, lanterna)
     meshes = {"farol_fora": fora, "farol_topo": topo, "farol_telhado": telhado, "farol_piso": piso, "farol_pedestal": pedestal,
               "farol_lente": lente, "farol_base": pedra}

@@ -117,7 +117,7 @@ func _new_game() -> void:
 	SaveGame.wipe()
 	load("res://scripts/world.gd").last_position = Vector3(0, 0, 4)
 	load("res://scripts/world.gd").started = false
-	get_tree().change_scene_to_file("res://world.tscn")
+	Loading.go("res://world.tscn")
 
 
 func _toggle_fullscreen() -> void:
@@ -247,7 +247,7 @@ func _build_menu() -> void:
 		open_menu(false)
 		Net.leave("", false)
 		load("res://scripts/world.gd").started = false
-		get_tree().change_scene_to_file("res://world.tscn"))
+		Loading.go("res://world.tscn"))
 	_button(box, "Sair do jogo", func() -> void:
 		_save()
 		get_tree().quit())
@@ -267,7 +267,6 @@ func _build_menu() -> void:
 			label.text = line[k]
 			label.add_theme_color_override("font_color", Color("#e8c35a") if k == 0 else Color("#f6ead2"))
 			grid.add_child(label)
-	_button(help, "Ler a carta", func() -> void: add_child(Letter.new()))
 
 
 func _title(box: VBoxContainer, text: String) -> void:

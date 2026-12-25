@@ -7,6 +7,7 @@ const WORD := "SALTWICK"
 const FRONT := 60.0        # direcao da ilha vista daqui (graus, 90 = sul)
 const AWAY := 15.5         # da beira da agua ate o logo (m)
 const GAP := 0.20          # entre as letras
+const SAYS := ["Jogar", "Amigos", "Personagem", "Opções", "Sair"]
 const SIGNS := [Vector3(0, 2.24, 0), Vector3(0.10, 1.86, 0), Vector3(-0.06, 1.48, 0), Vector3(0.05, 1.10, 0), Vector3(-0.04, 0.72, 0)]
 const HALVES := [0.522, 0.576, 0.926, 0.603, 0.520]   # meia largura de cada placa
 const POST := Vector3(5.25, 0, 6.5)
@@ -14,9 +15,9 @@ const EYE := Vector3(1.85, 1.60, 14.5)
 const LOOK := Vector3(1.85, 1.72, 0)
 const WIDE := 60.0         # abertura horizontal da camera (graus)
 const FLIGHT := 3.4        # s ate chegar no personagem
-const DIM := Color(0.86, 0.78, 0.64)
-const FRESH := Vector3(1.32, 1.26, 1.16)   # madeira do logo mais clara que a do resto
-const HAZE := Color("#c9dbd8")
+const FOG := 0.40
+const DIM := Color("#f0d3a0")
+const HOUR := 17.3         # no menu e sempre fim de tarde; em Jogar o sol corre ate a hora do jogo
 
 var world: Node3D
 var front := FRONT
@@ -26,7 +27,7 @@ var _rest: Array[Vector3] = []
 var _halves: Array[float] = []
 var _level: Array[float] = []
 var _boards: Array[Node3D] = []
-var _words: Array[ShaderMaterial] = []
+var _words: Array[Label3D] = []
 var _swing: Array[Vector2] = []   # angulo e velocidade de cada placa
 var _glow := OmniLight3D.new()
 var _gull := Gull.new()
@@ -88,7 +89,7 @@ func _build_logo(model: Node3D) -> void:
 		var part := "letra_%d" % i
 		var front_part := _part(model, part, n, "boat")
 		front_part.material_override.shader = load("res://shaders/logo.gdshader")
-		front_part.material_override.set_shader_parameter("boost", FRESH)
+		front_part.material_override.set_shader_parameter("seed", float(i))
 		var half := front_part.mesh.get_aabb().size.x * 0.5
 		for layer in ["_fundo", "_cravos"]:
 			_part(model, part + layer, n, "boat")
@@ -113,7 +114,7 @@ func _build_signs(model: Node3D, props: Node3D) -> void:
 		post.add_child(n)
 		n.position = SIGNS[i]
 		_part(model, "placa_%d" % i, n, "boat")
-		_words.append(_part(model, "placa_%d_texto" % i, n, "props").material_override)
+		_words.append(_word(SAYS[i], n))
 		_boards.append(n)
 		_swing.append(Vector2([0.03, -0.02, -0.025, 0.02, -0.03][i], 0))
 	var lamp := _part(props, "lampiao", post, "fishing")
@@ -124,8 +125,8 @@ func _build_signs(model: Node3D, props: Node3D) -> void:
 	lamp.add_child(flame)
 	var near := OmniLight3D.new()
 	near.light_color = Color("#ffa850")
-	near.light_energy = 0.8
-	near.omni_range = 1.3
+	near.light_energy = 1.3
+	near.omni_range = 2.6
 	near.position = Vector3(0, -0.28, 0.12)
 	lamp.add_child(near)
 	LampFlame.light_up(flame, near)
@@ -134,6 +135,23 @@ func _build_signs(model: Node3D, props: Node3D) -> void:
 	_glow.position = Vector3(0, SIGNS[0].y, 0.7)
 	_glow.light_energy = 0.0
 	post.add_child(_glow)
+
+
+## A palavra pintada na placa, com a letra do jogo.
+func _word(text: String, parent: Node3D) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = load("res://assets/fonts/fonte.tres")
+	l.font_size = 112
+	l.pixel_size = 0.0024
+	l.outline_size = 22
+	l.outline_modulate = Color("#4a2416")
+	l.shaded = false
+	l.double_sided = false
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	l.position = Vector3(0, -0.006, 0.042)
+	parent.add_child(l)
+	return l
 
 
 ## Espuma em volta dos tocos e da estaca, por cima do mapa da praia (so enquanto o menu existe).
@@ -160,16 +178,18 @@ func _foam() -> void:
 
 
 func _sky() -> void:
+	world.day.shown = HOUR
+	world.day.refresh()
 	_env = world.find_children("*", "WorldEnvironment", true, false)[0].environment
 	# a ilha recua: nevoa que comeca logo atras do logo, e um leve desfoque
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
-	_env.fog_light_color = HAZE.lerp(world.day.horizon, 0.0 if DayNight.hour > 7.5 and DayNight.hour < 16.0 else 0.85)     # o ceu e o de sempre (DayNight)
+	_env.fog_light_color = world.day.horizon
 	_env.fog_sky_affect = 0.0
 	_env.fog_depth_begin = EYE.z + 3.0
 	_env.fog_depth_end = EYE.z + 60.0
 	_env.fog_depth_curve = 0.55
-	_env.fog_density = 0.72
+	_env.fog_density = FOG
 	var lens := CameraAttributesPractical.new()
 	lens.dof_blur_far_enabled = true
 	lens.dof_blur_far_distance = EYE.z + 4.0
@@ -228,7 +248,7 @@ func _move_signs(delta: float) -> void:
 		_boards[i].rotation.z = s.x
 		var on := i == _pick
 		_boards[i].position = _boards[i].position.lerp(SIGNS[i] + (Vector3(-0.07, 0, 0.10) if on else Vector3.ZERO), 1.0 - exp(-14.0 * delta))
-		_words[i].set_shader_parameter("tint", Color.WHITE if on else DIM)
+		_words[i].modulate = Color("#fff3d6") if on else DIM
 	var k := 1.0 - exp(-10.0 * delta)
 	if _pick >= 0:
 		_glow.position.y = lerpf(_glow.position.y, SIGNS[_pick].y + 0.05, k)
@@ -284,7 +304,7 @@ func _go() -> void:
 	_swing[_pick].y += 1.6
 	match _pick:
 		0:
-			if Letter.fresh:       # primeira vez: cria o personagem e le a carta antes da ilha
+			if CharacterPresets.fresh():       # primeira vez: cria o personagem antes da ilha
 				_to_editor()
 			else:
 				play()
@@ -324,9 +344,14 @@ func _fly(delta: float) -> void:
 	p = a * (1 - k) * (1 - k) + p * 2.0 * k * (1 - k) + z * k * k
 	_cam.global_transform = Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(goal.global_basis.get_rotation_quaternion(), smoothstep(0.1, 1.0, k))), p)
 	_cam.fov = lerpf(_fov(), goal.fov, k)
-	_env.fog_density = 0.72 * (1.0 - smoothstep(0.0, 0.6, u))
+	var day: DayNight = world.day
+	day.shown = fposmod(lerpf(HOUR, DayNight.hour, smoothstep(0.0, 0.85, u)), 24.0)
+	day.refresh()
+	_env.fog_light_color = day.horizon
+	_env.fog_density = FOG * (1.0 - smoothstep(0.0, 0.6, u))
 	(_cam.attributes as CameraAttributesPractical).dof_blur_amount = 0.06 * (1.0 - smoothstep(0.0, 0.35, u))
 	if u >= 1.0:
 		_env.fog_enabled = false
+		day.shown = -1.0
 		world.begin()
 		queue_free()

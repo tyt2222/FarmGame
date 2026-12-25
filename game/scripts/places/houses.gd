@@ -152,7 +152,7 @@ const HOMES := {
 		"wood": Color(1.0, 0.96, 0.9), "roof_moss": 0.35, "walls": Color(1.02, 1.0, 0.96), "inner": ["props", Color(1.0, 0.95, 0.86)],
 		"lights": [[Vector3(-2.4, 0.8, -2.5), 1.2, 5.5], [Vector3(1.8, 2.1, -1.6), 0.8, 6.0], [Vector3(1.6, 2.0, -4.2), 0.7, 5.0],
 			[Vector3(-1.9, 1.9, -4.4), 0.6, 4.5], [Vector3(0, 1.9, -0.8), 0.4, 4.0]],
-		"inside": [[Vector3(-2.9, 1.3, -2.5), Vector3(0.65, 2.6, 1.6)], [Vector3(-1.6, 0.5, -2.35), Vector3(0.6, 1.0, 0.6)],
+		"inside": [[Vector3(-2.9, 1.3, -2.5), Vector3(0.65, 2.6, 1.6)], [Vector3(-1.2, 0.5, -2.4), Vector3(0.6, 1.0, 0.6)],
 			[Vector3(-2.45, 0.8, -4.7), Vector3(0.8, 1.6, 0.8)], [Vector3(2.84, 0.4, -1.57), Vector3(0.66, 0.8, 1.5)],
 			[Vector3(2.22, 0.25, -1.55), Vector3(0.36, 0.5, 0.36)], [Vector3(2.52, 0.45, -4.35), Vector3(1.26, 0.9, 2.0)],
 			[Vector3(2.52, 0.25, -3.02), Vector3(0.88, 0.5, 0.46)]],
@@ -420,11 +420,24 @@ func _settle(name: String) -> void:
 	_level[name] = level
 
 
+var _yards := {}      # nome -> meio (x, z) e raio do terreno aplainado
+var _back := {}       # nome -> mundo para a casa
+
+
 ## Terreno aplainado embaixo das casas no chao (usado pelo terreno, como o mercado).
 func flatten(x: float, z: float, y: float) -> float:
+	var here := Vector2(x, z)
 	for name: String in _level:
+		if not _yards.has(name):      # circulo que cobre o terreno da casa: fora dele nao ha o que aplainar
+			var yard: Rect2 = HOMES[name].flat
+			var mid: Vector3 = at[name] * Vector3(yard.get_center().x, 0, -yard.get_center().y)
+			_yards[name] = Vector3(mid.x, mid.z, yard.size.length() * 0.5 + 1.8)
+			_back[name] = (at[name] as Transform3D).affine_inverse()
+		var near: Vector3 = _yards[name]
+		if here.distance_squared_to(Vector2(near.x, near.y)) > near.z * near.z:
+			continue
 		var t: Transform3D = at[name]
-		var q := t.affine_inverse() * Vector3(x, t.origin.y, z)
+		var q: Vector3 = _back[name] * Vector3(x, t.origin.y, z)
 		var r: Rect2 = HOMES[name].flat
 		var d := Vector2(maxf(maxf(r.position.x - q.x, q.x - r.end.x), 0.0), maxf(maxf(r.position.y + q.z, -q.z - r.end.y), 0.0)).length()
 		y = lerpf(_level[name], y, smoothstep(0.0, 1.8, d))
@@ -1005,6 +1018,9 @@ func blots() -> Array:
 ## Ocupado pelas casas e pelas escadas: a praia nao poe nada aqui.
 func covers(p: Vector2, margin := 0.6) -> bool:
 	for name: String in HOMES:
+		var o: Vector3 = at[name].origin
+		if Vector2(o.x, o.z).distance_squared_to(p) > 225.0 and margin < 2.0:      # nenhuma casa chega tao longe da porta
+			continue
 		var t: Transform3D = at[name]
 		var deck: Vector2 = HOMES[name].deck
 		var q := t.affine_inverse() * Vector3(p.x, t.origin.y, p.y)
