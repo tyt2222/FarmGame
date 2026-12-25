@@ -60,7 +60,7 @@ const HOMES := {
 			[Vector3(-3.1, 0.4, -3.05), Vector3(0.7, 0.8, 0.6)], [Vector3(-3.36, 0.95, -0.9), Vector3(0.45, 1.9, 0.85)],
 			[Vector3(-0.6, 0.4, -2.0), Vector3(1.0, 0.8, 1.4)], [Vector3(-1.4, 0.25, -2.0), Vector3(0.45, 0.5, 0.45)],
 			[Vector3(0.2, 0.25, -2.0), Vector3(0.45, 0.5, 0.45)], [Vector3(-0.6, 0.25, -2.9), Vector3(0.45, 0.5, 0.45)],
-			[Vector3(3.15, 0.4, -0.95), Vector3(0.6, 0.8, 0.85)], [Vector3(3.15, 0.7, -2.6), Vector3(0.52, 1.4, 0.52)],
+			[Vector3(3.15, 0.4, -0.95), Vector3(0.6, 0.8, 0.85)], [Vector3(3.41, 0.5, -2.78), Vector3(0.38, 1.0, 0.86)],
 			[Vector3(3.2, 0.2, -0.32), Vector3(0.45, 0.4, 0.45)], [Vector3(-2.72, 0.45, -5.32), Vector3(1.7, 0.9, 2.1)],
 			[Vector3(-1.1, 0.26, -6.08), Vector3(0.84, 0.52, 0.5)], [Vector3(3.07, 0.35, -5.52), Vector3(1.0, 0.7, 1.7)],
 			[Vector3(0, 1.3, -6.1), Vector3(0.55, 2.6, 0.5)]],
@@ -1038,7 +1038,7 @@ func _surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, p
 	for from: Node in model.find_children(prefix + "*", "MeshInstance3D"):
 		var tex := str(from.name).trim_prefix(prefix)
 		var mat: Material = _weathered(tex, 0.0, Color(1, 1, 1), foot)
-		if tex in ["lucio", "comidas", "objetos", "cartazes"]:   # desenho miudo: precisa de todos os pixels
+		if tex in ["lucio", "comidas", "objetos", "cartazes", "armarinho"]:   # desenho miudo: precisa de todos os pixels
 			(mat as ShaderMaterial).set_shader_parameter("chunk", 1.0)
 		if tex == "fish":   # folha mais alta que as outras
 			(mat as ShaderMaterial).set_shader_parameter("chunk", 0.5)

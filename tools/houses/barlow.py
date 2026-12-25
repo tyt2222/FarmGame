@@ -71,7 +71,7 @@ def barlow_inside(rnd):
         fu.tube([P(x, PY, 1.34), P(x, PY, 1.38), P(x, PY, 1.42)], [.06, .05, .015], 3, n=8)
     # fogao no canto do meio, a esquerda
     st = P(-RW + .5, PY - .45, 0)
-    prop(m, "fogao", "A", st, -Y)
+    prop(m, "fogao", "B", st, -Y)
     pan(m, st + P(.14, -.06, .67), .13, .12, COPPER)
     # louceiro com pratos na parede da esquerda
     lc = P(-RW + .24, .9, 0)
@@ -94,17 +94,17 @@ def barlow_inside(rnd):
     for x, y in ((-.33, 0), (.33, 0), (0, .4)):
         rolls(fd, plate(fd, t + P(x, y, .783), .11), .05, ((0, 0),))
     for c, f in ((t + P(-.8, 0, 0), X), (t + P(.8, 0, 0), -X), (t + P(0, .9, 0), -Y)): chair(fu, c, f)
-    # costura da Clara no canto da frente, a direita: mesa, maquina, o vestido no suporte e cesto de la
+    # costura da Clara no canto da frente, a direita: mesa com linhas e panos, estante e cesto de tecidos
     s = P(RW - .45, .95, 0)
     for sx in (-1, 1):
         for sy in (-1, 1):
             fu.beam([s + P(sx * .25, sy * .3, 0), s + P(sx * .25, sy * .3, .72)], (.06, .06), 3, up=X)
     fu.beam([s + P(0, -.4, .745), s + P(0, .4, .745)], (.62, .05), 1, up=Z)
-    prop(m, "costura", "A", s + Z * .772, -X)
-    prop(m, "manequim", "A", P(RW - .45, 2.6, 0), -X)
-    prop(m, "cesto", "A", P(RW - .4, .32, 0), -X)
-    prop(m, "louceiro", "A", lc + P(.0, -.18, .902), X)
-    prop(m, "jarro", "A", lc + P(.0, .22, .902), X)
+    prop(m, "costura", "C", s + Z * .772, -X)
+    prop(m, "manequim", "C", P(RW - .2, 2.78, 0), -X)
+    prop(m, "cesto", "C", P(RW - .4, .32, 0), -X)
+    prop(m, "louceiro", "B", lc + P(.0, -.18, .902), X)
+    prop(m, "jarro", "B", lc + P(.0, .22, .902), X)
     for k, row in enumerate((5, 0, 5, 0, 5)):  # tapete
         cl.beam([P(-.6 + k * .3, .5, .006), P(-.6 + k * .3, 1.2, .006)], (.3, .012), row, up=Z)
     # quarto: cama de casal no canto da esquerda

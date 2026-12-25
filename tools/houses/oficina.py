@@ -57,6 +57,62 @@ def bloco(g, q, a0, a1, b0, b1, z0, z1, row, up=Z):
     g.beam([q(a0, (b0 + b1) / 2, (z0 + z1) / 2), q(a1, (b0 + b1) / 2, (z0 + z1) / 2)], (b1 - b0, z1 - z0), row, up=up)
 
 
+# ------------------------------------------------------------------ panos e linhas (armarinho.png)
+ENDS = {0: 4, 1: 5, 2: 6, 3: 7, 8: 10, 9: 11}            # pano -> ponta do rolo
+
+
+def roll(m, a, b, r, k, t0=0.0, core=False, n=14):
+    """Pano k enrolado de a ate b: a ultima volta sobra num degrau ao longo do rolo, em t0. A frente e b."""
+    g, d = tex(m, "armarinho"), (b - a).normalized()
+    u = d.cross(Z if abs(d.z) < .8 else X).normalized()
+    v = d.cross(u)
+    old, long = set(g.bm.verts), (b - a).length
+    rad = lambda i: r * (.93 + .12 * i / n)
+    at = lambda i, p, s=1.0: p + (u * math.cos(t0 + 2 * math.pi * i / n) + v * math.sin(t0 + 2 * math.pi * i / n)) * rad(i) * s
+    rings = [(a, .90), (a + d * .010, 1), (b - d * .010, 1), (b, .90)]
+    reps = max(1, round(long / .28))
+    if reps > 1: rings[2:2] = [(a + (b - a) * j / reps, 1) for j in range(1, reps)]
+    for j, ((p, s), (p1, s1)) in enumerate(zip(rings, rings[1:])):
+        x0, x1 = (p - a).length / long * reps, (p1 - a).length / long * reps
+        base = min(int(x0 + 1e-4), reps - 1)
+        for i in range(n):
+            w = lambda e, x: spot(k, min(1, max(0, x - base)), (i % (n // 2) + e) / (n // 2))
+            faces(g, [at(i, p, s), at(i + 1, p, s), at(i + 1, p1, s1), at(i, p1, s1)], [(0, 1, 2, 3)], [[w(0, x0), w(1, x0), w(1, x1), w(0, x1)]], (p + p1) / 2)
+    for p, s in ((a, -1), (b, 1)):                       # pontas com as voltas do pano e o degrau da beirada
+        ring = [at(i, p, .90) for i in range(n + 1)]
+        faces(g, ring, [tuple(range(n + 1))], [[spot(ENDS[k], .5 + .47 * math.cos(2 * math.pi * i / n), .5 + .47 * math.sin(2 * math.pi * i / n)) for i in range(n + 1)]], p - d * s)
+    for (p, s), (p1, s1) in zip(rings, rings[1:]):
+        q = [at(0, p, s), at(n, p, s), at(n, p1, s1), at(0, p1, s1)]
+        faces(g, q, [(0, 1, 2, 3)], [[spot(ENDS[k], .02, .5)] * 4], sum(q, V()) / 4 + (at(1, p) - at(0, p)))
+    if core: m["moveis"].tube([b - d * .02, b + d * .012], r * .20, 3, n=8)
+    bmesh.ops.remove_doubles(g.bm, verts=[w for w in g.bm.verts if w not in old], dist=1e-5)
+
+
+def folded(g, q, a0, a1, b0, b1, z, h, k):
+    """Tecido dobrado: a dobra redonda para a frente e as camadas atras."""
+    r = h / 2 - .001
+    prof = [(b0, z + 2 * r), (b1 - r, z + 2 * r), (b1 - r * .3, z + r * 1.7), (b1, z + r), (b1 - r * .3, z + r * .3), (b1 - r, z), (b0, z)]
+    old, t = set(g.bm.verts), [0]
+    for p, p1 in zip(prof, prof[1:]): t.append(t[-1] + math.dist(p, p1))
+    mid = q((a0 + a1) / 2, (b0 + b1) / 2, z + r)
+    for i, (p, p1) in enumerate(zip(prof, prof[1:])):
+        v0, v1 = t[i] / t[-1], t[i + 1] / t[-1]
+        faces(g, [q(a0, *p), q(a1, *p), q(a1, *p1), q(a0, *p1)], [(0, 1, 2, 3)], [[spot(k, v0, 0), spot(k, v0, 1), spot(k, v1, 1), spot(k, v1, 0)]], mid)
+    for a in (a0, a1): faces(g, [q(a, *p) for p in prof], [tuple(range(7))], [[spot(k, .3 + .3 * (p[0] - b0) / (b1 - b0), .5 + .1 * (p[1] - z) / h) for p in prof]], mid)
+    faces(g, [q(a0, *prof[0]), q(a1, *prof[0]), q(a1, *prof[-1]), q(a0, *prof[-1])], [(0, 1, 2, 3)], [[spot(k, .5, 0), spot(k, .5, 1), spot(k, .6, 1), spot(k, .6, 0)]], mid)
+    bmesh.ops.remove_doubles(g.bm, verts=[w for w in g.bm.verts if w not in old], dist=1e-5)
+
+
+def spool(g, c, j, r=.050, h=.115):
+    """Carretel de madeira com a linha pintada volta por volta. j: a cor (vermelho, ocre, verde, azul)."""
+    wood = lambda a, b: spot(15, .30 + .1 * a, .30 + .1 * b)
+    torno(g, c, [(r, 0), (r, .014), (r * .74, .024)], wood, 12)
+    line = lambda a, b: spot(12, (j % 2 + .03 + .94 * ((a * 2) % 1.0001)) / 2, (j // 2 + .97 - .94 * b) / 2)
+    lathe(g, c, [(r * .74, .022), (r * .86, h * .5), (r * .74, h - .022)], line, 12, per=12)
+    torno(g, c, [(r * .74, h - .024), (r, h - .014), (r, h)], wood, 12)
+    disc(g, c, [(r, h), (r * .4, h + .0005)], 15, 12)
+
+
 # ------------------------------------------------------------------ jarro do louceiro
 def jug_cream(m, c, f):
     """Jarra bojuda de barro com esmalte creme na parte de cima."""
@@ -73,10 +129,10 @@ def jug_cream(m, c, f):
 def jug_green(m, c, f):
     """Moringa verde, alta, com tampa de rolha."""
     g = tex(m, "pintadas")
-    torno(g, c, [(.075, 0), (.118, .06), (.122, .12), (.085, .19), (.040, .235), (.036, .285), (.050, .300)], fita(4))
-    torno(g, c, [(.038, .295), (.042, .345), (.030, .352), (.002, .353)], fita(5), 10)
+    torno(g, c, [(.075, 0), (.118, .06), (.122, .12), (.085, .18), (.040, .218), (.036, .254), (.050, .267)], fita(4))
+    torno(g, c, [(.038, .262), (.042, .300), (.030, .307), (.002, .308)], fita(5), 10)
     q = frame_(c, f)
-    for s in (-1, 1): rod(g, [q(s * a, 0, z) for a, z in ((.036, .272), (.088, .268), (.112, .215), (.094, .175))], .014, fita(4), 6)
+    for s in (-1, 1): bent(g, [q(s * a, 0, z) for a, z in ((.030, .236), (.062, .248), (.092, .242), (.112, .220), (.114, .192), (.100, .168), (.080, .150))], [.015] * 7, 4, f, 7)
 
 
 def crock(m, c, f):
@@ -107,11 +163,9 @@ def fruit_bowl(m, c, f):
 
 
 def towels(m, c, f):
-    """Tres toalhas enroladas."""
-    g, q = tex(m, "tecidos"), frame_(c, f)
-    for a, z, row in ((-.068, .066, 0), (.068, .066, 3), (0, .183, 4)):
-        g.tube([q(a, -.135, z), q(a, -.125, z), q(a, .125, z), q(a, .135, z)], [.055, .066, .066, .055], row, n=12)
-        for k, r in enumerate((.018, .038)): g.hoop(q(a, .135, z), f, r, .008, row, m=14, sides=5)
+    """Tres toalhas enroladas, com o barrado nas pontas."""
+    q = frame_(c, f)
+    for a, z, k, t in ((-.071, .069, 0, 2.3), (.071, .069, 1, .9), (0, .191, 2, 1.7)): roll(m, q(a, -.135, z), q(a, .135, z), .066, k, t)
 
 
 def bread_box(m, c, f):
@@ -173,13 +227,10 @@ def arch_mouth(m, q, w, z0, z1):
 
 
 def door_plate(m, q, w, z0, z1):
-    """Porta fechada com tres fendas acesas, dobradicas e puxador de latao."""
-    mt, o = tex(m, "metais"), m["pano"]
-    bloco(mt, q, -w - .02, w + .02, .254, .285, z0 - .02, z1 + .02, 6)
-    for k in range(3): bloco(o, q, -.105, .105, .280, .2895, z0 + .055 + .072 * k, z0 + .092 + .072 * k, 3)
-    for z in (z0 + .04, z1 - .04): mt.tube([q(-w - .025, .285, z - .025), q(-w - .025, .285, z + .025)], .018, 1, n=7)
-    mt.tube([q(w - .03, .285, .39), q(w - .03, .325, .39)], .013, 1, n=6)
-    orb(mt, q(w - .03, .338, .39), .026, 1)
+    """Porta fechada: uma chapa so, com moldura, fendas acesas, dobradicas e macaneta pintadas (armarinho.png)."""
+    g, up = tex(m, "armarinho"), Z
+    plain = lambda a, b: spot(14, .10, .5)
+    box(g, q(0, .268, z0 - .03), q(-w - .035, 0, 0) - q(0, 0, 0), q(0, .018, 0) - q(0, 0, 0), up * (z1 - z0 + .06), lambda a, b: spot(14, a, 1 - b), plain, plain)
 
 
 def open_door(m, q, w, z0, z1):
@@ -229,15 +280,13 @@ def yarn_crate(m, c, f):
 
 def cloth_basket(m, c, f):
     """Cesto alto com rolos de tecido em pe."""
-    g, t, o, q = tex(m, "palhinha"), tex(m, "tecidos"), m["pano"], frame_(c, f)
+    g, o, q = tex(m, "palhinha"), m["pano"], frame_(c, f)
     weave = lambda a, b: (a * 1.2, b * .32)
     torno(g, c, [(.165, 0), (.185, .10), (.205, .30)], weave, 16)
     torno(g, c, [(.175, .18), (.187, .30)], weave, 16, True)
     top_(o, c + Z * .20, .182, fita(2), 16)
     o.hoop(c + Z * .30, Z, .200, .019, 7, m=20, sides=7)
-    for a, b, h, r, row, d in ((-.085, .05, .56, .066, 0, -.05), (.075, .065, .50, .062, 4, .05), (.0, -.085, .66, .066, 3, .0)):
-        t.tube([q(a, b, .10), q(a + d, b, h)], r, row, n=12)
-        o.hoop(q(a + d * 1.02, b, h + .004), (q(a + d, b, h) - q(a, b, .1)).normalized(), r * .5, .010, 0, m=14, sides=5)
+    for a, b, h, r, k, d in ((-.085, .045, .56, .068, 0, -.05), (.080, .060, .50, .066, 2, .05), (.0, -.080, .66, .068, 3, .0)): roll(m, q(a, b, .10), q(a + d, b, h), r, k, a * 9)
 
 
 # ------------------------------------------------------------------ em cima da mesa de costura
@@ -267,17 +316,16 @@ def sewing_green(m, c, f): machine(m, c, f, tex(m, "pintadas"), 4, tex(m, "metai
 
 
 def sewing_kit(m, c, f):
-    """Sem maquina: tecido dobrado, carreteis grandes e a almofada de alfinetes."""
-    t, o, fu, q = tex(m, "tecidos"), m["pano"], m["moveis"], frame_(c, f)
-    for k, row in enumerate((4, 0, 3)): bloco(t, q, -.25 + .008 * k, -.01 - .006 * k, -.12, .12, .044 * k, .044 * k + .043, row)
-    for a, b, row in ((.08, -.07, 4), (.19, -.05, 3), (.13, .03, 6)):
-        fu.tube([q(a, b, 0), q(a, b, .016)], .046, 1, n=10)
-        o.tube([q(a, b, .012), q(a, b, .096)], .034, row, n=10)
-        fu.tube([q(a, b, .092), q(a, b, .108)], .046, 1, n=10)
-    orb(o, q(-.13, .0, .168), .062, 4, .62)
-    for a, b in ((-.03, .01), (.02, .025), (.01, -.03)):
-        o.tube([q(-.13 + a, b, .19), q(-.13 + a * 1.5, b * 1.5, .245)], .005, 1, n=4)
-        orb(o, q(-.13 + a * 1.5, b * 1.5, .248), .011, 0, n=6)
+    """Sem maquina: tecidos dobrados, carreteis grandes de linha e a almofada de alfinetes."""
+    g, o, q = tex(m, "armarinho"), m["pano"], frame_(c, f)
+    for i, k in enumerate((2, 0, 9)): folded(g, q, -.255 + .007 * i, -.005 - .007 * i, -.12, .125 - .006 * i, .047 * i, .046, k)
+    for a, b, j in ((.085, -.065, 0), (.200, -.045, 1), (.140, .055, 3)): spool(g, q(a, b, 0), j)
+    pc = q(-.13, .005, .139)
+    disc(g, pc, [(.052, 0), (.074, .020), (.072, .042), (.050, .062), (.020, .068)], 13, 12, ref=pc + Z * .02)
+    for a, b, row in ((-.036, .018, 0), (.030, .034, 3), (.034, -.022, 5)):              # so a cabeca e um palmo do alfinete de fora
+        low, tip = pc + (q(a, b, .055) - c), pc + (q(a * 1.25, b * 1.25, .088) - c)
+        o.tube([low, tip], .0035, 1, n=5)
+        orb(o, tip + Z * .006, .0115, row, n=8)
 
 
 # ------------------------------------------------------------------ no lugar do manequim
@@ -323,16 +371,12 @@ def wall_rack(m, c, f):
 
 def fabric_rolls(m, c, f):
     """Estante baixa com rolos de tecido deitados."""
-    fu, t, o, q = m["moveis"], tex(m, "tecidos"), m["pano"], frame_(c, f)
+    fu, q = m["moveis"], frame_(c, f)
     for s in (-1, 1): fu.beam([q(s * .40, 0, 0), q(s * .40, 0, .98)], (.34, .04), 3, up=q(1, 0, 0) - q(0, 0, 0))
     for z in (.08, .50, .92): bloco(fu, q, -.385, .385, -.165, .165, z - .018, z + .018, 1)
     bloco(fu, q, -.392, .392, -.172, -.150, .09, .93, 4)
-    for z, rows in ((.10, (0, 3, 4)), (.52, (2, 5, 1))):
-        for k, row in enumerate(rows):
-            a, r = -.25 + .25 * k, .105
-            t.tube([q(a, -.13, z + r), q(a, .175, z + r)], r, row, n=12)
-            o.hoop(q(a, .176, z + r), f, r * .55, .010, 0, m=14, sides=5)
-            fu.tube([q(a, .17, z + r), q(a, .186, z + r)], .026, 3, n=8)
+    for z, kinds in ((.102, (0, 9, 3)), (.522, (2, 1, 8))):
+        for i, k in enumerate(kinds): roll(m, q(-.25 + .25 * i, -.13, z + .108), q(-.25 + .25 * i, .160, z + .108), .102, k, 1.1 + 2.2 * i, core=True)
 
 
 OFICINA = {

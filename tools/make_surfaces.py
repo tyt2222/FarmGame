@@ -788,6 +788,79 @@ def cartazes():
 FULL = [reboco, tijolo, lajota, xadrez, taco, terracota, azulejo, papel_flor, papel_listra, terra, sal, palhinha]
 ROWS = [madeiras, pintadas, tecidos, metais, telhas]
 
+# ------------------------------------------------------------------ armarinho: 16 quadros de 32 pixels (houses/oficina.py)
+def armarinho():
+    """0 a 3, 8 e 9: panos enrolados (x ao longo do rolo, y em volta, emenda); 4 a 7, 10 e 11: a ponta do rolo de cada um;
+    12: linha de carretel, 4 cores; 13: almofada de alfinetes vista de cima; 14: porta do fogao; 15: madeira torneada, de cima."""
+    r = dice("armarinho")
+    y, x = np.mgrid[0:32, 0:32]
+    dx, dy = x - 15.5, y - 15.5
+    R, A = np.hypot(dx, dy), np.arctan2(dy, dx)
+    out = np.zeros((128, 128, 3))
+    tone = lambda c, a=.45: rich(c, brush(r, 32, 32, 4, 4, a))
+    red, blue, ochre, green, plum, cream = (190, 70, 60), (84, 126, 160), (218, 160, 78), (110, 144, 96), (122, 66, 92), (242, 230, 204)
+
+    def put(k, img): out[k // 4 * 32:k // 4 * 32 + 32, k % 4 * 32:k % 4 * 32 + 32] = img
+
+    def bands(base, ink, *at):
+        img = tone(base)
+        for a, b in at: img[:, a:b] = tone(ink)[:, a:b]
+        return img
+    put(0, bands(red, cream, (3, 6), (8, 9), (23, 24), (26, 29)))
+    put(1, bands(cream, blue, (3, 8), (10, 11), (21, 22), (24, 29)))
+    u, v = x % 16, y % 16
+    dots = ((u // 2 == 1) & (v // 2 == 1)) | ((u // 2 == 5) & (v // 2 == 5))
+    put(2, np.where(dots[..., None], tone(cream), tone(ochre)))
+    a, b = (x % 16 < 6), (y % 16 < 6)
+    img = np.where((a & b)[..., None], tone((74, 108, 70)), np.where((a | b)[..., None], tone(green), tone((216, 218, 180))))
+    put(3, img)
+    put(8, np.where(((np.abs(u - 4) + np.abs(v - 4) < 2.5) | (np.abs(u - 12) + np.abs(v - 12) < 2.5))[..., None], tone((228, 178, 104)), tone(plum)))
+    img = tone(cream)
+    for i, j, c in ((4, 4, (214, 104, 88)), (12, 12, blue)):
+        d = np.abs(u - i) + np.abs(v - j)
+        img[(d < 2.5)] = c; img[(u == i) & (v == j)] = (240, 196, 96)
+        img[(u == i + 3) & (np.abs(v - j - 2) < 1.5)] = green
+    put(9, img)
+    # pontas: voltas do pano, claras, com a sombra entre elas
+    for k, c in ((4, red), (5, blue), (6, ochre), (7, green), (10, plum), (11, (206, 180, 148))):
+        turn = (R + A / (2 * np.pi) * 4.6) % 4.6
+        lit = np.array(c) * .45 + np.array(cream) * .55
+        img = np.where((turn < 1.7)[..., None], np.array(c, float) * .80, tone(lit, .3))
+        img[R > 13.6] = tone(c)[R > 13.6]
+        put(k, img)
+    # linha enrolada: 16 x 16 por cor, voltas de 2 pixels um pouco tortas, com um brilho no meio
+    img = np.zeros((32, 32, 3))
+    u, v = np.meshgrid(np.arange(16), np.arange(16))
+    for j, c in enumerate((red, ochre, green, blue)):
+        w = np.array([1.16, 1.0, .74])[(v + u // 6) % 3]
+        w = w * np.where((u % 8 > 1) & (u % 8 < 5), 1.08, .96)
+        img[j // 2 * 16:j // 2 * 16 + 16, j % 2 * 16:j % 2 * 16 + 16] = rich(c, w)
+    put(12, img)
+    # almofada: tomate de gomos com a folhinha no meio
+    img = tone((200, 70, 58))
+    img[np.abs(np.sin(A * 3)) < .16] = (146, 44, 46)
+    img[(R > 6) & (R < 10) & (np.abs((A + 2.2 + np.pi) % (2 * np.pi) - np.pi) < .3)] = (232, 122, 100)
+    img[R < 2.4 + 3.6 * np.abs(np.cos(A * 2.5))] = (96, 134, 80)
+    img[R < 1.6] = (68, 98, 62)
+    put(13, img)
+    # porta de ferro: moldura, tres fendas acesas, dobradicas e macaneta de latao
+    iron, brass, lit = (112, 108, 122), (224, 172, 82), (255, 226, 146)
+    img = tone(iron, .5)
+    img[:2] = (160, 158, 170); img[:, :2] = (142, 140, 154); img[-2:] = (62, 56, 70); img[:, -2:] = (74, 68, 82)
+    img[4, 4:28] = img[4:28, 4] = (78, 72, 86); img[27, 4:28] = img[4:28, 27] = (150, 148, 160)
+    for j in (8, 14, 20):
+        img[j - 1, 7:22] = (58, 50, 62)
+        img[j:j + 4, 7:22] = (236, 120, 44); img[j + 1:j + 3, 8:21] = (252, 176, 70); img[j + 1:j + 3, 11:18] = (255, 222, 130)
+        img[j:j + 4, [6, 22]] = (58, 50, 62); img[j + 4, 7:22] = (150, 148, 160)
+    for j in (5, 23): img[j:j + 4, 0:5] = brass; img[j, 0:5] = lit; img[j + 3, 0:5] = (156, 104, 50)
+    img[13:19, 24:28] = brass; img[13, 24:28] = lit; img[14:16, 25] = lit; img[18, 24:28] = (156, 104, 50); img[19, 24:28] = (58, 50, 62)
+    put(14, img)
+    img = tone((176, 116, 70), .5)
+    img[(R > 6.5) & (R < 8)] = (138, 86, 54); img[R > 13.5] = (138, 86, 54); img[R < 2.6] = (84, 50, 40)
+    put(15, img)
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f"{OUT}/armarinho.png")
+
+
 if __name__ == "__main__":
     for f in FULL + ROWS + [vitral]:
         save(f.__name__, f(dice(f.__name__)))
@@ -796,5 +869,6 @@ if __name__ == "__main__":
         save("colcha_" + k, stitch(f(r), r))
     comidas()
     objetos()
+    armarinho()
     cartazes()
     print("ok")
