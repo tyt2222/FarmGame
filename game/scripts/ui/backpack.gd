@@ -21,6 +21,7 @@ var quests := Quests.new()
 var _icon: ViewportTexture
 var _t := 0.0                # 0 fechado, 1 aberto
 var _bump := 0.0
+var _drawn := 0              # o que esta desenhado: so refaz quando muda
 var _hover := false
 var _over := -1              # espaco sob o mouse
 var _tab := -1               # e a aba
@@ -191,7 +192,10 @@ func _process(delta: float) -> void:
 	for s: Dictionary in Bag.slots:
 		if not s.is_empty() and not Bag.icons.has(s.id):
 			Bag.icons[s.id] = _shoot_long(Fishing.make_fish(s.id), 62.0, {"mini": 1.7, "ouro": 0.94}.get(Fishing.rare(s.id), 0.78))
-	queue_redraw()
+	var now := hash([_t, _bump, _hover, _over, _tab, page, open, size, quests.fresh(), Bag.slots if _t > 0.0 and page == 0 else [], Bag.icons.size()])
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
 
 
 func _draw() -> void:

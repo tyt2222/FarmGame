@@ -6,7 +6,8 @@ extends Control
 const SIZE := Vector2(742, 440)
 const COLUMNS := 5
 const CARD := Vector2(88, 99)
-const FACE := 128
+const FACE := 256
+const FACES := preload("res://assets/ui/moradores.png")      # na ordem de Residents.ALL; quem fotografa e o teste amizade/retratos
 const WHERE := {"estaleiro": "No estaleiro", "ajudar_no_estaleiro": "No estaleiro", "peixaria": "Na peixaria", "fregues": "Na peixaria", "forja": "Na forja", "fregues_da_forja": "Na forja",
 	"defumadouro": "No defumadouro", "salinas": "Nas salinas", "balcao_da_taverna": "Na taverna", "mesa": "Na taverna", "balcao": "Na taverna", "tenda": "Na tenda da praia",
 	"fregues_da_tenda": "Na tenda da praia", "consultorio": "No consultório", "prefeitura": "Na prefeitura", "altar": "Na capela", "missa": "Na capela", "varrer_a_capela": "Na capela",
@@ -17,7 +18,7 @@ const WHERE := {"estaleiro": "No estaleiro", "ajudar_no_estaleiro": "No estaleir
 
 var world
 var chosen := ""
-var _faces := {}               # nome -> retrato
+var _drawn := 0                # o que esta desenhado: so refaz quando muda
 var _over := -1
 var _names: Array = Residents.ALL.keys()
 
@@ -25,37 +26,25 @@ var _names: Array = Residents.ALL.keys()
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	size = SIZE
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	for name: String in _names:      # um retrato por quadro, na primeira vez que se abre
-		if not _faces.has(name):
-			_faces[name] = _portrait(name)
-			break
 	if chosen == "":
 		for name: String in _names:
 			if Affection.knows(name) and (chosen == "" or Affection.points(name) > Affection.points(chosen)):
 				chosen = name
-	queue_redraw()
+	var now := hash([chosen, _over, Chat.bonds, Chat.met, Chat.gifts, Chat.scenes, DayNight.day, Story.step, _where(chosen) if chosen != "" else ""])
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
 
 
-func _portrait(name: String) -> ViewportTexture:
-	var look := ModularCharacter.new()
-	var root := Node3D.new()
-	root.add_child(look)
-	look.rotation.y = 0.35
-	var tall: float = Residents.ALL[name].shape.get("altura", 1.0)
-	var shot: ViewportTexture = world.backpack._shoot(root, 0.68 * tall, Vector3(0, 1.24 * tall, 0), Vector3(0, 0.06, 1.0), FACE)
-	look.apply_config(Residents.ALL[name])
-	look.play("parado", 1.0, 0.0)
-	var stage := root.get_parent() as SubViewport
-	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	get_tree().create_timer(0.4).timeout.connect(func() -> void:      # ja assentou na pose: a figura fica, o corpo vai embora
-		stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		root.queue_free())
-	return shot
+func _face(name: String, r: Rect2, tint := Color.WHITE) -> void:
+	var i := _names.find(name)
+	draw_texture_rect_region(FACES, r, Rect2(Vector2(i % COLUMNS, i / COLUMNS) * FACE, Vector2(FACE, FACE)), tint)
 
 
 func _card(i: int) -> Rect2:
@@ -91,13 +80,10 @@ func _draw() -> void:
 		Hotbar.well(self, r, i, i == _over or name == chosen)
 		if name == chosen:
 			Hotbar.blob(self, r.grow(-2), Vector4(8, 10, 13, 11), Color("#5a4334"), 0.4, i)
-		if _faces.has(name):
-			draw_texture_rect(_faces[name], Rect2(r.position + Vector2(13, 2), Vector2(62, 62)), false, Color.WHITE if known else Color(0.05, 0.03, 0.03, 0.75))
+		_face(name, Rect2(r.position + Vector2(13, 2), Vector2(62, 62)), Color.WHITE if known else Color(0.05, 0.03, 0.03, 0.75))
 		draw_string(font, r.position + Vector2(3, 78), _short(name) if known else "???", HORIZONTAL_ALIGNMENT_CENTER, CARD.x - 6, 13, ink if known else Color(ink, 0.4))
 		if known:
-			var step := 7.7 if Affection.weds(name) else 9.2
-			var wide := (Affection.most(name) - 1) * step + (step * 0.6 if Affection.weds(name) else 0.0)
-			Affection.row(self, Vector2(r.get_center().x - wide * 0.5, r.end.y - 11), 7.0 if Affection.weds(name) else 8.4, step, name)
+			Affection.row(self, Vector2(r.get_center().x, r.end.y - 11), 13.0, name)
 	_detail(Rect2(484, 14, SIZE.x - 502, SIZE.y - 32), font, ink)
 
 
@@ -112,18 +98,15 @@ func _detail(r: Rect2, font: Font, ink: Color) -> void:
 	var d: Dictionary = Lines.ALL[chosen]
 	var x := r.position.x + 8.0
 	var y := r.position.y
-	if _faces.has(chosen):
-		draw_texture_rect(_faces[chosen], Rect2(r.get_center().x - 52, y - 4, 104, 104), false)
+	_face(chosen, Rect2(r.get_center().x - 52, y - 4, 104, 104))
 	draw_string(font, Vector2(r.position.x, y + 122), d.nome, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, Color("#ffc46b"))
 	draw_multiline_string(font, Vector2(r.position.x + 4, y + 142), Residents.ALL[chosen].quem, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8, 14, 2, Color(ink, 0.75))
-	var step := 21.0
-	var wide := (Affection.most(chosen) - 1) * step + (step * 0.6 if Affection.weds(chosen) else 0.0)
-	Affection.row(self, Vector2(r.get_center().x - wide * 0.5, y + 186), 18.0, step, chosen)
+	Affection.row(self, Vector2(r.get_center().x, y + 184), 30.0, chosen)
 	y += 220.0
 	var today := [["Conversa de hoje", int(Chat.met.get(chosen, -1)) == DayNight.day], ["Presente de hoje", int(Chat.gifts.get(chosen, -1)) == DayNight.day]]
 	for t: Array in today:
 		draw_string(font, Vector2(x, y), t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(ink, 1.0 if t[1] else 0.7))
-		Affection.heart(self, Vector2(r.end.x - 18, y - 5), 14.0, 1.0 if t[1] else 0.0, Color("#8fbf6a"))
+		Affection.heart(self, Vector2(r.end.x - 18, y - 5), 17.0, 1.0 if t[1] else 0.0, Color("#8fbf6a"))
 		y += 25.0
 	draw_string(font, Vector2(x, y + 2), "Agora", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(ink, 0.7))
 	draw_string(font, Vector2(x + 60, y + 2), _where(chosen), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 78, 15, ink)

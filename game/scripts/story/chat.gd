@@ -34,14 +34,16 @@ func _ready() -> void:
 
 
 static func store() -> Dictionary:
-	return {"lacos": bonds, "dias": met, "presentes": gifts, "cenas": scenes, "pedidos": served, "gancho": sent, "jonah": asked, "aula": paid}
+	return {"lacos": bonds, "dias": met, "presentes": gifts, "vistas": scenes, "pedidos": served, "gancho": sent, "jonah": asked, "aula": paid}
 
 
 static func restore(from: Dictionary) -> void:
 	bonds = from.get("lacos", {})
 	met = from.get("dias", {})
 	gifts = from.get("presentes", {})
-	scenes = from.get("cenas", {})
+	scenes = from.get("vistas", {})
+	for name: String in from.get("cenas", {}):      # save de quando eram 8 coracoes: a primeira cena ja foi
+		scenes[name] = 1
 	served = from.get("pedidos", {})
 	sent = bool(from.get("gancho", false))
 	asked = bool(from.get("jonah", false))

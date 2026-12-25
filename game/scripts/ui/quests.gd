@@ -16,6 +16,7 @@ var world
 var _all: Array = []           # {id, title, goal, target}
 var _guiding := false
 var _over := -1
+var _drawn := 0                # o que esta desenhado: so refaz quando muda
 
 
 static func store() -> Dictionary:
@@ -119,7 +120,9 @@ func _process(_delta: float) -> void:
 				seen.append(id)
 	if before != _all.size():
 		_fit()
-	if visible:
+	var state := hash([_over, tracked, _all.map(func(q: Dictionary) -> String: return str(q.title) + str(q.goal))])
+	if visible and state != _drawn:
+		_drawn = state
 		queue_redraw()
 
 

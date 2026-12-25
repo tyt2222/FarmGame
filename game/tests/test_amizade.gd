@@ -1,6 +1,6 @@
 extends "res://tests/test.gd"
 ## Coracoes e presentes: as abas da mochila, o retrato de cada morador, dar um peixe da mao, o que cada um adora, o limite de um por
-## dia, encher ate 8 (10 com quem da para casar) e o save. amizade/cenas: as cenas especiais (amizade/cenas/rook: so a dele).
+## dia, encher ate 3 (5 com quem da para casar) e o save. amizade/cenas: as cenas especiais (amizade/cenas/rook: so a dele).
 
 const HER := "Marina Cole"
 
@@ -10,6 +10,12 @@ func run() -> void:
 	if args and args[0] == "cenas":
 		await _scenes(args[1] if args.size() > 1 else "")
 		return
+	if args and args[0] == "retratos":
+		await _portraits()
+		return
+	if args and args[0] == "peso":
+		await _weight()
+		return
 	DayNight.day = 1
 	DayNight.hour = 10.0
 	await wait(0.4)
@@ -17,7 +23,7 @@ func run() -> void:
 		check(Affection.LOVES.has(name) and Affection.LOVES[name][0].all(func(id: String) -> bool: return not Bag.kind(id).is_empty()), name + " adora alguma coisa")
 	for name: String in Routines.PLACES:
 		check(Friends.WHERE.has(name), "a aba sabe dizer onde fica " + name)
-	check(Affection.most(HER) == 10 and Affection.most("Ben Hale") == 8 and Affection.most("Nina Barlow") == 8, "10 coracoes so com quem da para casar")
+	check(Affection.most(HER) == 5 and Affection.most("Ben Hale") == 3 and Affection.most("Nina Barlow") == 3, "5 coracoes so com quem da para casar")
 	var b: Backpack = world.backpack
 	var f: Friends = b.friends
 	await key(KEY_TAB)
@@ -26,8 +32,8 @@ func run() -> void:
 	await photo("a_mochila")
 	await _tap(b._tab_at(1).get_center())
 	check(f.visible and not b.quests.visible, "a aba Amizades")
-	await wait(1.6)
-	check(f._faces.size() == 20, "os 20 retratos")
+	await wait(0.4)
+	check(Friends.FACES.get_size() == Vector2(Friends.COLUMNS, ceili(Residents.ALL.size() / float(Friends.COLUMNS))) * Friends.FACE, "um retrato para cada morador")
 	check(f.chosen == "Mayor Abel Thorne" or Affection.knows(f.chosen), "comeca em quem ja se conhece (%s)" % f.chosen)
 	await photo("b_amizades")
 	var i := f._names.find(HER)
@@ -45,9 +51,9 @@ func run() -> void:
 	check(not c._giftable(), "um presente por dia")
 	DayNight.day = 2
 	await wait(0.3)
-	Chat.bonds[HER] = 2
+	Chat.bonds[HER] = 8
 	await _gift(HER, "atum", 0, "c_presente")
-	check(int(Chat.bonds[HER]) == 2 + Affection.TALK + Affection.LOVED and Affection.hearts(HER) == 1, "o que ela adora vale mais, e enche um coracao")
+	check(int(Chat.bonds[HER]) == 8 + Affection.TALK + Affection.LOVED and Affection.hearts(HER) == 1, "o que ela adora vale mais, e enche um coracao")
 	DayNight.day = 3
 	await wait(0.3)
 	await _gift(HER, "cavala", 1)
@@ -56,8 +62,8 @@ func run() -> void:
 	for k in 80:
 		Affection.gain(HER, 3)
 		Affection.gain("Ben Hale", 3)
-	check(Affection.hearts(HER) == 10 and Affection.hearts("Ben Hale") == 8, "enche e para")
-	Chat.bonds.merge({"Jo Marsh": 15, "Lia Hart": 52, "Rook": 27, "Nina Barlow": 33, "Grandpa Jonah": 8}, true)
+	check(Affection.hearts(HER) == 5 and Affection.hearts("Ben Hale") == 3, "enche e para")
+	Chat.bonds.merge({"Jo Marsh": 15, "Lia Hart": 42, "Rook": 27, "Nina Barlow": 33, "Grandpa Jonah": 8}, true)
 	for name: String in ["Lia Hart", "Rook", "Nina Barlow", "Grandpa Jonah"]:
 		Chat.met[name] = 1
 	b.show_page(1)
@@ -71,7 +77,7 @@ func run() -> void:
 	Chat.restore({})
 	check(Affection.hearts(HER) == 0, "jogo novo sem amigos")
 	Chat.restore(kept)
-	check(Affection.hearts(HER) == 10 and int(Chat.gifts[HER]) == 2, "a amizade volta do save")
+	check(Affection.hearts(HER) == 5 and int(Chat.gifts[HER]) == 2, "a amizade volta do save")
 
 
 ## Convida ao conversar, leva ao lugar, acontece uma vez so e devolve o jogo.
@@ -94,7 +100,7 @@ func _scenes(only: String) -> void:
 		world.villagers.held[name] = true
 		await wait(0.2)
 		await put(v.look.global_position + Vector3(0, 0.05, 1.3))
-		check(world.hearts.ready(name), name + ": com dois, convida")
+		check(world.hearts.ready(name), name + ": com um, convida")
 		c.talk(name)
 		check(await until(func() -> bool: return c.choices.visible, 3.0), "o convite")
 		c.choices._choose(0)
@@ -117,8 +123,62 @@ func _scenes(only: String) -> void:
 			await press("acenar")
 			await wait(0.35)
 		check(not world.story.scene and world.camera.current and not player.busy, "e o jogo volta")
-		check(int(Chat.scenes.get(name, 0)) == 2 and Affection.points(name) == 12 + Affection.TALK + HeartScenes.PRIZE and not world.hearts.ready(name), "uma vez so (%d pontos)" % Affection.points(name))
+		check(int(Chat.scenes.get(name, 0)) == 1 and Affection.points(name) == 12 + Affection.TALK + HeartScenes.PRIZE and not world.hearts.ready(name), "uma vez so (%d pontos)" % Affection.points(name))
 		check(not world.villagers.held.has(name) and world.villagers.floor_at(player.position.x, player.position.z) > 0.0, "cada um segue o seu caminho")
+
+
+## amizade/retratos: fotografa os 20 e regrava assets/ui/moradores.png (refazer se o visual de alguem mudar; depois, importar).
+func _portraits() -> void:
+	var sheet := Image.create(Friends.COLUMNS * Friends.FACE, ceili(Residents.ALL.size() / float(Friends.COLUMNS)) * Friends.FACE, false, Image.FORMAT_RGBA8)
+	var i := 0
+	for name: String in Residents.ALL:
+		var look := ModularCharacter.new()
+		var root := Node3D.new()
+		root.add_child(look)
+		look.rotation.y = 0.35
+		var tall: float = Residents.ALL[name].shape.get("altura", 1.0)
+		var shot: ViewportTexture = world.backpack._shoot(root, 0.68 * tall, Vector3(0, 1.24 * tall, 0), Vector3(0, 0.06, 1.0), Friends.FACE)
+		look.apply_config(Residents.ALL[name])
+		look.play("parado", 1.0, 0.0)
+		var stage := root.get_parent() as SubViewport
+		stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		await wait(0.4)
+		await RenderingServer.frame_post_draw
+		var img := shot.get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(i % Friends.COLUMNS, i / Friends.COLUMNS) * Friends.FACE)
+		stage.queue_free()
+		i += 1
+	check(sheet.save_png("res://assets/ui/moradores.png") == OK, "grava os retratos")
+
+
+## amizade/peso: quantos ms de processador cada aba custa por quadro, a mais que a mochila fechada.
+func _weight() -> void:
+	for name: String in Residents.ALL:
+		Chat.met[name] = 0
+		Chat.bonds[name] = 20
+	var b: Backpack = world.backpack
+	var base := 0.0
+	for page: int in [-1, 0, 1, 2]:
+		if page >= 0:
+			b.open = false
+			var t := Time.get_ticks_usec()
+			b.show_page(page)
+			var worst := 0.0
+			for k in 25:
+				var q := Time.get_ticks_usec()
+				await get_tree().process_frame
+				worst = maxf(worst, (Time.get_ticks_usec() - q) / 1000.0)
+			print("TEMPO aba %d ao abrir: pior quadro %.0f ms, 25 quadros %.0f ms" % [page, worst, (Time.get_ticks_usec() - t) / 1000.0])
+		await wait(1.5)
+		var from := Time.get_ticks_usec()
+		for k in 90:
+			await get_tree().process_frame
+		var ms := (Time.get_ticks_usec() - from) / 90000.0
+		if page < 0:
+			base = ms
+		print("TEMPO aba %d: %.2f ms por quadro (%+.2f)" % [page, ms, ms - base])
+		check(ms - base < 1.5, "a aba %d nao pesa (%.2f ms a mais)" % [page, ms - base])
 
 
 func _hold(id: String) -> int:

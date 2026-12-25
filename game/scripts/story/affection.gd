@@ -1,9 +1,10 @@
 class_name Affection
 extends RefCounted
-## A amizade com cada morador, em coracoes: 8, ou 10 com quem da para casar. Nunca diminui. Os pontos ficam em Chat.bonds; quem os
+## A amizade com cada morador, em coracoes: BASE, e mais 2 especiais com quem da para casar. Nunca diminui. Os pontos ficam em Chat.bonds; quem os
 ## da e Chat._warm (conversa, presente, pedido, favor). O que cada um adora ganhar esta em LOVES; a aba e ui/friends.gd.
 
-const HEART := 6               # pontos por coracao
+const BASE := 3
+const HEART := 12              # pontos por coracao
 const TALK := 1                # uma vez por dia
 const GIFT := 1                # um presente por dia
 const LOVED := 3               # se for do que a pessoa adora
@@ -11,7 +12,7 @@ const RARE := 5                # ou um peixe raro
 const ASK := 3                 # pedido do quadro
 const FAVOR := 5
 const TASTES := 1              # coracoes para descobrir o que a pessoa adora
-const CLOSE := 2               # e para ouvir as falas de amizade
+const CLOSE := 1               # e para ouvir as falas de amizade
 ## quem -> [especies que adora, o que diz ao ganhar uma]
 const LOVES := {
 	"Ben Hale": [["robalo", "cavala"], "Rapaz, isso na brasa do estaleiro... Hoje eu janto feito rei!"],
@@ -40,7 +41,7 @@ const WONDER := ["Isso é... um *raro*? E você está dando para mim?!", "Nunca 
 
 
 static func most(name: String) -> int:
-	return 10 if weds(name) else 8
+	return BASE + 2 if weds(name) else BASE
 
 
 ## Da para casar com esta pessoa?
@@ -78,31 +79,61 @@ static func knows(name: String) -> bool:
 
 
 # ------------------------------------------------------------------ desenho
-## Um coracao de largura w; full: de 0 a 1, quanto dele esta cheio, de baixo para cima.
-static func heart(ci: CanvasItem, at: Vector2, w: float, full: float, ink: Color, empty := Color("#1c1210")) -> void:
-	if w < 3.0:      # nascendo: pequeno demais para desenhar
-		return
-	var shape := PackedVector2Array()
-	for i in 28:
-		var a := TAU * i / 28.0
-		shape.append(at + Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) * w / 32.0)
-	ci.draw_colored_polygon(shape, Color(empty, empty.a * ink.a))
-	if full >= 1.0:
-		ci.draw_colored_polygon(shape, ink)
-	elif full > 0.0:
-		var top := at.y + w * (0.53 - 0.9 * full)
-		var box := PackedVector2Array([Vector2(at.x - w, top), Vector2(at.x + w, top), Vector2(at.x + w, at.y + w), Vector2(at.x - w, at.y + w)])
-		for part in Geometry2D.intersect_polygons(shape, box):
-			if part.size() > 2:
-				ci.draw_colored_polygon(part, ink)
-	shape.append(shape[0])
-	ci.draw_polyline(shape, ink if full >= 1.0 else Color(Color("#8a7660"), ink.a), 1.0, true)
-
-
 const RED := Color("#e0564a")
 const PINK := Color("#f08bb0")        # os dois ultimos, de quem da para casar
+static var _shape := PackedVector2Array()
 
 
-static func row(ci: CanvasItem, from: Vector2, w: float, step: float, name: String) -> void:
+## O contorno de um coracao gordinho, de ponta redonda, com 1 de largura: dois circulos que descem ate um pequeno.
+static func _outline() -> PackedVector2Array:
+	if _shape.is_empty():
+		var side := Vector2(0.235, -0.13)
+		var big := 0.265
+		var tip := Vector2(0, 0.31)
+		var small := 0.12
+		var turn := (tip - side).angle() - acos((big - small) / side.distance_to(tip))      # onde o lado encosta nos dois
+		var cleft := -PI + acos(side.x / big)
+		var half := PackedVector2Array()
+		for k in 15:
+			half.append(side + Vector2.from_angle(lerpf(cleft, turn, k / 14.0)) * big)
+		for k in 5:
+			half.append(tip + Vector2.from_angle(lerpf(turn, PI * 0.5, k / 5.0)) * small)
+		_shape = half.duplicate()
+		for k in range(half.size() - 1, 0, -1):
+			_shape.append(Vector2(-half[k].x, half[k].y))
+	return _shape
+
+
+static func _fill(ci: CanvasItem, pts: PackedVector2Array, color: Color) -> void:
+	ci.draw_colored_polygon(pts, color)
+	pts.append(pts[0])
+	ci.draw_polyline(pts, color, 1.0, true)      # alisa a borda
+
+
+## Um coracao de largura w; full: de 0 a 1, quanto dele esta cheio, de baixo para cima.
+static func heart(ci: CanvasItem, at: Vector2, w: float, full: float, ink: Color) -> void:
+	if w < 3.0:      # nascendo: pequeno demais para desenhar
+		return
+	var a := ink.a
+	_fill(ci, Transform2D(0.0, Vector2(w, w), 0.0, at) * _outline(), Color(Color("#1a100d"), a))
+	var inner := Transform2D(0.0, Vector2(w, w) * 0.80, 0.0, at) * _outline()
+	_fill(ci, inner.duplicate(), Color(ink.darkened(0.72).lerp(Color("#5a463a"), 0.55), a))
+	if full >= 1.0:
+		_fill(ci, inner, ink)
+	elif full > 0.0:
+		var top := at.y + w * (0.345 - 0.66 * full)
+		var box := PackedVector2Array([Vector2(at.x - w, top), Vector2(at.x + w, top), Vector2(at.x + w, at.y + w), Vector2(at.x - w, at.y + w)])
+		for part in Geometry2D.intersect_polygons(inner, box):
+			if part.size() > 2:
+				ci.draw_colored_polygon(part, ink)
+	if full >= 1.0 and w >= 9.0:      # um brilho
+		ci.draw_circle(at + Vector2(-0.23, -0.17) * w, w * 0.075, Color(1, 1, 1, 0.55 * a), true, -1.0, true)
+
+
+## Os coracoes desta pessoa, centrados em mid.
+static func row(ci: CanvasItem, mid: Vector2, w: float, name: String) -> void:
+	var step := w * 1.12
+	var gap := w * 0.35
+	var x := mid.x - ((most(name) - 1) * step + (gap if weds(name) else 0.0)) * 0.5
 	for i in most(name):
-		heart(ci, from + Vector2(i * step + (step * 0.6 if i >= 8 else 0.0), 0), w, float(points(name) - i * HEART) / HEART, PINK if i >= 8 else RED, Color("#3a1c2a") if i >= 8 else Color("#1c1210"))
+		heart(ci, Vector2(x + i * step + (gap if i >= BASE else 0.0), mid.y), w, float(points(name) - i * HEART) / HEART, PINK if i >= BASE else RED)
