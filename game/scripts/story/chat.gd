@@ -338,7 +338,7 @@ func _shop(turn: int) -> void:
 		var held: bool = hand > 0 and not Bag.slots[hand].is_empty()
 		var kept := Bag.rares()
 		var n := Bag.count() - kept
-		var mine := {"text": "Vender o que está na mão", "on": held, "note": "nada na mão"}
+		var mine := {"text": "Vender o escolhido na barra", "on": held, "note": "nenhum peixe escolhido"}
 		if held:
 			mine.note = "%s%s" % [Fish.info(Bag.slots[hand].id).name, " ×%d" % Bag.slots[hand].kgs.size() if Bag.slots[hand].kgs.size() > 1 else ""]
 			mine.coins = Bag.worth(hand)
@@ -347,7 +347,7 @@ func _shop(turn: int) -> void:
 			all.note = "%d peixe%s" % [n, "s" if n > 1 else ""]
 			all.coins = Bag.worth_all()
 		if kept > 0:
-			all.note = "%d comuns, os raros ficam" % n if n > 0 else "raro só se vende na mão"
+			all.note = "%d comuns, os raros ficam" % n if n > 0 else "raro só se vende escolhido na barra"
 		match await _ask(turn, text, [mine, all, {"text": "Conversar"}, {"text": "Até logo"}]):
 			0:
 				var f := Fish.info(Bag.slots[hand].id)
@@ -571,7 +571,7 @@ func _warm(name: String, n: int) -> void:
 		Net.panel.toast("Amizade com %s: %d %s" % [Lines.ALL[name].com, h, "coração" if h == 1 else "corações"])
 
 
-## Com um peixe na mao, da para dar de presente: um por dia. No balcao da Lorraine peixe na mao e venda, e o do pedido e do pedido.
+## Com um peixe escolhido na barra, da para dar de presente: um por dia. No balcao da Lorraine ele e venda, e o do pedido e do pedido.
 func _giftable() -> bool:
 	if Story.step != Story.FREE or Bag.hand < 0 or int(gifts.get(who, -1)) == DayNight.day or who == "Lorraine Pike" and _working(who) or who == FirstCatch.WHO and not paid:
 		return false
@@ -583,7 +583,7 @@ func _giftable() -> bool:
 func _gift(turn: int) -> bool:
 	var id: String = Bag.slots[Bag.hand].id
 	var fish: String = Fish.info(id).name.to_lower()
-	if await _ask(turn, "Olá! O que você tem aí na mão?", [{"text": "É um presente: %s" % fish, "icon": Items.icons[id]}, {"text": "Nada, só vim conversar"}]) != 0:
+	if await _ask(turn, "Olá! O que você trouxe aí?", [{"text": "É um presente: %s" % fish, "icon": Items.icons[id]}, {"text": "Nada, só vim conversar"}]) != 0:
 		return false
 	Bag.give(id)
 	gifts[who] = DayNight.day

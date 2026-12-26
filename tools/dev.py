@@ -7,7 +7,7 @@
   python tools/dev.py aceitar casas/cecily              os defeitos de agora passam a ser os conhecidos
   python tools/dev.py testar [casas farol ...] [--fotos]  joga sozinho os testes de game/tests, varios ao mesmo tempo
   python tools/dev.py foto casas/cecily ["x,y,z>x,y,z>fov" ...]   fotos numa folha so: build/testes/<lugar>.png
-  python tools/dev.py folha poses/peixe [x_ robalo ...]   junta as fotos que um teste tirou (x_: so as com defeito)
+  python tools/dev.py folha poses/oficio [x_ robalo ...]   junta as fotos que um teste tirou (x_: so as com defeito)
   python tools/dev.py importar                          so a importacao do Godot
   python tools/dev.py abrir                             abre o jogo de verdade, para quem vai jogar
   python tools/dev.py tudo                              texturas, todos os modelos e importacao
@@ -52,7 +52,7 @@ MODELS = {
 for _h in HOMES:
     MODELS["casas/" + _h] = ("build_houses.py", "houses/" + _h, ["--apart", _h + "_int_", "--apart", _h + "_sotao_"])
 # erros que o Godot sempre da ao fechar, sem relacao com o jogo
-POSES = ["poses/" + g for g in ("oficio", "peixe-mulher", "peixe-homem", "vara-mulher", "vara-homem", "gancho", "barco", "clipes")]   # o verificador de animacao, um grupo por processo
+POSES = ["poses/" + g for g in ("oficio", "vara-mulher", "vara-homem", "gancho", "barco", "clipes")]   # o verificador de animacao, um grupo por processo
 NOISE = ("ObjectDB instances", "resources still in use", "leaked at exit", "RID allocations")
 
 
@@ -258,7 +258,7 @@ def tests(names):
 
 
 def sheet(folder, words):
-    """Junta as fotos de um teste numa so: folha poses/peixe [palavras que o nome deve ter]. So as com defeito: x_."""
+    """Junta as fotos de um teste numa so: folha poses/oficio [palavras que o nome deve ter]. So as com defeito: x_."""
     from PIL import Image
     path = os.path.join(OUT, re.sub(r"\W+", "_", folder))
     shots = sorted(f for f in os.listdir(path) if f.endswith(".png") and f != "folha.png" and (not words or any(w in f for w in words)))[:42]

@@ -1,8 +1,8 @@
 class_name Backpack
 extends Control
 ## Mochila no canto da tela (Tab ou clique abre), com tres abas: o inventario (Bag), as amizades (Friends) e as missoes (Quests).
-## No inventario, um clique passa o item da barra para
-## ela e de volta. Aqui tambem se fotografam os modelos que servem de icone.
+## No inventario, arrasta-se o item de um espaco para outro, da barra tambem; Shift e clique
+## manda direto para o outro lado. Aqui tambem se fotografam os modelos que servem de icone.
 
 const ICON := 104.0
 const COLUMNS := 8
@@ -25,6 +25,8 @@ var _drawn := 0              # o que esta desenhado: so refaz quando muda
 var _hover := false
 var _over := -1              # espaco sob o mouse
 var _tab := -1               # e a aba
+var _press := Vector2.ZERO    # onde o botao desceu
+var _ghost := Control.new()  # o item sob o mouse, enquanto e arrastado
 var _rod_icon: Node
 var _rod_code := -1
 
@@ -32,6 +34,10 @@ var _rod_code := -1
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	_ghost.mouse_filter = MOUSE_FILTER_IGNORE
+	_ghost.z_index = 10
+	_ghost.draw.connect(_draw_ghost)
+	add_child(_ghost)
 	for p: Control in [friends, quests]:
 		p.set("world", world)
 		p.visible = false
@@ -157,6 +163,11 @@ func _input(e: InputEvent) -> void:
 		show_page(2)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion:
+		if Hotbar.dragged >= 0:
+			if e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				_ghost.position = e.position
+			else:      # soltou fora da janela
+				_let_go()
 		_tab = -1
 		for i in TABS.size() if open else 0:
 			if _tab_at(i).has_point(e.position):
@@ -169,6 +180,9 @@ func _input(e: InputEvent) -> void:
 		for i in COLUMNS * ROWS if open and page == 0 else 0:
 			if _cell(i).has_point(e.position):
 				_over = i
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and Hotbar.dragged >= 0:
+		_drop(e.position)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 		if _button().has_point(e.position):
 			toggle()
@@ -178,10 +192,55 @@ func _input(e: InputEvent) -> void:
 				show_page(_which(e.position))
 				Sfx.play(self, "escolha", 0.5)
 			get_viewport().set_input_as_handled()
-		elif open and page == 0 and _panel().has_point(e.position):
-			if _over >= 0:
-				Bag.move(Hotbar.SLOTS + _over)
+		elif open and page == 0 and (_panel().has_point(e.position) or world.hotbar.slot_at(e.position) >= Bag.TOOLS):
+			_grab(_slot_at(e.position), e.position, e.shift_pressed)
 			get_viewport().set_input_as_handled()   # clique no painel nao joga a boia
+
+
+## O espaco de Bag neste ponto da tela, na mochila ou na barra, ou -1.
+func _slot_at(at: Vector2) -> int:
+	for i in COLUMNS * ROWS:
+		if _cell(i).grow(GAP * 0.5).has_point(at):
+			return Hotbar.SLOTS + i
+	return world.hotbar.slot_at(at)
+
+
+## Pega o item para arrastar; com Shift, ele vai direto para o outro lado.
+func _grab(i: int, at: Vector2, quick: bool) -> void:
+	if i < Bag.TOOLS or Bag.slots[i].is_empty():
+		return
+	if quick:
+		Bag.move(i)
+		Sfx.play(self, "escolha", 0.5)
+		return
+	Hotbar.dragged = i
+	_press = at
+	_ghost.position = at
+	_ghost.queue_redraw()
+
+
+## Solta: em outro espaco, muda ou troca; no mesmo da barra, escolhe; fora, volta para onde estava.
+func _drop(at: Vector2) -> void:
+	var from := Hotbar.dragged
+	var to := _slot_at(at)
+	_let_go()
+	if to == from and from < Hotbar.SLOTS and at.distance_to(_press) < 8.0:
+		world.hotbar.pick(from)
+	elif to >= Bag.TOOLS and to != from:
+		Bag.swap(from, to)
+		Sfx.play(self, "escolha", 0.5)
+
+
+func _let_go() -> void:
+	Hotbar.dragged = -1
+	_ghost.queue_redraw()
+
+
+func _draw_ghost() -> void:
+	if Hotbar.dragged >= 0:
+		var id: String = Bag.slots[Hotbar.dragged].get("id", "")
+		if Items.icons.has(id):
+			_ghost.draw_texture_rect(Items.icons[id], Rect2(Vector2.ONE * -SIDE * 0.55, Vector2.ONE * SIDE * 1.1), false)
 
 
 func _which(at: Vector2) -> int:
@@ -194,6 +253,8 @@ func _which(at: Vector2) -> int:
 func _process(delta: float) -> void:
 	if open and _away():
 		open = false
+	if Hotbar.dragged >= 0 and (not open or page != 0 or Bag.slots[Hotbar.dragged].is_empty()):
+		_let_go()
 	if friends.visible != (open and page == 1) or quests.visible != (open and page == 2) or quests.visible and quests.position.x != roundf((size.x - quests.size.x) * 0.5):
 		_turn()
 	_t = move_toward(_t, 1.0 if open else 0.0, delta * 7.0)
@@ -203,7 +264,7 @@ func _process(delta: float) -> void:
 	for s: Dictionary in Bag.slots:
 		if not s.is_empty() and not Items.icons.has(s.id):
 			Items.icons[s.id] = _shoot_long(FishModel.make_fish(s.id), 62.0, {"mini": 1.7, "ouro": 0.94}.get(Fish.rare(s.id), 0.78))
-	var now := hash([_t, _bump, _hover, _over, _tab, page, open, size, quests.fresh(), Bag.slots if _t > 0.0 and page == 0 else [], Items.icons.size()])
+	var now := hash([_t, _bump, _hover, _over, _tab, page, open, size, Hotbar.dragged, quests.fresh(), Bag.slots if _t > 0.0 and page == 0 else [], Items.icons.size()])
 	if now != _drawn:
 		_drawn = now
 		queue_redraw()
@@ -220,7 +281,7 @@ func _draw() -> void:
 			var cell := Vector2(i % COLUMNS, i / COLUMNS) * (SIDE + GAP)
 			Hotbar.well(self, Rect2(p.position + Vector2(14, 13) + cell, Vector2(SIDE, SIDE)), i, i == _over, _t)
 			Hotbar.item(self, Rect2(p.position + Vector2(14, 13) + cell, Vector2(SIDE, SIDE)), Hotbar.SLOTS + i, _t)
-		if open and _over >= 0:
+		if open and _over >= 0 and Hotbar.dragged < 0:
 			Hotbar.tip(self, _cell(_over), Bag.label(Hotbar.SLOTS + _over))
 	# a mochila, que da um pulinho ao abrir e cresce um pouco sob o mouse
 	var b := _button().grow((3.0 if _hover else 0.0) + 5.0 * sin(_bump * PI))

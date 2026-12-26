@@ -7,18 +7,18 @@ extends RefCounted
 ## way: o jeito de lutar (ver Fishing._temper); lift: grande, erguido acima da cabeca com as duas maos (os outros, pelo rabo com uma so);
 ## cell: o vulto dele em fish_shade.png (px).
 const ALL := [
-	{"id": "sardinha", "name": "Sardinha", "cm": [12, 24], "pull": 0.7, "weight": 5.0, "open": false, "fat": 9.5, "price": [5.0, 20.0], "tint": "#a9dcee", "way": "treme", "lift": false, "cell": [0, 0, 40, 20]},
-	{"id": "pargo", "name": "Pargo", "cm": [28, 55], "pull": 1.0, "weight": 3.0, "open": false, "fat": 17.5, "price": [14.0, 12.0], "tint": "#ff9478", "way": "mergulha", "lift": false, "cell": [40, 0, 40, 20]},
-	{"id": "robalo", "name": "Robalo", "cm": [40, 90], "pull": 1.2, "weight": 2.0, "open": false, "fat": 11.0, "price": [18.0, 10.0], "tint": "#ffd257", "way": "corre", "lift": false, "cell": [0, 20, 40, 20]},
-	{"id": "baiacu", "name": "Baiacu", "cm": [15, 32], "pull": 0.9, "weight": 2.0, "open": false, "fat": 27.0, "price": [16.0, 25.0], "tint": "#ffab4a", "way": "incha", "lift": false, "cell": [40, 20, 40, 20]},
-	{"id": "atum", "name": "Atum", "cm": [70, 160], "pull": 1.4, "weight": 3.0, "open": true, "fat": 16.0, "price": [45.0, 3.5], "tint": "#8db4ff", "way": "mergulha", "lift": true, "cell": [0, 40, 40, 20]},
-	{"id": "palhaco", "name": "Peixe-palhaço", "cm": [7, 13], "pull": 0.6, "weight": 1.5, "open": false, "fat": 20.0, "price": [18.0, 60.0], "tint": "#ff9a4d", "way": "treme", "lift": false, "cell": [40, 40, 40, 20]},
-	{"id": "cirurgiao", "name": "Cirurgião-azul", "cm": [14, 28], "pull": 0.85, "weight": 1.5, "open": false, "fat": 22.0, "price": [18.0, 30.0], "tint": "#6fa8ff", "way": "corre", "lift": false, "cell": [0, 60, 40, 20]},
-	{"id": "cavala", "name": "Cavala", "cm": [25, 48], "pull": 0.9, "weight": 3.0, "open": false, "fat": 9.0, "price": [9.0, 14.0], "tint": "#7fdccb", "way": "corre", "lift": false, "cell": [40, 60, 40, 20]},
-	{"id": "garoupa", "name": "Garoupa", "cm": [40, 110], "pull": 1.35, "weight": 1.2, "open": false, "fat": 17.0, "price": [28.0, 5.0], "tint": "#e0a070", "way": "mergulha", "lift": true, "cell": [0, 80, 40, 20]},
-	{"id": "moreia", "name": "Moreia", "cm": [60, 130], "pull": 1.15, "weight": 1.0, "open": false, "fat": 2.5, "price": [24.0, 10.0], "tint": "#e2c469", "way": "treme", "lift": true, "cell": [40, 80, 40, 20]},
-	{"id": "dourado", "name": "Dourado", "cm": [60, 130], "pull": 1.25, "weight": 2.5, "open": true, "fat": 7.5, "price": [30.0, 6.0], "tint": "#ffe05a", "way": "corre", "lift": true, "cell": [0, 100, 40, 20]},
-	{"id": "espada", "name": "Peixe-espada", "cm": [160, 320], "pull": 1.6, "weight": 0.9, "open": true, "fat": 6.0, "price": [90.0, 1.6], "tint": "#9fb6ff", "way": "mergulha", "lift": true, "cell": [0, 120, 80, 40]},
+	{"id": "sardinha", "name": "Sardinha", "cm": [12, 24], "pull": 0.7, "weight": 5.0, "open": false, "fat": 9.5, "price": [5.0, 20.0], "tint": "#a9dcee", "way": "treme", "cell": [0, 0, 40, 20]},
+	{"id": "pargo", "name": "Pargo", "cm": [28, 55], "pull": 1.0, "weight": 3.0, "open": false, "fat": 17.5, "price": [14.0, 12.0], "tint": "#ff9478", "way": "mergulha", "cell": [40, 0, 40, 20]},
+	{"id": "robalo", "name": "Robalo", "cm": [40, 90], "pull": 1.2, "weight": 2.0, "open": false, "fat": 11.0, "price": [18.0, 10.0], "tint": "#ffd257", "way": "corre", "cell": [0, 20, 40, 20]},
+	{"id": "baiacu", "name": "Baiacu", "cm": [15, 32], "pull": 0.9, "weight": 2.0, "open": false, "fat": 27.0, "price": [16.0, 25.0], "tint": "#ffab4a", "way": "incha", "cell": [40, 20, 40, 20]},
+	{"id": "atum", "name": "Atum", "cm": [70, 160], "pull": 1.4, "weight": 3.0, "open": true, "fat": 16.0, "price": [45.0, 3.5], "tint": "#8db4ff", "way": "mergulha", "cell": [0, 40, 40, 20]},
+	{"id": "palhaco", "name": "Peixe-palhaço", "cm": [7, 13], "pull": 0.6, "weight": 1.5, "open": false, "fat": 20.0, "price": [18.0, 60.0], "tint": "#ff9a4d", "way": "treme", "cell": [40, 40, 40, 20]},
+	{"id": "cirurgiao", "name": "Cirurgião-azul", "cm": [14, 28], "pull": 0.85, "weight": 1.5, "open": false, "fat": 22.0, "price": [18.0, 30.0], "tint": "#6fa8ff", "way": "corre", "cell": [0, 60, 40, 20]},
+	{"id": "cavala", "name": "Cavala", "cm": [25, 48], "pull": 0.9, "weight": 3.0, "open": false, "fat": 9.0, "price": [9.0, 14.0], "tint": "#7fdccb", "way": "corre", "cell": [40, 60, 40, 20]},
+	{"id": "garoupa", "name": "Garoupa", "cm": [40, 110], "pull": 1.35, "weight": 1.2, "open": false, "fat": 17.0, "price": [28.0, 5.0], "tint": "#e0a070", "way": "mergulha", "cell": [0, 80, 40, 20]},
+	{"id": "moreia", "name": "Moreia", "cm": [60, 130], "pull": 1.15, "weight": 1.0, "open": false, "fat": 2.5, "price": [24.0, 10.0], "tint": "#e2c469", "way": "treme", "cell": [40, 80, 40, 20]},
+	{"id": "dourado", "name": "Dourado", "cm": [60, 130], "pull": 1.25, "weight": 2.5, "open": true, "fat": 7.5, "price": [30.0, 6.0], "tint": "#ffe05a", "way": "corre", "cell": [0, 100, 40, 20]},
+	{"id": "espada", "name": "Peixe-espada", "cm": [160, 320], "pull": 1.6, "weight": 0.9, "open": true, "fat": 6.0, "price": [90.0, 1.6], "tint": "#9fb6ff", "way": "mergulha", "cell": [0, 120, 80, 40]},
 ]
 ## Os raros: um por cardume, de vez em quando. O id deles e "especie:raro" (info junta os dois), e assim cada um tem o seu
 ## espaco na mochila e nenhum pedido dos moradores leva um por engano. pull e worth multiplicam os da especie; cm: o
@@ -32,7 +32,7 @@ const RARE := {
 }
 const GOLD := "#ffc93a"
 ## O bau do tesouro: nao e peixe, nao vai para a mochila; as moedas saem na hora.
-const CHEST := {"id": "bau", "name": "Baú do tesouro", "cm": [60, 60], "pull": 1.2, "tint": "#ffd257", "way": "pesa", "lift": true, "cell": [40, 100, 40, 20]}
+const CHEST := {"id": "bau", "name": "Baú do tesouro", "cm": [60, 60], "pull": 1.2, "tint": "#ffd257", "way": "pesa", "cell": [40, 100, 40, 20]}
 const CHEST_ODDS := 0.07
 const CHEST_COINS := [[40, 120], [120, 280]]     # perto da praia, em alto-mar
 
@@ -57,7 +57,6 @@ static func info(id: String) -> Dictionary:
 	f.scale = (f.cm[0] + f.cm[1]) / (plain.cm[0] + plain.cm[1])      # quantas vezes o comprimento de um comum
 	f.pull = minf(plain.pull * r.pull, 1.95)
 	f.price = [plain.price[0] * r.worth, plain.price[1] * r.worth / pow(f.scale, 3.0)]      # o que um comum vale, vezes worth
-	f.lift = plain.lift and rare(id) != "mini" or rare(id).begins_with("gigante") and f.cm[0] > 60.0      # os gigantes, com as duas maos
 	if golden(id):
 		f.tint = GOLD
 	_rares[id] = f

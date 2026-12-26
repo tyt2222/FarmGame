@@ -41,7 +41,6 @@ var backpack := Backpack.new()
 var clock := Clock.new()
 var purse := Purse.new()
 var compass := Compass.new()
-var held := HeldFish.new()
 var chat := Chat.new()
 var jonah := FirstCatch.new()
 var hearts := HeartScenes.new()
@@ -123,8 +122,6 @@ func _ready() -> void:
 	hook.hauled.connect(func(_wood: int, _coins: int) -> void:
 		backpack.bump()
 		SaveGame.store(self))
-	held.look = player.look
-	add_child(held)
 	if not started:
 		_wait_for_player(true)
 		menu = MainMenu.new()
@@ -182,8 +179,6 @@ func _process(delta: float) -> void:
 		last_position = player.position
 	sea.step(delta)
 	Music.place = _song()
-	var arms_free := not (player.busy or player.boat or player.standing or player.seated or player.acting or player.ship) and fishing.state == Fishing.S.AWAY and hook.state == Hook.S.AWAY
-	held.hold(str(Bag.slots[Bag.hand].id) if arms_free and Bag.hand > 0 and not Bag.slots[Bag.hand].is_empty() else "", (Bag.slots[Bag.hand].get("kgs", [0.0]) as Array).max())
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = 0.25

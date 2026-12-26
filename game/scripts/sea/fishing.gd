@@ -21,7 +21,6 @@ const RED := 0.75               # tensao em que a linha fica vermelha
 const SNAP_TIME := 0.8          # segurando no maximo por isso, arrebenta
 const LAND_AT := 1.6            # perto assim, o peixe esta na mao
 const ESCAPE := 4.0             # afastou isso alem de onde fisgou, fugiu
-const RAISE := 0.32             # segundos ate la em cima
 const ANY := "robalo"              # o vulto quando nao ha cardume
 const BURST := {"treme": 0.9, "corre": 1.6, "incha": 1.9, "mergulha": 1.5, "pesa": 0.0}      # quanto dura cada arrancada
 const TIRED := 1.5                # depois dela cansa: hora de puxar
@@ -61,7 +60,7 @@ var _roll := 0.3
 var _bend := 0.0
 var _bend_v := 0.0
 var _pace := 0.0                           # com a vara no ombro: 0.5 andando, 1 correndo
-var _left := 0.0                           # quanto a mao esquerda segue a vara (ou o peixe)
+var _left := 0.0                           # quanto a mao esquerda segue a vara
 var _spin := 0.0
 var _target := Vector3.ZERO                 # onde o mouse aponta, ja dentro do alcance
 var _aim := Vector3.FORWARD
@@ -449,7 +448,7 @@ func _enter(next: S) -> void:
 			else:
 				ui.show_card(_catch, Bag.add(_catch.id, _catch.kg))
 			ui.shine = _prize_at
-			film.call(_eye, func() -> Vector3: return _seen(look.global_transform * Vector3(0, 1.30 if _catch.id != Fish.CHEST.id else 1.75, 0)))
+			film.call(_eye, func() -> Vector3: return _seen(look.global_transform * Vector3(0, _aim_up(), 0)))
 		S.LOST:
 			look.play("pescar_triste", 1.0, 0.2)
 			_release_spot()
@@ -550,19 +549,32 @@ func _process(delta: float) -> void:
 	_sound_reel()
 
 
-## De frente para quem ergue o peixe, um pouco de lado e acima do chao.
+## A altura da cena (m) para caberem o nome em cima, o peixe e o corpo ate a cintura; e onde fica o meio dela.
+func _frame() -> float:
+	return maxf(1.6, (_top_of() - 0.7) / 0.7)
+
+
+func _aim_up() -> float:
+	return _top_of() - 0.2 * _frame()
+
+
+## O alto do que foi pescado, acima da cabeca (o bau, de tampa aberta).
+func _top_of() -> float:
+	return 2.4 if _catch.id == Fish.CHEST.id else 2.0 * FishModel.float_at(_catch.id, _size()).y - FishModel.FLOAT
+
+
+## De frente para quem pescou o peixe, um pouco de lado e acima do chao.
 func _eye() -> Vector3:
-	var p := _seen(player.look.global_transform * Vector3(0.75, 1.50, 3.9) if _catch.id != Fish.CHEST.id else player.look.global_transform * Vector3(0.75, 1.75, 4.9))
+	var tall := _frame()
+	var p := _seen(player.look.global_transform * Vector3(0.75, _aim_up() + 0.2, tall / 0.41))
 	return Vector3(p.x, maxf(p.y, ground.call(p.x, p.z) + 0.7), p.z)
 
 
 func _prize_at() -> Vector3:
-	if not _lifts():
-		return _fish_mesh.global_transform * _fish_mesh.get_aabb().get_center() if _fish_mesh else _seen(player.look.global_transform * _fish_hand())
-	return _seen(player.look.skeleton.global_transform * (FishModel.lift_at(_catch.id, _lift_size()) + (Vector3.UP * 0.2 if _catch.id == Fish.CHEST.id else Vector3.ZERO)))
+	return _seen(player.look.skeleton.global_transform * (FishModel.float_at(_catch.id, _size()) + (Vector3.UP * 0.2 if _catch.id == Fish.CHEST.id else Vector3.ZERO)))
 
 
-## O peixe erguido vai para a mochila.
+## O peixe mostrado vai para a mochila.
 func _drop_fish() -> void:
 	ui.hide_card()
 	unfilm.call()
@@ -881,9 +893,9 @@ func _rod_goal() -> Dictionary:
 			front.bend = 0.3 + 0.65 * tension + (0.07 * sin(_t * 40.0) if tension >= RED else 0.0)
 			front.rate = 14.0
 		S.LAND:
-			return {"pos": Vector3(-0.14, 0.88, 0.15), "pitch": -0.15, "roll": 0.18, "bend": 0.5 * maxf(0.0, 1.0 - _t * 2.5), "rate": 13.0, "left": 1.0 if _t > 0.4 else 0.0}
+			return {"pos": Vector3(-0.14, 0.88, 0.15), "pitch": -0.15, "roll": 0.18, "bend": 0.5 * maxf(0.0, 1.0 - _t * 2.5), "rate": 13.0, "left": 0.0}
 		S.SHOW:
-			shoulder.left = 1.0
+			shoulder.left = 0.0
 			return shoulder
 		S.LOST:
 			front.pitch = 1.05
@@ -938,15 +950,8 @@ func _chest() -> Transform3D:
 func _hold() -> Dictionary:
 	var sk := player.look.skeleton
 	var moved := _chest()
-	var up := smoothstep(0.0, RAISE, _t) if state == S.SHOW and _lifts() else 0.0      # erguendo o peixe com as duas maos: a vara some
 	var step := _step()
-	_rod.transform = Transform3D((Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch + 0.10 * step)).scaled(Vector3.ONE * (1.0 if up <= 0.0 else 0.01)), moved * (_pos - Vector3(0, 0.026, 0.024) * step))
-	if state == S.SHOW and _lifts():
-		var both := FishModel.lift_grips(sk, _catch.id, _lift_size())
-		for hand: String in both:
-			var low := sk.global_transform * (moved * (_pos if hand == "R" else _fish_hand()))
-			both[hand].point = low.lerp(both[hand].point, up)
-		return both
+	_rod.transform = Transform3D(Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, _pitch + 0.10 * step), moved * (_pos - Vector3(0, 0.026, 0.024) * step))
 	var t := _rod.global_transform
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
@@ -956,26 +961,13 @@ func _hold() -> Dictionary:
 		out.R.slant = 0.3 * _pace
 		out.R.bend = 0.58
 	if _left > 0.0:
-		if state in [S.LAND, S.SHOW]:
-			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face * Vector3(-0.5, 0.1, 1)}
-		else:
-			var c := _crank.global_transform
-			out["L"] = {"point": c * RodParts.KNOBS[_parts[1]], "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "stretch": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
+		var c := _crank.global_transform
+		out["L"] = {"point": c * RodParts.KNOBS[_parts[1]], "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "stretch": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
 	return out
 
 
-func _fish_hand() -> Vector3:  # onde a mao esquerda ergue o peixe
-	if not _lifts():      # pelo rabo, na altura do rosto, um pouco para o lado
-		return Vector3(0.31, 1.13, 0.24)
-	return Vector3(0.25, 1.02, 0.31)
-
-
-func _lifts() -> bool:
-	return _catch.get("lift", false)
-
-
-func _lift_size() -> float:
-	return 1.0 if _catch.id == Fish.CHEST.id else FishModel.lift_size(_catch.id, _cm())
+func _size() -> float:
+	return 1.0 if _catch.id == Fish.CHEST.id else FishModel.show_size(_catch.id, _cm())
 
 
 func _cm() -> float:
@@ -1036,38 +1028,29 @@ func _move_bobber(delta: float) -> void:
 func _move_fish() -> void:
 	if not _fish_mesh:
 		return
-	var hand := _seen(player.look.skeleton.global_transform * (_chest() * _fish_hand()))
+	# sai do mar num arco e para acima da cabeca, deitado de lado para a camera, sem ninguem segurar
+	var chest: bool = _catch.id == Fish.CHEST.id
 	var face := player.look.get_global_transform_interpolated().basis.orthonormalized()
-	var swing := (0.30 * exp(-_t * 2.5) if state == S.SHOW else 0.2) * sin(_t * (5.0 if state == S.SHOW else 8.0))
-	var hung := Transform3D(face * Basis(Vector3.BACK, swing) * Basis(Vector3.UP, 0.12 * sin(_t * 3.0) * exp(-_t * 2.5)), hand)      # grande: pela boca, antes de erguer
-	if _catch.id == Fish.CHEST.id:
-		hung = Transform3D(face, hand - face * Vector3(0.1, 0.1, -0.1))
-	elif not _lifts():
-		hung = FishModel.by_tail(_catch.id, hand, face, swing * 0.6, FishModel.hang_size(_catch.id, _cm()))
+	var size := _size()
+	var top := _seen(player.look.skeleton.global_transform * FishModel.float_at(_catch.id, size))
+	var lying := face if chest else face * FishModel.swim_basis(Vector3.LEFT)
+	var middle := Vector3.ZERO if chest else _fish_mesh.get_aabb().get_center()
+	var k := 1.0
+	var turn := (face * Basis(Vector3.BACK, 0.05 * sin(_t * 1.9)) * face.inverse() * lying).get_rotation_quaternion()
+	var p := top + Vector3.UP * (0.02 * sin(_t * 2.3) - 0.09 * exp(-_t * 5.0) * sin(_t * 13.0))      # assenta e fica boiando no ar
 	if state == S.LAND:
-		var k := clampf(_t / 0.8, 0.0, 1.0)
-		var arc := func(u: float) -> Vector3: return _from.lerp(hung.origin, u) + Vector3.UP * 4.4 * u * (1.0 - u)
-		var p: Vector3 = arc.call(k)
+		k = clampf(_t / 0.8, 0.0, 1.0)
+		var arc := func(u: float) -> Vector3: return _from.lerp(top, u) + Vector3.UP * 4.0 * u * (1.0 - u)
+		p = arc.call(k)
 		var dir: Vector3 = (arc.call(k + 0.03) - p).normalized()
-		var fly := face * Basis(Vector3.RIGHT, _t * 1.2 * (1.0 - k)) if _catch.id == Fish.CHEST.id else FishModel.swim_basis(dir)
-		var turn := fly.get_rotation_quaternion().slerp(hung.basis.get_rotation_quaternion(), smoothstep(0.45, 1.0, k))
-		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, hung.basis.get_scale().x, k)), p)
-	elif not _lifts():
-		_fish_mesh.global_transform = hung
-	else:       # da mao para cima da cabeca, deitado de lado para a camera, passando um pouco e assentando
-		var k := clampf(_t / RAISE, 0.0, 1.0)
-		var over := 1.0 + 2.4 * pow(k - 1.0, 3.0) + 1.4 * pow(k - 1.0, 2.0)
-		var size := _lift_size()
-		var top := _seen(player.look.skeleton.global_transform * (FishModel.lift_at(_catch.id, size)))
-		var lying := face if _catch.id == Fish.CHEST.id else face * FishModel.laid(_catch.id, size)
-		var turn := hung.basis.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), smoothstep(0.0, 0.8, k))
-		var middle := Vector3.ZERO if _catch.id == Fish.CHEST.id else _fish_mesh.get_aabb().get_center()
-		_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, size, k)), hand.lerp(top, over) + face.z * 0.18 * sin(PI * k)) * Transform3D(Basis.IDENTITY, -middle * k)
+		var fly := face * Basis(Vector3.RIGHT, _t * 1.2 * (1.0 - k)) if chest else FishModel.swim_basis(dir)
+		turn = fly.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), smoothstep(0.45, 1.0, k))
+	_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, size, k)), p) * Transform3D(Basis.IDENTITY, -middle * k)
 	if _catch.id == Fish.CHEST.id:
 		var open := smoothstep(0.6, 0.95, _t) if state == S.SHOW else 0.0
 		(_fish_mesh.get_node("tampa") as Node3D).rotation.x = -1.75 * open - 0.06 * open * sin(_t * 9.0) * exp(-_t)
 		return
-	# no ar ele se debate; na mao, sossega logo
+	# no arco ele se debate; la em cima, sossega logo
 	_fish_mesh.set_blend_shape_value(0, sin(_t * 24.0) * (0.9 if state == S.LAND else 0.6 * exp(-_t * 5.0)))
 
 

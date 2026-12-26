@@ -11,7 +11,7 @@ const TOOL := ["vara", "gancho"]     # o que vai em cada um deles, depois de gan
 static var coins := 0
 static var tools: Array = []           # as ferramentas que ja ganhou (TOOL)
 static var slots: Array = _empty()     # {}, {id, kgs: pesos} ou {id, n}
-static var hand := -1                  # espaco do peixe que esta na mao, ou -1
+static var hand := -1                  # espaco do peixe escolhido na barra (para vender ou dar), ou -1
 static var records := {}               # especie -> maior peso
 
 
@@ -112,7 +112,7 @@ static func worth_all() -> int:
 	return sum
 
 
-## Vende o que esta no espaco; -1 vende todos os comuns: um raro so se vende na mao. Devolve as moedas.
+## Vende o que esta no espaco; -1 vende todos os comuns: um raro so se vende escolhido. Devolve as moedas.
 static func sell(i := -1) -> int:
 	var paid := 0
 	for k in SLOTS:
@@ -144,6 +144,15 @@ static func move(i: int) -> void:
 			slots[k] = slots[i]
 			slots[i] = {}
 			return
+
+
+## Arrastado de um espaco para outro; se la ja tem algo, os dois trocam de lugar.
+static func swap(from: int, to: int) -> void:
+	if from == to or mini(from, to) < TOOLS or slots[from].is_empty():
+		return
+	var was: Dictionary = slots[to]
+	slots[to] = slots[from]
+	slots[from] = was
 
 
 static func label(i: int) -> String:

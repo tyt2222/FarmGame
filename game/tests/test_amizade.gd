@@ -202,7 +202,7 @@ func _gift(name: String, id: String, k: int, shot := "") -> void:
 	var f := v.look.global_basis.z
 	await put(v.look.global_position + Vector3(f.x, 0.05, f.z).normalized() * 1.3)
 	c.talk(name)
-	check(await until(func() -> bool: return c.choices.visible, 3.0) and c.choices.options[0].text.begins_with("É um presente"), "com o peixe na mao, da para dar")
+	check(await until(func() -> bool: return c.choices.visible, 3.0) and c.choices.options[0].text.begins_with("É um presente"), "com o peixe escolhido, da para dar")
 	await wait(0.4)
 	if shot != "":
 		await photo(shot)

@@ -1,5 +1,5 @@
 extends "res://tests/test.gd"
-## Conversa sem cena, peixe nos bracos, venda na peixaria, pedidos, moedas, bussola e o que vai para o save.
+## Conversa sem cena, mochila, venda na peixaria, pedidos, moedas, bussola e o que vai para o save.
 
 
 func run() -> void:
@@ -8,39 +8,54 @@ func run() -> void:
 	DayNight.day = 0
 	DayNight.hour = 9.6
 	await wait(0.3)
-	# peixe nos bracos
+	# peixe fica na mochila: escolher na barra nao poe nada na mao
 	Bag.add("robalo", 4.2)
 	Bag.add("robalo", 2.1)
 	Bag.add("atum", 54.3)
-	Bag.add("sardinha", 0.08)
+	Bag.stow("madeira", 7)
 	check(Bag.slots[2].kgs.size() == 2 and Bag.slots[3].id == "atum", "peixes iguais dividem o espaco")
+	var parts: int = player.look.skeleton.get_child_count()
 	await key(KEY_4)
 	await wait(0.6)
-	check(world.held.id == "atum", "o peixe escolhido na barra vai para os bracos")
-	for id: String in ["atum", "robalo", "sardinha"]:
-		if Bag.slots[world.hotbar.picked].id != id:
-			world.hotbar.pick({"atum": 3, "robalo": 2, "sardinha": 4}[id])
-		await wait(0.6)
-		await _portrait(id)
-	hold("cima")
-	await wait(0.8)
-	await _portrait("andando")
-	hold("cima", false)
+	check(Bag.hand == 3 and player.look.skeleton.get_child_count() == parts, "o peixe escolhido na barra nao vai para a mao")
 	await photo("tela")
-	await wait(0.6)
-	check(world.held.id != "" and world.held._grip.reach_error < 0.05, "as maos alcancam o peixe (%.3f)" % world.held._grip.reach_error)
-	await press("vara")
-	check(world.held.id == "", "com a vara na mao o peixe sai dos bracos")
-	await press("vara")
-	# mochila
+	await key(KEY_4)
+	# mochila: arrastar, trocar e Shift + clique
+	var b: Backpack = world.backpack
 	await key(KEY_TAB)
-	world.hotbar.pick(3)
-	check(Bag.slots[3].is_empty() and Bag.slots[Bag.BAR].id == "atum", "com a mochila aberta o clique guarda nela")
 	await wait(0.4)
-	await photo("mochila")
-	Bag.move(Bag.BAR)
-	check(Bag.slots[3].id == "atum", "e tira dela")
+	await _drag(3, Bag.BAR + 9, "arrasta")
+	check(Bag.slots[3].is_empty() and Bag.slots[Bag.BAR + 9].id == "atum", "arrasta da barra para a mochila")
+	await _drag(Bag.BAR + 9, 5)
+	check(Bag.slots[5].id == "atum" and Bag.slots[Bag.BAR + 9].is_empty(), "e da mochila para a barra")
+	await _drag(5, 2)
+	check(Bag.slots[2].id == "atum" and Bag.slots[5].id == "robalo" and Bag.slots[5].kgs.size() == 2, "em cima de outro, os dois trocam")
+	await _drag(Bag.BAR, 4)
+	check(Bag.slots[4].id == "madeira" and Bag.slots[4].n == 7, "madeira tambem")
+	await _drag(4, 0)
+	check(Bag.slots[4].id == "madeira" and Bag.slots[0].is_empty(), "o lugar da vara nao recebe nada")
+	await _drag(4, -1)
+	check(Bag.slots[4].id == "madeira" and Hotbar.dragged < 0, "solto fora, volta para o lugar")
+	await _shift(4)
+	check(Bag.slots[4].is_empty() and Bag.slots[Bag.BAR].id == "madeira", "Shift e clique guarda na hora")
+	await _shift(Bag.BAR)
+	check(Bag.slots[3].id == "madeira" and Bag.slots[Bag.BAR].is_empty(), "e traz de volta")
+	await _mouse(_spot(3), true)
 	await key(KEY_TAB)
+	await wait(0.2)
+	check(not b.open and Hotbar.dragged < 0 and Bag.slots[3].id == "madeira", "fechar no meio nao perde o item")
+	await _mouse(_spot(3), false)
+	Bag.spend("madeira", 7)
+	await key(KEY_TAB)
+	await _drag(2, 3)
+	await _drag(5, 2)
+	await _mouse(_spot(3), true)
+	await _mouse(_spot(3), false)
+	check(Bag.hand == 3 and Bag.slots[3].id == "atum", "clique sem arrastar escolhe na barra")
+	await photo("mochila")
+	await key(KEY_TAB)
+	await key(KEY_4)
+	Bag.add("sardinha", 0.08)
 	await _street(c)
 	await _shop(c)
 	await _favor(c)
@@ -48,9 +63,41 @@ func run() -> void:
 	_save()
 
 
-func _portrait(name: String) -> void:
-	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
-	await photo("braco_" + name, t * Vector3(0.9, 1.35, 2.0), t * Vector3(0, 0.8, 0), 40.0)
+## O meio do espaco i de Bag na tela; -1: fora de tudo.
+func _spot(i: int) -> Vector2:
+	if i < 0:
+		return Vector2(60, 300)
+	return world.hotbar.global_position + world.hotbar._slot(i).get_center() if i < Bag.BAR else world.backpack._cell(i - Bag.BAR).get_center()
+
+
+func _mouse(at: Vector2, down: bool, shift := false) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.shift_pressed = shift
+	e.position = get_viewport().get_screen_transform() * at
+	e.global_position = e.position
+	Input.parse_input_event(e)
+	await wait(0.05)
+
+
+func _drag(from: int, to: int, shot := "") -> void:
+	await _mouse(_spot(from), true)
+	for k in 4:
+		var e := InputEventMouseMotion.new()
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		e.position = get_viewport().get_screen_transform() * _spot(from).lerp(_spot(to), (k + 1) / 4.0)
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		await wait(0.03)
+		if k == 2 and shot != "":
+			await photo(shot)
+	await _mouse(_spot(to), false)
+
+
+func _shift(i: int) -> void:
+	await _mouse(_spot(i), true, true)
+	await _mouse(_spot(i), false, true)
 
 
 ## Fica na frente do corpo, a esta distancia, olhando para ele.
@@ -114,7 +161,7 @@ func _shop(c: Chat) -> void:
 	await _meet(her, 1.75)
 	await key(KEY_4)
 	await wait(0.4)
-	check(Bag.hand == 3 and world.held.id == "atum", "atum nos bracos dentro da loja")
+	check(Bag.hand == 3 and Bag.slots[3].id == "atum", "atum escolhido na barra dentro da loja")
 	check(c.hint == "E  conversar com a Lorraine", "da para falar por cima do balcao (%s)" % c.hint)
 	await press("acenar")
 	await wait(2.2)
@@ -122,9 +169,9 @@ func _shop(c: Chat) -> void:
 	await photo("venda")
 	var due := Bag.worth(3)
 	await press("acenar")
-	check(Bag.coins == due and Bag.slots[3].is_empty(), "vende o que esta na mao (%d moedas)" % due)
+	check(Bag.coins == due and Bag.slots[3].is_empty(), "vende o escolhido (%d moedas)" % due)
 	await wait(0.5)
-	check(c.choices.visible and not c.choices.options[0].on and c.choices._at == 1, "sem nada na mao so da para vender todos")
+	check(c.choices.visible and not c.choices.options[0].on and c.choices._at == 1, "sem nada escolhido so da para vender todos")
 	await photo("venda_2")
 	due += Bag.worth_all()
 	await press("acenar")

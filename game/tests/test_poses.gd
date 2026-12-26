@@ -1,8 +1,8 @@
 extends "res://tests/test_pesca.gd"
 ## Todas as poses do jogo em que a mao segura alguma coisa, medidas quadro a quadro (pose_check.gd): pulso, torcao, cotovelo,
-## alcance, partes que se atravessam e trancos. poses/peixe, poses/vara, poses/oficio, poses/barco, poses/clipes: so um grupo;
-## um terceiro nome filtra (poses/peixe/robalo). Com --fotos, as poses com defeito no pior quadro (x_), de frente e de
-## lado; filtrando, tambem as certas. Depois: dev.py folha poses/peixe.
+## alcance, partes que se atravessam e trancos. poses/vara, poses/oficio, poses/barco, poses/clipes: so um grupo;
+## um terceiro nome filtra (poses/oficio/limpar). Com --fotos, as poses com defeito no pior quadro (x_), de frente e de
+## lado; filtrando, tambem as certas. Depois: dev.py folha poses/oficio.
 
 const PoseCheck := preload("res://tests/pose_check.gd")
 const BODIES := {
@@ -16,8 +16,8 @@ var _bodies: Array = BODIES.keys()
 
 
 func run() -> void:
-	var groups := {"peixe": _held_fish, "vara": _rod_poses, "gancho": _hook_poses, "oficio": _trades, "barco": _helm, "clipes": _clips}
-	# peixe-homem: o grupo num corpo so, para dividir em processos
+	var groups := {"vara": _rod_poses, "gancho": _hook_poses, "oficio": _trades, "barco": _helm, "clipes": _clips}
+	# vara-homem: o grupo num corpo so, para dividir em processos
 	var only := args[0].get_slice("-", 0) if args else ""
 	if only and "-" in args[0]:
 		_bodies = [args[0].get_slice("-", 1)]
@@ -75,29 +75,7 @@ func _dress(body: String) -> void:
 
 
 # ------------------------------------------------------------------ grupos
-const RARES := ["sardinha:gigante", "pargo:gigante", "robalo:gigante", "atum:gigante", "garoupa:gigante", "moreia:gigante", "espada:gigante", "atum:mini", "palhaco:mini"]
-const BIGGEST := ["robalo maior", "atum maior", "garoupa maior", "moreia maior", "dourado maior", "espada maior"]      # o maior de cada
-
-
-func _held_fish() -> void:
-	await put(world.shore._pier * Vector3(0, 0.9, world.shore.END - 0.5))
-	player.set_physics_process(false)
-	for body: String in _bodies:
-		await _dress(body)
-		var held := HeldFish.new()
-		held.look = player.look
-		player.look.add_child(held)
-		for id: String in Fish.ALL.map(func(x: Dictionary) -> String: return x.id) + RARES + BIGGEST:
-			var kind := Fish.info(id.trim_suffix(" maior"))
-			held.hold(kind.id, kind.fat * pow(kind.cm[1] * 0.01, 3.0) if id.ends_with(" maior") else 0.0)
-			for gait: String in ["parado", "andar", "correr"]:
-				player.look.play(gait, 1.0, 0.0)
-				await wait(0.1)
-				await _try("peixe %s %s %s" % [id, gait, body], player.look, held._grip, [held._mesh], 45)
-		held._grip.queue_free()
-		if held._mesh:
-			held._mesh.queue_free()
-		held.queue_free()
+const RARES := ["sardinha:gigante", "atum:gigante", "espada:gigante", "atum:mini"]
 
 
 func _rod_poses() -> void:

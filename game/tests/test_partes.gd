@@ -115,7 +115,7 @@ func _effects() -> void:
 	check(told.size() == Fishing.TOLD and int(told[25]) == RodParts.code(), "e vai para os amigos")
 	# um bau com peca
 	_reset()
-	f._catch = {"id": "bau", "name": "Baú do tesouro", "cm": [60, 60], "pull": 1.2, "tint": "#ffd257", "way": "pesa", "lift": true, "big": 0.5, "size": 60, "kg": 0.0, "coins": 50, "part": "molinete_2"}
+	f._catch = {"id": "bau", "name": "Baú do tesouro", "cm": [60, 60], "pull": 1.2, "tint": "#ffd257", "way": "pesa", "big": 0.5, "size": 60, "kg": 0.0, "coins": 50, "part": "molinete_2"}
 	f._bob_at = player.look.global_position + Vector3(0, -0.5, 2.0)
 	f._spot = world.spots.spots[0]
 	f._enter(f.S.LAND)

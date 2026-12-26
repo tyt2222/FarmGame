@@ -511,7 +511,7 @@ func _about_me() -> Dictionary:
 	var out := {"t": Time.get_ticks_msec() * 0.001, "at": world.houses.inside, "f": 0, "p": look.global_position, "y": look.global_rotation.y,
 		"a": look._anim, "v": look.anim.get_playing_speed() if look.anim.is_playing() else 1.0,
 		"s": PackedFloat32Array([s.position.x, s.position.z, s.rotation.y, s.speed, 1.0 if s.steering else 0.0, s._want.x]),
-		"k": PackedFloat32Array(), "b": PackedFloat32Array(), "r": world.fishing.tell(), "h": world.fishing.caught() if world.fishing.state != Fishing.S.AWAY else world.held.id, "c": "", "n": 0, "w": Refit.code(), "m": Furniture.tell_deck(), "o": int(world.fishing._spot.get("id", 0))}
+		"k": PackedFloat32Array(), "b": PackedFloat32Array(), "r": world.fishing.tell(), "h": world.fishing.caught() if world.fishing.state != Fishing.S.AWAY else "", "c": "", "n": 0, "w": Refit.code(), "m": Furniture.tell_deck(), "o": int(world.fishing._spot.get("id", 0))}
 	if s.moored and not s.tied.is_empty():
 		var end: Vector3 = s.tied.end
 		out.k = PackedFloat32Array([s.tied.side, end.x, end.y, end.z])

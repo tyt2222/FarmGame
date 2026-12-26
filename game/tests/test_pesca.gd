@@ -1,8 +1,8 @@
 extends "res://tests/test.gd"
-## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e mostra o peixe. pesca/peixe: direto no peixe na mao;
+## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e mostra o peixe. pesca/peixe: direto no peixe pescado, que aparece acima da cabeca;
 ## pesca/vulto: a sombra de cada especie; pesca/luta: o jeito de cada peixe e o bau; pesca/familia: todas as especies juntas;
-## pesca/raro: os raros no cardume, na linha, na mao e na mochila;
-## pesca/carrega: parado, andando e correndo com o peixe na mao; pesca/vara: a pegada de perto, parado, esperando e puxando para cada lado.
+## pesca/raro: os raros no cardume, na linha, fora da agua e na mochila;
+## pesca/vara: a pegada de perto, parado, esperando e puxando para cada lado.
 
 
 func run() -> void:
@@ -24,19 +24,6 @@ func run() -> void:
 			f._enter(f.S.LAND)
 			await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
 			await _prize(f, id)
-		return
-	if "carrega" in args:
-		await press("vara")
-		await _carry()
-		await key(KEY_F9)
-		await wait(0.6)
-		check(world.held.id == "atum" and world.held._lifts(), "F9 poe um atum grande na mao")
-		var me := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
-		await photo("f9", me * Vector3(1.0, 1.0, 2.0), me * Vector3(0, 1.0, 0), 50.0)
-		return
-	if "ergue" in args:
-		await press("vara")
-		await _raise()
 		return
 	if "vara" in args:
 		await _rod(f, s)
@@ -97,15 +84,15 @@ func _prize(f: Fishing, tag := "") -> void:
 	await photo("peixe%s_1" % tag)
 	await wait(1.3)
 	await photo("peixe%s_2" % tag)
-	check(absf(angle_difference(turned, player.look.global_rotation.y)) < 0.01, "ergue o peixe sem virar para a camera")
+	check(absf(angle_difference(turned, player.look.global_rotation.y)) < 0.01, "mostra o peixe sem virar para a camera")
 	check(not world.camera.current and (Bag.count() > 0 or f._catch.id == "bau"), "a camera vem ate ele e o peixe vai para a mochila")
 	var look: Transform3D = player.look.global_transform
 	await photo("mao_%s" % tag, look * Vector3(0.5, 1.4, 2.3), look * Vector3(0, 1.25, 0), 45.0)
 	var fists: Dictionary = f._grip.fists
-	if f._lifts():
-		check(fists.L.y > 1.33 and fists.R.y > 1.33, "%s: acima da cabeca, com as duas maos (%.2f)" % [f._catch.id, fists.L.y])
-	else:
-		check(fists.L.y > 0.95 and fists.R.y < 0.95, "%s: pelo rabo, com uma mao so (%.2f)" % [f._catch.id, fists.L.y])
+	var low := INF
+	for p: Vector3 in f._fish_mesh.mesh.get_faces():
+		low = minf(low, (look.affine_inverse() * f._fish_mesh.global_transform * p).y)
+	check(low > 1.5 and f._grip.grips.call().size() == 1 and fists.R.y < 0.95, "%s: acima da cabeca, sem ninguem segurar, e a vara na mao (%.2f)" % [f._catch.id, low])
 	await press("pescar")
 	await until(func() -> bool: return f.state == f.S.READY, 4.0)
 	await wait(0.4)
@@ -225,7 +212,7 @@ func _rares(f: Fishing, s) -> void:
 	check(Bag.count() == 4, "vender todos guarda os raros")
 	var id := str(Bag.slots[2].id)
 	Bag.sell(2)
-	check(Bag.count(id) == 0 and Bag.rares() == 3, "na mao, vende")
+	check(Bag.count(id) == 0 and Bag.rares() == 3, "escolhido, vende")
 
 
 func _fights(f: Fishing, s) -> void:
@@ -369,66 +356,6 @@ func _shoulder(f: Fishing) -> void:
 				await photo("ombro_%s%d_f" % [pace, i], t * Vector3(0.4, 1.3, 2.3), t * Vector3(0, 0.95, 0), 42.0)
 				await photo("ombro_%s%d_c" % [pace, i], t * Vector3(-0.9, 1.8, -1.9), t * Vector3(0, 0.95, 0), 42.0)
 		check((high - low > 0.02) == (pace != "parado") and f._grip.reach_error < 0.02 and wrist < 1.0, "%s com a vara no ombro: a mao balanca %.3f, faltou %.3f, pulso %.2f" % [pace, high - low, f._grip.reach_error, wrist])
-	player.set_physics_process(true)
-	player.set_process(true)
-
-
-## pesca/ergue --fotos: os bracos de perto, erguendo o peixe grande, com e sem manga, parado e correndo.
-func _raise() -> void:
-	player.set_physics_process(false)
-	player.set_process(false)
-	var held := HeldFish.new()
-	held.look = player.look
-	player.look.add_child(held)
-	held.hold("atum", 60.0)
-	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
-	for top: String in ["", "faixa", "regata", "camiseta", "gola_botao", "sueter"]:
-		var parts := {"cabelo": {"id": "curto"}, "baixo": {"id": "macacao" if top == "camiseta" else "short"}}
-		if top != "":
-			parts.cima = {"id": top}
-		player.look.apply_config({"parts": parts, "colors": {"pele": "#f2c39b"}, "shape": {"feminino": 1.0}})
-		for pace: String in ["parado", "correr"]:
-			player.look.play(pace, 1.0, 0.0)
-			await wait(0.4)
-			for side: int in [0, 60, 120, 180]:
-				var eye := Vector3(0, 1.1, 0) + Vector3(sin(deg_to_rad(side)), 0.05, cos(deg_to_rad(side))) * 1.7
-				await photo("%s_%s_%d" % [top if top != "" else "pele", pace, side], t * eye, t * Vector3(0, 1.08, 0), 38.0)
-	check(held._grip.reach_error < 0.02, "as duas maos no peixe")
-	held.hold("")
-	held._grip.queue_free()
-	held.queue_free()
-
-
-## Com o peixe da mochila na mao: as maos nao largam o peixe nem viram no meio do passo.
-func _carry() -> void:
-	var held := HeldFish.new()
-	held.look = player.look
-	player.look.add_child(held)
-	player.set_physics_process(false)
-	player.set_process(false)
-	for id: String in ["sardinha", "robalo", "baiacu", "atum", "garoupa", "moreia", "dourado", "espada"]:
-		held.hold(id)
-		await wait(0.4)
-		for pace: Array in [["parado", 1.0], ["andar", 1.0], ["correr", 1.0]]:
-			player.look.play(pace[0], pace[1], 0.0)
-			var last := {}
-			var turn := 0.0
-			var miss := 0.0
-			for i in 40:
-				await get_tree().process_frame
-				miss = maxf(miss, held._grip.reach_error)
-				for side: String in ["L", "R"] if held._lifts() else ["R"]:
-					var now: Quaternion = held._grip.turned[side]
-					turn = maxf(turn, now.angle_to(last.get(side, now)))
-					last[side] = now
-				if i in [10, 25] and pace[0] != "parado" or i == 10:
-					var t: Transform3D = Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
-					var c := Vector3(0, 1.35, 0.1) if held._lifts() else Vector3(-0.3, 0.85, 0.15)
-					await photo("%s_%s%d" % [id, pace[0], i], t * (c + Vector3(-0.5, 0.05, 1.7) * (1.0 if held._lifts() else 0.7)), t * c, 50.0)
-			check(miss < 0.02 and turn < 0.5, "%s, %s: a mao fica no peixe (faltou %.3f, girou %.2f num quadro)" % [id, pace[0], miss, turn])
-	held.hold("")
-	held._grip.queue_free()
-	held.queue_free()
 	player.set_physics_process(true)
 	player.set_process(true)
 

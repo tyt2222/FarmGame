@@ -1,7 +1,8 @@
 class_name Hotbar
 extends Control
 ## Barra de itens no pe da tela, com forma feita a mao: cantos diferentes em cima e embaixo e bordas levemente tortas.
-## Teclas 1 a 8 ou clique escolhem. O primeiro espaco e o da vara e o segundo o do gancho; peixe escolhido vai para os bracos do personagem (HeldFish).
+## Teclas 1 a 8 ou clique escolhem. O primeiro espaco e o da vara e o segundo o do gancho; so eles vao para a mao;
+## peixe escolhido na barra e o que se vende ou se da de presente. Com a mochila aberta, os cliques na barra sao dela (Backpack).
 
 const SLOTS := 8
 const SIDE := 40.0           # lado de cada espaco
@@ -13,6 +14,8 @@ var fishing: Fishing
 var hook: Hook
 var player: Player
 var backpack: Backpack
+static var dragged := -1      # espaco (de Bag) do que esta sendo arrastado: fica apagado no lugar
+
 var picked := -1
 var _hover := -1
 var _lift: Array[float] = []   # 0..1: quanto cada espaco esta "aceso", para a troca ser suave
@@ -35,10 +38,15 @@ func _slot(i: int) -> Rect2:
 	return Rect2(EDGE.x + i * (SIDE + GAP), EDGE.y, SIDE, SIDE)
 
 
+## O espaco neste ponto da tela, ou -1.
+func slot_at(at: Vector2) -> int:
+	for i in SLOTS if is_visible_in_tree() else 0:
+		if _slot(i).grow(GAP * 0.5).has_point(at - global_position):
+			return i
+	return -1
+
+
 func pick(i: int) -> void:
-	if backpack.open and backpack.page == 0:          # com a mochila aberta o clique guarda nela
-		Bag.move(i)
-		return
 	if fishing.busy() or i < Bag.TOOLS and not Bag.TOOL[i] in Bag.tools:
 		return
 	var now := _tool()
@@ -84,23 +92,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	if i >= 0:
 		pick(i)
 		get_viewport().set_input_as_handled()
-	elif OS.is_debug_build() and e.physical_keycode == KEY_F9:
-		_big_fish()
-
-
-## F9, para testar: um atum grande, ja na mao.
-func _big_fish() -> void:
-	if fishing.busy() or player.busy:
-		return
-	for i in range(Bag.TOOLS, SLOTS):
-		if Bag.slots[i].is_empty() or Bag.slots[i].id == "atum":
-			if Bag.slots[i].is_empty():
-				Bag.slots[i] = {"id": "atum", "kgs": []}
-			if Bag.slots[i].kgs.is_empty() or Bag.slots[i].kgs.max() < 60.0:
-				Bag.slots[i].kgs.append(60.0)
-			if picked != i:
-				pick(i)
-			return
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -189,6 +180,8 @@ static func item(ci: CanvasItem, r: Rect2, i: int, a := 1.0) -> void:
 	var s: Dictionary = Bag.slots[i]
 	if s.is_empty() or not Items.icons.has(s.id):      # o icone de um raro e fotografado quando ele chega (Backpack)
 		return
+	if i == dragged:
+		a *= 0.3
 	ci.draw_texture_rect(Items.icons[s.id], r.grow(1.0), false, Color(1, 1, 1, a))
 	var n := Bag.held(i)
 	if n > 1:

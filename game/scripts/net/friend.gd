@@ -31,7 +31,6 @@ var _seat := ""
 var _tag := Label3D.new()
 var _angler := Player.new()    # so para a pesca achar o corpo; nunca entra na cena
 var _rod: Fishing
-var _held := HeldFish.new()
 
 
 func _ready() -> void:
@@ -63,8 +62,6 @@ func _ready() -> void:
 	_rod.sea_level = world.sea.level
 	_rod.ground = world.terrain.bottom
 	add_child(_rod)
-	_held.look = look
-	add_child(_held)
 
 
 func _notification(what: int) -> void:
@@ -239,7 +236,6 @@ func _body(a: Dictionary, b: Dictionary, k: float, awake: bool) -> void:
 		look.reset_physics_interpolation()
 	_act(near)
 	_rod.follow(near.r if here else PackedFloat32Array(), near.h)
-	_held.hold(near.h if here and near.r.is_empty() and not Fish.info(near.h).is_empty() else "")
 
 
 func _act(s: Dictionary) -> void:
