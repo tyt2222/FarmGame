@@ -84,6 +84,23 @@ func _unhandled_input(e: InputEvent) -> void:
 	if i >= 0:
 		pick(i)
 		get_viewport().set_input_as_handled()
+	elif OS.is_debug_build() and e.physical_keycode == KEY_F9:
+		_big_fish()
+
+
+## F9, para testar: um atum grande, ja na mao.
+func _big_fish() -> void:
+	if fishing.busy() or player.busy:
+		return
+	for i in range(Bag.TOOLS, SLOTS):
+		if Bag.slots[i].is_empty() or Bag.slots[i].id == "atum":
+			if Bag.slots[i].is_empty():
+				Bag.slots[i] = {"id": "atum", "kgs": []}
+			if Bag.slots[i].kgs.is_empty() or Bag.slots[i].kgs.max() < 60.0:
+				Bag.slots[i].kgs.append(60.0)
+			if picked != i:
+				pick(i)
+			return
 
 
 func _gui_input(e: InputEvent) -> void:

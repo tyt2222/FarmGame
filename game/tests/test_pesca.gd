@@ -28,6 +28,11 @@ func run() -> void:
 	if "carrega" in args:
 		await press("vara")
 		await _carry()
+		await key(KEY_F9)
+		await wait(0.6)
+		check(world.held.id == "atum" and world.held._lifts(), "F9 poe um atum grande na mao")
+		var me := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+		await photo("f9", me * Vector3(1.0, 1.0, 2.0), me * Vector3(0, 1.0, 0), 50.0)
 		return
 	if "vara" in args:
 		await _rod(f, s)
@@ -391,6 +396,8 @@ func _carry() -> void:
 					var c := Vector3(0, 1.35, 0.1) if held._lifts() else Vector3(-0.3, 0.85, 0.15)
 					await photo("%s_%s%d" % [id, pace[0], i], t * (c + Vector3(-0.5, 0.05, 1.7) * (1.0 if held._lifts() else 0.7)), t * c, 50.0)
 			check(miss < 0.02 and turn < 0.5, "%s, %s: a mao fica no peixe (faltou %.3f, girou %.2f num quadro)" % [id, pace[0], miss, turn])
+	held.hold("")
+	held._grip.queue_free()
 	held.queue_free()
 	player.set_physics_process(true)
 	player.set_process(true)
