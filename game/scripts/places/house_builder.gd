@@ -350,7 +350,7 @@ func surfaces(model: Node3D, prefix: String, foot: float, where: Transform3D, pa
 	for from: Node in model.find_children(prefix + "*", "MeshInstance3D"):
 		var tex := str(from.name).trim_prefix(prefix)
 		var mat: Material = weathered(tex, 0.0, Color(1, 1, 1), foot)
-		if tex in ["lucio", "comidas", "objetos", "cartazes", "armarinho", "fogao", "ferraria"]:   # desenho miudo: precisa de todos os pixels
+		if tex in ["lucio", "comidas", "objetos", "cartazes", "armarinho", "fogao", "ferraria", "sucata"]:   # desenho miudo: precisa de todos os pixels
 			(mat as ShaderMaterial).set_shader_parameter("chunk", 1.0)
 		if tex == "ferraria":   # sem a terra clara do pe das paredes: a ancora encosta no chao
 			(mat as ShaderMaterial).set_shader_parameter("foot", -100000.0)

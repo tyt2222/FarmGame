@@ -1,6 +1,6 @@
 class_name Backpack
 extends Control
-## Mochila no canto da tela (Tab ou clique abre), com o mapa dobrado ao lado (M ou clique: Chart), e tres abas: o inventario (Bag), as amizades (Friends) e as missoes (Quests).
+## Mochila no canto da tela (Tab ou clique abre), com o mapa dobrado ao lado (M ou clique: Chart), e quatro abas: o inventario (Bag), as amizades (Friends), as missoes (Quests) e o que da para criar (Crafting).
 ## No inventario, arrasta-se o item de um espaco para outro, da barra tambem; Shift e clique
 ## manda direto para o outro lado. Aqui tambem se fotografam os modelos que servem de icone.
 
@@ -10,7 +10,8 @@ const COLUMNS := 8
 const ROWS := 3
 const SIDE := 46.0
 const GAP := 5.0
-const TABS := ["Mochila", "Amizades", "Missões"]
+const TABS := ["Mochila", "Amizades", "Missões", "Criar"]
+const CRAFT := 3
 const TAB := Vector2(132, 38)
 const TOP := 128.0             # onde comecam as abas
 
@@ -19,6 +20,8 @@ var open := false
 var page := 0                 # de TABS
 var friends := Friends.new()
 var quests := Quests.new()
+var crafting := Crafting.new()
+var _pages: Array[Control] = [null, friends, quests, crafting]      # o painel de cada aba; a primeira se desenha aqui
 var _icon: ViewportTexture
 var _chart: ViewportTexture
 var _t := 0.0                # 0 fechado, 1 aberto
@@ -41,7 +44,7 @@ func _ready() -> void:
 	_ghost.z_index = 10
 	_ghost.draw.connect(_draw_ghost)
 	add_child(_ghost)
-	for p: Control in [friends, quests]:
+	for p: Control in _pages.slice(1):
 		p.set("world", world)
 		p.visible = false
 		add_child(p)
@@ -61,7 +64,10 @@ func _ready() -> void:
 	for id: String in Items.ALL:
 		if Items.ALL[id].has("icon"):
 			var i: Dictionary = Items.ALL[id].icon
-			Items.icons[id] = _shoot(Flotsam.make_piece(i.model, i.get("tex", "")), i.wide, i.mid, i.from, 128)
+			var piece := Flotsam.make_piece(i.model, i.get("tex", ""))
+			if i.has("extra"):
+				piece.add_child(Flotsam.make_piece(i.extra[0], i.extra[1]))
+			Items.icons[id] = _shoot(piece, i.wide, i.mid, i.from, 128)
 
 
 ## A vara do jogador, com as partes de agora.
@@ -144,8 +150,8 @@ func show_page(i: int) -> void:
 
 func _turn() -> void:
 	_over = -1
-	for p: Control in [friends, quests]:
-		p.visible = open and page == (1 if p == friends else 2)
+	for p: Control in _pages.slice(1):
+		p.visible = open and _pages[page] == p
 		p.position = Vector2(roundf((size.x - p.size.x) * 0.5), TOP + TAB.y)
 
 
@@ -276,7 +282,7 @@ func _process(delta: float) -> void:
 		open = false
 	if Hotbar.dragged >= 0 and (not open or page != 0 or Bag.slots[Hotbar.dragged].is_empty()):
 		_let_go()
-	if friends.visible != (open and page == 1) or quests.visible != (open and page == 2) or quests.visible and quests.position.x != roundf((size.x - quests.size.x) * 0.5):
+	if _pages.slice(1).any(func(p: Control) -> bool: return p.visible != (open and _pages[page] == p)) or quests.visible and quests.position.x != roundf((size.x - quests.size.x) * 0.5):
 		_turn()
 	_t = move_toward(_t, 1.0 if open else 0.0, delta * 7.0)
 	_bump = move_toward(_bump, 0.0, delta * 4.0)

@@ -15,6 +15,7 @@ const FAR := 12.0
 const WINDUP := 0.22        # tempo minimo com a vara atras antes de soltar
 const BITE_TIME := 1.1
 const WAIT_BITE := [3.5, 8.0]  # segundos ate o peixe fisgar
+const BAITED := 0.6            # e quanto disso com isca
 const REEL_SPEED := 0.8         # m/s que o peixe vem enquanto se segura
 const DRIFT := 0.3              # m/s que ele se afasta com a linha frouxa (mais a forca dele)
 const RED := 0.75               # tensao em que a linha fica vermelha
@@ -72,6 +73,7 @@ var _flying := 0.0
 var _thrown := false
 var _spot := {}
 var _bite_in := 0.0
+var _baited := false                       # este arremesso gastou uma isca (Crafting)
 var _nibbles: Array[float] = []
 var _dip := 0.0                            # boia puxada para baixo
 var _jig := 0.0                            # tremido da boia (beliscada, fisgada), some sozinho
@@ -610,12 +612,16 @@ func _fly(delta: float) -> void:
 	_spot = spots.at(_to)
 	if not _spot.is_empty():
 		_spot.held = true
+		_baited = Bag.spend("isca", 1)
 		_plan_bite()
+		if _baited:
+			var left := Bag.stuff("isca")
+			_say("Com isca!  %s" % ("Acabou" if left == 0 else "Resta 1" if left == 1 else "Restam %d" % left))
 	_enter(S.WAIT)
 
 
 func _plan_bite() -> void:
-	_bite_in = randf_range(WAIT_BITE[0], WAIT_BITE[1]) * RodParts.bonus("wait")
+	_bite_in = randf_range(WAIT_BITE[0], WAIT_BITE[1]) * RodParts.bonus("wait") * (BAITED if _baited else 1.0)
 	_catch = _choose()
 	var from := spots.leader(_spot)      # o que sai da roda e vem ate a isca
 	if hooked.w <= 0.0:

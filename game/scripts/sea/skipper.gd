@@ -12,7 +12,7 @@ const WAKE := 7.0                          # hora de acordar
 const HOLD := {"room": Vector3(1.9, 3.4, 2.3), "trophy": null,
 	"inner": ["driftwood", Color(0.86, 0.80, 0.76)],
 	"lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(-0.5, 1.6, -1.0), 0.45, 3.6]],
-	"inside": [[Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
+	"inside": [[Vector3(-1.5, 0.5, -0.65), Vector3(0.62, 1.0, 1.12)], [Vector3(-1.13, 0.4, -2.345), Vector3(1.3, 0.8, 2.0)], [Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
 ## Depois da reforma (Refit): mais claro, e os moveis sao os do jogador (Furniture, Decorate).
 const HOLD_NEW := {"inner": ["driftwood", Color(1.04, 1.0, 0.94)], "lights": [[Vector3(0.45, 2.1, -2.3), 1.3, 5.0], [Vector3(1.2, 1.6, -1.0), 0.8, 4.2]],
 	"inside": [[Vector3(0.55, 1.0, -3.2), Vector3(0.6, 2.0, 0.6)]]}
@@ -64,8 +64,13 @@ func _furnish() -> void:
 		trunk.position = TRUNK
 		trunk.rotation.y = -PI * 0.5
 		trunk.solid()
+		var table := Furniture.make("bancada", houses)
+		room.add_child(table)
+		table.position = Vector3(Crafting.FIXED.pos.x, 0, Crafting.FIXED.pos.y)
+		table.rotation.y = Crafting.FIXED.yaw
 	else:
 		Furniture.keep_trunk()
+		Furniture.keep_bench()
 		_walls = room.get_child(0)      # a parede e a primeira peca de _make_room
 		_paint = _walls.material_override
 		_paper = ShaderMaterial.new()

@@ -560,6 +560,8 @@ func _boat_hint() -> void:
 		text = skipper.hint
 		if sitting.hint != "":
 			text += "     " + sitting.hint
+		if backpack.crafting.hint != "":
+			text += "     " + backpack.crafting.hint
 	elif player.busy:
 		pass
 	elif lighthouse.hint != "":
@@ -678,6 +680,7 @@ func _hud() -> void:
 	nearby.join("farol", lighthouse, lighthouse.door, -1.1)
 	nearby.join("porta", houses, houses.door, -1.1)
 	nearby.join("assento", sitting, sitting.place, 0.5)
+	nearby.join("criar", backpack.crafting, backpack.crafting.place)
 	compass.world = self
 	layer.add_child(compass)
 	backpack.world = self

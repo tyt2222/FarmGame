@@ -3,14 +3,14 @@ extends Node3D
 ## Madeira e caixas boiando em volta de quem esta no mar, a deriva; de terra nao se ve nenhuma. O gancho (Hook) as puxa; aqui fica o sorteio, a boia e o que cada uma da.
 ## Cada jogador ve as suas: ainda nao passam pela rede. Modelos: salvage.glb (tools/build_salvage.py).
 
-## wood e coins: de quanto a quanto; high: quanto o meio fica acima da agua; heavy: quanto pesa na corda; odds: peso no sorteio.
+## wood, coins, corda e pregos: de quanto a quanto; high: quanto o meio fica acima da agua; heavy: quanto pesa na corda; odds: peso no sorteio.
 const KINDS := {
-	"tabuas": {"wood": [1, 1], "coins": [0, 0], "high": 0.02, "heavy": 0.5, "odds": 5.0},
+	"tabuas": {"wood": [1, 1], "coins": [0, 0], "pregos": [0, 1], "high": 0.02, "heavy": 0.5, "odds": 5.0},
 	"tora": {"wood": [2, 3], "coins": [0, 0], "high": 0.0, "heavy": 1.2, "odds": 3.0},
-	"feixe": {"wood": [3, 5], "coins": [0, 0], "high": 0.02, "heavy": 1.3, "odds": 1.5},
-	"caixote": {"wood": [1, 2], "coins": [5, 15], "high": 0.08, "heavy": 1.5, "odds": 1.6},
-	"caixote_azul": {"wood": [1, 2], "coins": [10, 25], "high": 0.08, "heavy": 1.5, "odds": 0.8},
-	"barril": {"wood": [1, 1], "coins": [5, 20], "high": 0.04, "heavy": 1.4, "odds": 1.2},
+	"feixe": {"wood": [3, 5], "coins": [0, 0], "corda": [1, 1], "high": 0.02, "heavy": 1.3, "odds": 1.5},
+	"caixote": {"wood": [1, 2], "coins": [5, 15], "pregos": [2, 4], "high": 0.08, "heavy": 1.5, "odds": 1.6},
+	"caixote_azul": {"wood": [1, 2], "coins": [10, 25], "pregos": [2, 4], "corda": [0, 1], "high": 0.08, "heavy": 1.5, "odds": 0.8},
+	"barril": {"wood": [1, 1], "coins": [5, 20], "pregos": [0, 2], "corda": [1, 2], "high": 0.04, "heavy": 1.4, "odds": 1.2},
 	"ursinho": {"wood": [0, 0], "coins": [0, 0], "high": 0.02, "heavy": 0.6, "odds": 0.0, "gives": "ursinho"},      # so numa missao (Errands)
 }
 const COUNT := 5
@@ -211,4 +211,8 @@ func near(p: Vector2, reach: float) -> Array[Dictionary]:
 ## O que vem dentro: {wood, coins}.
 static func loot(kind: String) -> Dictionary:
 	var k: Dictionary = KINDS[kind]
-	return {"wood": randi_range(k.wood[0], k.wood[1]), "coins": randi_range(k.coins[0], k.coins[1])}
+	return {"wood": randi_range(k.wood[0], k.wood[1]), "coins": randi_range(k.coins[0], k.coins[1]), "corda": _some(k, "corda"), "pregos": _some(k, "pregos")}
+
+
+static func _some(k: Dictionary, what: String) -> int:
+	return randi_range(k[what][0], k[what][1]) if k.has(what) else 0

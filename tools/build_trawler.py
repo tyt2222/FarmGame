@@ -512,6 +512,9 @@ def quarters(new=False):
     H.finish_room("quarto", m)
 
 
+BENCH = "A"      # a mesa de trabalho: versao da oficina (tools/houses/craft.py)
+
+
 def quarters_furniture():
     """Os moveis que o jogador poe onde quiser (furniture.gd): cada um com o meio na origem e a frente para -Y."""
     H.__dict__.update(RW=RW, RD=RD, RH=RH)
@@ -525,6 +528,9 @@ def quarters_furniture():
     m = parts()
     H.chair(m["moveis"], P(0, 0, 0), -Y)
     H.finish_room("cadeira", m)
+    m = parts()
+    H.prop(m, "bancada", BENCH, P(0, 0, 0), -Y)
+    H.finish_room("bancada", m)
     # relogio de pendulo: pe, corpo com a frente escura e a caixa do mostrador
     m = parts()
     wd, cl = m["moveis"], m["pano"]

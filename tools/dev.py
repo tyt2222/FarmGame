@@ -32,7 +32,7 @@ MODELS = {
     "traineira/barco": ("build_trawler.py", "trawler", []),
     "traineira/quarto": ("build_trawler.py", "trawler_room", []),
     "traineira/quarto_novo": ("build_trawler.py", "trawler_room_new", []),
-    "traineira/moveis": ("build_trawler.py", "cabin_furniture", ["--apart", "cama_", "--apart", "mesa_", "--apart", "cadeira_", "--apart", "pendulo_", "--apart", "hora_", "--apart", "minuto_"]),
+    "traineira/moveis": ("build_trawler.py", "cabin_furniture", ["--apart", "cama_", "--apart", "mesa_", "--apart", "cadeira_", "--apart", "bancada_", "--apart", "pendulo_", "--apart", "hora_", "--apart", "minuto_"]),
     "traineira/correio": ("build_trawler.py", "mailboat", []),
     "pesca": ("build_fishing.py", "fishing", ["--variants", "peixe_", "--apart", "bau"]),
     "praia": ("build_shore.py", "shore", []),

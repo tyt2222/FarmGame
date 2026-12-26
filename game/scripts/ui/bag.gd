@@ -80,6 +80,11 @@ static func stuff(id: String) -> int:
 	return n
 
 
+## Cabe este recurso na mochila?
+static func room(id: String) -> bool:
+	return stuff(id) > 0 or slots.slice(TOOLS).any(func(s: Dictionary) -> bool: return s.is_empty())
+
+
 ## Guarda n deste recurso, na mochila se ainda nao houver. Devolve se coube.
 static func stow(id: String, n: int) -> bool:
 	for s: Dictionary in slots:

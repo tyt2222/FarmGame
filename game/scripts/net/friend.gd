@@ -182,7 +182,7 @@ func _furnish() -> void:
 		e.shape.queue_free()
 	_deck = []
 	for i in range(0, _goods.size(), 4):
-		var p := {"id": Furniture.SALE[clampi(int(_goods[i]), 0, Furniture.SALE.size() - 1)], "pos": Vector2(clampf(_goods[i + 1], -2.0, 2.0), clampf(_goods[i + 2], -3.0, 3.0)), "yaw": _goods[i + 3], "deck": true}
+		var p := {"id": Furniture.GOODS[clampi(int(_goods[i]), 0, Furniture.GOODS.size() - 1)], "pos": Vector2(clampf(_goods[i + 1], -2.0, 2.0), clampf(_goods[i + 2], -3.0, 3.0)), "yaw": _goods[i + 3], "deck": true}
 		_deck.append(Furniture.aboard(ship, p, world.houses).merged({"id": p.id}))
 
 

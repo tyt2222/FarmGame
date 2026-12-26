@@ -18,6 +18,10 @@ for name, draw in PARTS.items():
 m = {}
 H.teddy(m, H.P(0, 0, 0), -H.Y, 1)      # o ursinho da Nina: o mesmo da cama dela, com a pintura de pelucia.png
 H.B.finish(m["t_pelucia"], "ursinho")
+for name, draw in {"corda": lambda m: H.rope_coil(m, H.P(0, 0, 0)), "pregos": lambda m: H.nail_pile(m, H.P(0, 0, 0)), "isca": lambda m: H.bait_tub(m, H.P(0, 0, 0), -H.Y)}.items():      # so para os icones
+    m = {}
+    draw(m)
+    for part, mesh in m.items(): H.B.finish(mesh, name if part == "t_sucata" or len(m) == 1 else name + "_peixes")
 bpy.ops.export_scene.gltf(filepath=os.path.join(H.B.ROOT, "..", "game", "assets", "salvage.glb"), export_format="GLB", export_yup=True,
                           export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
 print("EXPORT_OK sucata")

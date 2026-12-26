@@ -28,7 +28,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	visible = false
-	for id: String in Furniture.SALE:
+	for id: String in Furniture.GOODS:
 		var tall: float = Furniture.KINDS[id].tall
 		Items.icons[id] = world.backpack._shoot(Furniture.make(id, world.houses), maxf(tall, 1.0) * 1.22, Vector3(0, tall * 0.5, 0), Vector3(0.7, 0.55, 1.0), 128)
 
@@ -319,7 +319,7 @@ func _click(e: InputEventMouseButton) -> void:
 		_press = e.position
 		var k := _well_at(e.position)
 		if k >= 0:
-			bring(Furniture.SALE[k], _floor(e.position))
+			bring(Furniture.GOODS[k], _floor(e.position))
 		elif _panel().has_point(e.position):
 			if not held.is_empty():
 				if held.id in ["cama", "bau"]:
@@ -338,7 +338,7 @@ func _click(e: InputEventMouseButton) -> void:
 
 # ------------------------------------------------------------------ bandeja
 func _panel() -> Rect2:
-	var s := Vector2(Furniture.SALE.size() * (WELL + GAP) - GAP + 34.0, WELL + 32.0)
+	var s := Vector2(Furniture.GOODS.size() * (WELL + GAP) - GAP + 34.0, WELL + 32.0)
 	return Rect2(Vector2((size.x - s.x) * 0.5, size.y - s.y - 16.0), s)
 
 
@@ -347,7 +347,7 @@ func _well(i: int) -> Rect2:
 
 
 func _well_at(p: Vector2) -> int:
-	for i in Furniture.SALE.size():
+	for i in Furniture.GOODS.size():
 		if _well(i).has_point(p):
 			return i
 	return -1
@@ -370,8 +370,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var font := get_theme_default_font()
 	Hotbar.tray(self, _panel())
-	for i in Furniture.SALE.size():
-		var id: String = Furniture.SALE[i]
+	for i in Furniture.GOODS.size():
+		var id: String = Furniture.GOODS[i]
 		var n := int(Furniture.stored.get(id, 0))
 		var r := _well(i)
 		Hotbar.well(self, r, i, i == _tray and n > 0)
@@ -392,5 +392,5 @@ func _draw() -> void:
 		draw_string(font, Vector2(x, y), h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#f6ead2"))
 		x += font.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24.0
 	if _tray >= 0:
-		var id: String = Furniture.SALE[_tray]
-		Hotbar.tip(self, _well(_tray), Furniture.KINDS[id].name if int(Furniture.stored.get(id, 0)) > 0 else "%s: o Ben vende" % Furniture.KINDS[id].name)
+		var id: String = Furniture.GOODS[_tray]
+		Hotbar.tip(self, _well(_tray), Furniture.KINDS[id].name if int(Furniture.stored.get(id, 0)) > 0 else ("%s: o Ben vende" if id in Furniture.SALE else "%s: crie na mochila") % Furniture.KINDS[id].name)

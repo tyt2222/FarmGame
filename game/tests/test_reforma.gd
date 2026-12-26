@@ -191,7 +191,7 @@ func _room(c: Chat) -> void:
 	check(d.held.pos.x < Furniture.HALF - 0.41 and Furniture.fits(d.held), "encosta na parede sem atravessar")
 	await _mouse(_screen(Vector2(1.7, -1.4)), true)
 	check(d.held.is_empty(), "poe a mesa")
-	for spot: Array in [[Vector2(0.72, -1.4), PI * 0.5], [Vector2(-1.2, -0.6), 0.6]]:
+	for spot: Array in [[Vector2(0.72, -1.4), PI * 0.5], [Vector2(-0.68, -0.45), 0.6]]:
 		await _mouse(d._well(1).get_center(), true)
 		d.turn(spot[1])
 		await _point(spot[0])
@@ -206,7 +206,7 @@ func _room(c: Chat) -> void:
 	await _point(Vector2(1.45, -3.2))
 	await photo("i_na_mao")
 	await _mouse(_screen(Vector2(1.45, -3.2)), true)
-	check(d.held.is_empty() and Furniture.placed.size() == 6, "poe o relogio")
+	check(d.held.is_empty() and Furniture.placed.size() == 7, "poe o relogio")
 	# mover o que ja esta posto
 	var bed := Furniture.bed()
 	await _mouse(_screen(bed.pos), true)
@@ -215,7 +215,7 @@ func _room(c: Chat) -> void:
 	check(d.on and d.held.is_empty() and bed.pos.is_equal_approx(Vector2(-1.13, -2.345)), "Esc devolve ao lugar")
 	d._mark(bed)
 	await key(KEY_X)
-	check(Furniture.placed.size() == 6, "a cama nao se guarda")
+	check(Furniture.placed.size() == 7, "a cama nao se guarda")
 	await photo("i_pronto")
 	await key(KEY_B)
 	check(not d.on and not player.rooted and world.hotbar.visible, "B termina")
@@ -242,7 +242,7 @@ func _room(c: Chat) -> void:
 	Furniture.restore({})
 	check(Furniture.placed.size() == 1, "jogo novo so tem a cama")
 	Furniture.restore(saved)
-	check(Furniture.placed.size() == 6 and Furniture.owned("cadeira") == 2, "os moveis voltam do save")
+	check(Furniture.placed.size() == 7 and Furniture.owned("cadeira") == 2, "os moveis voltam do save")
 	var old := saved.duplicate(true)      # save de antes de a cabine ir ate a proa
 	old.postos.append(["cadeira", 0.0, 2.55, 0.0, true])
 	old.postos.append(["cadeira", 0.0, -2.2, 0.0, true])
@@ -250,7 +250,7 @@ func _room(c: Chat) -> void:
 	check(Furniture.there(true).size() == 1 and Furniture.owned("cadeira") == 4, "a cadeira que estava na proa volta para o guardado; a da popa fica")
 	Furniture.restore(saved)
 	world.skipper._furnish()
-	check(d._nodes.size() == 6, "e para o quarto")
+	check(d._nodes.size() == 7, "e para o quarto")
 	await put(at + Vector3(-0.1, 0.05, -2.3))
 	check(world.hint.text == "B  arrumar     E  dormir", "da para dormir (%s)" % world.hint.text)
 
@@ -340,7 +340,7 @@ func _deck() -> void:
 		await _mouse(_screen(at[0]), true)
 	await _mouse(d._well(2).get_center(), true)
 	await _mouse(_screen(Vector2(-1.0, -0.75)), true)
-	check(d.held.is_empty() and Furniture.there(true).size() == 4 and Furniture.there(false).size() == 2, "mesa, cadeiras e relogio no conves")
+	check(d.held.is_empty() and Furniture.there(true).size() == 4 and Furniture.there(false).size() == 3, "mesa, cadeiras e relogio no conves")
 	await photo("p_pronto")
 	await key(KEY_B)
 	await wait(0.8)
@@ -373,7 +373,7 @@ func _deck() -> void:
 	Furniture.restore(saved)
 	check(Furniture.there(true).size() == 4 and Furniture.tell_deck().size() == 16, "o conves volta do save")
 	world.skipper._furnish()
-	check(d._nodes.size() == 6 and s.find_children("*", "Node3D", false, false).filter(func(n: Node) -> bool: return n.has_node("pendulo")).size() == 1, "sem moveis repetidos")
+	check(d._nodes.size() == 7 and s.find_children("*", "Node3D", false, false).filter(func(n: Node) -> bool: return n.has_node("pendulo")).size() == 1, "sem moveis repetidos")
 
 
 func _screen(at: Vector2) -> Vector2:

@@ -21,12 +21,17 @@ const KINDS := {
 	"cadeira": {"name": "Cadeira", "price": 45, "size": Vector2(0.46, 0.48), "tall": 0.9},
 	"bau": {"name": "Baú", "price": 0, "size": Vector2(0.74, 0.52), "tall": 0.54},
 	"relogio": {"name": "Relógio de chão", "price": 160, "size": Vector2(0.56, 0.42), "tall": 1.9},
+	"bancada": {"name": "Mesa de trabalho", "price": 70, "size": Vector2(1.12, 0.62), "tall": 1.0},
+	"caixote": {"name": "Caixote", "price": 0, "size": Vector2(0.52, 0.52), "tall": 0.5},
+	"barril": {"name": "Barril", "price": 0, "size": Vector2(0.44, 0.44), "tall": 0.54},
 }
-const SALE := ["mesa", "cadeira", "relogio"]
+const SALE := ["mesa", "cadeira", "relogio", "bancada"]           # o Ben vende
+const GOODS := ["mesa", "cadeira", "relogio", "bancada", "caixote", "barril"]     # os que se guardam; o numero vai pela rede: novo so no fim
 const FACE := Vector3(0, 1.62, 0.196)      # o meio do mostrador
 const SWING := Vector3(0, 1.32, 0.150)     # de onde pende o pendulo
 
 static var stored := {}                    # especie -> quantos guardados
+static var given := false                  # a mesa de trabalho ja veio com o quarto reformado
 static var placed := _start()              # {id, pos, yaw, deck: no conves, com pos no espaco do barco}
 
 
@@ -46,6 +51,20 @@ static func keep_trunk() -> void:
 			return
 
 
+## A mesa de trabalho tambem, uma vez so; sem canto livre, fica guardada.
+static func keep_bench() -> void:
+	if given:
+		return
+	given = true
+	for at: Vector3 in [Vector3(-1.5, -0.65, PI * 0.5), Vector3(1.5, -0.65, -PI * 0.5), Vector3(1.5, -1.4, -PI * 0.5), Vector3(1.5, -2.2, -PI * 0.5), Vector3(0, -0.3, PI)]:
+		var p := {"id": "bancada", "pos": Vector2(at.x, at.y), "yaw": at.z}
+		p.pos = inside(p)
+		if fits(p):
+			placed.append(p)
+			return
+	keep("bancada")
+
+
 static func owned(id: String) -> int:
 	return int(stored.get(id, 0)) + placed.filter(func(p: Dictionary) -> bool: return p.id == id).size()
 
@@ -54,8 +73,12 @@ static func buy(id: String) -> bool:
 	if Bag.coins < KINDS[id].price:
 		return false
 	Bag.coins -= KINDS[id].price
-	stored[id] = int(stored.get(id, 0)) + 1
+	keep(id)
 	return true
+
+
+static func keep(id: String) -> void:
+	stored[id] = int(stored.get(id, 0)) + 1
 
 
 # ------------------------------------------------------------------ onde cabe
@@ -157,7 +180,7 @@ static func deck_seats(ship: Trawler) -> Array:
 static func tell_deck() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for p: Dictionary in there(true).slice(0, MOST):
-		out.append_array([SALE.find(p.id), p.pos.x, p.pos.y, p.yaw])
+		out.append_array([GOODS.find(p.id), p.pos.x, p.pos.y, p.yaw])
 	return out
 
 
@@ -181,6 +204,11 @@ static func make(id: String, houses: Houses) -> Node3D:
 		return Trunk.new()
 	var out := Node3D.new()
 	out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if id in ["caixote", "barril"]:      # os mesmos que boiam no mar
+		var m := Flotsam.make_piece(id)
+		m.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.236, 0)) if id == "caixote" else Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.27, 0))
+		out.add_child(m)
+		return out
 	var model: Node3D = load("res://assets/cabin_furniture.glb").instantiate()
 	_dress(model, id, houses, out)
 	if id == "relogio":
@@ -210,14 +238,15 @@ static func tick(clock: Node3D, t: float) -> void:
 
 # ------------------------------------------------------------------ save
 static func store() -> Dictionary:
-	return {"guardados": stored, "postos": placed.map(func(p: Dictionary) -> Array: return [p.id, p.pos.x, p.pos.y, p.yaw, on_deck(p)])}
+	return {"guardados": stored, "bancada": given, "postos": placed.map(func(p: Dictionary) -> Array: return [p.id, p.pos.x, p.pos.y, p.yaw, on_deck(p)])}
 
 
 static func restore(from: Dictionary) -> void:
 	stored = {}
 	placed = []
+	given = from.get("bancada", false) == true
 	var kept: Dictionary = from.get("guardados", {})
-	for id: String in SALE:
+	for id: String in GOODS:
 		if int(kept.get(id, 0)) > 0:
 			stored[id] = int(kept[id])
 	for p: Variant in from.get("postos", []):

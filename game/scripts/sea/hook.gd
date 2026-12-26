@@ -291,6 +291,7 @@ func _come_home() -> void:
 		return
 	var wood := 0
 	var coins := 0
+	var more := {"corda": 0, "pregos": 0}
 	var gift := ""
 	for s in _stuck:
 		if Flotsam.KINDS[s.item.kind].has("gives"):      # coisa de uma missao (Errands)
@@ -302,6 +303,8 @@ func _come_home() -> void:
 		var got := Flotsam.loot(s.item.kind)
 		wood += got.wood
 		coins += got.coins
+		for id: String in more:
+			more[id] += got[id]
 		flotsam.remove(s.item, randf_range(6.0, 12.0))
 	var any := not _stuck.is_empty()
 	_stuck.clear()
@@ -309,12 +312,20 @@ func _come_home() -> void:
 	if not any:
 		return
 	var fits := wood == 0 or Bag.stow("madeira", wood)
+	var said: Array[String] = []
+	if wood > 0 and fits:
+		said.append("+%d madeira%s" % [wood, "s" if wood > 1 else ""])
+	for id: String in more:
+		if more[id] > 0 and Bag.stow(id, more[id]):
+			said.append("+%d %s" % [more[id], {"corda": "corda", "pregos": "prego"}[id] + ("s" if more[id] > 1 else "")])
+	if coins > 0:
+		said.append("+%d moedas" % coins)
 	Bag.coins += coins
 	Sfx.play(self, "coleta")
 	if coins > 0:
 		Sfx.play(self, "moeda")
-	if wood > 0:
-		_say("+%d madeira%s%s" % [wood, "s" if wood > 1 else "", "  e  +%d moedas" % coins if coins > 0 else ""])
+	if not said.is_empty():
+		_say("   ".join(said))
 	if not fits:
 		_say("A mochila está cheia: a madeira ficou no mar")
 	if gift == "-":
