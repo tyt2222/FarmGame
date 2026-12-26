@@ -76,6 +76,7 @@ func _ready() -> void:
 	var arms := WideArms.new()
 	arms.look = self
 	skeleton.add_child(arms)
+	skeleton.add_child(HalfShoulder.new(), false, Node.INTERNAL_MODE_BACK)
 	_nodes["corpo"] = _spawn("base__corpo")
 	_nodes["cabeca"] = _spawn(_head_key())
 	_blink_t = randf_range(1.0, 4.0)

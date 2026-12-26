@@ -34,6 +34,10 @@ func run() -> void:
 		var me := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
 		await photo("f9", me * Vector3(1.0, 1.0, 2.0), me * Vector3(0, 1.0, 0), 50.0)
 		return
+	if "ergue" in args:
+		await press("vara")
+		await _raise()
+		return
 	if "vara" in args:
 		await _rod(f, s)
 		return
@@ -367,6 +371,32 @@ func _shoulder(f: Fishing) -> void:
 		check((high - low > 0.02) == (pace != "parado") and f._grip.reach_error < 0.02 and wrist < 1.0, "%s com a vara no ombro: a mao balanca %.3f, faltou %.3f, pulso %.2f" % [pace, high - low, f._grip.reach_error, wrist])
 	player.set_physics_process(true)
 	player.set_process(true)
+
+
+## pesca/ergue --fotos: os bracos de perto, erguendo o peixe grande, com e sem manga, parado e correndo.
+func _raise() -> void:
+	player.set_physics_process(false)
+	player.set_process(false)
+	var held := HeldFish.new()
+	held.look = player.look
+	player.look.add_child(held)
+	held.hold("atum", 60.0)
+	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
+	for top: String in ["", "camiseta", "sueter"]:
+		var parts := {"cabelo": {"id": "curto"}, "baixo": {"id": "macacao" if top == "camiseta" else "short"}}
+		if top != "":
+			parts.cima = {"id": top}
+		player.look.apply_config({"parts": parts, "colors": {"pele": "#f2c39b"}, "shape": {"feminino": 1.0}})
+		for pace: String in ["parado", "correr"]:
+			player.look.play(pace, 1.0, 0.0)
+			await wait(0.4)
+			for side: int in [0, 60, 120, 180]:
+				var eye := Vector3(0, 1.1, 0) + Vector3(sin(deg_to_rad(side)), 0.05, cos(deg_to_rad(side))) * 1.7
+				await photo("%s_%s_%d" % [top if top != "" else "pele", pace, side], t * eye, t * Vector3(0, 1.08, 0), 38.0)
+	check(held._grip.reach_error < 0.02, "as duas maos no peixe")
+	held.hold("")
+	held._grip.queue_free()
+	held.queue_free()
 
 
 ## Com o peixe da mochila na mao: as maos nao largam o peixe nem viram no meio do passo.

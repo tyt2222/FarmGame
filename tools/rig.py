@@ -49,7 +49,7 @@ def warp(p, tag):
     cabeca mais estreita, pernas mais longas e abertas, pes grandes, maos menores."""
     base = tag.split(".")[0]
     if base in ("head", "orelha", "hair", "tail"): return V((p.x * HEAD_SX, p.y * HEAD_SY, (p.z if p.z < HEAD_Z0 else HEAD_Z0 + (p.z - HEAD_Z0) * HEAD_SZ) - HEAD_DROP))
-    if base in ("arm", "ombro", "hand", "upperarm", "forearm"):  # braco mais curto; a mao so acompanha o pulso
+    if base in ("arm", "ombro", "hand", "upperarm", "forearm", "axila"):  # braco mais curto; a mao so acompanha o pulso
         t = (V((abs(p.x), p.y, p.z)) - SHOULDER).dot(ARM_DIR)
         cut = (WRIST_T if base == "hand" else max(t, ARM_T0)) - ARM_T0
         q = V(p) - V((math.copysign(ARM_DIR.x, p.x), 0, ARM_DIR.z)) * cut * ARM_CUT
@@ -323,7 +323,7 @@ def w_arm(p):
     q = V((abs(p.x), p.y, p.z)) - SHOULDER
     t = q.dot(ARM_DIR)
     k = under_arm(p)  # parte de baixo da raiz fica no tronco, senao sai pela axila
-    a, b, c = smooth(-.06 + .03 * k, .07 + .075 * k, t), smooth(ELBOW_T - .035, ELBOW_T + .035, t), smooth(WRIST_T - .015, WRIST_T + .02, t)
+    a, b, c = smooth(-.06, .07 + .02 * k, t), smooth(ELBOW_T - .035, ELBOW_T + .035, t), smooth(WRIST_T - .015, WRIST_T + .02, t)
     return {"chest": 1 - a, "upperarm." + s: a * (1 - b), "forearm." + s: b * (1 - c), "hand." + s: c}
 
 
@@ -376,7 +376,18 @@ def weights(p, tag):
     return {k: v for k, v in w.items() if v > .004}
 
 
-def relax_armpit(W, P, tags, edges, times=10):
+def halve(w):
+    """Onde o vertice fica entre o tronco e o braco, passa pelo osso da axila: tronco, axila, braco, nunca direto de um para o outro."""
+    s = next((b[-2:] for b in w if b.startswith("upperarm")), None)
+    if not s or "chest" not in w: return w
+    c, a = w["chest"], w["upperarm" + s]
+    u, out = a / (a + c), {b: x for b, x in w.items() if b not in ("chest", "upperarm" + s)}
+    out["axila" + s] = (c + a) * (1 - abs(2 * u - 1))
+    out["chest" if u < .5 else "upperarm" + s] = (c + a) * abs(2 * u - 1)
+    return out
+
+
+def relax_armpit(W, P, tags, edges, times=8):
     """Na costura de baixo do braco cada vertice ia para um lado (um com o tronco, o vizinho com o braco) e a pele abria em pontas."""
     near = [[] for _ in W]
     for a, b in edges:
@@ -386,7 +397,7 @@ def relax_armpit(W, P, tags, edges, times=10):
     kd = KDTree(len(seam))
     for n, i in enumerate(seam): kd.insert(P[i], n)
     kd.balance()
-    zone = {i: max(0, 1 - kd.find(p)[2] / .07) for i, p in enumerate(P) if tags[i] in ("arm", "torso")}
+    zone = {i: max(0, 1 - kd.find(p)[2] / (.04 if tags[i] == "torso" else .05)) for i, p in enumerate(P) if tags[i] in ("arm", "torso")}
     for _ in range(times):
         old = list(W)
         for i, k in zone.items():
@@ -508,6 +519,7 @@ for _s, _n in ((1, "L"), (-1, "R")):
     _m = lambda v: (v[0] * _s, v[1], v[2])
     _a = lambda t: _m(SHOULDER + ARM_DIR * t)
     BONES["upperarm." + _n] = (_a(0), _a(ELBOW_T), "chest")
+    BONES["axila." + _n] = (_a(0), _a(ELBOW_T), "chest")  # gira metade do que o braco gira (half_shoulder.gd)
     BONES["forearm." + _n] = (_a(ELBOW_T), _a(WRIST_T), "upperarm." + _n)
     BONES["hand." + _n] = (_a(WRIST_T), _a(WRIST_T + .13), "forearm." + _n)
     BONES["thigh." + _n] = (_m((LEG_X, 0, .54)), _m((LEG_X, 0, KNEE_Z)), "pelvis")
@@ -727,7 +739,7 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
         W = [snug(w, v.co, tag[v.index]) for w, v in zip(W, me.vertices)]
         W = ease_ring(W, [v.co for v in me.vertices], tag, [tuple(e.vertices) for e in me.edges])
     for b in BONES: ob.vertex_groups.new(name=b)
-    for i, w in enumerate(W):
+    for i, w in enumerate(map(halve, W)):
         t = sum(w.values()) or 1
         for b, x in w.items(): ob.vertex_groups[b].add([i], x / t, "REPLACE")
     PRE[name] = bvh_of(ob)
