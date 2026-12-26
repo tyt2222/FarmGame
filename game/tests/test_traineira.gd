@@ -23,8 +23,8 @@ func run() -> void:
 	check(k._grip.reach_error < 0.02, "as maos alcancam o leme (faltou %.3f m)" % k._grip.reach_error)
 	await photo("d_leme", s.to_global(Vector3(-0.6, 2.1, 0.3)), s.to_global(Vector3(0.05, 1.2, 1.8)), 60.0)
 	await photo("d_leme_2", s.to_global(Vector3(0.62, 1.75, 2.2)), s.to_global(Vector3(0, 1.2, 1.85)), 75.0)
-	for v: Array in [["n_ponta", Vector3(3.4, 3.2, 5.4)], ["n_frente", Vector3(0.0, 4.2, 7.0)], ["n_ponta_lado", Vector3(5.6, 1.9, 1.6)], ["n_ponta_cima", Vector3(0.1, 7.5, 2.6)]]:
-		await photo(v[0], s.global_transform * (v[1] as Vector3), s.global_transform * Vector3(0, 1.2, 1.5), 48.0)
+	for v: Array in [["n_ponta", Vector3(3.4, 3.2, 5.4)], ["p_popa", Vector3(2.6, 1.3, -6.4)], ["p_popa_baixo", Vector3(2.2, -0.35, -4.9)], ["n_frente", Vector3(0.0, 4.2, 7.0)], ["n_ponta_lado", Vector3(5.6, 1.9, 1.6)], ["n_ponta_cima", Vector3(0.1, 7.5, 2.6)]]:
+		await photo(v[0], s.global_transform * (v[1] as Vector3), s.global_transform * (Vector3(0, -0.2, -3.0) if str(v[0]).begins_with("p") else Vector3(0, 1.2, 1.5)), 48.0)
 	var from := s.position
 	hold("cima")
 	await wait(7.0)
@@ -34,6 +34,9 @@ func run() -> void:
 	hold("direita")
 	await wait(3.0)
 	check(angle_difference(yaw, s.rotation.y) < -0.8, "virou para a direita")
+	var blade: Vector3 = s.global_basis.inverse() * -(s.pieces("guia")[0] as Node3D).global_basis.z
+	check(s._churn > 10.0 and blade.x < -0.3, "a helice gira (%.0f rad/s) e a pa do leme vira para a direita (%.2f)" % [s._churn, blade.x])
+	await photo("p_leme_virado", s.to_global(Vector3(2.0, 0.9, -5.6)), s.to_global(Vector3(0, -0.1, -3.2)), 40.0)
 	await photo("e_mar")
 	hold("direita", false)
 	hold("cima", false)
@@ -58,7 +61,7 @@ func run() -> void:
 	check(absf(s.speed) < 0.05, "parou")
 	await press("baixo")
 	await wait(2.0)
-	check(s.gear == -1 and s.speed < -0.5, "outro toque: re")
+	check(s.gear == -1 and s.speed < -0.5 and s._churn < -3.0, "outro toque: re, e a helice gira ao contrario")
 	await press("cima")
 	await wait(3.0)
 	check(s.gear == 0 and absf(s.speed) < 0.05, "e W volta para o parado")

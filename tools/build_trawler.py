@@ -25,6 +25,7 @@ CAB, HIGH, ARCH = (.98, -2.25, -.15), 1.92, .16
 ROUND, TIP = -1.75, 1.03   # onde a cabine comeca a fechar em curva para a proa, e quanto a curva avanca
 PORT = -.95                # o meio da janela do lado, com a boia embaixo
 HELM = CAB[1]              # o painel do leme fica dentro dela
+SCREW, RUDDER = P(0, 3.24, -.42), 3.50      # a helice e a haste do leme, atras da popa
 HATCH, DOOR = (.10, .76, -1.2, -.6), (-.74, -.04)
 RW, RD, RH = 1.9, 3.4, 2.3    # o quarto: meia largura, fundo e altura (outra dimensao, como nas casas)
 
@@ -318,6 +319,41 @@ def wheel():
     return m
 
 
+def shaft(m):
+    """O que segura a helice e o leme na popa: o eixo, a barra que sai da quilha e os dois ferros da haste."""
+    m["ferro"].tube([P(0, 2.98, SCREW.z), P(0, 3.10, SCREW.z), P(0, SCREW.y - .04, SCREW.z)], [.10, .075, .05], 0, n=8)
+    m["ferro"].beam([P(0, 2.60, KEEL - .045), P(0, RUDDER + .08, KEEL - .045)], (.11, .07), 0, up=Z)
+    for z in (.20, .36): m["ferro"].beam([P(0, 3.10, z), P(0, RUDDER + .06, z)], (.12, .055), 0, up=Z)
+
+
+def screw():
+    """Helice de quatro pas largas e torcidas, com a origem no eixo; de frente (de tras do barco) gira no sentido do relogio."""
+    m = Parts()
+    g = m["latao"]
+    g.tube([P(0, -.07, 0), P(0, .05, 0), P(0, .11, 0), P(0, .135, 0)], [.062, .062, .042, .012], 0, n=10)
+    for k in range(4):
+        a = math.pi / 2 * k
+        rings = []
+        for r, w, twist in ((.04, .055, 62), (.10, .085, 50), (.17, .115, 38), (.235, .100, 30), (.27, .045, 26)):
+            out, way = P(math.cos(a), 0, math.sin(a)), P(-math.sin(a), 0, math.cos(a))
+            t = math.radians(twist)
+            d, n = way * math.cos(t) + Y * math.sin(t), Y * math.cos(t) - way * math.sin(t)
+            rings.append([out * r + d * (w * u) + n * (.013 * v) for u, v in ((-1, 0), (0, -1), (1, 0), (0, 1))])
+        g.loft(rings, 0)
+    return m
+
+
+def rudder():
+    """A pa do leme, com a origem na haste em que ela gira."""
+    m = Parts()
+    side = [(-.07, -.72), (.24, -.72), (.33, -.60), (.33, -.24), (.24, -.08), (-.07, -.08)]
+    m["detalhe"].loft([[P(x * (.6 if y > .2 else 1), y, z) for y, z in side] for x in (-.035, .035)], 0)
+    for z in (-.58, -.24): m["ferro"].beam([P(0, -.085, z), P(0, .20, z)], (.09, .07), 0, up=Z)
+    m["ferro"].tube([P(0, 0, -.77), P(0, 0, .46)], .036, 0, n=8)
+    m["ferro"].tube([P(0, 0, .43), P(0, 0, .50)], .06, 0, n=8)
+    return m
+
+
 def hatch(m):
     """O vao no piso da cabine, com a escada que desce para o escuro. A tampa e outra peca, com o eixo no lado de fora."""
     x0, x1, y0, y1 = HATCH
@@ -538,9 +574,10 @@ def build(what):
     else: cabin(house)
     hatch(m)
     helm(m, HELM)
+    shaft(m)
     if what != "correio": outfit(house)
     planks = boarding()
-    pieces = {"fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "leme": (wheel(), P(0, HELM + .06, DECK + .66 + .22)),
+    pieces = {"helice": (screw(), SCREW), "guia": (rudder(), P(0, RUDDER, 0)), "fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "leme": (wheel(), P(0, HELM + .06, DECK + .66 + .22)),
               "alcapao": (lid(), P(HATCH[1], (HATCH[2] + HATCH[3]) / 2, DECK + .030))}
     pieces.update({"prancha_%d" % n: (g, P(0, 0, 0)) for n, g in planks.items()})
     for piece, (parts, at) in pieces.items():

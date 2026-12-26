@@ -63,6 +63,8 @@ var _clock := 0.0
 var _heave := -0.04
 var _glide := {}
 var _wheel := 0.0
+var _churn := 0.0         # a helice: quanto gira (rad/s) e onde esta
+var _screw := 0.0
 var _cut := WHOLE
 var _inside := false       # mostrar a cabine por dentro
 var _mats := {}
@@ -126,7 +128,7 @@ func _load_model() -> void:
 		m.material_override = _material(str(m.name).split("_")[-1])
 		if str(m.name).ends_with("_vidro"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if str(m.name).get_slice("_", 0) in ["leme", "alcapao"]:
+		if str(m.name).get_slice("_", 0) in ["leme", "alcapao", "helice", "guia"]:
 			_rest[m] = m.transform
 			m.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 	refresh()
@@ -535,6 +537,13 @@ func fits(p: Vector2, yaw: float) -> bool:
 func _process(delta: float) -> void:
 	for m: Node3D in pieces("leme"):
 		m.transform = (_rest[m] as Transform3D) * Transform3D(Basis(Vector3.BACK, _wheel * 1.6), Vector3.ZERO)
+	var push: float = GEARS[gear] if steering and led.is_empty() else speed / SPEED
+	_churn = lerpf(_churn, 15.0 * push, 1.0 - exp(-2.5 * delta))
+	_screw = wrapf(_screw + _churn * delta, 0.0, TAU)
+	for m: Node3D in pieces("helice"):
+		m.transform = (_rest[m] as Transform3D) * Transform3D(Basis(Vector3.BACK, _screw), Vector3.ZERO)
+	for m: Node3D in pieces("guia"):      # a pa vira para o lado da curva
+		m.transform = (_rest[m] as Transform3D) * Transform3D(Basis(Vector3.UP, _wheel * 0.6), Vector3.ZERO)
 	var hide := false
 	if rider and not rider.boat:
 		var q := to_local(rider.global_position)
