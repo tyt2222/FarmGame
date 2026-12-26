@@ -149,7 +149,9 @@ def hull(m):
 def deck(m, rnd):
     x0, x1, y0, y1 = HATCH
     k = math.ceil((skin(-1, DECK).y + .12) / PITCH)
-    while k * PITCH < skin(1, DECK).y + .02:
+    end = skin(1, DECK)
+    back = lambda x: end.y - .041 + .16 * (1 - (x / end.x) ** 2)       # o meio da espessura da popa (transom)
+    while (k + 1) * PITCH < back(end.x) + .005:
         a, b = k * PITCH, (k + 1) * PITCH
         k += 1
         w = min(skin(along(y, DECK), DECK).x for y in (a, min(b, skin(1, DECK).y))) - .03
@@ -158,6 +160,11 @@ def deck(m, rnd):
             poly(m["escuro"], [P(u, a, DECK - .08), P(v, a, DECK - .08), P(v, b, DECK - .08), P(u, b, DECK - .08)], [(0, 0)] * 4, Z)    # nada de mar pelas frestas
             z = DECK - .03 - .004 * (k % 2)
             m["madeira"].beam([P(u, (a + b) / 2, z), P(v, (a + b) / 2, z)], (PITCH - .012, .06), rnd.choice((0, 1, 2, 4, 5)), up=Z)
+    # o que sobra ate a popa: uma tabua cortada na curva dela
+    a, w, z = k * PITCH + .006, end.x - .03, DECK - .03 - .004 * ((k + 1) % 2)
+    xs = [w * j / 8 for j in range(-8, 9)]
+    m["madeira"].loft([[P(x, a, z - .03), P(x, max(back(x), a + .01), z - .03), P(x, max(back(x), a + .01), z + .03), P(x, a, z + .03)] for x in xs], 1)
+    poly(m["escuro"], [P(-w, a - .006, DECK - .08), P(w, a - .006, DECK - .08)] + [P(x, max(back(x), a + .01), DECK - .08) for x in xs[::-1]], [(0, 0)] * 19, Z)
 
     for s in (-1, 1):          # tabua da beirada: esconde as pontas das outras, que sobem em degraus na proa
         m["madeira"].beam([P(q.x * s, q.y, q.z + .002 * s) for q in (skin(t, DECK, -.16) for t in stations(-.93, .98))], (.20, .05), 3, up=Z)

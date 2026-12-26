@@ -92,10 +92,23 @@ func run() -> void:
 	# no conves, com um caixote e um barril
 	Furniture.keep("barril")
 	Furniture.stored.bancada = 0
-	Furniture.placed.append({"id": "bancada", "pos": Vector2(0.0, -2.35), "yaw": PI, "deck": true})
+	var back := {"id": "bancada", "pos": Vector2(0.0, -9.0), "yaw": 0.0, "deck": true}
+	back.pos = Furniture.inside(back)
+	check(back.pos.y - 0.31 < -3.05, "encosta na popa (%.2f)" % (back.pos.y - 0.31))
+	Furniture.placed.append(back)
+	var side := {"id": "caixote", "pos": Vector2(9.0, -9.0), "yaw": 0.0, "deck": true}
+	side.pos = Furniture.inside(side)
+	side.pos = Furniture.inside(side)
+	Furniture.placed.append(side)
 	world.decorate.build()
+	var ship: Trawler = world.ship
+	DayNight.hour = 11.0
+	await world.houses.travel(ship.to_global(Vector3(0, Trawler.DECK + 0.05, -1.2)), Vector3.LEFT, "")
+	await wait(0.5)
+	for eye: Array in [["f_popa", Vector3(0.6, 3.0, -0.9), Vector3(0, 0.6, -2.9)], ["f_cima", Vector3(0, 4.6, -2.4), Vector3(0, 0.5, -2.5)], ["f_fora", Vector3(2.4, 1.3, -5.0), Vector3(0.6, 0.4, -3.0)], ["f_quina", Vector3(-1.0, 1.9, -4.6), Vector3(-1.0, 0.4, -3.0)]]:
+		await photo(eye[0], ship.to_global(eye[1]), ship.to_global(eye[2]), 50.0)
 	var code := Furniture.tell_deck()
-	check(code.size() == 4 and Furniture.GOODS[int(code[0])] == "bancada", "os amigos veem a mesa no conves")
+	check(code.size() == 8 and Furniture.GOODS[int(code[0])] == "bancada", "os amigos veem a mesa no conves")
 	for id: String in ["caixote", "barril", "bancada"]:
 		var node := Furniture.make(id, world.houses)
 		world.add_child(node)
@@ -110,7 +123,7 @@ func run() -> void:
 	Bag.restore({})
 	Furniture.restore(saved.f)
 	Bag.restore(saved.b)
-	check(Furniture.owned("bancada") == 1 and Furniture.owned("caixote") == 1 and Furniture.given and Bag.stuff("isca") == 3 and Bag.stuff("corda") == 3, "tudo volta do save")
+	check(Furniture.owned("bancada") == 1 and Furniture.owned("caixote") == 2 and Furniture.given and Bag.stuff("isca") == 3 and Bag.stuff("corda") == 3, "tudo volta do save")
 	# a isca
 	var f: Fishing = world.fishing
 	var plain := 0.0

@@ -10,7 +10,8 @@ const LADDER := {"pos": Vector2(0.55, -2.83), "yaw": 0.0, "size": Vector2(0.62, 
 const TUCK := 0.24             # quanto a cadeira entra debaixo da mesa
 const GAP := 0.28              # do movel ate quem esta de pe ao lado
 const MOST := 12               # moveis no conves: vao pela rede
-const RIM := 0.20              # da borda falsa ate um movel
+const RIM := 0.15              # do costado ate um movel
+const STERN := Vector3(2.97, 0.16, 1.295)      # a popa por dentro: onde fica nas quinas, quanto o meio avanca e a meia largura (transom, em build_trawler.py)
 ## No conves ficam livres a cabine, a frente da porta e os dois portalos.
 const DECK_KEEP := [{"pos": Vector2(0, 1.52), "yaw": 0.0, "size": Vector2(2.12, 2.90)}, {"pos": Vector2(-0.39, -0.16), "yaw": 0.0, "size": Vector2(0.74, 0.56)},
 	{"pos": Vector2(1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}, {"pos": Vector2(-1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}]
@@ -96,7 +97,8 @@ static func inside(p: Dictionary) -> Vector2:
 	var h := _size(p) * 0.5
 	var r := Vector2(absf(a[0].x) * h.x + absf(a[1].x) * h.y, absf(a[0].y) * h.x + absf(a[1].y) * h.y)
 	if on_deck(p):
-		var z := clampf(p.pos.y, r.y - 2.80, 2.70 - r.y)
+		var out := minf((absf(p.pos.x) + r.x) / STERN.z, 1.0)
+		var z := clampf(p.pos.y, r.y - STERN.x - STERN.y * (1.0 - out * out), 2.70 - r.y)
 		var wide := maxf(minf(Trawler.half(z - r.y), Trawler.half(z + r.y)) - RIM - r.x, 0.0)
 		return Vector2(clampf(p.pos.x, -wide, wide), z)
 	return Vector2(clampf(p.pos.x, r.x - HALF, HALF - r.x), clampf(p.pos.y, r.y - BACK, -FRONT - r.y))
