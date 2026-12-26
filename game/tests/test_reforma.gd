@@ -243,6 +243,12 @@ func _room(c: Chat) -> void:
 	check(Furniture.placed.size() == 1, "jogo novo so tem a cama")
 	Furniture.restore(saved)
 	check(Furniture.placed.size() == 6 and Furniture.owned("cadeira") == 2, "os moveis voltam do save")
+	var old := saved.duplicate(true)      # save de antes de a cabine ir ate a proa
+	old.postos.append(["cadeira", 0.0, 2.55, 0.0, true])
+	old.postos.append(["cadeira", 0.0, -2.2, 0.0, true])
+	Furniture.restore(old)
+	check(Furniture.there(true).size() == 1 and Furniture.owned("cadeira") == 4, "a cadeira que estava na proa volta para o guardado; a da popa fica")
+	Furniture.restore(saved)
 	world.skipper._furnish()
 	check(d._nodes.size() == 6, "e para o quarto")
 	await put(at + Vector3(-0.1, 0.05, -2.3))

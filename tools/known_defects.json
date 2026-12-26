@@ -2743,16 +2743,15 @@
   "FRESTA shore.glb: entre pier e pier em (-1.09, -1.30, 0.93), ~2 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)"
  ],
  "sucata": [],
- "traineira/barco": [
-  "FRESTA trawler.glb: entre fixo_borda e prancha_madeira em (1.51, 2.10, 0.72), ~1 cm de largura, vista 2 vezes, olhando para (-1.0, 0.0)"
- ],
+ "traineira/barco": [],
  "traineira/correio": [
-  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (-0.02, -1.89, 1.44), ~2 cm de largura, vista 4 vezes, olhando para (0.7, 0.7)",
-  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.13, -1.89, 1.52), ~2 cm de largura, vista 4 vezes, olhando para (0.7, 0.7)",
-  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (-0.20, -1.88, 1.18), ~1 cm de largura, vista 3 vezes, olhando para (-0.7, -0.7)",
-  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (-0.20, -1.87, 1.54), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
-  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.14, -1.87, 1.19), ~2 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
-  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.22, -1.90, 1.34), ~1 cm de largura, vista 2 vezes, olhando para (0.7, -0.7)"
+  "FRESTA mailboat.glb: entre fixo_madeira e leme_madeira em (-0.38, -2.20, 1.32), ~2 cm de largura, vista 2 vezes, olhando para (1.0, 0.0)",
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.21, -2.20, 1.54), ~3 cm de largura, vista 4 vezes, olhando para (0.7, 0.7)",
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (-0.21, -2.18, 1.54), ~3 cm de largura, vista 4 vezes, olhando para (0.7, 0.7)",
+  "FRESTA mailboat.glb: entre fixo_borda e fixo_detalhe em (-0.81, -2.48, 1.24), ~1 cm de largura, vista 2 vezes, olhando para (-0.7, -0.7)",
+  "FRESTA mailboat.glb: entre leme_madeira e fixo_madeira em (-0.19, -2.20, 1.25), ~1 cm de largura, vista 4 vezes, olhando para (-0.7, -0.7)",
+  "FRESTA mailboat.glb: entre leme_madeira e leme_madeira em (0.21, -2.20, 1.18), ~1 cm de largura, vista 4 vezes, olhando para (-0.7, -0.7)",
+  "FRESTA mailboat.glb: entre fixo_borda e fixo_detalhe em (0.84, -2.45, 1.24), ~1 cm de largura, vista 2 vezes, olhando para (-0.0, -1.0)"
  ],
  "traineira/quarto": [
   "FRESTA trawler_room.glb: entre quarto_int_piso e quarto_int_piso em (1.37, -0.02, -0.08), ~1 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)"

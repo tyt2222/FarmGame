@@ -20,9 +20,10 @@ const REACH := 5.6         # ate onde ela chega, a partir do meio do barco
 const GATE := Vector2(-1.35, -2.15)
 const CAB := Vector2(0.98, 1.05)       # meias medidas da cabine, com o meio em CZ
 const CZ := 1.2
+const NOSE: Array[Vector2] = [Vector2(0.98, 1.99), Vector2(0.60, 2.50), Vector2(0, 2.92)]      # a frente dela, em ponta, de um lado ate o bico
 const DOOR := Vector2(-0.74, -0.04)
-const HELM := Vector3(0, DECK, CZ + 0.30)      # onde fica quem dirige
-const WHEEL := Vector3(0, DECK + 0.88, CZ + 0.69)
+const HELM := Vector3(0, DECK, CZ + 0.60)      # onde fica quem dirige
+const WHEEL := Vector3(0, DECK + 0.88, CZ + 0.99)
 const HATCH := Vector3(0.43, DECK, CZ - 0.30)
 const LANTERN := Vector3(-0.38, DECK + 1.78, CZ - 1.23)
 const FUNNEL := Vector3(0.38, 3.2, CZ - 0.42)
@@ -225,9 +226,11 @@ func _collide() -> void:
 	# cabine: lados, frente e o fundo com o vao da porta
 	for s: float in [1.0, -1.0]:
 		_box(Vector3(s * CAB.x, DECK + 0.95, CZ - 0.13), Vector3(0.10, 1.9, CAB.y * 2.0 - 0.26))
-		_box(Vector3(s * (CAB.x - 0.13), DECK + 0.95, CZ + CAB.y - 0.13), Vector3(0.10, 1.9, 0.38), Basis(Vector3.UP, -s * PI * 0.25))
-	_box(Vector3(0, DECK + 0.95, CZ + CAB.y - 0.03), Vector3(1.5, 1.9, 0.10))
-	_box(Vector3(0, DECK + 0.45, CZ + 0.86), Vector3(0.74, 0.9, 0.30))     # painel do leme
+		for i in NOSE.size() - 1:
+			var a := Vector3(s * NOSE[i].x, DECK + 0.95, NOSE[i].y)
+			var b := Vector3(s * NOSE[i + 1].x, DECK + 0.95, NOSE[i + 1].y)
+			_box((a + b) * 0.5, Vector3(0.10, 1.9, a.distance_to(b) + 0.04), Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)))
+	_box(Vector3(0, DECK + 0.45, CZ + 1.16), Vector3(0.74, 0.9, 0.30))     # painel do leme
 	_box(Vector3((DOOR.y + CAB.x) * 0.5, DECK + 0.95, CZ - CAB.y), Vector3(CAB.x - DOOR.y, 1.9, 0.10))
 	_box(Vector3((DOOR.x - CAB.x) * 0.5, DECK + 0.95, CZ - CAB.y), Vector3(CAB.x + DOOR.x, 1.9, 0.10))
 	for s: float in [1.0, -1.0]:     # sobe do conves para a prancha sem tropecar na borda
@@ -274,7 +277,7 @@ func holds(p: Vector3) -> bool:
 
 func in_cabin(p: Vector3) -> bool:
 	var q := to_local(p)
-	return absf(q.x) < CAB.x and absf(q.z - CZ) < CAB.y + 0.1 and q.y > DECK - 0.3 and q.y < DECK + 1.6
+	return absf(q.x) < CAB.x and q.z > CZ - CAB.y - 0.1 and q.z < NOSE[2].y - 0.72 * absf(q.x) and q.y > DECK - 0.3 and q.y < DECK + 1.6
 
 
 # ------------------------------------------------------------------ comandos
@@ -539,7 +542,7 @@ func _process(delta: float) -> void:
 		if eye and (not steering or not led.is_empty()) and q.length() < 9.0:
 			hide = in_cabin(rider.global_position)
 			# alguem atras da cabine: corta tambem
-			var box := AABB(Vector3(-1.1, OPEN_CUT, CZ - 1.3), Vector3(2.2, 1.3, 2.6))
+			var box := AABB(Vector3(-1.1, OPEN_CUT, CZ - 1.3), Vector3(2.2, 1.3, 3.15))
 			hide = hide or box.intersects_segment(q + Vector3.UP * 0.8, to_local(eye.global_position)) != null
 	hide = hide and (rider.camera == null or rider.camera.first < 0.4) or open_up      # de dentro dos olhos dele (Chart), inteira
 	if hide != _inside:

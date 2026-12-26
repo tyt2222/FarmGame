@@ -22,7 +22,9 @@ func run() -> void:
 	check(s.steering and not s.moored, "pegou o leme")
 	check(k._grip.reach_error < 0.02, "as maos alcancam o leme (faltou %.3f m)" % k._grip.reach_error)
 	await photo("d_leme", s.to_global(Vector3(-0.6, 2.1, 0.3)), s.to_global(Vector3(0.05, 1.2, 1.8)), 60.0)
-	await photo("d_leme_2", s.to_global(Vector3(0.75, 1.75, 1.95)), s.to_global(Vector3(0, 1.2, 1.55)), 75.0)
+	await photo("d_leme_2", s.to_global(Vector3(0.62, 1.75, 2.2)), s.to_global(Vector3(0, 1.2, 1.85)), 75.0)
+	for v: Array in [["n_ponta", Vector3(3.4, 3.2, 5.4)], ["n_ponta_lado", Vector3(5.6, 1.9, 1.6)], ["n_ponta_cima", Vector3(0.1, 7.5, 2.6)]]:
+		await photo(v[0], s.global_transform * (v[1] as Vector3), s.global_transform * Vector3(0, 1.2, 1.5), 48.0)
 	var from := s.position
 	hold("cima")
 	await wait(7.0)

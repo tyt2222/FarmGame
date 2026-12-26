@@ -22,6 +22,8 @@ FLARE = ((-.75, .30), (-.40, .74), (0, .93), (.48, 1.0), (1.8, 1.10))
 L, W, FULL, SHEER, RISE = 3.0, 1.56, 3.0, .94, .40       # meio comprimento, meia largura; as mesmas contas em trawler.gd
 GATE = (1.35, 2.15)
 CAB, CHAMFER, HIGH, ARCH = (.98, -2.25, -.15), .26, 1.92, .16
+NOSE = ((-CAB[0], CAB[1] + CHAMFER), (-.60, -2.50), (0, -2.92), (.60, -2.50), (CAB[0], CAB[1] + CHAMFER))     # a frente da cabine, em ponta para a proa
+HELM = CAB[1]              # o painel do leme fica dentro dela
 HATCH, DOOR = (.10, .76, -1.2, -.6), (-.74, -.04)
 RW, RD, RH = 1.9, 3.4, 2.3    # o quarto: meia largura, fundo e altura (outra dimensao, como nas casas)
 
@@ -222,15 +224,13 @@ def window(c, w=.27, z0=.98, z1=1.44, cut=.07): return (c, w, z0, z1, cut, True)
 
 def cabin(m):
     hw, y0, y1 = CAB
-    k = CHAMFER
-    front = [P(-hw, y0 + k, DECK), P(-hw + k, y0, DECK), P(hw - k, y0, DECK), P(hw, y0 + k, DECK)]
-    size = front[2].x * 2
-    deep = y1 - y0 - k
-    wall(m, front[0], front[1], (-X - Y).normalized())
-    wall(m, front[2], front[3], (X - Y).normalized())
-    wall(m, front[1], front[2], -Y, [window(size * .26, size * .19), window(size * .74, size * .19)])
+    front = [P(x, y, DECK) for x, y in NOSE]
+    deep = y1 - NOSE[0][1]
+    for a, b in zip(front, front[1:]):
+        size = (b - a).length
+        wall(m, a, b, (b - a).cross(Z).normalized(), [window(size / 2, size * .31)])
     for s in (-1, 1):
-        a, b = P(s * hw, y0 + k, DECK), P(s * hw, y1, DECK)
+        a, b = P(s * hw, NOSE[0][1], DECK), P(s * hw, y1, DECK)
         wall(m, a, b, X * s, [window(deep * .27), window(deep * .72)])
     d0, d1 = DOOR
     side = [window(hw + (d1 + hw) / 2 + .02, .24)]
@@ -251,15 +251,16 @@ def cabin(m):
     m["detalhe"].beam([lean(P(d0 - .06, y1 + .018, DECK + 1.72)), lean(P(d1 + .06, y1 + .018, DECK + 1.72))], (.07, .055), 0, up=Y)
 
 
-def roof(m, front, back, side, droop):
-    """Teto abaulado: uma folha grossa, com a aba da frente caida."""
+def roof(m, front, back, side, droop, nose=False):
+    """Teto abaulado: uma folha grossa, com a aba da frente caida. nose: acompanha a ponta da cabine."""
     hw, y0, y1 = CAB
-    ys = [y0 - front, y0 - front * .5, y0, (y0 + y1) / 2, y1, y1 + back]
+    rows = [(y, hw + side) for y in (y0 - front, y0 - front * .5, y0, (y0 + y1) / 2, y1, y1 + back)]
+    if nose: rows = [(-3.14, .07), (-2.92, .40), (-2.70, .74), (-2.38, .96), (-2.06, hw + side)] + rows[3:]
     xs = [-1, -.72, -.4, 0, .4, .72, 1]
     rings = []
-    for y in ys:
-        drop = droop * max(0, (y0 - y) / front) ** 1.6 + .04 * max(0, (y - y1) / back)
-        line = [P(x * (hw + side), y, roof_z(x * (hw + side)) - drop) for x in xs]
+    for y, w in rows:
+        drop = droop * max(0, (-2.6 - y) / .54 if nose else (y0 - y) / front) ** 1.6 + .04 * max(0, (y - y1) / back)
+        line = [P(x * w, y, roof_z(x * w) - drop) for x in xs]
         rings.append([q - Z * .02 for q in line] + [q + Z * .075 for q in line[::-1]])
     m["teto"].loft(rings, 0)
 
@@ -338,7 +339,7 @@ def lantern(m, c):
 
 
 def outfit(house):
-    roof(house, .42, .30, .16, .10)
+    roof(house, .42, .30, .16, .12, True)
     funnel(house, P(.38, CAB[2] - .63, roof_z(.38) + .06), .17, .62)
     lantern(house, P(-.38, CAB[2] + .18, DECK + HIGH - .22))
     house["latao"].tube([P(-.38, CAB[2] + .18, DECK + HIGH), P(-.38, CAB[2] + .18, DECK + HIGH + .10)], .010, 0, n=5)
@@ -350,10 +351,10 @@ def mail_cover(m, house):
     hw, y0, y1 = CAB
     for x in (-hw + .06, hw - .06):
         for y in (y0 + .30, y1 - .06): house["borda"].beam([P(x, y, DECK), P(x, y, roof_z(x) - .02)], (.07, .072), 0, up=Y)
-    roof(house, .30, .34, .14, .06)
+    roof(house, .52, .34, .14, .06)
     for k in range(4):         # listras por cima da lona
         x = -.84 + .56 * k
-        rows = [(y0 - .26, .055), (y0, 0), ((y0 + y1) / 2, 0), (y1, 0), (y1 + .30, .036)]
+        rows = [(y0 - .48, .055), (y0, 0), ((y0 + y1) / 2, 0), (y1, 0), (y1 + .30, .036)]
         rings = [[P(x + d, y, roof_z(x + d) - drop + h) for d, h in ((-.12, .05), (-.12, .086), (0, .088), (.12, .086), (.12, .05), (0, .052))] for y, drop in rows]
         house["listra"].loft(rings, 0)
     for s in (-1, 1):          # envelope nos dois lados do toldo
@@ -362,7 +363,7 @@ def mail_cover(m, house):
         f = c + X * s * .017
         for e in (-1, 1): house["listra"].beam([f + Y * .25 * e + Z * .15, f - Z * .03 + X * s * .002 * e], (.035, .012), 0, up=X * s)
     for z in (.20, .44):       # parabrisa baixo, de tabuas
-        m["cabine"].beam([P(-hw + .22, y0 + .06, DECK + z), P(hw - .22, y0 + .06, DECK + z)], (.235, .045), 0, up=Y)
+        m["cabine"].beam([P(-hw + .42, HELM - .38, DECK + z), P(hw - .42, HELM - .38, DECK + z)], (.235, .045), 0, up=Y)
     lantern(house, P(-.38, CAB[2] + .18, DECK + HIGH - .22))
     house["latao"].tube([P(-.38, CAB[2] + .18, DECK + HIGH - .02), P(-.38, CAB[2] + .18, DECK + HIGH + .10)], .010, 0, n=5)
     funnel(house, P(.38, CAB[2] - .63, roof_z(.38) + .09), .13, .50)
@@ -509,10 +510,10 @@ def build(what):
     if what == "correio": mail_cover(m, house)
     else: cabin(house)
     hatch(m)
-    helm(m, CAB[1] + .30)
+    helm(m, HELM)
     if what != "correio": outfit(house)
     planks = boarding()
-    pieces = {"fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "leme": (wheel(), P(0, CAB[1] + .36, DECK + .66 + .22)),
+    pieces = {"fixo": (m, P(0, 0, 0)), "casa": (house, P(0, 0, 0)), "leme": (wheel(), P(0, HELM + .06, DECK + .66 + .22)),
               "alcapao": (lid(), P(HATCH[1], (HATCH[2] + HATCH[3]) / 2, DECK + .030))}
     pieces.update({"prancha_%d" % n: (g, P(0, 0, 0)) for n, g in planks.items()})
     for piece, (parts, at) in pieces.items():

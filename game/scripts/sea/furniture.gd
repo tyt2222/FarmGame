@@ -12,7 +12,7 @@ const GAP := 0.28              # do movel ate quem esta de pe ao lado
 const MOST := 12               # moveis no conves: vao pela rede
 const RIM := 0.20              # da borda falsa ate um movel
 ## No conves ficam livres a cabine, a frente da porta e os dois portalos.
-const DECK_KEEP := [{"pos": Vector2(0, 1.2), "yaw": 0.0, "size": Vector2(2.12, 2.26)}, {"pos": Vector2(-0.39, -0.16), "yaw": 0.0, "size": Vector2(0.74, 0.56)},
+const DECK_KEEP := [{"pos": Vector2(0, 1.52), "yaw": 0.0, "size": Vector2(2.12, 2.90)}, {"pos": Vector2(-0.39, -0.16), "yaw": 0.0, "size": Vector2(0.74, 0.56)},
 	{"pos": Vector2(1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}, {"pos": Vector2(-1.2, -1.75), "yaw": 0.0, "size": Vector2(0.62, 0.8)}]
 ## size: largura e fundo; tall: altura. A cama e o bau ja vem com o barco e nao se guardam.
 const KINDS := {
@@ -223,5 +223,9 @@ static func restore(from: Dictionary) -> void:
 	for p: Variant in from.get("postos", []):
 		if p is Array and p.size() >= 4 and KINDS.has(p[0]) and not (p[0] == "cama" and not bed().is_empty()):
 			placed.append({"id": str(p[0]), "pos": Vector2(p[1], p[2]), "yaw": float(p[3]), "deck": p.size() > 4 and p[4] == true and not p[0] in ["cama", "bau"]})
+	for p: Dictionary in there(true):      # o que estava na proa antes de a cabine crescer volta para o guardado
+		if DECK_KEEP.any(func(q: Dictionary) -> bool: return _hit(p, q)):
+			placed.erase(p)
+			stored[p.id] = int(stored.get(p.id, 0)) + 1
 	if bed().is_empty():
 		placed = _start() + placed
