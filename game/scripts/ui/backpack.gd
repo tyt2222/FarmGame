@@ -12,7 +12,7 @@ const SIDE := 46.0
 const GAP := 5.0
 const TABS := ["Mochila", "Amizades", "Missões", "Criar"]
 const CRAFT := 3
-const TAB := Vector2(132, 38)
+const TAB := Vector2(96, 38)      # as quatro cabem em cima do painel mais estreito, o da mochila
 const TOP := 128.0             # onde comecam as abas
 
 var world

@@ -14,7 +14,12 @@ func run() -> void:
 	# na mao, em terra
 	await key(KEY_TAB)
 	await _tap(b._tab_at(Backpack.CRAFT).get_center())
-	check(b.open and w.visible and not w.near and b._panel().size.x > 0.0, "a aba Criar abre")
+	check(b.open and w.visible and not w.near, "a aba Criar abre")
+	check(b._tab_at(0).position.x > b._panel().position.x + 6.0 and b._tab_at(Backpack.TABS.size() - 1).end.x < b._panel().end.x - 6.0, "as abas cabem em cima da mochila")
+	b.show_page(0)
+	await wait(0.4)
+	await photo("a_mochila")
+	b.show_page(Backpack.CRAFT)
 	await wait(0.4)
 	await photo("a_vazia")
 	await _make("isca")
@@ -27,8 +32,10 @@ func run() -> void:
 	check(Bag.stuff("isca") == 3 and Bag.count("sardinha") == 0, "uma sardinha da tres iscas")
 	await _make("caixote")
 	check(Furniture.owned("caixote") == 1 and Bag.stuff("madeira") == 37 and Bag.stuff("pregos") == 18, "o caixote vai para os moveis do barco")
-	await _make("cadeira")
-	check(Furniture.owned("cadeira") == 0 and Bag.stuff("madeira") == 37 and w._said.contains("mesa"), "longe da mesa nao da: " + w._said)
+	check(w.list.size() == 3 and not w.list.any(func(r: Dictionary) -> bool: return r.get("bench", false)), "longe da mesa so aparece o que se faz na mao")
+	w.craft(Crafting.ALL.filter(func(r: Dictionary) -> bool: return r.id == "cadeira")[0])
+	check(Furniture.owned("cadeira") == 0 and Bag.stuff("madeira") == 37, "e a cadeira nao sai")
+	await _make("bancada", false)
 	await wait(0.4)
 	await photo("b_na_mao")
 	await key(KEY_TAB)
@@ -51,7 +58,22 @@ func run() -> void:
 	check(b.open and b.page == Backpack.CRAFT and w.near, "E abre a aba, com as receitas da mesa")
 	await _make("cadeira")
 	check(Furniture.owned("cadeira") == 1 and w._said.contains("reforma"), "faz a cadeira: " + w._said)
+	check(w.list.size() == Crafting.ALL.size(), "e na mesa aparece tudo")
 	await photo("d_na_mesa")
+	# muitas receitas: a grade rola
+	for i in 40:
+		w.book = w.book + [{"id": Crafting.ALL[i % 7].id, "needs": {"madeira": 1}, "about": ""}]
+	w._sort()
+	await wait(0.2)
+	await photo("d_muitas")
+	for i in 30:
+		await _tap(w.global_position + w.cell(w._top * Crafting.COLUMNS).get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+	check(w._top == 6 and w._at_cell(w.cell(46).get_center()) == 46 and w._at_cell(w.cell(3).get_center()) == -1, "a roda do mouse vai ate a ultima fileira (%d)" % w._top)
+	await photo("d_rolada")
+	await _tap(w.global_position + w._bar().position + Vector2(4, 3))
+	check(w._top == 0, "e a barra volta ao comeco")
+	w.book = Crafting.ALL
+	w._sort()
 	await key(KEY_TAB)
 	# depois da reforma ela continua, e e um movel como os outros
 	Refit.done = {"casco": true, "quarto": true}
@@ -124,18 +146,21 @@ func _to_bench() -> void:
 	await wait(0.2)
 
 
-func _make(id: String) -> void:
+func _make(id: String, go := true) -> void:
 	var w: Crafting = world.backpack.crafting
-	for i in Crafting.ALL.size():
-		if Crafting.ALL[i].id == id:
-			await _tap(w.global_position + w.card(i).get_center())
+	for i in w.list.size():
+		if w.list[i].id == id:
+			await _tap(w.global_position + w.cell(i).get_center())
+	check(w.chosen == id, "escolhe " + id)
+	if go:
+		await _tap(w.global_position + w.button().get_center())
 	await wait(0.15)
 
 
-func _tap(at: Vector2) -> void:
+func _tap(at: Vector2, with := MOUSE_BUTTON_LEFT) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_LEFT
+		e.button_index = with
 		e.pressed = down
 		e.position = get_viewport().get_screen_transform() * at
 		e.global_position = e.position

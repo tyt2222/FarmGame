@@ -30,7 +30,11 @@ func _ready() -> void:
 	visible = false
 	for id: String in Furniture.GOODS:
 		var tall: float = Furniture.KINDS[id].tall
-		Items.icons[id] = world.backpack._shoot(Furniture.make(id, world.houses), maxf(tall, 1.0) * 1.22, Vector3(0, tall * 0.5, 0), Vector3(0.7, 0.55, 1.0), 128)
+		var from := Vector3(0.7, 0.55, 1.0).normalized()
+		var flat: Vector2 = Furniture.KINDS[id].size
+		var side := Vector2(from.x, from.z).normalized()      # o movel inteiro no quadro, visto de quina
+		var wide := maxf(flat.x * side.y + flat.y * side.x, tall * Vector2(from.x, from.z).length() + (flat.x * side.x + flat.y * side.y) * from.y)
+		Items.icons[id] = world.backpack._shoot(Furniture.make(id, world.houses), wide * 1.12, Vector3(0, tall * 0.5, 0), from, 128)
 
 
 static func _glaze(c: Color) -> StandardMaterial3D:
