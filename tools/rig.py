@@ -308,15 +308,22 @@ def w_torso(p):
 
 def w_shoulder(p):
     s = "L" if p.x > 0 else "R"
-    return {"chest": .36, "upperarm." + s: .64}
+    a = .64 - .36 * under_arm(p)      # embaixo o anel fica no tronco, como o comeco da manga: senao ela dobra sobre si mesma ao erguer o braco
+    return {"chest": 1 - a, "upperarm." + s: a}
+
+
+def under_arm(p):
+    """0 na lateral e em cima da raiz do braco, 1 embaixo dela."""
+    q = V((abs(p.x), p.y, p.z)) - SHOULDER
+    return smooth(-.015, .055, q.x * ARM_DIR.z - q.z * ARM_DIR.x)
 
 
 def w_arm(p):
     s = "L" if p.x > 0 else "R"
     q = V((abs(p.x), p.y, p.z)) - SHOULDER
     t = q.dot(ARM_DIR)
-    k = smooth(0, .035, q.x * ARM_DIR.z - q.z * ARM_DIR.x)  # parte de baixo da raiz fica no tronco, senao sai pela axila
-    a, b, c = smooth(-.06 + .15 * k, .07 + .15 * k, t), smooth(ELBOW_T - .035, ELBOW_T + .035, t), smooth(WRIST_T - .015, WRIST_T + .02, t)
+    k = under_arm(p)  # parte de baixo da raiz fica no tronco, senao sai pela axila
+    a, b, c = smooth(-.06 + .03 * k, .07 + .075 * k, t), smooth(ELBOW_T - .035, ELBOW_T + .035, t), smooth(WRIST_T - .015, WRIST_T + .02, t)
     return {"chest": 1 - a, "upperarm." + s: a * (1 - b), "forearm." + s: b * (1 - c), "hand." + s: c}
 
 
@@ -367,6 +374,71 @@ def weights(p, tag):
     else:
         w = {tag: 1}
     return {k: v for k, v in w.items() if v > .004}
+
+
+def relax_armpit(W, P, tags, edges, times=10):
+    """Na costura de baixo do braco cada vertice ia para um lado (um com o tronco, o vizinho com o braco) e a pele abria em pontas."""
+    near = [[] for _ in W]
+    for a, b in edges:
+        near[a].append(b)
+        near[b].append(a)
+    seam = [i for i, t in enumerate(tags) if t == "arm" and any(tags[q] == "torso" for q in near[i]) and under_arm(P[i]) > .3 and P[i].z < .93]
+    kd = KDTree(len(seam))
+    for n, i in enumerate(seam): kd.insert(P[i], n)
+    kd.balance()
+    zone = {i: max(0, 1 - kd.find(p)[2] / .07) for i, p in enumerate(P) if tags[i] in ("arm", "torso")}
+    for _ in range(times):
+        old = list(W)
+        for i, k in zone.items():
+            if k <= 0: continue
+            m = min(1, k * 2) * .6
+            out = {b: x * (1 - m) for b, x in old[i].items()}
+            for q in near[i]:
+                for b, x in old[q].items(): out[b] = out.get(b, 0) + x * m / len(near[i])
+            W[i] = out
+    return W
+
+
+def ease_ring(W, P, tags, edges, times=6):
+    """O anel da manga entre o tronco e o braco fica no meio-termo dos vizinhos, sem vinco embaixo do braco."""
+    near = [[] for _ in W]
+    for a, b in edges:
+        near[a].append(b)
+        near[b].append(a)
+    ring = {i: under_arm(P[i]) for i, t in enumerate(tags) if t == "ombro"}
+    ring = {i: k for i, k in ring.items() if k > 0}
+    for _ in range(times):
+        old = list(W)
+        for i, k in ring.items():
+            out = {b: x * (1 - k) for b, x in old[i].items()}
+            for q in near[i]:
+                for b, x in old[q].items(): out[b] = out.get(b, 0) + x * k / len(near[i])
+            W[i] = {b: x for b, x in sorted(out.items(), key=lambda q: -q[1])[:4] if x > .004}
+    return W
+
+
+def remember_armpit(P, tags, faces):
+    """Guarda a pele do tronco e a do braco separadas, e a costura entre elas, para snug()."""
+    seam = [P[i] for f in faces for i in f if tags[i] == "arm" and any(tags[q] == "torso" for q in f) and P[i].z < .95]
+    kd = KDTree(len(seam))
+    for n, p in enumerate(seam): kd.insert(p, n)
+    kd.balance()
+    SKIN["seam"] = kd
+    for part in ("arm", "torso"):
+        f = [q for q in faces if all(tags[i] == part for i in q)]
+        SKIN[part] = dict(v=P, f=f, tree=BVHTree.FromPolygons(P, f))
+
+
+def snug(w, p, tag):
+    """Em volta da axila o tecido se mexe igual a pele embaixo dele: com regra propria, ou ela furava a roupa ou a manga embolava."""
+    if tag not in ("torso", "arm", "ombro", "cling") or "seam" not in SKIN: return w
+    k = min(1, 1.7 * max(0, 1 - SKIN["seam"].find(p)[2] / .10))
+    if tag == "ombro": k *= under_arm(p)
+    if k <= 0: return w
+    out = {b: x * (1 - k) for b, x in w.items()}
+    for j, f in cling(p, SKIN["torso" if tag == "cling" else "arm" if tag == "ombro" else tag]):
+        for b, x in SKIN["w"][j].items(): out[b] = out.get(b, 0) + x * f * k
+    return {b: x for b, x in sorted(out.items(), key=lambda q: -q[1])[:4] if x > .004}
 
 
 def relax(W, tags, edges, times=5):
@@ -578,10 +650,25 @@ for _i in range(40):  # hemisferio para o AO
     _dirs.append(V((_r * math.cos(_ph), _r * math.sin(_ph), _z)))
 
 
+def limb(tag): return tag in ("arm", "ombro", "hand.*")
+
+
+def bvh_by_limb(ob, tag):
+    """Duas arvores: o corpo sem os bracos e so os bracos. O braco se mexe: a sombra dele no tronco (e a do tronco nele) nao pode ficar
+    gravada, senao aparece uma mancha na axila quando ele sobe. A de verdade vem da luz do jogo."""
+    v = [q.co.copy() for q in ob.data.vertices]
+    out = []
+    for want in (False, True):
+        f = [tuple(p.vertices) for p in ob.data.polygons if any(limb(tag[i]) for i in p.vertices) == want]
+        out.append(BVHTree.FromPolygons(v, f) if f else None)
+    return out
+
+
 def bvh_of(ob):
     return BVHTree.FromPolygons([v.co.copy() for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
 
 
+LIMBS = {}  # corpo base separado em tronco e bracos (bvh_by_limb)
 PRE = {}  # BVH de cada peca antes de warp(), para o AO das outras
 SKIN = {}  # corpo base (vertices, faces, pesos): pecas "cling" copiam dele
 MOLD = {}  # molde de camisa (com regra e pesos de cada vertice): alcas "roupa" se mexem junto com ele
@@ -589,7 +676,7 @@ MOLD = {}  # molde de camisa (com regra e pesos de cada vertice): alcas "roupa" 
 
 def set_mold(solid):
     f = [(q[0], q[i], q[i + 1]) for q in solid["f"] for i in range(1, len(q) - 1)]
-    MOLD.update(v=solid["v"], f=f, t=solid["tags"], w=[weights(p, t) for p, t in zip(solid["v"], solid["tags"])], tree=BVHTree.FromPolygons(solid["v"], f))
+    MOLD.update(v=solid["v"], f=f, t=solid["tags"], w=[snug(weights(p, t), p, t) for p, t in zip(solid["v"], solid["tags"])], tree=BVHTree.FromPolygons(solid["v"], f))
 
 
 def cling(p, src=None):
@@ -632,18 +719,27 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
         return {b: x for b, x in out.items() if x > .004}
     W = [skin_weights(v.index) if v.index in near else worn_weights(v.index) if v.index in worn else weights(v.co, tag[v.index]) for v in me.vertices]
     if name == "base__corpo":
-        W = relax(W, tag, [tuple(e.vertices) for e in me.edges])
+        edges = [tuple(e.vertices) for e in me.edges]
+        W = relax(relax_armpit(W, [v.co.copy() for v in me.vertices], tag, edges), tag, edges)
         SKIN.update(v=[v.co.copy() for v in me.vertices], f=[tuple(p.vertices) for p in me.polygons], w=W)
+        remember_armpit(SKIN["v"], tag, SKIN["f"])
+    elif extra_bvh:
+        W = [snug(w, v.co, tag[v.index]) for w, v in zip(W, me.vertices)]
+        W = ease_ring(W, [v.co for v in me.vertices], tag, [tuple(e.vertices) for e in me.edges])
     for b in BONES: ob.vertex_groups.new(name=b)
     for i, w in enumerate(W):
         t = sum(w.values()) or 1
         for b, x in w.items(): ob.vertex_groups[b].add([i], x / t, "REPLACE")
     PRE[name] = bvh_of(ob)
-    trees = [PRE[name]] + ([extra_bvh] if extra_bvh else [])
+    own = bvh_by_limb(ob, tag)
+    if name == "base__corpo": LIMBS["corpo"] = own
+    under = LIMBS["corpo"] if extra_bvh and extra_bvh is PRE.get("base__corpo") else (extra_bvh, extra_bvh)
+    around = [[t for t in (own[k], under[k]) if t] for k in (0, 1)]
     ao = []
     for v in me.vertices:
         q = v.normal.to_track_quat("Z", "Y")
         hit = 0
+        trees = around[limb(tag[v.index])]
         for d in _dirs:
             for t in trees:
                 h = t.ray_cast(v.co + v.normal * .006, q @ d, .22)

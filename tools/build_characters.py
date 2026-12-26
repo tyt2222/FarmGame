@@ -36,7 +36,7 @@ def body_region(p, tag):
     if tag == "hand.*": return 6
     if tag == "foot": return 17 if p.z < .004 else 9  # a sola some com qualquer sapato: era o z-fighting
     if tag == "orelha": return 10
-    if tag == "torso" and p.z > .80 and abs(p.x) > .146: return 3  # axila: acompanha o braco
+    if tag == "torso" and (p.z > .80 and abs(p.x) > .146 or .865 < p.z < .95 and abs(p.x) > .122): return 3  # axila: acompanha o braco
     if tag == "torso" and p.z >= .865:  # so o pescoco nunca some
         return 0 if p.z > 1.03 or p.z > 1 and math.hypot(p.x, p.y) < .066 else 13 if p.z < .945 else 14
     if p.z < .865 and tag in ("leg", "torso"):
@@ -103,7 +103,7 @@ def build_body():
         g.add([mirror(p, s) for p in vs], fs, ref.wrap_uv(vs, fs, lambda p: turn(LEG_X)(p) + .125, lambda p: p.z, lambda a, z: px(40 * clamp(a), 48 + (.50 - z) * 96)), skin, "leg", "corpo")
         vs, fs, uvs = nb.foot()
         g.add([mirror(p, s) for p in vs], fs, uvs, "skin.p_pe", "foot", "corpo")
-    g.melts = [("leg", "foot", .035, 8)]   # partes, alcance, passadas
+    g.melts = [("leg", "foot", .035, 8), ("torso", "arm", .06, 0)]   # partes, alcance, passadas (0: so tira a quina)
     finish(g, "base__corpo", rig, region_fn=body_region, sharp=42, extra={"punho_" + k: fn for k, fn in nb.closing(mirror).items()})
 
 

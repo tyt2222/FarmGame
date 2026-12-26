@@ -22,6 +22,9 @@ func run() -> void:
 	if "previa" in args:
 		await _versus()
 		return
+	if "axila" in args:
+		await _armpits()
+		return
 	if "camadas" in args:
 		await _layers()
 		return
@@ -135,6 +138,53 @@ func _clothes() -> void:
 		stand.clear()
 		heroes.clear()
 	check(tests.size() > 5, "todas as roupas aparecem")
+
+
+## De perto, embaixo do braco: cada blusa (e sem nenhuma) com os bracos abertos para o lado, para a frente e erguidos. "corpo/axila/regata": so essa.
+func _armpits() -> void:
+	var tops := [""] + ModularCharacter.options("cima")
+	var only := tops.filter(func(id: String) -> bool: return id in args)
+	if not only.is_empty():
+		tops = only
+	_far = 1.75
+	_high = 0.88
+	for id: String in tops:
+		for i in 4:
+			var parts := {"cabelo": {"id": "curto"}, "baixo": {"id": "short"}}
+			if id != "":
+				parts.cima = {"id": id}
+				if i == 3:
+					parts.baixo.id = "macacao"
+			_put({"parts": parts, "colors": {"pele": "#f2c39b"}, "shape": {"feminino": 1.0} if i > 1 else {"robusto": 0.4}}, (i - 1.5) * 0.62, "")
+			var lift := Lift.new()
+			lift.side = [0.8, 1.6, 0.0, 0.0][i]
+			lift.front = [0.0, 0.0, 1.5, 2.7][i]
+			heroes[-1].skeleton.add_child(lift)
+		for side: int in [0, 90, 180]:
+			_yaw = side
+			await _shot("axila_%s_%d" % [id if id != "" else "pele", side])
+		for s in stand:
+			s.queue_free()
+		stand.clear()
+		heroes.clear()
+	check(tops.size() > 0, "todas as blusas aparecem")
+
+
+## Ergue os dois bracos, para o lado ou para a frente.
+class Lift extends SkeletonModifier3D:
+	var side := 0.0
+	var front := 0.0
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var sk := get_skeleton()
+		for s: String in ["L", "R"]:
+			var i := sk.find_bone("upperarm." + s)
+			if i < 0:
+				i = sk.find_bone("upperarm_" + s)
+			var rest := sk.get_bone_global_rest(i)
+			var p := sk.get_bone_global_pose(i)
+			p.basis = Basis(Vector3.RIGHT, -front) * Basis(Vector3.BACK, side if s == "L" else -side) * rest.basis
+			sk.set_bone_global_pose(i, p)
 
 
 ## Cada blusa com cada peca de baixo, trocando corpo, sapato e cinto: nenhuma peca pode furar a outra.
