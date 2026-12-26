@@ -1,143 +1,300 @@
-"""Mochila low poly da interface. Roda no Blender:
-blender -b --factory-startup -P tools/build_backpack.py  ->  game/assets/backpack.glb
-Frente = -Y, cima = +Z. Faces chapadas e cores lisas: ela e fotografada como icone."""
-import bpy, bmesh, math, os, random
+"""Mochila e mapa dobrado da interface, fotografados como icones (ui/backpack.gd). Roda no Blender:
+blender -b --factory-startup -P tools/build_backpack.py  ->  game/assets/backpack.glb e game/assets/folded_map.glb
+Frente = -Y, cima = +Z. Poucos panos grandes e lisos, com quina viva entre eles, e vivo grosso em relevo. O volume e pintado:
+cada pano ocupa um quadro inteiro da textura, claro no meio e escuro na beira."""
+import bpy, math, os
+import numpy as np
 from mathutils import Vector as V
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "backpack.glb")
-rnd = random.Random(4)
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+CELL, SIDE = 128, 4            # px de um quadro; quadros por lado
+rnd = np.random.default_rng(7)
 
 
-def srgb(h):
-    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c] + [1]
+# ------------------------------------------------------------------ pintura
+def rgb(h): return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+def step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
-def mat(name, h):
+Y, X = np.mgrid[0:CELL, 0:CELL] / (CELL - 1.0)      # Y cresce para cima
+
+
+def blur(n, wide, tall):
+    """Mancha larga de pincel: ruido grosso esticado."""
+    a = rnd.random((tall, wide))
+    yi, xi = Y * (tall - 1), X * (wide - 1)
+    y0, x0 = np.minimum(yi.astype(int), tall - 2), np.minimum(xi.astype(int), wide - 2)
+    fy, fx = step(0, 1, yi - y0), step(0, 1, xi - x0)
+    return ((a[y0, x0] * (1 - fx) + a[y0, x0 + 1] * fx) * (1 - fy) + (a[y0 + 1, x0] * (1 - fx) + a[y0 + 1, x0 + 1] * fx) * fy - .5) * n
+
+
+def cushion(dark, mid, light, up=.58):
+    """Pano estofado: brilho largo no meio, sombra na beira."""
+    edge = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y))
+    glow = np.exp(-(((X - .5) / .30) ** 2 + ((Y - up) / .28) ** 2)) + blur(.30, 7, 5)
+    k = step(0, .20, edge + blur(.05, 9, 9))[..., None]
+    c = rgb(dark) * (1 - k) + rgb(mid) * k
+    g = np.clip(glow, 0, 1)[..., None] * k
+    return c * (1 - g * .9) + rgb(light) * g * .9
+
+
+def along(dark, mid, light, marks=.25):
+    """Vivo e correia: X corre no comprimento, Y da a volta; claro na crista, gasto aqui e ali."""
+    ridge = np.exp(-((Y - .5) / .20) ** 2) + blur(marks, 9, 3)
+    k = step(0, .30, np.minimum(Y, 1 - Y))[..., None]
+    g = np.clip(ridge, 0, 1)[..., None]
+    c = rgb(dark) * (1 - k) + rgb(mid) * k
+    return c * (1 - g * .8) + rgb(light) * g * .8
+
+
+def paint(name, cells):
+    img = np.ones((CELL * SIDE, CELL * SIDE, 4), np.float32)
+    for i, c in enumerate(cells):
+        y, x = i // SIDE * CELL, i % SIDE * CELL
+        img[y:y + CELL, x:x + CELL, :3] = np.clip(c, 0, 1)
+    pic = bpy.data.images.new(name, CELL * SIDE, CELL * SIDE)
+    pic.pixels.foreach_set(img.ravel())
+    pic.pack()
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = srgb(h)
-    b.inputs["Roughness"].default_value = .85
+    b.inputs["Roughness"].default_value = 1
+    t = m.node_tree.nodes.new("ShaderNodeTexImage")
+    t.image = pic
+    m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
     return m
 
 
-def add(bm, m, name):
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
+# ------------------------------------------------------------------ malha
+class Bag:
+    def __init__(self):
+        self.v, self.f, self.uv = [], [], []
+
+    def grid(self, rows, cell, flip=False):
+        """Pano: linhas de pontos, de baixo para cima e da esquerda para a direita de quem olha. Enche o quadro da textura."""
+        base, n, m = len(self.v), len(rows), len(rows[0])
+        self.v += [tuple(p) for r in rows for p in r]
+        cy, cx = divmod(cell, SIDE)
+        at = lambda i, j: ((cx + .02 + .96 * j / (m - 1)) / SIDE, (cy + .02 + .96 * i / (n - 1)) / SIDE)
+        for i in range(n - 1):
+            for j in range(m - 1):
+                q = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+                q = q[::-1] if flip else q
+                self.f.append([base + a * m + b for a, b in q])
+                self.uv.append([at(a, b) for a, b in q])
+
+    def tube(self, path, wide, thick, cell, out, loop=False, repeat=3):
+        """Vivo ou correia de quinas quebradas. out(p): para onde aponta a grossura."""
+        path = [V(p) for p in path]
+        n = len(path)
+        rings = []
+        for i, p in enumerate(path):
+            a = path[(i + 1) % n] if loop or i < n - 1 else p
+            b = path[i - 1] if loop or i else p
+            way = (a - b).normalized()
+            up = V(out(p)).normalized()
+            up = (up - way * up.dot(way)).normalized()
+            side = way.cross(up)
+            if 0 < i < n - 1 or loop:      # na quina a largura se mantem
+                turn = (a - p).normalized().dot((p - b).normalized())
+                grow = 1 / max(.6, math.sqrt((1 + turn) / 2))
+            else:
+                grow = 1
+            w, h = wide / 2 * grow, thick
+            rings.append([p + side * (x * w) + up * (y * h) for x, y in ((-1, -.3), (-1, .5), (-.55, 1), (.55, 1), (1, .5), (1, -.3))])
+        if loop:
+            rings.append(rings[0])
+        cy, cx = divmod(cell, SIDE)
+        for i in range(len(rings) - 1):
+            base = len(self.v)
+            self.v += [tuple(p) for p in rings[i] + rings[i + 1]]
+            u0 = (i % repeat) / repeat
+            for j in range(6):
+                k = (j + 1) % 6
+                self.f.append([base + j, base + k, base + 6 + k, base + 6 + j])
+                rows = [j / 5, k / 5 if k else 1.0]
+                self.uv.append([((cx + .03 + .94 * (u0 + u / repeat)) / SIDE, (cy + .04 + .92 * v) / SIDE) for u, v in ((0, rows[0]), (0, rows[1]), (1, rows[1]), (1, rows[0]))])
+        if not loop:
+            for r, back in ((rings[0], False), (rings[-1], True)):
+                base = len(self.v)
+                self.v += [tuple(p) for p in r]
+                self.f.append([base + j for j in (range(5, -1, -1) if not back else range(6))])
+                self.uv.append([((cx + .1) / SIDE, (cy + .2) / SIDE)] * 6)
+
+    def box(self, levels, cells, front, side):
+        """Corpo de quatro panos: levels = (z, meia largura, meia fundura, y do meio); front e side: quanto cada pano estufa."""
+        fr, bk, lf, rt = [], [], [], []
+        for z, w, d, y in levels:
+            fr.append([(w * t, y - d - front * (1 - t * t), z) for t in (-1, -.5, 0, .5, 1)])
+            bk.append([(-w * t, y + d + front * .5 * (1 - t * t), z) for t in (-1, -.5, 0, .5, 1)])
+            rt.append([(w + side * (1 - t * t), y + d * t, z) for t in (-1, 0, 1)])
+            lf.append([(-w - side * (1 - t * t), y - d * t, z) for t in (-1, 0, 1)])
+        for rows, cell in zip((fr, bk, lf, rt), cells):
+            self.grid(rows, cell)
+
+    def object(self, name, material):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(self.v, [], self.f)
+        layer = me.uv_layers.new(name="UVMap")
+        layer.data.foreach_set("uv", [c for f in self.uv for p in f for c in p])
+        me.materials.append(material)
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.collection.objects.link(ob)
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        # os aneis do vivo se juntam; entre panos a quina fica viva
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.remove_doubles(threshold=.0004)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        me.set_sharp_from_angle(angle=math.radians(38))
+        ob.select_set(False)
+        return ob
+
+
+BODY, LID, TRIM, BELT, METAL, POCKET, BASE = range(7)
+
+
+def cells(body, lid, trim, belt, metal):
+    return [cushion(*body), cushion(*lid, up=.45), along(*trim), along(*belt), along(*metal, marks=.5), cushion(*body, up=.5),
+            along(body[0], body[0], body[1])]
+
+
+def ring(m, x, y, z, w, h, lean=0.0):
+    """Fivela: aro de oito lados, grosso, com o pino."""
+    pts = [(x + w * a, y + lean * h * b, z + h * b) for a, b in ((-.6, -1), (.6, -1), (1, -.6), (1, .6), (.6, 1), (-.6, 1), (-1, .6), (-1, -.6))]
+    m.tube(pts, .032, .034, METAL, lambda p: (0, -1, lean), loop=True)
+    m.tube([(x, y - .012, z + h), (x, y - .030, z - h * .9)], .018, .02, METAL, lambda p: (0, -1, 0))
+
+
+def side_pocket(m, s, z0=.10, z1=.56, deep=.13, wide=.17, y=-.02):
+    """Bolso do lado, com tampa e vivo."""
+    x0 = .34
+    lv = [(z0, x0 + deep * .75, wide * .82), (z0 + .16, x0 + deep * 1.35, wide), (z1 - .09, x0 + deep * 1.25, wide * .96), (z1, x0 + deep * .55, wide * .82)]
+    out = [[(s * (x + .012 * (1 - t * t)), y + s * d * t, z) for t in (-1, 0, 1)] for z, x, d in lv]
+    m.grid(out, POCKET)
+    for t in (-1, 1):
+        rows = [[(s * x0 * .9, y + s * d * t, z), (s * x, y + s * d * t, z)] for z, x, d in lv]
+        m.grid(rows if t * s * s < 0 else [r[::-1] for r in rows], POCKET, flip=False)
+    lid = [(s * (x0 + deep * 1.42), z1 - .20), (s * (x0 + deep * 1.42), z1 - .08), (s * (x0 + deep * .72), z1 + .015), (s * x0 * .92, z1 + .06)]
+    m.grid([[(x + s * .022 * (1 - t * t), y + s * d * t * 1.06, z) for t in (-1, 0, 1)] for (x, z), d in zip(lid, (wide * .98, wide, wide * .9, wide * .8))], LID)
+    edge = [(lid[2][0], y - s * wide * .97, lid[2][1])] + [(lid[1][0], y - s * wide * 1.06, lid[1][1]), (lid[0][0], y - s * wide * 1.04, lid[0][1]), (lid[0][0] + s * .024, y, lid[0][1] - .018), (lid[0][0], y + s * wide * 1.04, lid[0][1]),
+        (lid[1][0], y + s * wide * 1.06, lid[1][1]), (lid[2][0], y + s * wide * .97, lid[2][1])]
+    m.tube(edge, .042, .022, TRIM, lambda p: (s, 0, .5))
+
+
+def lid(m, path, puff=.03, trim=.075):
+    """Tampa: path = (y, z, meia largura) da nuca ate a ponta da frente; o vivo da a volta na beira."""
+    rows = []
+    for i, (y, z, w) in enumerate(path):
+        a, b = path[max(i - 1, 0)], path[min(i + 1, len(path) - 1)]
+        out = V((0, -(b[1] - a[1]), b[0] - a[0])).normalized() * -1      # para fora da curva
+        rows.append([(w * t, y + out.y * puff * (1 - t * t), z + out.z * puff * (1 - t * t)) for t in (-1, -.5, 0, .5, 1)])
+    m.grid(rows[::-1], LID)
+    tip = [V(p) for p in rows[-1]]
+    edge = [V(r[0]) for r in rows[:-1]] + tip + [V(r[-1]) for r in rows[:-1]][::-1]
+    mid = V((0, .02, .62))
+    m.tube(edge, trim, .034, TRIM, lambda p: (p.x * .55, p.y - mid.y, p.z - mid.z))
+
+
+def base_(m, w, d, z=.04, y=0.0, front=.03):
+    pts = [(-w, y + d, z), (-w, y - d, z), (-w * .5, y - d - front * .75, z), (0, y - d - front, z), (w * .5, y - d - front * .75, z), (w, y - d, z), (w, y + d, z)]
+    m.tube(pts, .085, .022, BASE, lambda p: (p.x, p.y * 1.5, 0), loop=True)
+
+
+def handle(m, z=1.02, y=.13):
+    m.tube([(-.11, y, z - .05), (-.10, y + .015, z + .08), (-.045, y + .02, z + .125), (.045, y + .02, z + .125), (.10, y + .015, z + .08), (.11, y, z - .05)], .055, .030, BELT, lambda p: (p.x, 0, p.z - z + .02))
+
+
+def backpack():
+    """Baixa e gordinha: um bolso grande na frente e uma correia so."""
+    m = Bag()
+    m.box([(.04, .375, .255, 0), (.18, .425, .300, 0), (.40, .445, .320, 0), (.58, .410, .305, 0), (.76, .325, .245, .01), (.86, .270, .175, .02)], (BODY,) * 4, .05, .035)
+    lid(m, [(.23, .62, .305), (.22, .78, .295), (.12, .900, .285), (-.03, .930, .285), (-.19, .870, .305), (-.315, .70, .360), (-.375, .50, .400)], .04, .08)
+    base_(m, .385, .265, front=.045)
+    # bolso da frente
+    m.box([(.09, .215, .06, -.35), (.17, .245, .085, -.355), (.30, .240, .080, -.36), (.40, .205, .045, -.355)], (POCKET,) * 4, .03, .01)
+    m.grid([[(x * w, y - .012 * (1 - t * t), z) for t, x in ((-1, -1), (-.5, -.5), (0, 0), (.5, .5), (1, 1))] for z, w, y in ((.27, .255, -.468), (.36, .250, -.462), (.425, .215, -.385), (.44, .20, -.33))], LID)
+    m.tube([(-.225, -.40, .415), (-.255, -.462, .36), (-.258, -.472, .268), (0, -.488, .252), (.258, -.472, .268), (.255, -.462, .36), (.225, -.40, .415)], .045, .024, TRIM, lambda p: (p.x * .3, -1, .2))
+    m.tube([(0, -.335, .53), (0, -.405, .46), (0, -.465, .41), (0, -.502, .32), (0, -.492, .22), (0, -.470, .15)], .092, .026, BELT, lambda p: (0, -1, .15))
+    ring(m, 0, -.518, .315, .060, .060)
+    for s in (-1, 1):
+        side_pocket(m, s, .10, .50, .15, .18)
+    handle(m, .92)
+    return m, cells(("6b3d1b", "95602a", "c98a3c"), ("63381a", "9a6229", "d1923f"), ("9a6a1e", "d3a236", "f0cf66"), ("3a2116", "5d3622", "86543a"), ("4a4a5c", "77788f", "c3c6d6"))
+
+
+# ------------------------------------------------------------------ mapa
+def folded_map():
+    """Papel grosso em quatro dobras, com a ilha, o caminho tracejado e o X."""
+    n = CELL * SIDE
+    y, x = np.mgrid[0:n, 0:n] / (n - 1.0)
+    paper, sea = rgb("ecd9a8"), rgb("9cc3bd")
+    ang = np.arctan2(y - .52, x - .50)
+    dist = np.hypot((x - .50) / .33, (y - .52) / .30) / (1 + .13 * np.sin(ang * 3 + .6) + .08 * np.sin(ang * 5 + 2))
+    img = np.empty((n, n, 3))
+    img[:] = sea
+    for limit, c in ((1.13, "e9dba6"), (.98, "8fa65a"), (.55, "728a48")):
+        k = step(limit + .015, limit - .015, dist)[..., None]
+        img = img * (1 - k) + rgb(c) * k
+    edge = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y))
+    k = step(.085, .075, edge)[..., None]
+    img = img * (1 - k) + paper * k
+    img *= (.80 + .20 * step(0, .05, edge))[..., None]
+    fold = np.abs(((x * 4) % 1) - .5) * 2      # 1 na dobra
+    img *= (1 - .16 * step(.72, 1, fold))[..., None]
+    red = rgb("b8402f")
+    for i in range(6):
+        t = i / 6
+        cx, cy = .20 + .44 * t, .28 + .28 * t + .10 * math.sin(t * 5)
+        img[np.hypot(x - cx, y - cy) < .026] = red
+    dx, dy = x - .70, y - .64
+    arm = (np.minimum(np.abs(dx - dy), np.abs(dx + dy)) < .030) & (np.maximum(np.abs(dx), np.abs(dy)) < .085)
+    img[arm] = red
+    pic = bpy.data.images.new("mapa", n, n)
+    pic.pixels.foreach_set(np.dstack([np.clip(img, 0, 1), np.ones((n, n))]).astype(np.float32).ravel())
+    pic.pack()
+    m = bpy.data.materials.new("mapa")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = 1
+    t = m.node_tree.nodes.new("ShaderNodeTexImage")
+    t.image = pic
+    m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
+    v, f, uv = [], [], []
+    w, h, z, thick = .56, .42, .075, .022
+    xs = [(-w + w * i / 2, -z if i % 2 else z) for i in range(5)]
+    for (x0, y0), (x1, y1), i in zip(xs, xs[1:], range(4)):
+        for back in (0, thick):
+            k = len(v)
+            v += [(x0, y0 + back, -h), (x1, y1 + back, -h), (x1, y1 + back, h), (x0, y0 + back, h)]
+            f.append([k, k + 1, k + 2, k + 3] if not back else [k + 3, k + 2, k + 1, k])
+            q = [(i / 4, 0), (i / 4 + .25, 0), (i / 4 + .25, 1), (i / 4, 1)] if not back else [(.02, .02)] * 4
+            uv.append(q)
+        for a, b_ in (((x0, y0, h), (x1, y1, h)), ((x1, y1, -h), (x0, y0, -h))):
+            k = len(v)
+            v += [a, b_, (b_[0], b_[1] + thick, b_[2]), (a[0], a[1] + thick, a[2])]
+            f.append([k, k + 1, k + 2, k + 3])
+            uv.append([(.03, .03)] * 4)
+    me = bpy.data.meshes.new("mapa")
+    me.from_pydata(v, [], f)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", [c for q in uv for p in q for c in p])
     me.materials.append(m)
-    ob = bpy.data.objects.new(name, me)
+    ob = bpy.data.objects.new("mapa", me)
     bpy.context.collection.objects.link(ob)
     return ob
 
 
-def loft(rings, m, name="peca", jit=0.0):
-    """Aneis de pontos ligados em sequencia, tampados nas pontas."""
-    bm = bmesh.new()
-    vs = [[bm.verts.new(V(p) + V((rnd.uniform(-jit, jit), rnd.uniform(-jit, jit), rnd.uniform(-jit, jit)))) for p in r] for r in rings]
-    n = len(vs[0])
-    for a, b in zip(vs, vs[1:]):
-        for i in range(n):
-            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
-    bm.faces.new(vs[0])
-    bm.faces.new(vs[-1])
-    return add(bm, m, name)
-
-
-def oval(cx, cy, z, w, d, n=12, p=.6):
-    """Anel entre o circulo e o retangulo (p menor = mais quadrado)."""
-    out = []
-    for i in range(n):
-        a = math.tau * (i + .5) / n
-        c, s = math.cos(a), math.sin(a)
-        out.append((cx + w * math.copysign(abs(c) ** p, c), cy + d * math.copysign(abs(s) ** p, s), z))
-    return out
-
-
-def box(c, size, m, bevel=.02):
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1)
-    for v in bm.verts:
-        v.co = V((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + V(c)
-    if bevel:
-        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=1, affect="EDGES")
-    return add(bm, m, "caixa")
-
-
-def band(path, wide, thick, m, across=V((1, 0, 0))):
-    """Correia: faixa que segue os pontos, larga na direcao 'across'."""
-    pts = [V(p) for p in path]
-    rings = []
-    for i, p in enumerate(pts):
-        along = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-        side = across.normalized() * wide / 2
-        up = along.cross(across).normalized() * thick / 2
-        rings.append([p - side - up, p + side - up, p + side + up, p - side + up])
-    return loft(rings, m, "correia")
-
-
-def buckle(c, w, h, gold, t=.022):
-    x, y, z = c
-    for dx in (-w / 2, w / 2):
-        box((x + dx, y, z), (t, .03, h + t), gold, .005)
-    for dz in (-h / 2, h / 2):
-        box((x, y, z + dz), (w + t, .03, t), gold, .005)
-    box((x, y - .006, z), (t * .8, .025, h), gold, .003)
+def save(name, objects):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objects:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, "game", "assets", name + ".glb"), export_format="GLB", use_selection=True, export_apply=True)
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-LONA, LONA2, COURO = mat("lona", "8a5a38"), mat("lona2", "9a6942"), mat("couro", "543221")
-ROLO, ROLO2, OURO = mat("rolo", "d9bd86"), mat("rolo2", "a98a58"), mat("ouro", "e8b84a")
-CORDA, REFORCO = mat("corda", "c2a06a"), mat("reforco", "c8ab7c")
-
-# corpo: mais largo embaixo, fecha em cima
-loft([oval(0, 0, .00, .34, .22), oval(0, 0, .09, .43, .28), oval(0, 0, .30, .43, .29),
-      oval(0, 0, .55, .38, .26), oval(0, 0, .74, .32, .22), oval(0, 0, .82, .23, .15)], LONA, "corpo", .008)
-# tampa caindo na frente, em bico
-flap = [V((-.30, -.20, .76)), V((.30, -.20, .76)), V((.27, -.30, .58)), V((.10, -.325, .43)), V((-.10, -.325, .43)), V((-.27, -.30, .58))]
-loft([[p + V((0, .06, 0)) for p in flap], [p + V((0, -.035, 0)) for p in flap]], mat("tampa", "6b4029"), "tampa")
-for a, b in zip(flap[1:], flap[2:] + flap[:1]):   # costura
-    for k in range(4):
-        p = a.lerp(b, (k + .5) / 4) * .94 + V((0, 0, .60)) * .06
-        box((p.x, p.y - .043 - (.02 if p.z < .6 else 0), p.z), (.024, .014, .024), CORDA, 0)
-# correia do meio com fivela
-band([(0, -.19, .80), (0, -.315, .68), (0, -.36, .50), (0, -.34, .30), (0, -.30, .22)], .085, .025, COURO)
-buckle((0, -.378, .47), .11, .11, OURO)
-# rolo de cobertor em cima
-for name_y, r, m in ((0, .165, ROLO),):
-    loft([[(x, name_y + r * k * math.cos(math.tau * i / 10), .99 + r * k * math.sin(math.tau * i / 10)) for i in range(10)]
-          for x, k in ((-.53, .86), (-.47, 1), (.47, 1), (.53, .86))], m, "rolo", .006)
-for side in (-1, 1):   # espiral na ponta
-    for r, m in ((.118, ROLO2), (.085, ROLO), (.052, ROLO2), (.022, ROLO)):
-        x = side * (.531 + .004 * (.118 - r) * 60)
-        loft([[(x + side * d, r * math.cos(math.tau * i / 10), .99 + r * math.sin(math.tau * i / 10)) for i in range(10)] for d in (-.006, .006)], m, "espiral")
-for x in (-.24, .24):   # correias que prendem o rolo
-    ring = [(x, .182 * math.cos(a), .99 + .182 * math.sin(a)) for a in [math.radians(d) for d in range(-35, 236, 30)]]
-    band(ring[::-1], .085, .028, COURO)
-    band([(x, -.17, .90), (x, -.245, .76), (x * .95, -.30, .62)], .075, .024, COURO)
-    buckle((x, -.215, .89), .10, .085, OURO)
-# alca de cima
-band([(-.10, .13, .80), (-.085, .15, 1.20), (0, .15, 1.27), (.085, .15, 1.20), (.10, .13, .80)], .04, .035, COURO, V((0, 1, 0)))
-# bolsos dos lados
-for side in (-1, 1):
-    x = side * .47
-    loft([oval(x, -.06, .07, .10, .15, 8, .45), oval(x, -.07, .14, .135, .19, 8, .45), oval(x, -.06, .39, .12, .17, 8, .45)], LONA2, "bolso", .006)
-    loft([oval(x, -.07, .355, .142, .20, 8, .45), oval(x, -.065, .43, .128, .18, 8, .45), oval(x, -.05, .465, .07, .11, 8, .45)], LONA, "aba", .004)
-    box((x, -.268, .34), (.055, .02, .12), COURO, .006)
-    buckle((x, -.285, .33), .062, .058, OURO, .016)
-    # corda amarrada no lado
-    for z in (.60, .635):
-        band([(side * .20, -.265, z), (side * .34, -.215, z - .015), (side * .415, -.09, z), (side * .40, .12, z)], .028, .028, CORDA, V((0, 0, 1)))
-    box((side * .405, -.12, .60), (.06, .06, .10), CORDA, .015)
-    box((side * .41, -.14, .525), (.05, .05, .07), COURO, .012)
-    # reforco nos cantos de baixo
-    loft([oval(side * .28, -.19, -.005, .09, .09, 8), oval(side * .29, -.21, .07, .085, .085, 8), oval(side * .28, -.22, .13, .03, .04, 8)], REFORCO, "canto", .006)
-# remendo costurado
-box((.17, -.292, .24), (.15, .03, .14), REFORCO, .006)
-for dx, dz in ((-.075, .05), (-.075, -.04), (.075, .04), (.075, -.05), (-.03, .07), (.04, -.07)):
-    box((.17 + dx, -.305, .24 + dz), (.045 if abs(dx) > .05 else .012, .012, .012 if abs(dx) > .05 else .045), COURO, 0)
-
-bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_apply=True)
+shape, colors = backpack()
+save("backpack", [shape.object("mochila", paint("mochila", colors))])
+save("folded_map", [folded_map()])
 print("EXPORT_OK mochila")

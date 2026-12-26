@@ -1,10 +1,11 @@
 class_name Backpack
 extends Control
-## Mochila no canto da tela (Tab ou clique abre), com tres abas: o inventario (Bag), as amizades (Friends) e as missoes (Quests).
+## Mochila no canto da tela (Tab ou clique abre), com o mapa dobrado ao lado (M ou clique: Chart), e tres abas: o inventario (Bag), as amizades (Friends) e as missoes (Quests).
 ## No inventario, arrasta-se o item de um espaco para outro, da barra tambem; Shift e clique
 ## manda direto para o outro lado. Aqui tambem se fotografam os modelos que servem de icone.
 
-const ICON := 104.0
+const ICON := 76.0
+const CHART := 58.0             # o mapa dobrado, ao lado
 const COLUMNS := 8
 const ROWS := 3
 const SIDE := 46.0
@@ -19,10 +20,12 @@ var page := 0                 # de TABS
 var friends := Friends.new()
 var quests := Quests.new()
 var _icon: ViewportTexture
+var _chart: ViewportTexture
 var _t := 0.0                # 0 fechado, 1 aberto
 var _bump := 0.0
 var _drawn := 0              # o que esta desenhado: so refaz quando muda
 var _hover := false
+var _hover_chart := false
 var _over := -1              # espaco sob o mouse
 var _tab := -1               # e a aba
 var _press := Vector2.ZERO    # onde o botao desceu
@@ -44,7 +47,10 @@ func _ready() -> void:
 		add_child(p)
 	var model: Node3D = load("res://assets/backpack.glb").instantiate()
 	model.rotation.y = -0.5
-	_icon = _shoot(model, 1.5, Vector3(0, 0.64, 0), Vector3(0, 0.45, 1.0), int(ICON * 2.0))
+	_icon = _shoot(model, 1.30, Vector3(0, 0.52, 0), Vector3(0, 0.36, 1.0), int(ICON * 2.5))
+	var sheet: Node3D = load("res://assets/folded_map.glb").instantiate()
+	sheet.rotation = Vector3(-0.25, -0.35, 0.12)
+	_chart = _shoot(sheet, 1.22, Vector3.ZERO, Vector3(0, 0.25, 1.0), int(CHART * 2.5))
 	for id: String in Items.icons.keys():
 		if ":" in id:
 			Items.icons.erase(id)
@@ -107,7 +113,11 @@ func _shoot(model: Node3D, wide: float, mid: Vector3, from: Vector3, pixels: int
 
 
 func _button() -> Rect2:
-	return Rect2(size - Vector2(ICON + 18, ICON + 20), Vector2(ICON, ICON))
+	return Rect2(size - Vector2(ICON + 16, ICON + 26), Vector2(ICON, ICON))
+
+
+func _chart_button() -> Rect2:
+	return Rect2(size - Vector2(ICON + CHART + 32, CHART + 30), Vector2(CHART, CHART))
 
 
 func _panel() -> Rect2:
@@ -174,9 +184,11 @@ func _input(e: InputEvent) -> void:
 			if _tab_at(i).has_point(e.position):
 				_tab = i
 		var over := _button().has_point(e.position)
-		if over != _hover:
+		var chart := _chart_button().has_point(e.position)
+		if over != _hover or chart != _hover_chart:
 			_hover = over
-			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over else Input.CURSOR_ARROW)
+			_hover_chart = chart
+			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over or chart else Input.CURSOR_ARROW)
 		_over = -1
 		for i in COLUMNS * ROWS if open and page == 0 else 0:
 			if _cell(i).has_point(e.position):
@@ -187,6 +199,14 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 		if _button().has_point(e.position):
 			toggle()
+			get_viewport().set_input_as_handled()
+		elif _chart_button().has_point(e.position):
+			if open:
+				toggle()
+			if world.chart.can_open():
+				_hover_chart = false
+				Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+				world.chart.unroll()
 			get_viewport().set_input_as_handled()
 		elif open and _which(e.position) >= 0:
 			if _which(e.position) != page:
@@ -265,7 +285,7 @@ func _process(delta: float) -> void:
 	for s: Dictionary in Bag.slots:
 		if not s.is_empty() and not Items.icons.has(s.id):
 			Items.icons[s.id] = _shoot_long(FishModel.make_fish(s.id), 62.0, {"mini": 1.7, "ouro": 0.94}.get(Fish.rare(s.id), 0.78))
-	var now := hash([_t, _bump, _hover, _over, _tab, page, open, size, Hotbar.dragged, quests.fresh(), Bag.slots if _t > 0.0 and page == 0 else [], Items.icons.size()])
+	var now := hash([_t, _bump, _hover, _hover_chart, _over, _tab, page, open, size, Hotbar.dragged, quests.fresh(), Bag.slots if _t > 0.0 and page == 0 else [], Items.icons.size()])
 	if now != _drawn:
 		_drawn = now
 		queue_redraw()
@@ -287,17 +307,22 @@ func _draw() -> void:
 	# a mochila, que da um pulinho ao abrir e cresce um pouco sob o mouse
 	var b := _button().grow((3.0 if _hover else 0.0) + 5.0 * sin(_bump * PI))
 	draw_texture_rect(_icon, b, false)
+	draw_texture_rect(_chart, _chart_button().grow(3.0 if _hover_chart else 0.0), false)
 	if quests.fresh():      # missao nova
-		var dot := _button().position + Vector2(ICON - 12, 14)
+		var dot := _button().position + Vector2(ICON - 8, 10)
 		draw_circle(dot, 11.0, Color("#3a2416"), true, -1.0, true)
 		draw_circle(dot, 9.0, Color("#c9483c"), true, -1.0, true)
 		draw_string(get_theme_default_font(), dot + Vector2(-9, 6), "!", HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Color("#f6ead2"))
-	# a tecla
-	var key := Rect2(_button().position + Vector2(-18, ICON - 18), Vector2(38, 23))
+	_key(_button(), "TAB", 36.0)
+	_key(_chart_button(), "M", 24.0)
+
+
+## A tecla, embaixo do icone.
+func _key(icon: Rect2, text: String, wide: float) -> void:
+	var key := Rect2(Vector2(roundf(icon.get_center().x - wide * 0.5), size.y - 33.0), Vector2(wide, 21))
 	Hotbar.blob(self, Rect2(key.position + Vector2(0, 2), key.size), Vector4(7, 7, 9, 9), Color("#3a2416"), 0.5)
 	Hotbar.blob(self, key.grow(-1.5), Vector4(6, 6, 8, 8), Color("#f1e2bd"), 0.5)
-	var font := get_theme_default_font()
-	draw_string(font, key.position + Vector2(0, 16), "TAB", HORIZONTAL_ALIGNMENT_CENTER, key.size.x, 12, Color("#4a2f1c"))
+	draw_string(get_theme_default_font(), key.position + Vector2(0, 15), text, HORIZONTAL_ALIGNMENT_CENTER, wide, 12, Color("#4a2f1c"))
 
 
 func _draw_tabs() -> void:

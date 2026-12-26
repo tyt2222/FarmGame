@@ -52,8 +52,19 @@ func run() -> void:
 	await wait(0.6)
 	hold("cima", false)
 	check(player.position.distance_to(at) > 0.5, "e volta a andar")
-	await key(KEY_M)
-	await wait(1.0)
-	await key(KEY_ESCAPE)
-	await wait(0.8)
-	check(not c.visible, "Esc tambem guarda")
+	var b: Backpack = world.backpack
+	for bag: bool in [false, true]:
+		if bag:
+			b.toggle()
+			await wait(0.3)
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		e.position = b.get_viewport().get_screen_transform() * b._chart_button().get_center()
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		await wait(1.0)
+		check(c.open and not b.open and Chart.mark.distance_to(goal) < 0.01, "clicar no mapa dobrado abre%s, sem por bandeira" % (", e fecha a mochila" if bag else ""))
+		await key(KEY_ESCAPE)
+		await wait(0.8)
+		check(not c.visible and not player.rooted, "Esc tambem guarda")

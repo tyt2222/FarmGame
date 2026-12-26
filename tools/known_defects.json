@@ -2691,12 +2691,9 @@
  ],
  "mercado": [],
  "mochila": [
-  "FRESTA backpack.glb: entre aba.001 e caixa.050 em (0.41, -0.16, 0.48), ~3 cm de largura, vista 4 vezes, olhando para (0.7, 0.7)",
-  "FRESTA backpack.glb: entre correia.004 e caixa.032 em (0.28, -0.23, 0.82), ~2 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
-  "FRESTA backpack.glb: entre tampa e correia.002 em (-0.29, -0.24, 0.77), ~2 cm de largura, vista 2 vezes, olhando para (0.7, 0.7)",
-  "FRESTA backpack.glb: entre aba e caixa.042 em (-0.45, -0.17, 0.48), ~3 cm de largura, vista 5 vezes, olhando para (0.7, 0.7)",
-  "FRESTA backpack.glb: entre corpo e rolo em (0.23, -0.05, 0.82), ~2 cm de largura, vista 3 vezes, olhando para (-0.7, 0.7)",
-  "FRESTA backpack.glb: entre corpo e rolo em (-0.22, 0.08, 0.83), ~1 cm de largura, vista 3 vezes, olhando para (-0.0, -1.0)"
+  "FRESTA backpack.glb: entre mochila e mochila em (-0.29, -0.06, 0.88), ~3 cm de largura, vista 6 vezes, olhando para (1.0, 0.0)",
+  "FRESTA backpack.glb: entre mochila e mochila em (0.51, -0.21, 0.44), ~2 cm de largura, vista 2 vezes, olhando para (0.0, 1.0)",
+  "FRESTA backpack.glb: entre mochila e mochila em (0.30, 0.04, 0.88), ~3 cm de largura, vista 8 vezes, olhando para (-0.7, 0.7)"
  ],
  "pesca": [
   "ZFIGHT fishing.glb [bau*]: bau_tampa / bau_tampa em (0.09, 0.17, 0.24), 3 cm2",
