@@ -20,7 +20,7 @@ const REACH := 5.6         # ate onde ela chega, a partir do meio do barco
 const GATE := Vector2(-1.35, -2.15)
 const CAB := Vector2(0.98, 1.05)       # meias medidas da cabine, com o meio em CZ
 const CZ := 1.2
-const NOSE: Array[Vector2] = [Vector2(0.98, 1.99), Vector2(0.60, 2.50), Vector2(0, 2.92)]      # a frente dela, em ponta, de um lado ate o bico
+const NOSE: Array[Vector2] = [Vector2(0.98, 1.75), Vector2(0.85, 2.27), Vector2(0.52, 2.62), Vector2(0, 2.78)]      # a frente dela, em curva, de um lado ate o bico
 const DOOR := Vector2(-0.74, -0.04)
 const HELM := Vector3(0, DECK, CZ + 0.60)      # onde fica quem dirige
 const WHEEL := Vector3(0, DECK + 0.88, CZ + 0.99)
@@ -225,7 +225,7 @@ func _collide() -> void:
 	_box(Vector3(0, DECK + 0.55, -3.1), Vector3(W * 2.0, 1.3, 0.14))
 	# cabine: lados, frente e o fundo com o vao da porta
 	for s: float in [1.0, -1.0]:
-		_box(Vector3(s * CAB.x, DECK + 0.95, CZ - 0.13), Vector3(0.10, 1.9, CAB.y * 2.0 - 0.26))
+		_box(Vector3(s * CAB.x, DECK + 0.95, (CZ - CAB.y + NOSE[0].y) * 0.5), Vector3(0.10, 1.9, NOSE[0].y - CZ + CAB.y))
 		for i in NOSE.size() - 1:
 			var a := Vector3(s * NOSE[i].x, DECK + 0.95, NOSE[i].y)
 			var b := Vector3(s * NOSE[i + 1].x, DECK + 0.95, NOSE[i + 1].y)
@@ -277,7 +277,7 @@ func holds(p: Vector3) -> bool:
 
 func in_cabin(p: Vector3) -> bool:
 	var q := to_local(p)
-	return absf(q.x) < CAB.x and q.z > CZ - CAB.y - 0.1 and q.z < NOSE[2].y - 0.72 * absf(q.x) and q.y > DECK - 0.3 and q.y < DECK + 1.6
+	return absf(q.x) < CAB.x and q.z > CZ - CAB.y - 0.1 and q.z < NOSE[-1].y - 0.72 * absf(q.x) and q.y > DECK - 0.3 and q.y < DECK + 1.6
 
 
 # ------------------------------------------------------------------ comandos

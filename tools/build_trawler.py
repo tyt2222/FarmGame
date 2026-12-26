@@ -6,7 +6,7 @@ Altura 0 = linha d'agua, proa em -Y (+Z no Godot). Cada objeto se chama <peca>_<
 pecas que se mexem (leme, alcapao, porta) tem a origem no eixo. Pintar ou consertar nao muda o modelo.
 """
 import math, os, random, sys
-import bpy
+import bmesh, bpy
 from mathutils import Vector as V
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,8 +21,9 @@ PITCH = .2                 # largura das tabuas do conves: o alcapao cai certo e
 FLARE = ((-.75, .30), (-.40, .74), (0, .93), (.48, 1.0), (1.8, 1.10))
 L, W, FULL, SHEER, RISE = 3.0, 1.56, 3.0, .94, .40       # meio comprimento, meia largura; as mesmas contas em trawler.gd
 GATE = (1.35, 2.15)
-CAB, CHAMFER, HIGH, ARCH = (.98, -2.25, -.15), .26, 1.92, .16
-NOSE = ((-CAB[0], CAB[1] + CHAMFER), (-.60, -2.50), (0, -2.92), (.60, -2.50), (CAB[0], CAB[1] + CHAMFER))     # a frente da cabine, em ponta para a proa
+CAB, HIGH, ARCH = (.98, -2.25, -.15), 1.92, .16
+ROUND, TIP = -1.75, 1.03   # onde a cabine comeca a fechar em curva para a proa, e quanto a curva avanca
+PORT = -.95                # o meio da janela do lado, com a boia embaixo
 HELM = CAB[1]              # o painel do leme fica dentro dela
 HATCH, DOOR = (.10, .76, -1.2, -.6), (-.74, -.04)
 RW, RD, RH = 1.9, 3.4, 2.3    # o quarto: meia largura, fundo e altura (outra dimensao, como nas casas)
@@ -173,79 +174,105 @@ def lean(q):
     return P(q.x * k, mid + (q.y - mid) * k, q.z)
 
 
-def wall(m, a, b, out, holes=(), trim="detalhe"):
-    """Parede de a ate b com vaos. holes: (centro, meia largura, z0, z1, canto cortado, vidro?)"""
-    g, size, d, th = m["cabine"], (b - a).length, (b - a).normalized(), .06
-    us = sorted({0, size, *[size * k / 6 for k in range(1, 6)], *[c + s * w for c, w, *_ in holes for s in (-1, 1)]})
+def straight(a, b):
+    """Caminho reto de uma parede: (comprimento, u -> (ponto, para fora), onde dividir)."""
+    d = (b - a).normalized()
+    size = (b - a).length
+    return size, lambda u: (a + d * u, d.cross(Z).normalized()), [size * k / 6 for k in range(7)]
+
+
+def curve(rx, ry, steps=24):
+    """A frente em meia elipse, do lado esquerdo ao direito, medida ao longo da curva."""
+    pts = [P(-rx * math.cos(math.pi * k / 240), ROUND - ry * math.sin(math.pi * k / 240), DECK) for k in range(241)]
+    far = [0.0]
+    for p, q in zip(pts, pts[1:]): far.append(far[-1] + (q - p).length)
+    def at(u):
+        i = max(0, min(239, next((k for k in range(240) if far[k + 1] >= u), 239)))
+        p = pts[i].lerp(pts[i + 1], (u - far[i]) / (far[i + 1] - far[i]))
+        return p, P(p.x / rx ** 2, (p.y - ROUND) / ry ** 2, 0).normalized()
+    return far[-1], at, [far[-1] * k / steps for k in range(steps + 1)]
+
+
+def wall(m, path, holes=(), trim="detalhe"):
+    """Parede com vaos ao longo de um caminho (straight ou curve). holes: (centro, meia largura, z0, z1, canto cortado, vidro?)"""
+    g, th = m["cabine"], .06
+    size, at, cuts = path
+    edges = [c + s * w for c, w, *_ in holes for s in (-1, 1)] + [c + s * (w - h[0]) for c, w, _, _, *h in holes for s in (-1, 1)]
+    us = sorted(edges + [u for u in cuts if all(abs(u - e) > .075 for e in edges)])
     us = [u for i, u in enumerate(us) if i == 0 or u - us[i - 1] > 1e-4]
     zs = sorted({0, HIGH - .02, *[z for h in holes for z in h[2:4]]})
-    point = lambda u, z, inner: lean(a + d * u + Z * z - out * (th if inner else 0))
-    crown = lambda u: roof_z((a + d * u).x) - DECK - .02
+    def point(u, z, inner=0, off=0.0):
+        p, out = at(u)
+        return lean(p + Z * z + out * (off - (th if inner else 0)))
+    crown = lambda u: roof_z(at(u)[0].x) - DECK - .02
     inside = lambda u, z: any(abs(u - c) < w and z0 < z < z1 for c, w, z0, z1, *_ in holes)
     uv = [(0, .5)] * 4
     def face(pts, n): poly(g, pts, uv, n)
     for u0, u1 in zip(us, us[1:]):
         um = (u0 + u1) / 2
+        out = at(um)[1]
         for z0, z1 in zip(zs, zs[1:] + [None]):
             tops = (crown(u0), crown(u1)) if z1 is None else (z1, z1)
             if inside(um, (z0 + tops[0]) / 2): continue
             for inner in (0, 1): face([point(u0, z0, inner), point(u1, z0, inner), point(u1, tops[1], inner), point(u0, tops[0], inner)], -out if inner else out)
     for c, w, z0, z1, cut, glass in holes:
-        pts = [(c - w + cut, z0), (c + w - cut, z0), (c + w, z0 + cut), (c + w, z1 - cut), (c + w - cut, z1), (c - w + cut, z1), (c - w, z1 - cut), (c - w, z0 + cut)] if cut else [(c - w, z0), (c + w, z0), (c + w, z1), (c - w, z1)]
-        if cut:                                    # cantos arredondados
-            for (cu, cz), i in (((c + w, z0), 1), ((c + w, z1), 3), ((c - w, z1), 5), ((c - w, z0), 7)):
-                p, q = pts[i], pts[(i + 1) % 8]
-                for inner in (0, 1): poly(g, [point(cu, cz, inner), point(*p, inner), point(*q, inner)], uv[:3], -out if inner else out)
+        mids = [u for u in us if c - w + cut + 1e-3 < u < c + w - cut - 1e-3]      # a curva passa pelo vao: as beiradas acompanham
+        lo, hi = [c - w + cut, *mids, c + w - cut], [c + w - cut, *mids[::-1], c - w + cut]
+        pts = [(u, z0) for u in lo] + ([(c + w, z0 + cut), (c + w, z1 - cut)] if cut else []) + [(u, z1) for u in hi] + ([(c - w, z1 - cut), (c - w, z0 + cut)] if cut else [])
+        for s in (-1, 1) if cut else ():           # cantos arredondados
+            for z, up in ((z0, 1), (z1, -1)):
+                out = at(c + s * w)[1]
+                for inner in (0, 1): poly(g, [point(c + s * w, z, inner), point(c + s * w, z + up * cut, inner), point(c + s * (w - cut), z, inner)], uv[:3], -out if inner else out)
         for i, p in enumerate(pts):
             q = pts[(i + 1) % len(pts)]
             if not glass and max(p[1], q[1]) < .05: continue
-            into = (d * (c - (p[0] + q[0]) / 2) + Z * ((z0 + z1) / 2 - (p[1] + q[1]) / 2)).normalized()
+            into = point(c, (z0 + z1) / 2) - (point(*p) + point(*q)) / 2
             face([point(*p, 0), point(*q, 0), point(*q, 1), point(*p, 1)], into)
         if glass:                                  # caixilho por fora e o vidro
-            ring = [point(*p, 0) + out * .012 for p in pts]
-            ring = [q + (q - sum(ring, V()) / len(ring)).normalized() * .025 for q in ring]
-            m[trim].loft(frame(ring, out), 0)
-            pane = [lean(a + d * u + Z * z - out * th / 2) for u, z in pts]
-            for n in (out, -out): poly(m["vidro"], pane, [(0, 0)] * len(pane), n)
+            n = len(pts)
+            rings = []
+            for i in range(n):
+                (ua, za), (ub, zb) = pts[i - 1], pts[(i + 1) % n]
+                k = math.hypot(ub - ua, zb - za)
+                du, dz = (zb - za) / k, -(ub - ua) / k      # para fora do vao
+                u, z = pts[i]
+                rings.append([point(u + du * r, z + dz * r, 0, o) for r, o in ((-.005, -.004), (.055, -.004), (.055, .034), (-.005, .034))])
+            m[trim].loft(rings + rings[:1], 0)
+            tall = lambda u: cut if min(abs(u - c + w), abs(u - c - w)) < 1e-6 else 0
+            cols = [c - w, *lo, c + w] if cut else lo
+            for u0, u1 in zip(cols, cols[1:]):
+                out = at((u0 + u1) / 2)[1]
+                pane = [point(u, z, 0, -th / 2) for u, z in ((u0, z0 + tall(u0)), (u1, z0 + tall(u1)), (u1, z1 - tall(u1)), (u0, z1 - tall(u0)))]
+                for n_ in (out, -out): poly(m["vidro"], pane, [(0, 0)] * 4, n_)
 
 
-def frame(ring, out):
-    """Aro fechado de secao quadrada em volta de um vao."""
-    mid = sum(ring, V()) / len(ring)
-    rings = []
-    for q in ring + ring[:1]:
-        r = (q - mid).normalized()
-        rings.append([q - r * .03 - out * .016, q + r * .03 - out * .016, q + r * .03 + out * .022, q - r * .03 + out * .022])
-    return rings
-
-
-def window(c, w=.27, z0=.98, z1=1.44, cut=.07): return (c, w, z0, z1, cut, True)
+def window(c, w=.27, z0=.96, z1=1.46, cut=.08): return (c, w, z0, z1, cut, True)
 
 
 def cabin(m):
+    """Lados retos com uma janela so, e a frente numa curva lisa ate perto da proa, com um para-brisa de cada lado que acompanha a curva."""
     hw, y0, y1 = CAB
-    front = [P(x, y, DECK) for x, y in NOSE]
-    deep = y1 - NOSE[0][1]
-    for a, b in zip(front, front[1:]):
-        size = (b - a).length
-        wall(m, a, b, (b - a).cross(Z).normalized(), [window(size / 2, size * .31)])
-    for s in (-1, 1):
-        a, b = P(s * hw, NOSE[0][1], DECK), P(s * hw, y1, DECK)
-        wall(m, a, b, X * s, [window(deep * .27), window(deep * .72)])
+    front = curve(hw, TIP)
+    wall(m, front, [window(front[0] * k, .47) for k in (.285, .715)])
+    side = [window(PORT - ROUND, .33)]
+    wall(m, straight(P(-hw, y1, DECK), P(-hw, ROUND, DECK)), [window(y1 - PORT, .33)])
+    wall(m, straight(P(hw, ROUND, DECK), P(hw, y1, DECK)), side)
     d0, d1 = DOOR
-    side = [window(hw + (d1 + hw) / 2 + .02, .24)]
-    wall(m, P(-hw, y1, DECK), P(hw, y1, DECK), Y, [((d0 + d1) / 2 + hw, (d1 - d0) / 2, -.02, 1.68, 0, False)] + side)
-    # mata-juntas nas quinas e o rodape
-    posts = [*front, P(hw, y1, DECK), P(-hw, y1, DECK)]
-    for q in posts:
+    wall(m, straight(P(hw, y1, DECK), P(-hw, y1, DECK)), [(hw - (d0 + d1) / 2, (d1 - d0) / 2, -.02, 1.68, 0, False), window((hw - d1) / 2 - .02, .24)])
+    for x in (hw, -hw):        # mata-juntas nas quinas de tras
+        q = P(x, y1, DECK)
         out = (q - P(0, (y0 + y1) / 2, DECK)).normalized()
-        top = roof_z(q.x) - .02
-        m["detalhe"].beam([lean(q + out * .008), lean(P(q.x, q.y, top) + out * .008)], (.085, .05), 0, up=out)
-    foot = [posts[-1], *posts[:-1]]
-    for a, b in zip(foot, foot[1:]):
-        out = (b - a).cross(Z).normalized()
-        m["ferro"].beam([a + out * .02 + Z * .05, b + out * .02 + Z * .05], (.11, .05), 0, up=out)
+        m["detalhe"].beam([lean(q + out * .008), lean(P(q.x, q.y, roof_z(x) - .02) + out * .008)], (.085, .05), 0, up=out)
+    # rodape: uma faixa so, de uma quina a outra pela frente
+    rings = []
+    for size, at, cuts in (straight(P(-hw, y1, DECK), P(-hw, ROUND, DECK)), front, straight(P(hw, ROUND, DECK), P(hw, y1, DECK))):
+        for u in cuts if size == front[0] else (0, size):
+            p, out = at(u)
+            ring = [p + out * o + Z * z for o, z in ((-.005, -.005), (.045, -.005), (.045, .105), (-.005, .105))]
+            if not rings or (ring[0] - rings[-1][0]).length > .01: rings.append(ring)
+    m["ferro"].loft(rings, 0)
     m["ferro"].beam([P(d1 + .008, y1 + .02, DECK + .05), P(hw, y1 + .02, DECK + .05)], (.11, .05), 0, up=Y)
+    bmesh.ops.remove_doubles(m["cabine"].bm, verts=m["cabine"].bm.verts[:], dist=.002)      # soldada, a curva fica lisa
     # umbral
     for x in (d0 - .02, d1 + .02): m["detalhe"].beam([lean(P(x, y1 + .015, DECK)), lean(P(x, y1 + .015, DECK + 1.70))], (.06, .05), 0, up=Y)
     m["detalhe"].beam([lean(P(d0 - .06, y1 + .018, DECK + 1.72)), lean(P(d1 + .06, y1 + .018, DECK + 1.72))], (.07, .055), 0, up=Y)
@@ -255,11 +282,11 @@ def roof(m, front, back, side, droop, nose=False):
     """Teto abaulado: uma folha grossa, com a aba da frente caida. nose: acompanha a ponta da cabine."""
     hw, y0, y1 = CAB
     rows = [(y, hw + side) for y in (y0 - front, y0 - front * .5, y0, (y0 + y1) / 2, y1, y1 + back)]
-    if nose: rows = [(-3.14, .07), (-2.92, .40), (-2.70, .74), (-2.38, .96), (-2.06, hw + side)] + rows[3:]
+    if nose: rows = [(ROUND - (TIP + .24) * math.sin(a), (hw + side) * math.cos(a)) for a in map(math.radians, (85, 76, 65, 53, 40, 26, 12))] + [(ROUND, hw + side), (-.95, hw + side)] + rows[4:]
     xs = [-1, -.72, -.4, 0, .4, .72, 1]
     rings = []
     for y, w in rows:
-        drop = droop * max(0, (-2.6 - y) / .54 if nose else (y0 - y) / front) ** 1.6 + .04 * max(0, (y - y1) / back)
+        drop = droop * max(0, (-2.5 - y) / .51 if nose else (y0 - y) / front) ** 1.6 + .04 * max(0, (y - y1) / back)
         line = [P(x * w, y, roof_z(x * w) - drop) for x in xs]
         rings.append([q - Z * .02 for q in line] + [q + Z * .075 for q in line[::-1]])
     m["teto"].loft(rings, 0)
@@ -343,7 +370,7 @@ def outfit(house):
     funnel(house, P(.38, CAB[2] - .63, roof_z(.38) + .06), .17, .62)
     lantern(house, P(-.38, CAB[2] + .18, DECK + HIGH - .22))
     house["latao"].tube([P(-.38, CAB[2] + .18, DECK + HIGH), P(-.38, CAB[2] + .18, DECK + HIGH + .10)], .010, 0, n=5)
-    for s in (-1, 1): buoy_ring(house, lean(P(s * CAB[0], (CAB[1] + CAB[2]) / 2 - .02, DECK + .60)), X * s)
+    for s in (-1, 1): buoy_ring(house, lean(P(s * CAB[0], PORT, DECK + .56)), X * s)
 
 
 def mail_cover(m, house):
