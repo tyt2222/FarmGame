@@ -382,7 +382,7 @@ func _raise() -> void:
 	player.look.add_child(held)
 	held.hold("atum", 60.0)
 	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
-	for top: String in ["", "camiseta", "sueter"]:
+	for top: String in ["", "faixa", "regata", "camiseta", "gola_botao", "sueter"]:
 		var parts := {"cabelo": {"id": "curto"}, "baixo": {"id": "macacao" if top == "camiseta" else "short"}}
 		if top != "":
 			parts.cima = {"id": top}

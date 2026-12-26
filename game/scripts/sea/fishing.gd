@@ -950,7 +950,7 @@ func _hold() -> Dictionary:
 	var t := _rod.global_transform
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
-	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": shaft.cross(-(face * moved.basis.orthonormalized()).x)}}
+	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "stretch": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": shaft.cross(-(face * moved.basis.orthonormalized()).x)}}
 	if state in [S.READY, S.CHARGE, S.SHOW] or (state == S.CAST and _t < 0.10):      # vara no ombro: o cotovelo vai para tras, e o antebraco sobe reto ate o cabo
 		out.R.pole = Vector3(0.45, -1.0, -1.1)
 		out.R.slant = 0.3 * _pace
@@ -960,7 +960,7 @@ func _hold() -> Dictionary:
 			out["L"] = {"point": sk.global_transform * (moved * _fish_hand()), "axis": face.y, "weight": _left, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face * Vector3(-0.5, 0.1, 1)}
 		else:
 			var c := _crank.global_transform
-			out["L"] = {"point": c * RodParts.KNOBS[_parts[1]], "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
+			out["L"] = {"point": c * RodParts.KNOBS[_parts[1]], "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "stretch": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
 	return out
 
 

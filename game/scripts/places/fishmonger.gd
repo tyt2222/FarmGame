@@ -166,9 +166,9 @@ func _pose() -> void:
 	# mao esquerda: no rabo do peixe enquanto ele esta na tabua ou indo para ela; senao, apoiada no balcao
 	var tail_grip := fish.origin + Vector3(_length * 0.85, 0.04, 0)
 	if name in ["raspar", "cortar"]:
-		left = {"point": stall * tail_grip, "axis": stall.basis * Vector3(-1, 0, 0), "shrug": 0.05, "thumb": true, "grasp": 0.6, "bend": 0.9, "fingers": stall.basis * Vector3(0, 0, 1)}
+		left = {"point": stall * tail_grip, "axis": stall.basis * Vector3(-1, 0, 0), "shrug": 0.05, "stretch": 0.08, "thumb": true, "grasp": 0.6, "bend": 0.9, "fingers": stall.basis * Vector3(0, 0, 1)}
 	else:
-		left = {"point": stall * Vector3(0.16, TOP + 0.05, -0.47), "axis": stall.basis * Vector3(-1, 0, 0), "shrug": 0.05, "thumb": true, "grasp": 0.3, "bend": 0.9, "fingers": stall.basis * Vector3(0, 0, 1)}
+		left = {"point": stall * Vector3(0.16, TOP + 0.05, -0.47), "axis": stall.basis * Vector3(-1, 0, 0), "shrug": 0.05, "stretch": 0.08, "thumb": true, "grasp": 0.3, "bend": 0.9, "fingers": stall.basis * Vector3(0, 0, 1)}
 	var soft := smoothstep(0.0, 1.0, _mix)
 	if soft < 1.0 and _was:
 		knife_at = [(_was[0] as Vector3).lerp(knife_at[0], soft) + Vector3.UP * 0.04 * sin(PI * soft), (_was[1] as Vector3).slerp(knife_at[1], soft).normalized(), (_was[2] as Vector3).slerp(knife_at[2], soft).normalized()]
@@ -179,4 +179,4 @@ func _pose() -> void:
 	var spine: Vector3 = (stall.basis * (knife_at[2] as Vector3)).slide(d).normalized()
 	var grip: Vector3 = stall * (knife_at[0] as Vector3) - d * BLADE
 	_knife.transform = Transform3D(Basis(spine.cross(-d).normalized(), spine, -d), grip)
-	_hands = {"R": {"point": grip, "axis": d, "shrug": 0.05, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": stall.basis * Vector3(0.6, 0, 1)}, "L": left}
+	_hands = {"R": {"point": grip, "axis": d, "shrug": 0.05, "stretch": 0.08, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": stall.basis * Vector3(0.6, 0, 1)}, "L": left}

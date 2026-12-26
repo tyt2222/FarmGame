@@ -3,6 +3,7 @@ import math
 import bpy, bmesh
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
+import raised
 from mathutils.kdtree import KDTree
 
 V = Vector
@@ -473,9 +474,8 @@ def relax(W, tags, edges, times=5):
 
 # ---------------------------------------------------------------- formas do corpo
 def shape_offset(p, w, kind):
-    """Mesma deformacao aplicada em corpo e roupas, por isso tudo continua encaixando."""
+    """Mesma deformacao aplicada em corpo e roupas, por isso tudo continua encaixando. O braco vai junto pelo osso (wide_arms.gd)."""
     trunk = sum(w.get(b, 0) for b in ("pelvis", "spine", "chest"))
-    arm = sum(v for b, v in w.items() if b.split(".")[0] in ("upperarm", "forearm", "hand"))
     thigh = w.get("thigh.L", 0) + w.get("thigh.R", 0)
     d, z, sx = V(), p.z, (1 if p.x > 0 else -1)
     if kind == "feminino":
@@ -491,14 +491,12 @@ def shape_offset(p, w, kind):
         side = abs(p.x) - LEG_X  # para dentro engrossa menos, para uma coxa nao entrar na outra
         d.x += sx * side * ((.09 if side > 0 else .05 * smooth(0, .03, abs(p.x))) * thigh * hip - slim)
         d.y += p.y * (.07 * thigh * hip - slim)
-        d.x -= arm * .013 * sx
     elif kind == "robusto":
         belly = math.exp(-((z - .68) / .15) ** 2)
         d.x += trunk * p.x * (.26 * belly + .08)
         d.y += trunk * (p.y * (.16 * belly + .06) - smooth(0, .08, -p.y) * math.exp(-((z - .74) / .115) ** 2) * .050)  # a barriga volta antes do cos
         c = V((sx * LEG_X, 0, z))
         d += thigh * V(((p.x - c.x) * (.16 if abs(p.x) > LEG_X else 0), p.y * .16, 0)) + V((thigh * .008 * sx, 0, 0))
-        d.x += arm * .014 * sx
     return d
 
 
@@ -689,6 +687,8 @@ MOLD = {}  # molde de camisa (com regra e pesos de cada vertice): alcas "roupa" 
 def set_mold(solid):
     f = [(q[0], q[i], q[i + 1]) for q in solid["f"] for i in range(1, len(q) - 1)]
     MOLD.update(v=solid["v"], f=f, t=solid["tags"], w=[snug(weights(p, t), p, t) for p, t in zip(solid["v"], solid["tags"])], tree=BVHTree.FromPolygons(solid["v"], f))
+    edges = {tuple(sorted((q[i], q[i - 1]))) for q in f for i in range(3)}
+    raised.S["molde"] = ([warp(p, t) for p, t in zip(solid["v"], solid["tags"])], solid["tags"], [halve(w) for w in MOLD["w"]], sorted(edges), f)
 
 
 def cling(p, src=None):
@@ -795,6 +795,10 @@ def finish(geo, name, rig, region_fn=None, extra_bvh=None, shapes=SHAPES, hat_fn
         if hat_fn:
             sk = ob.shape_key_add(name="sob_chapeu")
             for i, v in enumerate(me.vertices): sk.data[i].co = warp(hat_fn(src[i].copy(), tag[i]), tag[i])
+    if name.split("__")[0] in ("base", "cima", "baixo", "costas", "pescoco"): 
+        raised.add_keys(ob, tag, [halve(w) for w in W])
+        arm = [(BONES[b + ".L"][0] - BONES["upperarm.L"][0]).length for b in ("forearm", "hand")]
+        raised.longer(ob, tag, W, *arm)
     ob.parent = rig
     ob.modifiers.new("Armature", "ARMATURE").object = rig
     return ob

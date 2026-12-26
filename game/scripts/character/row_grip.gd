@@ -5,7 +5,7 @@ extends SkeletonModifier3D
 const PALM := 0.045  # do pulso ao centro do punho fechado
 const HOLLOW := Vector2(0.065, 0.054)  # com "grasp": do pulso ao vao da mao fechada, para os dedos e para a palma (HOLLOW de new_body.py)
 
-## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?, pole? (para onde vai o cotovelo; x: para fora), free? (a mao gira em volta do cabo ate alinhar com o antebraco), bend? (rad que o pulso pode dobrar; o resto cede como em slant), slant? (rad que o cabo pode passar torto pela mao, para nao quebrar o pulso), fist? (quanto fecha, mesmo sem peso)} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
+## lado ("L"/"R") -> {point, axis, weight?, shrug? (m que o ombro pode subir), stretch? (m que o braco pode esticar, por igual, depois do ombro), grasp? (a mao fecha em volta do cabo; menos que 1: espalmada, em concha), thumb?, fingers?, pole? (para onde vai o cotovelo; x: para fora), free? (a mao gira em volta do cabo ate alinhar com o antebraco), bend? (rad que o pulso pode dobrar; o resto cede como em slant), slant? (rad que o cabo pode passar torto pela mao, para nao quebrar o pulso), fist? (quanto fecha, mesmo sem peso)} no espaco global: onde a mao segura, a direcao do cabo, quanto obedece e se a largura da mao vai para +axis e para onde apontam os dedos (senao, para longe do ombro)
 var grips := func() -> Dictionary: return {}
 ## Inclina o corpo antes das maos: osso -> Vector2(para a frente, giro para a esquerda dele) ou Vector3 (e quanto cai para a direita dele), em graus. Os ossos de cima acompanham
 var body := func() -> Dictionary: return {}
@@ -47,6 +47,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var b := sk.get_bone_global_pose(fore)
 		var c := sk.get_bone_global_pose(hand)
 		var free := [sk.get_bone_pose_rotation(up), sk.get_bone_pose_rotation(fore), sk.get_bone_pose_rotation(hand)]
+		# o braco parte do repouso, e nao da animacao: senao herdava a torcao dela e a pele do ombro torcia junto
+		sk.set_bone_pose_rotation(up, sk.get_bone_rest(up).basis.get_rotation_quaternion())
+		sk.set_bone_pose_rotation(fore, sk.get_bone_rest(fore).basis.get_rotation_quaternion())
+		a = sk.get_bone_global_pose(up)
+		b = sk.get_bone_global_pose(fore)
 		var la := sk.get_bone_global_rest(up).origin.distance_to(sk.get_bone_global_rest(fore).origin)
 		var lb := sk.get_bone_global_rest(fore).origin.distance_to(sk.get_bone_global_rest(hand).origin)
 		# a mao fica atravessada no cabo, apontando do ombro para ele
@@ -65,6 +70,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var dir := Vector3.ZERO
 		var d := 0.0
 		var elbow := Vector3.ZERO
+		var most_up: float = all[side].get("shrug", 0.0) * all[side].get("weight", 1.0)      # a soma de todas as passadas
+		var most_long: float = all[side].get("stretch", 0.0) * all[side].get("weight", 1.0)
 		for round in again:
 			if round > 0:      # a mao cede para o lado do antebraco, e o cabo passa inclinado por ela
 				var arm_dir := (a.origin + dir * d - elbow).normalized()
@@ -77,12 +84,22 @@ func _process_modification_with_delta(_delta: float) -> void:
 				hollow = to * HOLLOW.x + to.cross(axis) * HOLLOW.y * lerpf(0.4, 1.0, grasp) * (1.0 if side == "L" else -1.0)
 			var wrist := point - hollow
 			dir = wrist - a.origin
-			var lack := minf(dir.length() - (la + lb - 0.002), all[side].get("shrug", 0.0) * all[side].get("weight", 1.0))
+			var lack := minf(dir.length() - (la + lb - 0.002), most_up)
 			if lack > 0.0:      # o ombro sobe com o braco
+				most_up -= lack
 				a.origin += dir.normalized() * lack
 				sk.set_bone_global_pose(up, a)
 				b = sk.get_bone_global_pose(fore)
 				dir = wrist - a.origin
+			var more := minf(dir.length() - (la + lb - 0.002), most_long)
+			if more > 0.0:      # a malha acompanha pela forma "braco_<lado>" (half_shoulder.gd)
+				most_long -= more
+				var k_long := (la + lb + more) / (la + lb)
+				la *= k_long
+				lb *= k_long
+				sk.set_bone_pose_position(fore, sk.get_bone_rest(fore).origin.normalized() * la)
+				sk.set_bone_pose_position(hand, sk.get_bone_rest(hand).origin.normalized() * lb)
+				b = sk.get_bone_global_pose(fore)
 			d = clampf(dir.length(), absf(la - lb) + 0.01, la + lb - 0.002)
 			lack = dir.length() - d
 			dir = dir.normalized()

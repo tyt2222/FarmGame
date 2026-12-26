@@ -13,6 +13,7 @@ from rig import *
 import anims
 import reference as ref
 import new_body as nb
+import raised
 import hair_styles as hs
 from mathutils.kdtree import KDTree
 
@@ -25,7 +26,7 @@ LEGS = {1: leg_pt(1), -1: leg_pt(-1)}
 ARMS = {1: arm_pt(1), -1: arm_pt(-1)}
 
 # regioes do corpo que uma roupa pode esconder (bit = indice)
-REGIONS = ["nunca", "quadril", "tronco", "braco_alto", "braco_baixo", "antebraco", "mao", "coxa", "canela", "pe", "orelha", "cano", "barra", "peito", "ombro", "coxa_alta", "tornozelo", "sola", "cos", "cinto"]
+REGIONS = ["nunca", "quadril", "tronco", "braco_alto", "braco_baixo", "antebraco", "mao", "coxa", "canela", "pe", "orelha", "cano", "barra", "peito", "ombro", "coxa_alta", "tornozelo", "sola", "cos", "cinto", "sob_top"]
 
 
 def body_region(p, tag):
@@ -36,7 +37,9 @@ def body_region(p, tag):
     if tag == "hand.*": return 6
     if tag == "foot": return 17 if p.z < .004 else 9  # a sola some com qualquer sapato: era o z-fighting
     if tag == "orelha": return 10
-    if tag == "torso" and (p.z > .80 and abs(p.x) > .146 or .865 < p.z < .95 and abs(p.x) > .122): return 3  # axila: acompanha o braco
+    if tag == "torso" and .775 < p.z < .895:  # o que ate o top curto cobre: some com qualquer blusa
+        if not (p.z > .80 and abs(p.x) > .146 or p.z > .82 and abs(p.x) > .088): return 20
+    if tag == "torso" and (p.z > .80 and abs(p.x) > .146 or .82 < p.z < .95 and abs(p.x) > .088): return 3  # axila: acompanha o braco
     if tag == "torso" and p.z >= .865:  # so o pescoco nunca some
         return 0 if p.z > 1.03 or p.z > 1 and math.hypot(p.x, p.y) < .066 else 13 if p.z < .945 else 14
     if p.z < .865 and tag in ("leg", "torso"):
@@ -80,6 +83,11 @@ def tuck_armpit(p):
     return q
 
 
+def raised_shells(trunk, arm):
+    """As cascas inteiras do tronco e do braco, na proporcao final, para as formas do braco erguido."""
+    raised.setup(([warp(p, "torso") for p in trunk[0]], trunk[1]), ([warp(p, t) for p, t in zip(arm[0], arm[2])], arm[1]), BONES["upperarm.L"][0], ARM_DIR)
+
+
 def build_body():
     """Corpo de new_body.py; o tronco usa a malha de referencia (Base_body.obj) como molde."""
     parts = ref.load("Base_body")
@@ -94,6 +102,7 @@ def build_body():
     u = V((-ARM_DIR.z, 0, ARM_DIR.x))
     vs, fs = nb.trunk(*(([tuck_armpit(p) for p in q[0]], q[1]) for q in (old, neck)))
     g.add(vs, fs, ref.wrap_uv(vs, fs, lambda p: turn(0)(p) + .5, lambda p: p.z, lambda a, z: px(72 * clamp(a), (1.10 - z) * 80)), skin, "torso", "corpo")
+    raised_shells((vs, fs), nb.arm())
     for s in (1, -1):
         vs, fs, tags, mats, uvs = nb.arm()
         g.add([mirror(p, s) for p in vs], fs, uvs, mats, tags, "corpo")
@@ -163,6 +172,7 @@ NO_FLATTEN = ("laco",)
 def item(slot, id_, label, geo, colors=(), hides=(), shapes=SHAPES, bvh=None, **kw):
     """colors: cores padrao de t0, t1, t2."""
     finish(geo, f"{slot}__{id_}", rig, extra_bvh=bvh, shapes=shapes, **kw)
+    if "tronco" in hides: hides = (*hides, "sob_top")
     entry = dict(slot=slot, id=id_, label=label, colors=list(colors), hide=sum(1 << REGIONS.index(h) for h in hides))
     if slot == "chapeu" and id_ not in NO_FLATTEN: entry["flattens_hair"] = True
     CATALOG.append(entry)
@@ -478,7 +488,7 @@ def build_tops():
     g.surf(skin_pt, [(.765, .002), (.772, .007), (.805, .007), (.835, .007), (.850, .008), (.865, .008), (.880, .008), (.895, .007), (.925, .007), (.932, .002)], "t0.knit", "cling", n=40)
     g.surf(skin_pt, [(.758, .002), (.764, .010), (.784, .010), (.790, .002)], "t1.cloth", "cling", n=24)
     g.surf(skin_pt, [(.912, .002), (.916, .010), (.934, .010), (.938, .002)], "t1.cloth", "cling", n=24)
-    top("faixa", "Top faixa", g, ["#b9707c", "#a35c6b"], ())
+    top("faixa", "Top faixa", g, ["#b9707c", "#a35c6b"], ("sob_top",))
 
     g = Geo()  # sueter de tranca: largo, com punho, barra e gola em canelado
     g.trunk([(.555, .021), (.575, .028), (.64, .028), (.68, .025), (.72, .021), (.78, .018), (.825, .017), *((z, .016) for z in HOLE), (1.01, .015), (1.03, .012)], "t0.p_sueter",
@@ -504,7 +514,7 @@ def build_tops():
     g.trunk(lev, "t0.p_marinheira", cap=.03)
     shape(g, scoop)
     ribbon(g, arch, "t0.plain", tree_of(), .0060)
-    top("regata", "Regata marinheira", g, ["#f3e9d6"], T)
+    top("regata", "Regata marinheira", g, ["#f3e9d6"], T[:1])
 
     g = Geo()  # polo usada para fora da calca: larga na barra, mangas abertas
     g.trunk([(.592, .022), (.602, .026), (.632, .026), (.655, .0255), (.680, .0245), (.705, .0225), (.735, .019), (.78, .015), (.825, .014), *((z, .014) for z in HOLE), (1.01, .012), (1.030, .008), (1.020, -.016)],
@@ -525,7 +535,7 @@ def build_tops():
     shape(g, scoop)
     ribbon(g, arch, "t0.plain", tree_of(), .0060)
     for z in (.905, .875): button(g, torso_pt(0, z, .014), "t0.wood", .006)
-    top("regata_lisa", "Regata lisa", g, ["#efe6cf"], T)
+    top("regata_lisa", "Regata lisa", g, ["#efe6cf"], T[:1])
 
 
 # ================================================================ roupas de baixo

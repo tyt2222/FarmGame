@@ -167,5 +167,5 @@ static func lift_grips(sk: Skeleton3D, id: String, size: float, moved := Transfo
 	for hand: String in ["R", "L"]:
 		var side := -1.0 if hand == "R" else 1.0
 		var p := Vector3(side * (0.27 if id == Fish.CHEST.id else HANDS), LIFT, ahead(id, size))
-		out[hand] = {"point": t * p, "axis": b * Vector3(-side, 0, 0), "weight": 1.0, "shrug": 0.14, "thumb": true, "grasp": 0.3, "bend": 0.95, "fingers": b * Vector3(side * 0.6, 0, -1)}
+		out[hand] = {"point": t * p, "axis": b * Vector3(-side, 0, 0), "weight": 1.0, "shrug": 0.05, "stretch": 0.34, "thumb": true, "grasp": 0.3, "bend": 0.95, "fingers": b * Vector3(side * 0.6, 0, -1)}
 	return out
