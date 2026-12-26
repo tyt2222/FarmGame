@@ -204,7 +204,7 @@ def wall(m, path, holes=(), trim="detalhe"):
     def point(u, z, inner=0, off=0.0):
         p, out = at(u)
         return lean(p + Z * z + out * (off - (th if inner else 0)))
-    crown = lambda u: roof_z(at(u)[0].x) - DECK - .02
+    crown = lambda u: roof_z(at(u)[0].x) - DECK + .012
     inside = lambda u, z: any(abs(u - c) < w and z0 < z < z1 for c, w, z0, z1, *_ in holes)
     uv = [(0, .5)] * 4
     def face(pts, n): poly(g, pts, uv, n)
@@ -226,7 +226,7 @@ def wall(m, path, holes=(), trim="detalhe"):
         for i, p in enumerate(pts):
             q = pts[(i + 1) % len(pts)]
             if not glass and max(p[1], q[1]) < .05: continue
-            into = point(c, (z0 + z1) / 2) - (point(*p) + point(*q)) / 2
+            into = point(max(c - w + cut + .02, min(c + w - cut - .02, (p[0] + q[0]) / 2)), (z0 + z1) / 2) - (point(*p) + point(*q)) / 2
             face([point(*p, 0), point(*q, 0), point(*q, 1), point(*p, 1)], into)
         if glass:                                  # caixilho por fora e o vidro
             n = len(pts)
@@ -250,10 +250,10 @@ def window(c, w=.27, z0=.96, z1=1.46, cut=.08): return (c, w, z0, z1, cut, True)
 
 
 def cabin(m):
-    """Lados retos com uma janela so, e a frente numa curva lisa ate perto da proa, com um para-brisa de cada lado que acompanha a curva."""
+    """Lados retos com uma janela so, e a frente numa curva lisa ate perto da proa, com um para-brisa inteirico que da a volta nela."""
     hw, y0, y1 = CAB
     front = curve(hw, TIP)
-    wall(m, front, [window(front[0] * k, .47) for k in (.285, .715)])
+    wall(m, front, [window(front[0] / 2, front[0] * .215 + .47)])
     side = [window(PORT - ROUND, .33)]
     wall(m, straight(P(-hw, y1, DECK), P(-hw, ROUND, DECK)), [window(y1 - PORT, .33)])
     wall(m, straight(P(hw, ROUND, DECK), P(hw, y1, DECK)), side)
