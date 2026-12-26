@@ -135,6 +135,9 @@ func _bench() -> void:
 	RodParts.gain("molinete_2")
 	Bag.tools = ["vara", "gancho"]
 	Bag.coins = 200
+	DayNight.day = 1      # terca de manha: ele passa a manha toda na forja
+	DayNight.hour = 9.0
+	await wait(0.5)
 	await _meet("Otto Brandt")
 	await press("acenar")
 	await until(func() -> bool: return c.choices.visible, 6.0)

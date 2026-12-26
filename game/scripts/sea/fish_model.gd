@@ -1,8 +1,7 @@
 class_name FishModel
 extends RefCounted
-## O peixe em 3D: as pecas de fishing.glb, o tamanho e o lugar em que aparece depois de pescado.
+## O peixe em 3D: as pecas de fishing.glb, e o tamanho com que sai da agua.
 
-const FLOAT := 1.66             # altura da barriga do peixe mostrado, por cima do cabelo e do chapeu
 const HINGE := Vector3(0, 0.24, -0.17)
 
 
@@ -78,15 +77,3 @@ static func swim_basis(dir: Vector3) -> Basis:
 	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
 	var back := side.cross(dir)
 	return Basis(back, dir, back.cross(dir))
-
-
-## Acima da cabeca, sem ninguem segurar: o meio dele, no espaco do personagem.
-static func float_at(id: String, size: float) -> Vector3:
-	if id == Fish.CHEST.id:
-		return Vector3(0, FLOAT, 0.10)
-	var low := INF
-	var high := -INF
-	for p in _tris(id):
-		low = minf(low, p.x)
-		high = maxf(high, p.x)
-	return Vector3(0, FLOAT + (high - low) * 0.5 * size, 0.10)

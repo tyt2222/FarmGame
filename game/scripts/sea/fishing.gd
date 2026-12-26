@@ -3,7 +3,7 @@ extends Node3D
 ## Pesca: vara na mao, arremesso, espera, fisgada, disputa e peixe na mao. No barco a personagem fica em pe antes.
 ## O corpo vem das animacoes "pescar_*"; a vara e movida aqui e as maos vao atras dela (RowGrip).
 
-enum S { AWAY, RISING, READY, CHARGE, CAST, WAIT, BITE, FIGHT, LAND, SHOW, LOST, REEL, SITTING }
+enum S { AWAY, RISING, READY, CHARGE, CAST, WAIT, BITE, FIGHT, LAND, LOST, REEL, SITTING }
 
 # medidas de tools/houses/rod.py (la a frente e -Y)
 const TIP := Vector3(0, 1.10, 0.166)
@@ -19,13 +19,15 @@ const REEL_SPEED := 0.8         # m/s que o peixe vem enquanto se segura
 const DRIFT := 0.3              # m/s que ele se afasta com a linha frouxa (mais a forca dele)
 const RED := 0.75               # tensao em que a linha fica vermelha
 const SNAP_TIME := 0.8          # segurando no maximo por isso, arrebenta
-const LAND_AT := 1.6            # perto assim, o peixe esta na mao
+const LAND_AT := 1.6            # perto assim, o peixe sai da agua
+const BACK := Vector3(0, 0.95, -0.14)      # onde ele cai: a mochila, nas costas
 const ESCAPE := 4.0             # afastou isso alem de onde fisgou, fugiu
 const ANY := "robalo"              # o vulto quando nao ha cardume
 const BURST := {"treme": 0.9, "corre": 1.6, "incha": 1.9, "mergulha": 1.5, "pesa": 0.0}      # quanto dura cada arrancada
 const TIRED := 1.5                # depois dela cansa: hora de puxar
 
 signal landed(id: String, kg: float)   # o peixe foi para a mochila
+signal prize(what: Dictionary)         # e o aviso dele (CatchNote): why diz por que e especial
 
 const MOUSE_REACH := 150.0       # pixels do meio ate a inclinacao toda
 const TOLD := 26                # quantos numeros o tell() manda
@@ -39,9 +41,7 @@ var ui := FishingUI.new()
 var sea_level := func(_x: float, _z: float) -> float: return 0.0
 var ground := func(_x: float, _z: float) -> float: return -2.0
 var open_sea := func(_x: float, _z: float) -> float: return 0.0
-var film := func(_eye: Callable, _aim: Callable) -> void: pass   # leva a camera para o peixe erguido (Story.film)
 var mouse_needed := func() -> bool: return false      # a mochila esta aberta (World)
-var unfilm := func() -> void: pass
 var state := S.AWAY
 var rings: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]  # mira e ondinhas, para o water.gdshader
 
@@ -189,13 +189,13 @@ func follow(r: PackedFloat32Array, fish: String) -> void:
 			_from = _bob_at
 		state = next
 		_t = 0.0
-	if state in [S.WAIT, S.BITE, S.FIGHT, S.LAND, S.SHOW] and not Fish.kind(fish).is_empty() and (_catch.get("id", "") != fish or state in [S.WAIT, S.BITE, S.FIGHT]):
+	if state in [S.WAIT, S.BITE, S.FIGHT, S.LAND] and not Fish.kind(fish).is_empty() and (_catch.get("id", "") != fish or state in [S.WAIT, S.BITE, S.FIGHT]):
 		_catch = Fish.kind(fish).duplicate()
 		_catch.big = clampf(r[22], 0.0, 1.0)
-	if state in [S.LAND, S.SHOW] and not _fish_mesh and _catch.get("id", "") == fish and fish != "":
+	if state == S.LAND and not _fish_mesh and _catch.get("id", "") == fish and fish != "":
 		_fish_mesh = FishModel.make_catch(fish)
 		add_child(_fish_mesh)
-	elif not state in [S.LAND, S.SHOW] and _fish_mesh:
+	elif state != S.LAND and _fish_mesh:
 		_fish_mesh.queue_free()
 		_fish_mesh = null
 
@@ -204,7 +204,7 @@ func _mirror(delta: float) -> void:
 	_shown = 0.0 if state in [S.AWAY, S.RISING, S.SITTING] else 1.0
 	_rod.visible = _shown > 0.0
 	_grip.active = _shown > 0.0
-	_bob.visible = _shown > 0.5 and not state in [S.LAND, S.SHOW]
+	_bob.visible = _shown > 0.5 and state != S.LAND
 	_find_pace(delta)
 	if not _told.is_empty():
 		var k := 1.0 - exp(-22.0 * delta)
@@ -316,9 +316,6 @@ func _unhandled_input(e: InputEvent) -> void:
 				_enter(S.REEL)
 			S.BITE:
 				_enter(S.FIGHT)
-			S.SHOW:
-				if _t > 0.8:
-					_t = 99.0
 
 
 func take_out() -> void:
@@ -387,7 +384,7 @@ func _enter(next: S) -> void:
 	state = next
 	_t = 0.0
 	var look := player.look
-	player.rooted = state in [S.CHARGE, S.CAST, S.WAIT, S.BITE, S.FIGHT, S.LAND, S.SHOW, S.LOST, S.REEL]
+	player.rooted = state in [S.CHARGE, S.CAST, S.WAIT, S.BITE, S.FIGHT, S.LAND, S.LOST, S.REEL]
 	match state:
 		S.READY:
 			_thrown = false
@@ -437,18 +434,11 @@ func _enter(next: S) -> void:
 			_fish_mesh = FishModel.make_catch(_catch.id)
 			add_child(_fish_mesh)
 			Splash.drip(_fish_mesh)
+			if _grand():
+				Sparkle.trail(_fish_mesh, Color(str(_catch.tint)))
 			_from = _bob_at
 			_wave_at(_bob_at)
 			Splash.at(self, _bob_at, clampf(0.8 + _catch.size * 0.009, 0.9, 2.0))
-		S.SHOW:
-			look.play("pescar_mostrar", 1.0, 0.2)
-			Sfx.play(self, "coleta")
-			if _catch.id == Fish.CHEST.id:
-				ui.show_card(_catch, false)
-			else:
-				ui.show_card(_catch, Bag.add(_catch.id, _catch.kg))
-			ui.shine = _prize_at
-			film.call(_eye, func() -> Vector3: return _seen(look.global_transform * Vector3(0, _aim_up(), 0)))
 		S.LOST:
 			look.play("pescar_triste", 1.0, 0.2)
 			_release_spot()
@@ -525,14 +515,8 @@ func _process(delta: float) -> void:
 		S.FIGHT:
 			_fight(delta)
 		S.LAND:
-			if _t > 0.85:
-				_enter(S.SHOW)
-		S.SHOW:
-			if _catch.id == Fish.CHEST.id and _t >= 0.6 and _t - delta < 0.6:
-				Sfx.play(self, "porta_abre")
-			if _t > 4.2:
-				_drop_fish()
-				_shown = 0.0
+			if _t > _leap():
+				_store_fish()
 				_enter(S.READY)
 		S.LOST:
 			if _t > 1.5:
@@ -549,40 +533,36 @@ func _process(delta: float) -> void:
 	_sound_reel()
 
 
-## A altura da cena (m) para caberem o nome em cima, o peixe e o corpo ate a cintura; e onde fica o meio dela.
-func _frame() -> float:
-	return maxf(1.6, (_top_of() - 0.7) / 0.7)
+## Raro ou bau: salta mais alto, mais devagar e com estrelas.
+func _grand() -> bool:
+	return _catch.id == Fish.CHEST.id or Fish.rare(_catch.id) != ""
 
 
-func _aim_up() -> float:
-	return _top_of() - 0.2 * _frame()
+func _leap() -> float:
+	return 1.05 if _grand() else 0.65
 
 
-## O alto do que foi pescado, acima da cabeca (o bau, de tampa aberta).
-func _top_of() -> float:
-	return 2.4 if _catch.id == Fish.CHEST.id else 2.0 * FishModel.float_at(_catch.id, _size()).y - FishModel.FLOAT
-
-
-## De frente para quem pescou o peixe, um pouco de lado e acima do chao.
-func _eye() -> Vector3:
-	var tall := _frame()
-	var p := _seen(player.look.global_transform * Vector3(0.75, _aim_up() + 0.2, tall / 0.41))
-	return Vector3(p.x, maxf(p.y, ground.call(p.x, p.z) + 0.7), p.z)
-
-
-func _prize_at() -> Vector3:
-	return _seen(player.look.skeleton.global_transform * (FishModel.float_at(_catch.id, _size()) + (Vector3.UP * 0.2 if _catch.id == Fish.CHEST.id else Vector3.ZERO)))
-
-
-## O peixe mostrado vai para a mochila.
-func _drop_fish() -> void:
-	ui.hide_card()
-	unfilm.call()
+## O peixe caiu na mochila: guarda e avisa. A camera nao se mexe, e a vara ja esta livre.
+func _store_fish() -> void:
+	var what := _catch.duplicate()
+	what.why = "raro"
 	if _catch.id == Fish.CHEST.id:
+		what.why = "bau"
 		Bag.coins += int(_catch.coins)
 		if _catch.has("part"):
 			RodParts.gain(_catch.part)
 		Sfx.play(self, "moeda")
+	else:
+		var first: bool = not Bag.records.has(_catch.id)
+		var best := Bag.add(_catch.id, _catch.kg)
+		if Fish.rare(_catch.id) == "":
+			what.why = "nova" if first else "recorde" if best else ""
+	if what.why == "":
+		Sfx.play(self, "coleta")
+	else:
+		Sfx.play(self, "festa")
+		Sparkle.burst(self, _seen(player.look.global_transform * BACK) + Vector3.UP * 0.25, Color(str(_catch.tint)).lerp(CatchNote.GOLD, 0.5), 40 if _grand() else 22)
+	prize.emit(what)
 	landed.emit(_catch.id, _catch.kg)
 	var f := _fish_mesh
 	_fish_mesh = null
@@ -894,9 +874,6 @@ func _rod_goal() -> Dictionary:
 			front.rate = 14.0
 		S.LAND:
 			return {"pos": Vector3(-0.14, 0.88, 0.15), "pitch": -0.15, "roll": 0.18, "bend": 0.5 * maxf(0.0, 1.0 - _t * 2.5), "rate": 13.0, "left": 0.0}
-		S.SHOW:
-			shoulder.left = 0.0
-			return shoulder
 		S.LOST:
 			front.pitch = 1.05
 			front.left = 0.0 if _t > 0.5 else 1.0
@@ -956,7 +933,7 @@ func _hold() -> Dictionary:
 	var face := sk.global_transform.basis.orthonormalized()
 	var shaft := t.basis.y.normalized()
 	var out := {"R": {"point": t.origin, "axis": shaft, "shrug": 0.05, "stretch": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": shaft.cross(-(face * moved.basis.orthonormalized()).x)}}
-	if state in [S.READY, S.CHARGE, S.SHOW] or (state == S.CAST and _t < 0.10):      # vara no ombro: o cotovelo vai para tras, e o antebraco sobe reto ate o cabo
+	if state in [S.READY, S.CHARGE] or (state == S.CAST and _t < 0.10):      # vara no ombro: o cotovelo vai para tras, e o antebraco sobe reto ate o cabo
 		out.R.pole = Vector3(0.45, -1.0, -1.1)
 		out.R.slant = 0.3 * _pace
 		out.R.bend = 0.58
@@ -964,10 +941,6 @@ func _hold() -> Dictionary:
 		var c := _crank.global_transform
 		out["L"] = {"point": c * RodParts.KNOBS[_parts[1]], "axis": -c.basis.x.normalized(), "weight": _left, "shrug": 0.09, "stretch": 0.06, "thumb": true, "grasp": true, "free": true, "bend": 0.9, "fingers": face.z}
 	return out
-
-
-func _size() -> float:
-	return 1.0 if _catch.id == Fish.CHEST.id else FishModel.show_size(_catch.id, _cm())
 
 
 func _cm() -> float:
@@ -987,7 +960,7 @@ func _tip() -> Vector3:
 
 func _move_bobber(delta: float) -> void:
 	var was := _bob.visible
-	_bob.visible = _shown > 0.5 and state not in [S.LAND, S.SHOW]
+	_bob.visible = _shown > 0.5 and state != S.LAND
 	if not _bob.visible:
 		return
 	var tip := _tip()
@@ -1028,36 +1001,27 @@ func _move_bobber(delta: float) -> void:
 func _move_fish() -> void:
 	if not _fish_mesh:
 		return
-	# sai do mar num arco e para acima da cabeca, deitado de lado para a camera, sem ninguem segurar
+	# sai do mar num arco e cai na mochila, encolhendo no fim
 	var chest: bool = _catch.id == Fish.CHEST.id
+	var k := clampf(_t / _leap(), 0.0, 1.0)
+	var to := _seen(player.look.global_transform * BACK)
+	var high := 6.4 if _grand() else 4.2
+	var arc := func(u: float) -> Vector3: return _from.lerp(to, u) + Vector3.UP * high * u * (1.0 - u)
+	var dir: Vector3 = (arc.call(minf(k + 0.03, 1.0)) - arc.call(minf(k, 0.97))).normalized()
 	var face := player.look.get_global_transform_interpolated().basis.orthonormalized()
-	var size := _size()
-	var top := _seen(player.look.skeleton.global_transform * FishModel.float_at(_catch.id, size))
-	var lying := face if chest else face * FishModel.swim_basis(Vector3.LEFT)
+	var turn := face * Basis(Vector3.RIGHT, -TAU * k) if chest else FishModel.swim_basis(dir) * Basis(Vector3.UP, TAU * k if _grand() else 0.0)
+	var big := lerpf(1.0, 1.0 if chest else FishModel.show_size(_catch.id, _cm()), smoothstep(0.0, 0.3, k)) * (1.0 - 0.85 * smoothstep(0.75, 1.0, k))
 	var middle := Vector3.ZERO if chest else _fish_mesh.get_aabb().get_center()
-	var k := 1.0
-	var turn := (face * Basis(Vector3.BACK, 0.05 * sin(_t * 1.9)) * face.inverse() * lying).get_rotation_quaternion()
-	var p := top + Vector3.UP * (0.02 * sin(_t * 2.3) - 0.09 * exp(-_t * 5.0) * sin(_t * 13.0))      # assenta e fica boiando no ar
-	if state == S.LAND:
-		k = clampf(_t / 0.8, 0.0, 1.0)
-		var arc := func(u: float) -> Vector3: return _from.lerp(top, u) + Vector3.UP * 4.0 * u * (1.0 - u)
-		p = arc.call(k)
-		var dir: Vector3 = (arc.call(k + 0.03) - p).normalized()
-		var fly := face * Basis(Vector3.RIGHT, _t * 1.2 * (1.0 - k)) if chest else FishModel.swim_basis(dir)
-		turn = fly.get_rotation_quaternion().slerp(lying.get_rotation_quaternion(), smoothstep(0.45, 1.0, k))
-	_fish_mesh.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, size, k)), p) * Transform3D(Basis.IDENTITY, -middle * k)
-	if _catch.id == Fish.CHEST.id:
-		var open := smoothstep(0.6, 0.95, _t) if state == S.SHOW else 0.0
-		(_fish_mesh.get_node("tampa") as Node3D).rotation.x = -1.75 * open - 0.06 * open * sin(_t * 9.0) * exp(-_t)
+	_fish_mesh.global_transform = Transform3D(turn.scaled(Vector3.ONE * big), arc.call(k)) * Transform3D(Basis.IDENTITY, -middle)
+	if chest:
 		return
-	# no arco ele se debate; la em cima, sossega logo
-	_fish_mesh.set_blend_shape_value(0, sin(_t * 24.0) * (0.9 if state == S.LAND else 0.6 * exp(-_t * 5.0)))
+	_fish_mesh.set_blend_shape_value(0, sin(_t * 24.0) * 0.9)      # se debate
 
 
 func _draw_line() -> void:
 	var im: ImmediateMesh = _line.mesh
 	im.clear_surfaces()
-	if _shown < 0.5 or state == S.SHOW:
+	if _shown < 0.5:
 		return
 	var a := _tip()
 	var b := _fish_mesh.global_position if _fish_mesh else _bob_at + _bob.global_basis.y * 0.10

@@ -38,6 +38,7 @@ var on_ship := false            # a bordo da traineira, para o save
 var hint := Label.new()
 var hotbar := Hotbar.new()
 var backpack := Backpack.new()
+var caught := CatchNote.new()
 var clock := Clock.new()
 var purse := Purse.new()
 var compass := Compass.new()
@@ -114,8 +115,7 @@ func _ready() -> void:
 	add_child(errands)
 	board.world = self
 	add_child(board)
-	fishing.film = story.film
-	fishing.unfilm = story.unfilm
+	fishing.prize.connect(caught.add)
 	fishing.landed.connect(func(_id: String, _kg: float) -> void:
 		backpack.bump()
 		SaveGame.store(self))
@@ -693,5 +693,7 @@ func _hud() -> void:
 	front.layer = 9
 	add_child(front)
 	front.add_child(bench)
+	caught.away = func() -> bool: return backpack.open or not _screen.visible
+	front.add_child(caught)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 82)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH

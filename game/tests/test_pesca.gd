@@ -1,5 +1,5 @@
 extends "res://tests/test.gd"
-## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e mostra o peixe. pesca/peixe: direto no peixe pescado, que aparece acima da cabeca;
+## Do pier: tira a vara, arremessa num cardume, fisga, puxa sem arrebentar e o peixe cai na mochila. pesca/peixe: direto no salto e no aviso (comum, especie nova, recorde, bau);
 ## pesca/vulto: a sombra de cada especie; pesca/luta: o jeito de cada peixe e o bau; pesca/familia: todas as especies juntas;
 ## pesca/raro: os raros no cardume, na linha, fora da agua e na mochila;
 ## pesca/vara: a pegada de perto, parado, esperando e puxando para cada lado.
@@ -22,8 +22,26 @@ func run() -> void:
 			f._spot = world.spots.spots[0]
 			f._catch = f._choose(id)
 			f._enter(f.S.LAND)
-			await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
-			await _prize(f, id)
+			Bag.records.erase(id)
+			await _prize(f, id, "bau" if id == "bau" else "nova")
+		# de novo, mais leve e depois mais pesado: so o aviso pequeno, e o recorde
+		for kg: float in [1.0, 9.0]:
+			f._bob_at = s._pier * Vector3(0, 0, s.END + 3.0)
+			f._spot = world.spots.spots[0]
+			f._catch = f._choose("robalo")
+			f._catch.kg = kg
+			Bag.records.robalo = 5.0
+			f._enter(f.S.LAND)
+			await _prize(f, "comum" if kg < 5.0 else "recorde", "" if kg < 5.0 else "recorde")
+		# varios seguidos: empilham, no maximo tres, e somem sozinhos
+		for id: String in ["sardinha", "atum", "robalo", "atum"]:
+			var what: Dictionary = f._choose(id)
+			what.why = "recorde" if id == "robalo" else ""
+			world.caught.add(what)
+		await wait(0.7)
+		await photo("pilha")
+		check(world.caught.list.size() == CatchNote.MOST, "empilha ate tres")
+		check(await until(func() -> bool: return world.caught.list.is_empty(), 6.0), "e somem sozinhos")
 		return
 	if "vara" in args:
 		await _rod(f, s)
@@ -73,31 +91,42 @@ func run() -> void:
 			hold("pescar")
 		await get_tree().process_frame
 	hold("pescar", false)
-	check(await until(func() -> bool: return f.state == f.S.SHOW, 4.0), "o peixe vem para a mao")
-	await _prize(f)
+	check(f.state == f.S.LAND, "o peixe salta da agua")
+	await _prize(f, "", "bau" if f._catch.id == "bau" else "raro" if Fish.rare(f._catch.id) != "" else "recorde" if Bag.records.has(f._catch.id) else "nova")
 	await press("vara")
 	check(f.state == f.S.AWAY, "Q guarda a vara")
 
 
-func _prize(f: Fishing, tag := "") -> void:
-	var turned: float = player.look.global_rotation.y
-	await photo("peixe%s_1" % tag)
-	await wait(1.3)
-	await photo("peixe%s_2" % tag)
-	check(absf(angle_difference(turned, player.look.global_rotation.y)) < 0.01, "mostra o peixe sem virar para a camera")
-	check(not world.camera.current and (Bag.count() > 0 or f._catch.id == "bau"), "a camera vem ate ele e o peixe vai para a mochila")
-	var look: Transform3D = player.look.global_transform
-	await photo("mao_%s" % tag, look * Vector3(0.5, 1.4, 2.3), look * Vector3(0, 1.25, 0), 45.0)
-	var fists: Dictionary = f._grip.fists
-	var low := INF
-	for p: Vector3 in f._fish_mesh.mesh.get_faces():
-		low = minf(low, (look.affine_inverse() * f._fish_mesh.global_transform * p).y)
-	check(low > 1.5 and f._grip.grips.call().size() == 1 and fists.R.y < 0.95, "%s: acima da cabeca, sem ninguem segurar, e a vara na mao (%.2f)" % [f._catch.id, low])
-	await press("pescar")
-	await until(func() -> bool: return f.state == f.S.READY, 4.0)
-	await wait(0.4)
-	await photo("peixe%s_volta" % tag)
-	check(await until(func() -> bool: return world.camera.current, 2.0), "a camera volta")
+## Do salto ate a mochila: a camera e o jogador ficam onde estao, a vara ja fica pronta e o aviso conta o que veio.
+func _prize(f: Fishing, tag := "", why := "") -> void:
+	var note: CatchNote = world.caught
+	note.list.clear()
+	note.queue_redraw()
+	var had := Bag.count()
+	var coins := Bag.coins
+	var chest: bool = f._catch.id == "bau"
+	var top := -INF
+	var filmed := false
+	var t := 0.0
+	var shot := false
+	while f.state == f.S.LAND and t < 4.0:
+		if f._fish_mesh:
+			top = maxf(top, f._fish_mesh.global_position.y - player.look.global_position.y)
+		filmed = filmed or not world.camera.current
+		if not shot and f._t > f._leap() * 0.5:
+			shot = true
+			await photo("salta_%s" % tag)
+		t += get_process_delta_time()
+		await get_tree().process_frame
+	check(f.state == f.S.READY and not f._fish_mesh and t < 1.6, "%s: cai na mochila e a vara ja esta livre (%.1f s)" % [f._catch.id, t])
+	check(top > 0.9 and not filmed and world.camera.current, "salta alto (%.1f m) e a camera nao sai do lugar" % top)
+	check(Bag.coins > coins if chest else Bag.count() == had + 1, "guardado")
+	check(note.list.size() == 1 and note.list[0].id == f._catch.id and note.list[0].why == why, "o aviso certo (%s)" % (note.list[0].why if note.list else "nenhum"))
+	await wait(0.15)
+	await photo("cai_%s" % tag)
+	check(not player.rooted, "ja pode andar")
+	await wait(1.1)
+	await photo("aviso_%s" % tag)
 
 
 ## Cardume parado na frente do pier, com a boia nele.
@@ -182,11 +211,7 @@ func _rares(f: Fishing, s) -> void:
 			await get_tree().process_frame
 		hold("pescar", false)
 		check(f.state == f.S.LAND, "vem, em %.0f s" % time)
-		await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
-		await wait(1.5)
-		await photo("mao_" + id.replace(":", "_"))
-		await press("pescar")
-		await until(func() -> bool: return f.state == f.S.READY, 5.0)
+		await _prize(f, id.replace(":", "_"), "raro")
 	# um amigo levou o raro enquanto eu esperava
 	_school(f, s, "robalo")
 	f._spot.rare = "ouro"
@@ -255,11 +280,7 @@ func _fights(f: Fishing, s) -> void:
 		for a: String in ["pescar"]:
 			hold(a, false)
 		check(f.state == f.S.LAND, "%s: vem, em %.0f s" % [id, time])
-		check(await until(func() -> bool: return f.state == f.S.SHOW, 4.0), "e chega na mao")
-		await wait(1.6)
-		await photo("fim_" + id)
-		await press("pescar")
-		await until(func() -> bool: return f.state == f.S.READY, 5.0)
+		check(await until(func() -> bool: return f.state == f.S.READY, 4.0), "e cai na mochila")
 		if id == "bau":
 			check(Bag.coins > coins, "o bau da moedas (%d)" % (Bag.coins - coins))
 		else:
@@ -395,10 +416,7 @@ func _water(f: Fishing, s) -> void:
 	for i in 4:
 		await wait(0.02)
 		await photo("sai_%d" % i, out_ + Vector3(2.4, 2.0, 3.0), out_ + Vector3(0, 0.6, 0), 50.0)
-	await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
+	await until(func() -> bool: return f.state == f.S.READY, 4.0)
 	check(f.thrash == 0.0 and f.hooked.w == 0.0, "a espuma acaba quando ele sai")
-	await wait(0.4)
-	var t := Transform3D(player.look.global_basis.orthonormalized(), player.look.global_position)
-	await photo("pinga", t * Vector3(0.6, 1.5, 2.6), t * Vector3(0, 1.1, 0), 45.0)
-	await wait(1.2)
+	await wait(1.6)
 	check(f.find_children("*", "Splash", true, false).is_empty(), "os respingos somem")

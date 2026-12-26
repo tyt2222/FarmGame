@@ -50,6 +50,7 @@ func _ready() -> void:
 			Items.icons.erase(id)
 	for f: Dictionary in Fish.ALL:
 		Items.icons[f.id] = _shoot_long(FishModel.make_part("peixe_" + str(f.id)), 62.0, 0.94)
+	Items.icons["bau_mar"] = _shoot(FishModel.make_chest(), 0.62, Vector3(0, 0.16, 0), Vector3(-0.5, 0.4, 1.0), 128)      # o do CatchNote
 	_shoot_rod()
 	for id: String in Items.ALL:
 		if Items.ALL[id].has("icon"):

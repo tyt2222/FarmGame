@@ -115,12 +115,11 @@ func _rod_poses() -> void:
 				f.tension = 0.4
 				f._mood_t = 60.0)
 		for id: String in ["sardinha", "robalo", "atum", "espada", "bau"] + RARES:
-			_ready_at(f, s, open, f.S.WAIT)
+			_ready_at(f, s, open, f.S.FIGHT)
 			f._catch = f._choose(id)
+			await wait(0.3)
 			f._enter(f.S.LAND)
-			await until(func() -> bool: return f.state == f.S.SHOW, 4.0)
-			await _try("mostra %s %s" % [id, body], player.look, f._grip, [f._fish_mesh] if id == "bau" else [f._fish_mesh, f._rod], 90, Callable(), {"giro": 0.6, "peca_chapeu": 0.08, "pulso": 1.15})
-			await press("pescar")
+			await _try("pega %s %s" % [id, body], player.look, f._grip, [f._rod], 30, func(_i: int) -> void: f._t = minf(f._t, 0.5))
 			await until(func() -> bool: return f.state == f.S.READY, 4.0)
 	f._enter(f.S.AWAY)
 

@@ -319,7 +319,7 @@ func _receive(tool: String, title: String, how: String) -> void:
 	p.rooted = true
 	for n: Node in [f, world.hook]:      # um clique agora nao joga nada
 		n.set_process_unhandled_input(false)
-	f.ui.show_card({"name": title, "gift": how, "tint": "#ffd257", "at": func() -> Vector3: return p.look.global_transform * Vector3(-0.25, 0.75, 0.2)}, false)
+	f.ui.show_card({"name": title, "gift": how, "tint": "#ffd257", "at": func() -> Vector3: return p.look.global_transform * Vector3(-0.25, 0.75, 0.2)})
 	Sfx.play(self, "coleta")
 	await get_tree().create_timer(3.0).timeout
 	f.ui.hide_card()
